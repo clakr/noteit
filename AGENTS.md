@@ -12,7 +12,7 @@ Before editing files for a substantial task:
 
 # noteit
 
-A personal task tracker built for agents first, on Alchemy v2 and Cloudflare. See `docs/design.md` for the design and `GLOSSARY.md` for the vocabulary.
+A personal task tracker built for agents first, on Alchemy v2 and Cloudflare. See `docs/design.md` for the design and `GLOSSARY.md` for the vocabulary. The research and history behind them are in the wiki at `docs/wiki/index.md`.
 
 ## Agent skills
 

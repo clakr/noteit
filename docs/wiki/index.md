@@ -1,0 +1,13 @@
+# noteit wiki
+
+The chief of staff's memory. These pages are a historical record: every claim is dated, and claims about code cite a commit. Decisions live in [`docs/design.md`](../design.md), [`GLOSSARY.md`](../../GLOSSARY.md) and [`docs/adr/`](../adr/). These pages record the research and history behind them.
+
+## Decisions and history
+- [Design grilling session (2026-12-17)](grilling-session-2026-12-17.md): corrections and preferences from the owner that shaped the design.
+- [delegate-tasks and moving off Todoist](delegate-tasks.md): where the skill lives, what it does, and the plan for moving off Todoist.
+
+## Research
+- [Alchemy v2 and Alchemy Domain](alchemy-v2.md): version, building blocks, one Api served as MCP, CLI and HTTP, and its gaps.
+- [Cloudflare MCP, OAuth and file uploads](cloudflare-mcp.md): Agents SDK v0.20, the OAuth provider split, and the state of MCP file uploads.
+- [Agent interfaces](agent-interfaces.md): which clients render MCP Apps, and the options that work across harnesses.
+- [Todoist usage survey (2026-12-17)](todoist-survey-2026-12-17.md): counts and patterns that back each pain point.
