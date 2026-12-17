@@ -43,6 +43,10 @@ On 2026-12-17 the owner and an agent ran a grilling session that produced noteit
 
 - Later on 2026-12-17, the Switchover MVP spec was published as [clakr/noteit#1](https://github.com/clakr/noteit/issues/1) (`ready-for-agent`), with 18 open questions. Most come from items in `docs/design.md` that the four-spec plan above doesn't assign to any spec: `relatesTo`/`followUpOf`, due dates, labels, soft delete, the context queries, HTTP, CLI tokens and delegation stage (a).
 
+- Later on 2026-12-17, after the [spec grilling](spec-grilling-2026-12-17.md), #1 was broken into eight sub-issue tickets, #2–#9, all `ready-for-agent` with native blocking links. #2 is the MCP protocol check and blocks the rest. `spike/mcp` was pushed to `origin` at `2213fd9`.
+
+- Later on 2026-12-17 the owner chose to run the tickets with the `implement` skill, not `implement-spec`. `implement-spec` wasn't installed locally (`~/.agents/skills/`), and the chief-of-staff skill refers to it anyway.
+
 ## Not yet done (as of 2026-12-17)
 - No Alchemy scaffold yet. The next step proposed was `packages/domain` with event-sourced tests first.
 - MCP served by Alchemy versus Cloudflare's `createMcpHandler` hasn't been compared. See [cloudflare-mcp](cloudflare-mcp.md). *Superseded later on 2026-12-17: compared in the [MCP spike](spike-mcp-2026-12-17.md).*
