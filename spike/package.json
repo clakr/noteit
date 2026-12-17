@@ -1,0 +1,22 @@
+{
+  "name": "noteit-spike",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@alchemy.run/domain": "2.0.0-beta.88",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.37.0",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "~4.2.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261216.1",
+    "@effect/vitest": "4.2.1",
+    "@modelcontextprotocol/client": "2.4.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.175.0"
+  }
+}
