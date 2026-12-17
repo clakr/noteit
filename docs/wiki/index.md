@@ -13,4 +13,5 @@ The chief of staff's memory. These pages are a historical record: every claim is
 - [Agent interfaces](agent-interfaces.md): which clients render MCP Apps, and the options that work across harnesses.
 - [MCP spike (2026-12-17)](spike-mcp-2026-12-17.md): one aggregate, a Story, toMcp vs createMcpHandler, and the contract test. All three worked. The open risk is the protocol version.
 - [Harness MCP protocols (2026-12-17)](harness-protocols-2026-12-17.md): Claude Code and OpenCode send MCP 2026-07-28; Claude.ai sends only 2025-11-25 and expects OAuth discovery and client registration.
+- [OAuth sign-in and the actor (2026-12-17)](oauth-2026-12-17.md): the OAuth provider, GitHub sign-in, open signup with per-user spaces, the CLI's sign-in, and what was checked locally.
 - [Todoist usage survey (2026-12-17)](todoist-survey-2026-12-17.md): counts and patterns that back each pain point.

@@ -36,6 +36,8 @@ Work in this checkout. Don't create git worktrees or new folders under `~/projec
 
 Deploy with the root scripts, which pin the Alchemy stage to `prod`: `pnpm run plan`, `pnpm run deploy`, `pnpm run destroy` (plain `pnpm deploy` is a pnpm built-in, not the script). `.env` is gitignored. Add `ALCHEMY_STAGE=prod` to it in each checkout so a bare `alchemy deploy` uses `prod` too; without it, a bare deploy uses `live_$USER`. Alchemy state is local, in `.alchemy/` (gitignored), so destroy from the checkout that deployed.
 
+The deploy reads the GitHub login provider's OAuth App from `.env`: `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. The app's callback URL is the Worker's URL plus `/callback`.
+
 # Learning more about Effect
 
 This repository uses the Effect Typescript library.
