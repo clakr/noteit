@@ -4,7 +4,7 @@ The outcome of a grilling session on 2026-12-17. The words used here are defined
 
 ## Why
 
-noteit replaces Todoist for one owner, and agents do most of the writing (76% of recent Todoist changes came from OpenCode). These are the Todoist pain points it fixes. Each one was checked against the owner's real Todoist account.
+noteit started as the owner's replacement for Todoist, and agents do most of the writing (76% of the owner's recent Todoist changes came from OpenCode). Since 2026-12-17 anyone can sign up, and each user has their own space ([ADR 0004](adr/0004-per-user-spaces-and-open-signup.md)). These are the Todoist pain points it fixes. Each one was checked against the owner's real Todoist account.
 
 | Pain point in Todoist | What noteit does |
 |---|---|
@@ -26,9 +26,9 @@ noteit replaces Todoist for one owner, and agents do most of the writing (76% of
 - **HTTP/OpenAPI**
 
 **Auth.**
-- OAuth, with a separate client for each agent, so that the actor is known on every write. A grant covers all projects.
+- OAuth, with a separate client for each agent, so that the actor is known on every write. A grant covers all of the signed-in user's projects.
 - Signing in goes through login providers, and adding one should be easy. GitHub is the only provider for now.
-- Only an allowlist of (provider, user id) pairs can sign in.
+- Signup is open: anyone with an account at a configured login provider gets a user the first time they sign in. Sign-in and client registration are rate limited.
 - No Cloudflare Access: its settings apply to the whole Cloudflare account, not to one project.
 - The CLI signs in with the same OAuth flow. There are no personal API tokens.
 
@@ -52,9 +52,15 @@ noteit replaces Todoist for one owner, and agents do most of the writing (76% of
 - Some things can still happen to a completed task: adding notes, resolving FYIs, and becoming the target of new relations. Each of these is flagged as a late note.
 - Deleting a task is a soft delete. The history is kept and the task can be restored.
 
+### Users
+- A user is someone who signs in. Each user has their own space: their projects, people directory and activity log. No user can read or write another user's space.
+- A user is created the first time someone signs in through a login provider.
+- The actor of a write is a user, or one of that user's agent clients.
+- A person is not a user.
+
 ### People
 - People are entities, not labels.
-- People are app-wide, not scoped to a project, because one person can be involved in several projects. They live in one directory, which is its own aggregate.
+- People belong to one user, not to a project, because one person can be involved in several of that user's projects. Each user has one directory, which is its own aggregate.
 - A project refers to a person by id. The id is checked against the read side, not in the same transaction as the project's write.
 - A task's `requestedBy` lists the people it is for or who asked for it.
 
@@ -86,7 +92,7 @@ noteit replaces Todoist for one owner, and agents do most of the writing (76% of
 - Example: "`requestedBy` includes the client → priority `high`".
 
 ### Labels
-- Labels belong to a project by default, with app-wide labels as an option.
+- Labels belong to a project by default, with labels shared by all of a user's projects as an option.
 - They exist in the model only, with no UI until there's a need.
 
 ### Activity log
@@ -109,7 +115,7 @@ noteit replaces Todoist for one owner, and agents do most of the writing (76% of
 
 - **Alchemy v2** (`2.0.0-beta.x`, built on Effect), pinned. Expect breaking upgrades.
 - **Alchemy Domain**, event-sourced:
-  - **Aggregates:** one per project, so that blocks and rules are checked within a single consistency boundary, plus one app-wide people directory. Each aggregate is a Durable Object.
+  - **Aggregates:** one per project, so that blocks and rules are checked within a single consistency boundary, plus one people directory per user. Each aggregate is a Durable Object, and every aggregate's key includes the user id, so one user's ids never reach another user's objects ([ADR 0004](adr/0004-per-user-spaces-and-open-signup.md)).
   - **Read side:** queries and the tree/timeline view are views and projections.
   - **Ids:** every create command carries the id of what it creates (project, section, task, note, person and so on), chosen by the client, and `decide` never makes ids. A retry must resend the same `commandId` and the same id. Ids can't be derived from `commandId`, because an aggregate's `keyOf` sees only the command's input; and `commandId` receipts are kept per aggregate instance, so the same `commandId` with a different id isn't caught as a retry.
 - **Cloudflare:** Workers, Durable Objects, R2 for attachments and the Todoist archive, and KV for OAuth. Deployed to the owner's Cloudflare account on `workers.dev`.
@@ -128,7 +134,7 @@ noteit replaces Todoist for one owner, and agents do most of the writing (76% of
 ## Delivery
 
 Four specs, in this order:
-1. **Switchover MVP** ([#1](https://github.com/clakr/noteit/issues/1)): projects, sections, tasks and subtasks; task status with start and stop; `blocks`, `waitingOn`, `followUpOf` and `relatesTo`; app-wide people and `requestedBy`; notes, attachments and FYIs; the activity log; the default scale plus untriaged; the ready, blocked and waiting-by-person queries and `taskContext`; remote MCP and the CLI with its Agent Skill, behind OAuth.
+1. **Switchover MVP** ([#1](https://github.com/clakr/noteit/issues/1)): projects, sections, tasks and subtasks; task status with start and stop; `blocks`, `waitingOn`, `followUpOf` and `relatesTo`; per-user people and `requestedBy`; notes, attachments and FYIs; the activity log; the default scale plus untriaged; the ready, blocked and waiting-by-person queries and `taskContext`; remote MCP and the CLI with its Agent Skill, behind OAuth.
 2. **Rules and custom priority scales**, including reprioritisation, plus due dates, labels, and soft delete with restore.
 3. **Web app**: list, board, Waiting-by-person, tree/timeline, and the WYSIWYG editor.
 4. **The rest**: MCP Apps, agent state, delegation stages (a) and (b), the person and project context queries, HTTP/OpenAPI, and the Todoist archive.

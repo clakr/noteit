@@ -1,6 +1,6 @@
 # noteit
 
-A personal, agent-first task tracker. Agents do most of the writing; people mostly read and decide.
+An agent-first task tracker in which each user has their own space. Agents do most of the writing; people mostly read and decide.
 
 ## Work
 
@@ -48,10 +48,24 @@ _Avoid_: Uncomplete, undo
 An open task, not in progress, with no open blocker and nothing it is still waiting on.
 _Avoid_: Actionable, unblocked
 
+## Users
+
+**User**:
+Someone who signs in to noteit. Each user has their own space of projects, people and activity, which no other user can see or change.
+_Avoid_: Owner, account, member, tenant
+
+**Login provider**:
+A service a user signs in through, such as GitHub. A user is created the first time someone signs in through one.
+_Avoid_: Identity provider, IdP, auth provider
+
+**Agent client**:
+An agent, such as a harness or the CLI, that a user has let act for them. Each one signs in separately, so its writes can be told apart.
+_Avoid_: App, integration, token
+
 ## People
 
 **Person**:
-Someone tasks and notes refer to, such as a client or a collaborator. A person is app-wide, not owned by one project, and is not a user of the app.
+Someone tasks and notes refer to, such as a client or a collaborator. A person belongs to one user, not to one project, and is not a user of the app.
 _Avoid_: Contact, user, person label
 
 **Requested by**:
@@ -137,7 +151,7 @@ The append-only record of every write to the app, including rejected writes and 
 _Avoid_: Change log comments, audit comments
 
 **Actor**:
-Who made a write: the owner, or a specific agent client.
+Who made a write: a user, or one of that user's agent clients.
 _Avoid_: Author, user
 
 **Reason**:
@@ -167,5 +181,5 @@ Handing a task to an agent run, which moves through scoped, approved, in progres
 _Avoid_: Assignment, job
 
 **Label**:
-A project-scoped tag, optionally app-wide, for grouping tasks that don't fit sections, people or relations.
+A project-scoped tag, optionally shared by all of a user's projects, for grouping tasks that don't fit sections, people or relations.
 _Avoid_: Tag, prefixed label
