@@ -68,10 +68,10 @@ noteit replaces Todoist for one owner, and agents do most of the writing (76% of
 
 ### Relations
 - **`blocks`**: task to task, within one project. Completing or starting a blocked task is rejected unless the write is forced with a reason, and the override is logged. A task counts as blocked only while its blocker is open. A `blocks` relation that would create a cycle is rejected.
-- **`waitingOn`**: from a task to a person or to free text. It has an optional follow-up date, which is stored and shown in queries. No reminder is sent.
+- **`waitingOn`**: from a task to a person or to free text. It has an optional follow-up date, which is stored and shown in queries. The MVP sends no reminders.
 - **`followUpOf`**: task to task, within one project. Its reason is one of `split`, `side effect` or `replaces`.
 - **`relatesTo`**: task to task. It is the only relation that can cross projects, and it enforces nothing.
-- Built-in queries: **ready** (open, not blocked, not waiting on anything), **blocked**, and **waiting by person**.
+- Built-in queries: **ready** (status `open`, so not `in progress`; not blocked; not waiting on anything), **blocked**, and **waiting by person**.
 
 ### Notes
 - Plain notes can hold several attachments in one note.

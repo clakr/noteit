@@ -23,3 +23,8 @@ On 2026-12-17 the owner answered the open questions in the Switchover MVP spec (
 - **Deploy:** the owner's Cloudflare account, on `workers.dev`.
 - **Agent Skill:** `SKILL.md` lives in this repo, and other repos install it from `clakr/noteit`.
 - **Fallback ticket:** the `createMcpHandler` fallback becomes a ticket only if the protocol check fails.
+
+## Follow-up decisions (2026-12-17)
+After the spec was updated, the owner settled two more points:
+- **Ready query:** a task that is `in progress` is not ready. Ready means status `open`, not blocked and not waiting on anything.
+- **Follow-up reminders:** the MVP sends no reminders for `waitingOn` follow-up dates. This is a limit of the MVP, not a permanent decision.

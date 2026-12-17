@@ -45,7 +45,7 @@ Returning a completed task to open, which is the only way to edit it again.
 _Avoid_: Uncomplete, undo
 
 **Ready task**:
-An open task with no open blocker and nothing it is still waiting on.
+An open task, not in progress, with no open blocker and nothing it is still waiting on.
 _Avoid_: Actionable, unblocked
 
 ## People
