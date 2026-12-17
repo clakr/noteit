@@ -8,7 +8,7 @@ export class AgentApi extends Domain.Api(
     commands: ["CreateProject"],
     views: [],
     streams: [],
-    queries: [],
+    queries: ["WhoAmI"],
   },
-  { description: "noteit for agents: projects." },
+  { description: "noteit for agents: your projects. Start with WhoAmI to learn your userId." },
 ) {}

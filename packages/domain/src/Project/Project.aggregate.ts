@@ -1,7 +1,10 @@
 import * as Domain from "@alchemy.run/domain";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import { CurrentActor } from "../CurrentActor.context.ts";
 import { CreateProject, ProjectAlreadyExists, ProjectCreated } from "./CreateProject.command.ts";
-import { ProjectId } from "./Project.id.ts";
+import { ProjectKey, projectKey } from "./Project.id.ts";
+import { checkProjectAccess } from "./ProjectAccess.ts";
 
 export const ProjectState = Schema.Union([
   Schema.TaggedStruct("Unborn", {}),
@@ -9,16 +12,17 @@ export const ProjectState = Schema.Union([
 ]);
 
 export class Project extends Domain.Aggregate("Project", {
-  id: ProjectId,
+  id: ProjectKey,
   state: ProjectState,
   initial: { _tag: "Unborn" },
   commands: [CreateProject],
-  keyOf: (cmd) => cmd.projectId,
+  keyOf: (cmd) => projectKey(cmd.spaceId, cmd.projectId),
   decide: {
-    CreateProject: (project, cmd) =>
-      project._tag === "Unborn"
-        ? [new ProjectCreated({ name: cmd.name })]
-        : new ProjectAlreadyExists({ projectId: cmd.projectId }),
+    CreateProject: Effect.fn(function* (project, cmd) {
+      yield* checkProjectAccess(cmd.spaceId);
+      if (project._tag !== "Unborn") return yield* new ProjectAlreadyExists({ projectId: cmd.projectId });
+      return [new ProjectCreated({ name: cmd.name, actor: yield* CurrentActor })];
+    }),
   },
   evolve: {
     ProjectCreated: (_, e) => ({ _tag: "Active" as const, name: e.name }),
