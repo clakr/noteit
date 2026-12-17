@@ -1,13 +1,32 @@
 {
   "name": "noteit",
   "private": true,
+  "type": "module",
   "packageManager": "pnpm@10.34.9",
   "intent": {
     "skills": [
       "@tanstack/*"
     ]
   },
+  "scripts": {
+    "typecheck": "tsc -p packages/domain && tsc -p packages/server && tsc -p tsconfig.stack.json",
+    "test": "pnpm -r test",
+    "deploy": "alchemy deploy",
+    "destroy": "alchemy destroy"
+  },
+  "dependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@alchemy.run/domain": "2.0.0-beta.88",
+    "@noteit/server": "workspace:*",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "~4.2.1"
+  },
   "devDependencies": {
-    "@tanstack/intent": "^0.5.7"
+    "@cloudflare/workers-types": "5.20261216.1",
+    "@effect/platform-node": "4.2.1",
+    "@modelcontextprotocol/client": "2.4.0",
+    "@tanstack/intent": "^0.5.7",
+    "typescript": "7.0.2",
+    "ws": "8.23.3"
   }
 }
