@@ -22,6 +22,23 @@ On 2026-12-17 the owner and an agent ran a grilling session that produced noteit
 - noteit might become an issue tracker later. On 2026-12-17, the repo's own issues lived in GitHub Issues on `clakr/noteit`, which the owner chose to make **public**.
 - Name: `noteit`, the owner's idea, a play on "noted".
 
+## Plan for what comes next (owner, 2026-12-17)
+- **Spike first:** before any spec, a throwaway spike with one aggregate and one command served over MCP from a Worker, plus one Story test. It also compares Alchemy's `DomainAi.toMcp` with Cloudflare's `createMcpHandler`. Findings go in this wiki.
+- **Four specs, in this order:**
+  1. **Switchover MVP:**
+     - projects, sections, tasks and unlimited subtasks
+     - `blocks` and `waitingOn`, plus the ready query
+     - notes with presigned-upload attachments, and FYI notes
+     - the activity log
+     - the default `p1`–`p3` scale plus untriaged
+     - MCP and the CLI with its Agent Skill, behind OAuth
+  2. **Rules and custom priority scales**, including reprioritisation.
+  3. **Web app**: list, board, Waiting-by-person, tree/timeline.
+  4. **The rest**: MCP Apps, agent state, delegation stage (b), and the Todoist archive.
+- **Seams:** one main seam, the `Domain.Api` (commands and queries) tested in memory with Alchemy Stories, plus a thin contract test showing that MCP and the CLI expose the same Api.
+- **Where to run it:** the spike and the specs run in later sessions, not the grilling session.
+- The owner said they're running on limited tokens, so prefer lean workflows.
+
 ## Not yet done (as of 2026-12-17)
 - No Alchemy scaffold yet. The next step proposed was `packages/domain` with event-sourced tests first.
 - MCP served by Alchemy versus Cloudflare's `createMcpHandler` hasn't been compared. See [cloudflare-mcp](cloudflare-mcp.md).
