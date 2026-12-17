@@ -54,6 +54,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 
 ### Users
 - A user is someone who signs in. Each user has their own space: their projects, people directory and activity log. No user can read or write another user's space.
+- A project lives in the space of the user who created it. Every write to a project names that space, and one access check decides whether the actor may use it. For now only the space's user may; shared projects will widen that check to the project's members.
 - A user is created the first time someone signs in through a login provider.
 - The actor of a write is a user, or one of that user's agent clients.
 - A person is not a user.
@@ -115,7 +116,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 
 - **Alchemy v2** (`2.0.0-beta.x`, built on Effect), pinned. Expect breaking upgrades.
 - **Alchemy Domain**, event-sourced:
-  - **Aggregates:** one per project, so that blocks and rules are checked within a single consistency boundary, plus one people directory per user. Each aggregate is a Durable Object, and every aggregate's key includes the user id, so one user's ids never reach another user's objects ([ADR 0004](adr/0004-per-user-spaces-and-open-signup.md)).
+  - **Aggregates:** one per project, so that blocks and rules are checked within a single consistency boundary, plus one people directory per user. Each aggregate is a Durable Object, and the key of everything in a space starts with the space's id (the id of its user), so one user's ids never reach another user's objects ([ADR 0004](adr/0004-per-user-spaces-and-open-signup.md)).
   - **Read side:** queries and the tree/timeline view are views and projections.
   - **Ids:** every create command carries the id of what it creates (project, section, task, note, person and so on), chosen by the client, and `decide` never makes ids. A retry must resend the same `commandId` and the same id. Ids can't be derived from `commandId`, because an aggregate's `keyOf` sees only the command's input; and `commandId` receipts are kept per aggregate instance, so the same `commandId` with a different id isn't caught as a retry.
 - **Cloudflare:** Workers, Durable Objects, R2 for attachments and the Todoist archive, and KV for OAuth. Deployed to the owner's Cloudflare account on `workers.dev`.
@@ -138,6 +139,8 @@ Four specs, in this order:
 2. **Rules and custom priority scales**, including reprioritisation, plus due dates, labels, and soft delete with restore.
 3. **Web app**: list, board, Waiting-by-person, tree/timeline, and the WYSIWYG editor.
 4. **The rest**: MCP Apps, agent state, delegation stages (a) and (b), the person and project context queries, HTTP/OpenAPI, and the Todoist archive.
+
+Later, after the four specs: **shared projects**, where several users work on one project. The MVP doesn't build them, but its keys and access check leave room for them without moving data ([ADR 0004](adr/0004-per-user-spaces-and-open-signup.md)).
 
 ## Still open
 

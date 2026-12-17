@@ -51,8 +51,12 @@ _Avoid_: Actionable, unblocked
 ## Users
 
 **User**:
-Someone who signs in to noteit. Each user has their own space of projects, people and activity, which no other user can see or change.
+Someone who signs in to noteit. Each user has their own space, which no other user can see or change.
 _Avoid_: Owner, account, member, tenant
+
+**Space**:
+Everything one user has: their projects, their people directory and their activity log. A project lives in the space of the user who created it.
+_Avoid_: Workspace, tenant, account
 
 **Login provider**:
 A service a user signs in through, such as GitHub. A user is created the first time someone signs in through one.
