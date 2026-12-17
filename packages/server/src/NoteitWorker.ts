@@ -10,7 +10,7 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import { HttpServerRequest } from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Layer from "effect/Layer";
-import { logMcpRequest } from "./McpRequestLog.ts";
+import { logRequest } from "./RequestLog.ts";
 
 const NoteitLive = Noteit.layer(Layer.empty).pipe(Layer.provide(DomainCloudflare.layerDurableObjects()));
 
@@ -41,7 +41,7 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
         const respond = path === "/mcp" ? mcp : Effect.succeed(HttpServerResponse.text("Not Found", { status: 404 }));
         return yield* respond.pipe(
           Effect.onExit((exit) =>
-            logMcpRequest({
+            logRequest({
               method: request.method,
               path,
               headers: request.headers,

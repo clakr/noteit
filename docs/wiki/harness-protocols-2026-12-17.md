@@ -1,10 +1,10 @@
 # Which MCP protocol each harness speaks (2026-12-17)
 
-The protocol risk check from issue #1, done for issue #2 on branch `issue-2-redo`. `DomainAi.toMcp` with `McpServer.layerHttpRequestScoped` speaks only MCP 2026-07-28, and answers 400 to a request with no `MCP-Protocol-Version` header. This page records what each harness sent to a deployed walking skeleton.
+The protocol risk check from issue #1, done for issue #2 at commit `70fa3a8`. `DomainAi.toMcp` with `McpServer.layerHttpRequestScoped` speaks only MCP 2026-07-28, and answers 400 to a request with no `MCP-Protocol-Version` header. This page records what each harness sent to a deployed walking skeleton.
 
 ## Setup
 - **Worker:** the walking skeleton (`packages/server/src/NoteitWorker.ts`), deployed with `alchemy deploy` to the owner's Cloudflare account on `workers.dev`. It serves one tool, `AgentApi_CreateProject_send`, at `/mcp`, with no auth.
-- **Logging:** for every HTTP request, the Worker logs the path, the `MCP-Protocol-Version` and `Mcp-Method` headers, the JSON-RPC method, the `protocolVersion` of an `initialize`, the protocol version and client info in a 2026-07-28 request's `_meta`, the user agent and the response status (`packages/server/src/McpRequestLog.ts`). The results below come from `wrangler tail`.
+- **Logging:** for every HTTP request, the Worker logs the path, the `MCP-Protocol-Version` and `Mcp-Method` headers, the JSON-RPC method, the `protocolVersion` of an `initialize`, the protocol version and client info in a 2026-07-28 request's `_meta`, the user agent and the response status (`packages/server/src/RequestLog.ts`). The results below come from `wrangler tail`.
 - **Connecting:** each harness was connected with a one-off config, not its global config.
   - Claude Code: `claude -p --mcp-config <file> --strict-mcp-config --allowedTools mcp__noteit__AgentApi_CreateProject_send`
   - OpenCode: an `opencode.json` with `mcp.servers.noteit` (`type: remote`, `oauth: false`) in a scratch directory, then `opencode run --standalone`
@@ -36,5 +36,5 @@ Connected in the browser as a custom connector. The user agent was `python-httpx
 
 Claude.ai then showed "doesn't seem to be a connector that Claude supports".
 
-- On 2026-12-17, Claude.ai spoke only the legacy 2025-11-25 protocol, so `toMcp` on the request-scoped 2026-07-28 transport can't serve it. Issue #1 says this case needs the `createMcpHandler` fallback as its own ticket.
+- On 2026-12-17, Claude.ai spoke only the legacy 2025-11-25 protocol (inferred from one attempt: it never tried 2026-07-28 after the 400, against a server that also had no OAuth), so `toMcp` on the request-scoped 2026-07-28 transport can't serve it. Issue #1 says this case needs the `createMcpHandler` fallback as its own ticket.
 - **For the OAuth ticket:** after the protocol failure, Claude.ai looked for OAuth protected resource metadata (RFC 9728, at the path-suffixed URL first), then authorization server metadata (RFC 8414), then tried Dynamic Client Registration at `/register`. The auth server will need to serve these, or Claude.ai's flow will stop at the same point.

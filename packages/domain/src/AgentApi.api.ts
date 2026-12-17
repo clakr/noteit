@@ -10,5 +10,5 @@ export class AgentApi extends Domain.Api(
     streams: [],
     queries: [],
   },
-  { description: "noteit for agents: projects and their tasks." },
+  { description: "noteit for agents: projects." },
 ) {}

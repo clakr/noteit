@@ -34,7 +34,7 @@ const decodeBody = Schema.decodeUnknownOption(Body);
  * 2026-07-28 request claims in its `_meta`, the client's name and version
  * (from `initialize` or that `_meta`), the user agent, and the response status.
  */
-export const logMcpRequest = Effect.fn("McpRequestLog.log")(function* (request: {
+export const logRequest = Effect.fn("logRequest")(function* (request: {
   readonly method: string;
   readonly path: string;
   readonly headers: Headers.Headers;
@@ -53,13 +53,13 @@ export const logMcpRequest = Effect.fn("McpRequestLog.log")(function* (request: 
     userAgent: request.headers["user-agent"] ?? null,
   };
   if (Option.isNone(messages) || messages.value.length === 0) {
-    yield* Effect.logInfo("mcp request", { ...common, method: null, bodyParsed: false });
+    yield* Effect.logInfo("request", { ...common, method: null, bodyParsed: false });
     return;
   }
   for (const message of messages.value) {
     const params = message.params;
     const client = params?.clientInfo ?? params?._meta?.["io.modelcontextprotocol/clientInfo"];
-    yield* Effect.logInfo("mcp request", {
+    yield* Effect.logInfo("request", {
       ...common,
       method: message.method ?? null,
       initializeProtocolVersion: params?.protocolVersion ?? null,
