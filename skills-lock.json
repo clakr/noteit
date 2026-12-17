@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "effect": {
+      "commit": "71195e36024ebd2e66c5beac946e81eafd5abc43",
+      "computedHash": "08df6d7dd3d3f3d5a6658c17b90f6b776912fd566d15c85ac6140030fafc1a9c",
+      "skillPath": "skills/effect/SKILL.md",
+      "source": "kitlangton/skills",
+      "sourceType": "github"
+    },
+    "effect-ts": {
+      "commit": "155c50c911f9c99c294ef8a4461981c5bbe6453e",
+      "computedHash": "0e5d926566561f7fe206f5f60c1c53e21d1519fd6de8408a7e3c9934d55ad04f",
+      "skillPath": "skills/effect-ts/SKILL.md",
+      "source": "Effect-TS/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
