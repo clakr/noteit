@@ -12,5 +12,5 @@ The chief of staff's memory. These pages are a historical record: every claim is
 - [Cloudflare MCP, OAuth and file uploads](cloudflare-mcp.md): Agents SDK v0.20, the OAuth provider split, and the state of MCP file uploads.
 - [Agent interfaces](agent-interfaces.md): which clients render MCP Apps, and the options that work across harnesses.
 - [MCP spike (2026-12-17)](spike-mcp-2026-12-17.md): one aggregate, a Story, toMcp vs createMcpHandler, and the contract test. All three worked. The open risk is the protocol version.
-- [Harness MCP protocols (2026-12-17)](harness-protocols-2026-12-17.md): the MCP protocol version Claude Code, OpenCode and Claude.ai send to the deployed walking skeleton.
+- [Harness MCP protocols (2026-12-17)](harness-protocols-2026-12-17.md): Claude Code and OpenCode send MCP 2026-07-28; Claude.ai sends only 2025-11-25 and expects OAuth discovery and client registration.
 - [Todoist usage survey (2026-12-17)](todoist-survey-2026-12-17.md): counts and patterns that back each pain point.

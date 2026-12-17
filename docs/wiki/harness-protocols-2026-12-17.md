@@ -17,13 +17,24 @@ The protocol risk check from issue #1, done for issue #2 on branch `issue-2-redo
 | Claude Code | 2.1.332 (`sdk-cli`) | `2026-07-28` | `server/discover`, `tools/list`, `tools/call` | Called the tool. Project created (200). |
 | OpenCode | 2.6.1 | `2026-07-28` | `server/discover`, `tools/list`, `tools/call` | Called the tool. Project created (200). |
 | OpenCode | 2.4.3 | `2026-07-28` | `server/discover`, `tools/list`, `tools/call` | Called the tool. Project created (200). |
-| Claude.ai | not yet tested | | | |
+| Claude.ai | client `Anthropic` 1.0.0 | `2025-11-25` | `initialize` (twice), then OAuth discovery | Failed. Both `initialize` got 400; it never retried with 2026-07-28 and never called the tool. |
 
-- No `initialize` was sent by Claude Code or OpenCode. Each request carried `io.modelcontextprotocol/protocolVersion: 2026-07-28` and `io.modelcontextprotocol/clientInfo` in `params._meta`, which named the client as `claude-code` or `opencode` with its version.
+- Claude Code and OpenCode sent no `initialize`. Each request carried `io.modelcontextprotocol/protocolVersion: 2026-07-28` and `io.modelcontextprotocol/clientInfo` in `params._meta`, which named the client as `claude-code` or `opencode` with its version.
 - User agents: `claude-code/2.1.332 (sdk-cli, agent-sdk/0.3.301)` and `opencode/latest/<version>/cli`.
 - OpenCode's docs say its default `protocol: auto` probes with `server/discover` and falls back to `initialize` only when the server doesn't support 2026-07-28. ([docs](https://opencode.ai/docs/mcp-servers#protocol-version))
 - A request without the header gets 400 with JSON-RPC error `-32020` ("MCP-Protocol-Version header is required"). A 2026-07-28 request also needs an `Mcp-Method` header that matches its method, or it gets the same code.
 
-## Still open
-- Claude.ai: not yet connected.
-- Whether a legacy-only fallback (`createMcpHandler`) is needed depends on Claude.ai's result. Claude Code and OpenCode don't need it.
+## Claude.ai in detail
+Connected in the browser as a custom connector. The user agent was `python-httpx/0.28.1`. The requests, in order:
+
+1. `POST /mcp`, `initialize` with `protocolVersion: 2025-11-25` and `clientInfo` `Anthropic` 1.0.0, header `MCP-Protocol-Version: 2025-11-25`: 400.
+2. The same request again: 400.
+3. `GET /.well-known/oauth-protected-resource/mcp`: 404.
+4. `GET /.well-known/oauth-protected-resource`: 404.
+5. `GET /.well-known/oauth-authorization-server`: 404.
+6. `POST /register` (Dynamic Client Registration): 404.
+
+Claude.ai then showed "doesn't seem to be a connector that Claude supports".
+
+- On 2026-12-17, Claude.ai spoke only the legacy 2025-11-25 protocol, so `toMcp` on the request-scoped 2026-07-28 transport can't serve it. Issue #1 says this case needs the `createMcpHandler` fallback as its own ticket.
+- **For the OAuth ticket:** after the protocol failure, Claude.ai looked for OAuth protected resource metadata (RFC 9728, at the path-suffixed URL first), then authorization server metadata (RFC 8414), then tried Dynamic Client Registration at `/register`. The auth server will need to serve these, or Claude.ai's flow will stop at the same point.
