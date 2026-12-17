@@ -2,6 +2,13 @@
   "name": "noteit",
   "private": true,
   "packageManager": "pnpm@10.34.9",
+  "scripts": {
+    "plan": "alchemy plan --stage prod",
+    "deploy": "alchemy deploy --stage prod",
+    "destroy": "alchemy destroy --stage prod",
+    "test": "pnpm -r --if-present test",
+    "typecheck": "tsc -b"
+  },
   "intent": {
     "skills": [
       "@tanstack/*",

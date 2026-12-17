@@ -28,6 +28,10 @@ Uses the five default triage labels (`needs-triage`, `needs-info`, `ready-for-ag
 
 Single-context: one `GLOSSARY.md` and one `docs/adr/` at the root, shared by every package. See `docs/agents/domain.md`.
 
+## Deploy
+
+Deploy with the root scripts, which pin the Alchemy stage to `prod`: `pnpm plan`, `pnpm deploy`, `pnpm destroy`. A bare `alchemy deploy` uses the stage `live_$USER` instead. Alchemy state is local, in `.alchemy/` (gitignored), so destroy from the checkout that deployed.
+
 # Learning more about Effect
 
 This repository uses the Effect Typescript library.
