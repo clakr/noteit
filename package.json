@@ -1,0 +1,13 @@
+{
+  "name": "noteit",
+  "private": true,
+  "packageManager": "pnpm@10.34.9",
+  "intent": {
+    "skills": [
+      "@tanstack/*"
+    ]
+  },
+  "devDependencies": {
+    "@tanstack/intent": "^0.5.7"
+  }
+}

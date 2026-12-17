@@ -1,0 +1,155 @@
+# noteit
+
+A personal, agent-first task tracker. Agents do most of the writing; people mostly read and decide.
+
+## Work
+
+**Project**:
+A named area of work that owns its sections, tasks, priority scale, rules and labels.
+_Avoid_: Category, workspace
+
+**Section**:
+A named grouping of tasks within a project, used for categorising, not for status.
+_Avoid_: Column, bucket, list
+
+**Task**:
+A unit of work in one project. It may have a parent task and sits in at most one section of its project.
+_Avoid_: Todo, item, issue, ticket
+
+**Subtask**:
+A task that has a parent task. Subtasks nest to any depth, and a subtask's section is independent of its parent's.
+_Avoid_: Child item, checklist item
+
+**Description**:
+The Markdown body of a task that holds its context.
+_Avoid_: Body, details
+
+**Reopen**:
+Returning a completed task to open, which is the only way to edit it again.
+_Avoid_: Uncomplete, undo
+
+**Ready task**:
+An open task with no open blocker and nothing it is still waiting on.
+_Avoid_: Actionable, unblocked
+
+## People
+
+**Person**:
+Someone tasks and notes refer to, such as a client or a collaborator. A person is not a user of the app.
+_Avoid_: Contact, user, person label
+
+**Requested by**:
+The people a task is for or who asked for it.
+_Avoid_: Stakeholder label, owner, client
+
+## Priority
+
+**Priority scale**:
+The ordered list of priority levels a project uses. The app has a default scale; a project may replace it with its own.
+_Avoid_: Priority set, priority schema
+
+**Priority level**:
+One named step on a priority scale, such as `p1` or `high`. Every task has exactly one.
+_Avoid_: Rank, importance
+
+**Untriaged**:
+The level that every scale's new tasks default to. It means the priority hasn't been decided yet, and it sits outside the scale's deliberate levels.
+_Avoid_: Medium, none, unset, default priority
+
+**Reprioritisation**:
+Changing a project's priority scale together with a new level for every affected task. Tasks are mapped by position, or chosen one by one where position doesn't fit.
+_Avoid_: Migration, rescale
+
+## Relations
+
+**Relation**:
+A typed, directed link between a task and another task or a person.
+_Avoid_: Link, dependency, reference
+
+**Blocks**:
+A relation meaning the blocking task must be completed before the blocked task can be completed. Only a forced override with a reason gets past it.
+_Avoid_: Depends on, blocked-by label
+
+**Waiting on**:
+A relation from a task to a person, or to something described in text, that the task cannot move without. It may have a follow-up date.
+_Avoid_: Waiting section, on hold, pending
+
+**Follow-up of**:
+A relation meaning the task exists because of another task. It carries a reason such as split, side effect or replaces.
+_Avoid_: Split from, raised after, replaces, parent effort
+
+**Relates to**:
+A context-only relation between two tasks with no ordering, which may cross projects.
+_Avoid_: See also, linked task
+
+**Forced override**:
+Completing or starting a task despite an open blocker, with a mandatory reason.
+_Avoid_: Skip, bypass
+
+## Notes
+
+**Note**:
+Content written on a task by a person or an agent, optionally with attachments. It is not a record of changes.
+_Avoid_: Comment, change log entry
+
+**FYI**:
+A note addressed to one or more people that stays open until it is resolved, meaning they have been told.
+_Avoid_: For <person>, FYI for <person>, message
+
+**Late note**:
+A note, FYI resolution or incoming relation added after its task was completed.
+_Avoid_: Post-completion comment
+
+**Attachment**:
+A file belonging to a note, such as a screenshot used as evidence.
+_Avoid_: Upload, file comment
+
+## Rules
+
+**Rule**:
+A declared invariant on a project's open tasks, such as "requested by the client means priority high". A rule only ever rejects writes that break it; it never fixes anything itself.
+_Avoid_: Automation, auto-fix, convention
+
+**Violation**:
+An open task that breaks a rule. A rule cannot be activated while any violation exists.
+_Avoid_: Drift, inconsistency
+
+## History
+
+**Activity log**:
+The append-only record of every write to the app, including rejected writes and forced overrides.
+_Avoid_: Change log comments, audit comments
+
+**Actor**:
+Who made a write: the owner, or a specific agent client.
+_Avoid_: Author, user
+
+**Reason**:
+An optional explanation on a write, given when the why isn't obvious from the change itself.
+_Avoid_: Justification, commit message
+
+**Source**:
+Where the instruction behind a write came from, such as a WhatsApp message from a person on a date.
+_Avoid_: Quoted comment, origin note
+
+**Session reference**:
+The agent harness and session identifier that made a write.
+_Avoid_: Trace id
+
+**Context**:
+Everything relevant to one task, person or project gathered in a single read: the item, its tree, relations, notes and activity.
+_Avoid_: Dump, summary
+
+## Agents
+
+**Agent state**:
+Small keyed values an agent keeps on a project for itself, such as an intake cursor.
+_Avoid_: Cursor comment, metadata note
+
+**Delegation**:
+Handing a task to an agent run, which moves through scoped, approved, in progress, needs you and done.
+_Avoid_: Assignment, job
+
+**Label**:
+A project-scoped tag, optionally app-wide, for grouping tasks that don't fit sections, people or relations.
+_Avoid_: Tag, prefixed label
