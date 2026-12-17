@@ -4,7 +4,7 @@ import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare";
 import { AgentApi } from "@noteit/domain/AgentApi.api";
 import { Noteit, NoteitHandlers } from "@noteit/domain/Noteit.model";
 import { SignInApi } from "@noteit/domain/SignInApi.api";
-import { LoginIdentityId } from "@noteit/domain/User/LoginIdentity.id";
+import type { LoginIdentityId } from "@noteit/domain/User/LoginIdentity.id";
 import { UserId } from "@noteit/domain/User/User.id";
 import * as Model from "@alchemy.run/domain/Model";
 import type { RuntimeContext } from "alchemy/RuntimeContext";
@@ -15,7 +15,6 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Layer from "effect/Layer";
-import * as Redacted from "effect/Redacted";
 import type * as Scope from "effect/Scope";
 import { GitHubLoginProvider } from "./Auth/GitHubLoginProvider.ts";
 import { logRequest } from "./RequestLog.ts";
@@ -50,15 +49,15 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
     });
     const github = GitHubLoginProvider({
       clientId: yield* Config.String("GITHUB_CLIENT_ID"),
-      clientSecret: Redacted.value(yield* Config.Redacted("GITHUB_CLIENT_SECRET")),
+      clientSecret: yield* Config.Redacted("GITHUB_CLIENT_SECRET"),
     });
     const mcp = yield* HttpRouter.toHttpEffect(NoteitMcp).pipe(Effect.orDie);
     const rpc = (yield* AgentApi).fetch;
-    const domain = yield* Effect.context<Model.Internals>();
+    const modelServices = yield* Effect.context<Model.Internals>();
 
     return {
       fetch: Effect.gen(function* () {
-        const run = Effect.runPromiseWith(
+        const runInRequest = Effect.runPromiseWith(
           yield* Effect.context<HttpServerRequest.HttpServerRequest | RuntimeContext | Scope.Scope>(),
         );
         const request = yield* HttpServerRequest.HttpServerRequest;
@@ -66,27 +65,27 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
         const path = new URL(web.url).pathname;
 
         const api = (forwarded: Request) =>
-          run(
-            (new URL(forwarded.url).pathname.startsWith("/rpc") ? rpc : mcp).pipe(
+          runInRequest(
+            (new URL(forwarded.url).pathname.startsWith("/mcp/rpc") ? rpc : mcp).pipe(
               Effect.provideService(HttpServerRequest.HttpServerRequest, HttpServerRequest.fromWeb(forwarded)),
               Effect.map((response) => HttpServerResponse.toWeb(response)),
             ),
           );
-        const signIn = (loginIdentity: string) =>
-          run(
+        const signIn = (loginIdentityId: LoginIdentityId) =>
+          runInRequest(
             Effect.gen(function* () {
               const noteit = yield* SignInApi.clientInProcess;
               const { reply } = yield* noteit.SignIn({
-                loginIdentityId: LoginIdentityId.make(loginIdentity),
+                loginIdentityId,
                 newUserId: UserId.make(crypto.randomUUID()),
               });
               if (reply.userId === null) return yield* Effect.die("SignIn replied without a user");
               return reply.userId;
-            }).pipe(Effect.scoped, Effect.orDie, Effect.provide(domain)),
+            }).pipe(Effect.scoped, Effect.orDie, Effect.provide(modelServices)),
           );
         // A limiter that fails lets the request through: it guards against abuse, not access.
         const rateLimit = (key: string) =>
-          run(signInLimit.limit({ key }).pipe(Effect.map(({ success }) => success), Effect.orElseSucceed(() => true)));
+          runInRequest(signInLimit.limit({ key }).pipe(Effect.map(({ success }) => success), Effect.orElseSucceed(() => true)));
 
         // Loaded per request, not at the top: the stack module runs in Node, where
         // the provider's `cloudflare:workers` import doesn't resolve.

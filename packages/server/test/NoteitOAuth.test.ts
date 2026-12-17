@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { ActorHeader } from "../src/ActorHeader.ts";
 import type { LoginProvider } from "../src/Auth/LoginProvider.ts";
 import { makeNoteitOAuth } from "../src/Auth/NoteitOAuth.ts";
+import { UserId } from "@noteit/domain/User/User.id";
 import { MemoryKV } from "./MemoryKV.ts";
 
 const origin = "http://localhost:8787";
+const resource = `${origin}/mcp`;
 const redirectUri = "http://127.0.0.1:53682/callback";
 
 /** A login provider that signs in whichever account the code names. */
@@ -13,18 +15,21 @@ const FakeProvider: LoginProvider = {
   name: "Fake",
   authorizeUrl: ({ state, redirectUri }) =>
     `https://login.example/authorize?state=${encodeURIComponent(state)}&redirect_uri=${encodeURIComponent(redirectUri)}`,
-  identify: async ({ code }) => ({ id: code, name: `account ${code}` }),
+  identify: async ({ code }) =>
+    code === "refused"
+      ? { _tag: "LoginFailed", reason: "refused" }
+      : { _tag: "SignedIn", id: code, name: `account ${code}` },
 };
 
 const setup = (options: { readonly rateLimit?: (key: string) => Promise<boolean> } = {}) => {
-  const users = new Map<string, string>();
+  const users = new Map<string, UserId>();
   const env = { OAUTH_KV: MemoryKV() };
   const oauth = makeNoteitOAuth({
     loginProviders: [FakeProvider],
     signIn: async (loginIdentity) => {
       const existing = users.get(loginIdentity);
       if (existing !== undefined) return existing;
-      const userId = `user-${users.size + 1}`;
+      const userId = UserId.make(`user-${users.size + 1}`);
       users.set(loginIdentity, userId);
       return userId;
     },
@@ -87,7 +92,7 @@ const startAuthorization = async (send: Send, clientId: string) => {
     code_challenge: codeChallenge,
     code_challenge_method: "S256",
     state: "client-state",
-    resource: origin,
+    resource,
   });
   const page = await visit(`/authorize?${query}`);
   expect(page.status).toBe(200);
@@ -119,7 +124,7 @@ const signIn = async (send: Send, clientName: string, account: string) => {
       redirect_uri: redirectUri,
       client_id: clientId,
       code_verifier: codeVerifier,
-      resource: origin,
+      resource,
     }),
   });
   expect(token.status).toBe(200);
@@ -131,11 +136,11 @@ const callMcp = (send: Send, accessToken: string, headers: Record<string, string
   send("/mcp", { method: "POST", headers: { authorization: `Bearer ${accessToken}`, ...headers }, body: "{}" });
 
 describe("discovery, as Claude.ai probes it", () => {
-  it("serves protected resource metadata at the origin", async () => {
+  it("serves protected resource metadata at the path-suffixed URL it tries first", async () => {
     const { send } = setup();
-    const response = await send("/.well-known/oauth-protected-resource");
+    const response = await send("/.well-known/oauth-protected-resource/mcp");
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ resource: origin, authorization_servers: [origin] });
+    expect(await response.json()).toMatchObject({ resource, authorization_servers: [origin] });
   });
 
   it("serves authorization server metadata with dynamic client registration and PKCE", async () => {
@@ -158,12 +163,12 @@ describe("discovery, as Claude.ai probes it", () => {
 });
 
 describe("unauthenticated requests", () => {
-  it.each(["/mcp", "/rpc"])("rejects %s with a challenge that points at the metadata", async (path) => {
+  it.each(["/mcp", "/mcp/rpc"])("rejects %s with a challenge that points at the metadata", async (path) => {
     const { send } = setup();
     const response = await send(path, { method: "POST", body: "{}" });
     expect(response.status).toBe(401);
     expect(response.headers.get("www-authenticate")).toContain(
-      `resource_metadata="${origin}/.well-known/oauth-protected-resource"`,
+      `resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`,
     );
   });
 
@@ -217,11 +222,22 @@ describe("sign-in", () => {
     expect(response.actor.userId).toBe("user-1");
   });
 
-  it("reaches the CLI's /rpc with the same token", async () => {
+  it("reaches the CLI's /mcp/rpc with the same token", async () => {
     const { send } = setup();
     const { accessToken } = await signIn(send, "noteit CLI", "1001");
-    const response = await send("/rpc", { method: "POST", headers: { authorization: `Bearer ${accessToken}` } });
-    expect(((await response.json()) as { path: string }).path).toBe("/rpc");
+    const response = await send("/mcp/rpc", { method: "POST", headers: { authorization: `Bearer ${accessToken}` } });
+    expect(((await response.json()) as { path: string }).path).toBe("/mcp/rpc");
+  });
+
+  it("turns a login provider's refusal into access_denied for the client", async () => {
+    const { send } = setup();
+    const clientId = await register(send, "Claude");
+    const { visit, handle } = await startAuthorization(send, clientId);
+    const toProvider = await visit("/authorize", { method: "POST", body: new URLSearchParams({ handle, provider: "fake" }) });
+    const state = new URL(toProvider.headers.get("location")!).searchParams.get("state")!;
+    const back = await visit(`/callback?${new URLSearchParams({ code: "refused", state })}`);
+    expect(back.status).toBe(302);
+    expect(new URL(back.headers.get("location")!).searchParams.get("error")).toBe("access_denied");
   });
 
   it("sends the user back to the client with access_denied when they deny", async () => {

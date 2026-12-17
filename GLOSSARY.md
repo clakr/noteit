@@ -62,6 +62,10 @@ _Avoid_: Workspace, tenant, account
 A service a user signs in through, such as GitHub. A user is created the first time someone signs in through one.
 _Avoid_: Identity provider, IdP, auth provider
 
+**Login identity**:
+Who someone is at a login provider. Each login identity belongs to one user.
+_Avoid_: Account, login, external id
+
 **Agent client**:
 An agent, such as a harness or the CLI, that a user has let act for them. Each one signs in separately, so its writes can be told apart.
 _Avoid_: App, integration, token

@@ -83,7 +83,7 @@ const SignedInHttpClient = Layer.effect(
 
 const apiCommand = toCli(AgentApi, { name: "api", expose: ["CreateProject", "WhoAmI"] }).pipe(
   Command.provide(
-    Layer.unwrap(signedIn.pipe(Effect.map(({ url }) => Domain.protocolHttp(`${url}/rpc`)))).pipe(
+    Layer.unwrap(signedIn.pipe(Effect.map(({ url }) => Domain.protocolHttp(`${url}/mcp/rpc`)))).pipe(
       Layer.provide(SignedInHttpClient),
     ),
   ),

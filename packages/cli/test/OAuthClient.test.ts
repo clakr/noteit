@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { ActorHeader } from "@noteit/server/ActorHeader";
 import type { LoginProvider } from "@noteit/server/Auth/LoginProvider";
 import { makeNoteitOAuth } from "@noteit/server/Auth/NoteitOAuth";
+import { UserId } from "@noteit/domain/User/User.id";
 import * as Effect from "effect/Effect";
 import { MemoryKV } from "../../server/test/MemoryKV.ts";
 import { type Http, login, type Loopback, refresh } from "../src/OAuthClient.ts";
@@ -14,14 +15,14 @@ const FakeProvider: LoginProvider = {
   name: "Fake",
   authorizeUrl: ({ state, redirectUri }) =>
     `https://login.example/authorize?state=${encodeURIComponent(state)}&redirect_uri=${encodeURIComponent(redirectUri)}`,
-  identify: async ({ code }) => ({ id: code, name: code }),
+  identify: async ({ code }) => ({ _tag: "SignedIn", id: code, name: code }),
 };
 
 const server = () => {
   const env = { OAUTH_KV: MemoryKV() };
   const oauth = makeNoteitOAuth({
     loginProviders: [FakeProvider],
-    signIn: async () => "user-1",
+    signIn: async () => UserId.make("user-1"),
     api: async (request) => Response.json({ actor: JSON.parse(request.headers.get(ActorHeader) ?? "null") }),
     rateLimit: async () => true,
   });
@@ -63,7 +64,7 @@ describe("noteit login", () => {
       const credentials = yield* login({ url: `${origin}/anything`, http, now, ...userSignsIn(http, "1001") });
       expect(credentials).toMatchObject({ url: origin, expiresAt: 1_000 + 3_600_000 });
       const response = yield* Effect.promise(() =>
-        http(new Request(`${origin}/rpc`, { method: "POST", headers: { authorization: `Bearer ${credentials.accessToken}` } })),
+        http(new Request(`${origin}/mcp/rpc`, { method: "POST", headers: { authorization: `Bearer ${credentials.accessToken}` } })),
       );
       const { actor } = (yield* Effect.promise(() => response.json())) as { actor: unknown };
       expect(actor).toEqual({ userId: "user-1", client: { id: credentials.clientId, name: "noteit CLI" } });
@@ -78,7 +79,7 @@ describe("noteit login", () => {
       expect(second.accessToken).not.toBe(first.accessToken);
       expect(second.clientId).toBe(first.clientId);
       const response = yield* Effect.promise(() =>
-        http(new Request(`${origin}/rpc`, { method: "POST", headers: { authorization: `Bearer ${second.accessToken}` } })),
+        http(new Request(`${origin}/mcp/rpc`, { method: "POST", headers: { authorization: `Bearer ${second.accessToken}` } })),
       );
       expect(response.status).toBe(200);
     }),

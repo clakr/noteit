@@ -6,7 +6,8 @@ import {
   OAuthProvider,
 } from "@cloudflare/workers-oauth-provider";
 import type { Actor } from "@noteit/domain/CurrentActor.context";
-import { loginIdentityId } from "@noteit/domain/User/LoginIdentity.id";
+import { type LoginIdentityId, loginIdentityId } from "@noteit/domain/User/LoginIdentity.id";
+import type { UserId } from "@noteit/domain/User/User.id";
 import * as Schema from "effect/Schema";
 import { ActorHeader, encodeActor } from "../ActorHeader.ts";
 import { consentPage, errorPage } from "./ConsentPage.ts";
@@ -15,8 +16,8 @@ import type { LoginProvider } from "./LoginProvider.ts";
 export interface NoteitOAuthOptions {
   readonly loginProviders: ReadonlyArray<LoginProvider>;
   /** The user a login identity belongs to, created on its first sign-in (open signup). */
-  readonly signIn: (loginIdentity: string) => Promise<string>;
-  /** Serves `/mcp` and `/rpc` once the request's token is valid, with the actor in {@link ActorHeader}. */
+  readonly signIn: (loginIdentity: LoginIdentityId) => Promise<UserId>;
+  /** Serves `/mcp` and `/mcp/rpc` once the request's token is valid, with the actor in {@link ActorHeader}. */
   readonly api: (request: Request) => Promise<Response>;
   /** Whether a sign-in or registration request from this key (the client's IP) may go ahead. */
   readonly rateLimit: (key: string) => Promise<boolean>;
@@ -26,7 +27,8 @@ export interface NoteitOAuthEnv {
   readonly OAUTH_KV: KVNamespace;
 }
 
-const ApiRoutes = ["/mcp", "/rpc"];
+/** The one protected resource: MCP at `/mcp`, and the CLI's RPC at `/mcp/rpc` under it. */
+const ResourcePath = "/mcp";
 const RateLimitedPaths = new Set(["/register", "/authorize", "/callback", "/token"]);
 
 const Upstream = Schema.Struct({ provider: Schema.String, codeVerifier: Schema.String });
@@ -48,6 +50,8 @@ const html = (body: string, status: number, headers = new Headers()) => {
   return new Response(body, { status, headers });
 };
 
+const callbackUri = (request: Request) => new URL("/callback", request.url).toString();
+
 const redirect = (location: string, headers = new Headers()) => {
   headers.set("location", location);
   return new Response(null, { status: 302, headers });
@@ -67,7 +71,7 @@ const authorizationFailed = (error: unknown) => {
  * noteit's OAuth: one Worker that is both the authorization server and the
  * resource, with tokens in `OAUTH_KV`. Users sign in through a login provider,
  * and every agent client (the CLI included) registers its own OAuth client.
- * The resource is the Worker's origin, so one token reaches `/mcp` and `/rpc`.
+ * The resource is `<origin>/mcp`, so one token reaches MCP and the CLI's `/mcp/rpc`.
  */
 export const makeNoteitOAuth = (options: NoteitOAuthOptions) => {
   const providers = new Map(options.loginProviders.map((provider) => [provider.id, provider]));
@@ -100,8 +104,10 @@ export const makeNoteitOAuth = (options: NoteitOAuthOptions) => {
         data: { provider: provider.id, codeVerifier },
         headers: approved.headers,
       });
-      const redirectUri = new URL("/callback", request.url).toString();
-      return redirect(provider.authorizeUrl({ state: upstream.state, redirectUri, codeChallenge }), upstream.headers);
+      return redirect(
+        provider.authorizeUrl({ state: upstream.state, redirectUri: callbackUri(request), codeChallenge }),
+        upstream.headers,
+      );
     } catch (error) {
       return authorizationFailed(error);
     }
@@ -122,15 +128,14 @@ export const makeNoteitOAuth = (options: NoteitOAuthOptions) => {
     if (params.get("error") !== null || code === null || provider === undefined) {
       return redirect(authorizationErrorRedirect(resumed.request, "access_denied"), resumed.headers);
     }
-    const account = await provider.identify({
-      code,
-      codeVerifier,
-      redirectUri: new URL("/callback", request.url).toString(),
-    });
-    const userId = await options.signIn(loginIdentityId(provider.id, account.id));
+    const identity = await provider.identify({ code, codeVerifier, redirectUri: callbackUri(request) });
+    if (identity._tag === "LoginFailed") {
+      return redirect(authorizationErrorRedirect(resumed.request, "access_denied", identity.reason), resumed.headers);
+    }
+    const userId = await options.signIn(loginIdentityId(provider.id, identity.id));
     const client = await oauth.lookupClient(resumed.request.clientId);
     const actor: Actor = {
-      userId: userId as Actor["userId"],
+      userId,
       client: { id: resumed.request.clientId, name: client?.clientName ?? resumed.request.clientId },
     };
     const { redirectTo } = await oauth.completeAuthorization({
@@ -165,13 +170,17 @@ export const makeNoteitOAuth = (options: NoteitOAuthOptions) => {
     let provider = providersByOrigin.get(origin);
     if (provider === undefined) {
       provider = new OAuthProvider<Env>({
-        apiRoute: ApiRoutes,
+        apiRoute: ResourcePath,
         apiHandler: apiHandler as never,
         defaultHandler: defaultHandler as never,
         authorizeEndpoint: "/authorize",
         tokenEndpoint: "/token",
         clientRegistrationEndpoint: "/register",
-        resourceMetadata: { resource: origin, authorization_servers: [origin], resource_name: "noteit" },
+        resourceMetadata: {
+          resource: `${origin}${ResourcePath}`,
+          authorization_servers: [origin],
+          resource_name: "noteit",
+        },
       });
       providersByOrigin.set(origin, provider);
     }

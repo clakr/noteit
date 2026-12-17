@@ -1,19 +1,21 @@
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import type { LoginProvider } from "./LoginProvider.ts";
+import type { LoginFailed, LoginProvider } from "./LoginProvider.ts";
 
-const TokenResponse = Schema.Union([
-  Schema.Struct({ access_token: Schema.String }),
-  Schema.Struct({ error: Schema.String, error_description: Schema.optionalKey(Schema.String) }),
-]);
+const TokenGranted = Schema.Struct({ access_token: Schema.String });
+const TokenRefused = Schema.Struct({ error: Schema.String });
 const GitHubUser = Schema.Struct({ id: Schema.Number, login: Schema.String });
 
-const decodeToken = Schema.decodeUnknownPromise(TokenResponse);
-const decodeUser = Schema.decodeUnknownPromise(GitHubUser);
+const decodeToken = Schema.decodeUnknownOption(Schema.Union([TokenGranted, TokenRefused]));
+const isGranted = Schema.is(TokenGranted);
+const decodeUser = Schema.decodeUnknownOption(GitHubUser);
+
+const failed = (reason: string): LoginFailed => ({ _tag: "LoginFailed", reason });
 
 /** Sign in with a GitHub OAuth App. It asks for no scopes: only the public profile. */
 export const GitHubLoginProvider = (app: {
   readonly clientId: string;
-  readonly clientSecret: string;
+  readonly clientSecret: Redacted.Redacted<string>;
 }): LoginProvider => ({
   id: "github",
   name: "GitHub",
@@ -33,23 +35,25 @@ export const GitHubLoginProvider = (app: {
       headers: { accept: "application/json", "content-type": "application/json" },
       body: JSON.stringify({
         client_id: app.clientId,
-        client_secret: app.clientSecret,
+        client_secret: Redacted.value(app.clientSecret),
         code,
         code_verifier: codeVerifier,
         redirect_uri: redirectUri,
       }),
-    });
-    const token = await decodeToken(await tokenResponse.json());
-    if ("error" in token) throw new Error(`GitHub sign-in failed: ${token.error}`);
+    }).catch(() => null);
+    if (tokenResponse === null) return failed("GitHub couldn't be reached.");
+    const token = decodeToken(await tokenResponse.json().catch(() => null));
+    if (token._tag === "None") return failed(`GitHub answered ${tokenResponse.status}.`);
+    if (!isGranted(token.value)) return failed(`GitHub refused the sign-in: ${token.value.error}.`);
     const userResponse = await fetch("https://api.github.com/user", {
       headers: {
         accept: "application/vnd.github+json",
-        authorization: `Bearer ${token.access_token}`,
+        authorization: `Bearer ${token.value.access_token}`,
         "user-agent": "noteit",
       },
-    });
-    if (!userResponse.ok) throw new Error(`GitHub user lookup failed: ${userResponse.status}`);
-    const user = await decodeUser(await userResponse.json());
-    return { id: String(user.id), name: user.login };
+    }).catch(() => null);
+    const user = decodeUser(await userResponse?.json().catch(() => null));
+    if (user._tag === "None") return failed("GitHub didn't say who signed in.");
+    return { _tag: "SignedIn", id: String(user.value.id), name: user.value.login };
   },
 });

@@ -119,7 +119,7 @@ export const login = Effect.fn("login")(function* (options: {
     code_challenge: yield* challengeOf(verifier),
     code_challenge_method: "S256",
     state,
-    resource: url,
+    resource: `${url}/mcp`,
   }).toString();
   yield* options.openBrowser(authorize.toString());
   const params = yield* loopback.callback;
@@ -136,7 +136,7 @@ export const login = Effect.fn("login")(function* (options: {
       redirect_uri: loopback.redirectUri,
       client_id: clientId,
       code_verifier: verifier,
-      resource: url,
+      resource: `${url}/mcp`,
     }),
     Tokens,
   );
