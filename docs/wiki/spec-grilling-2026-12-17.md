@@ -16,7 +16,7 @@ On 2026-12-17 the owner answered the open questions in the Switchover MVP spec (
 - **Grants:** each one covers all projects.
 - **CLI:** it signs in with the same OAuth flow, so there are no personal API tokens.
 - **Cycles:** a `blocks` relation that would create a loop is rejected, checked within a project.
-- **Ids:** all of them are derived from `commandId`.
+- **Ids:** all of them are derived from `commandId`. *Superseded later on 2026-12-17; see below.*
 - **Follow-up dates on `waitingOn`:** stored and shown in queries. No reminders are sent.
 - **toMcp:** used as it ships, with every write marked destructive and arguments nested under `input`.
 - **Attachments:** 25 MB, images and PDFs. Upload URLs expire after 15 minutes. These numbers came from the agent.
@@ -28,3 +28,8 @@ On 2026-12-17 the owner answered the open questions in the Switchover MVP spec (
 After the spec was updated, the owner settled two more points:
 - **Ready query:** a task that is `in progress` is not ready. Ready means status `open`, not blocked and not waiting on anything.
 - **Follow-up reminders:** the MVP sends no reminders for `waitingOn` follow-up dates. This is a limit of the MVP, not a permanent decision.
+
+## Ids (2026-12-17, after #2)
+Building #2 showed that ids can't be derived from `commandId`. An Alchemy Domain aggregate's `keyOf` sees only the command's input, so the id of a new project has to be in the input before the command is routed. The owner decided that **create commands take an id the client chooses, and a retry must resend the same `commandId` and the same id.**
+- Alchemy keeps `commandId` receipts per aggregate instance (`@alchemy.run/domain` 2.0.0-beta.88). A resend with the same `commandId` and the same id returns the first receipt, and one with the same id but other input fails with `CommandIdReused`. The same `commandId` sent with a *different* id reaches another instance, which has no receipt for it, so it isn't caught. Guarding against that would need `keyOf` or a Decision to see `commandId`, and neither can, so the limitation is documented rather than guarded.
+- #1, #4 and [`docs/design.md`](../design.md) were updated to match.
