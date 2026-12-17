@@ -28,15 +28,15 @@ const Body = Schema.fromJsonString(Schema.Union([Message, Schema.Array(Message)]
 const decodeBody = Schema.decodeUnknownOption(Body);
 
 /**
- * Log what an MCP client says about itself on one HTTP request: the
- * `MCP-Protocol-Version` and `Mcp-Method` headers, the JSON-RPC method of each message, the
- * `protocolVersion` an `initialize` asks for, the protocol version a 2026-07-28
- * request claims in its `_meta`, the client's name and version
- * (from `initialize` or from the 2026-07-28 request `_meta`), the user agent,
- * and the response status.
+ * Log what a client says about itself on any HTTP request: the path, the
+ * `MCP-Protocol-Version` and `Mcp-Method` headers, the JSON-RPC method of
+ * each message, the `protocolVersion` an `initialize` asks for, the version a
+ * 2026-07-28 request claims in its `_meta`, the client's name and version
+ * (from `initialize` or that `_meta`), the user agent, and the response status.
  */
 export const logMcpRequest = Effect.fn("McpRequestLog.log")(function* (request: {
   readonly method: string;
+  readonly path: string;
   readonly headers: Headers.Headers;
   readonly body: string;
   readonly status: number | "failed";
@@ -46,6 +46,7 @@ export const logMcpRequest = Effect.fn("McpRequestLog.log")(function* (request: 
   );
   const common = {
     httpMethod: request.method,
+    path: request.path,
     status: request.status,
     mcpProtocolVersionHeader: request.headers["mcp-protocol-version"] ?? null,
     mcpMethodHeader: request.headers["mcp-method"] ?? null,

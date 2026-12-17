@@ -37,12 +37,13 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
       fetch: Effect.gen(function* () {
         const request = yield* HttpServerRequest;
         const path = new URL(request.url, "http://localhost").pathname;
-        if (path !== "/mcp") return HttpServerResponse.text("Not Found", { status: 404 });
         const body = request.method === "POST" ? yield* Effect.orElseSucceed(request.text, () => "") : "";
-        return yield* mcp.pipe(
+        const respond = path === "/mcp" ? mcp : Effect.succeed(HttpServerResponse.text("Not Found", { status: 404 }));
+        return yield* respond.pipe(
           Effect.onExit((exit) =>
             logMcpRequest({
               method: request.method,
+              path,
               headers: request.headers,
               body,
               status: Exit.isSuccess(exit) ? exit.value.status : "failed",
