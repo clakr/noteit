@@ -47,6 +47,8 @@ On 2026-12-17 the owner and an agent ran a grilling session that produced noteit
 
 - Later on 2026-12-17 the owner chose to run the tickets with the `implement` skill, not `implement-spec`. `implement-spec` wasn't installed locally (`~/.agents/skills/`), and the chief-of-staff skill refers to it anyway.
 
+- Later on 2026-12-17, #2 was redone from scratch on branch `issue-2-redo`, using the `effect-ts`, Kit Langton `effect` and `alchemy-domain` skills. PR #11, the first attempt, was closed and its branch kept. The redo confirmed again that Claude.ai speaks only MCP 2025-11-25, so #10 (the `createMcpHandler` fallback) stands. Results: the harness protocols page added by the redo.
+
 ## Not yet done (as of 2026-12-17)
 - No Alchemy scaffold yet. The next step proposed was `packages/domain` with event-sourced tests first.
 - MCP served by Alchemy versus Cloudflare's `createMcpHandler` hasn't been compared. See [cloudflare-mcp](cloudflare-mcp.md). *Superseded later on 2026-12-17: compared in the [MCP spike](spike-mcp-2026-12-17.md).*

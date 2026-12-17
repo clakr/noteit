@@ -111,7 +111,7 @@ noteit replaces Todoist for one owner, and agents do most of the writing (76% of
 - **Alchemy Domain**, event-sourced:
   - **Aggregates:** one per project, so that blocks and rules are checked within a single consistency boundary, plus one app-wide people directory. Each aggregate is a Durable Object.
   - **Read side:** queries and the tree/timeline view are views and projections.
-  - **Ids:** every id (project, section, task, note, person and so on) is derived from the write's `commandId`, because `decide` is pure and can't make random ids. The client sends a `commandId`, or the edge makes one. A retry with the same `commandId` makes the same id.
+  - **Ids:** every create command carries the id of what it creates (project, section, task, note, person and so on), chosen by the client, and `decide` never makes ids. A retry must resend the same `commandId` and the same id. Ids can't be derived from `commandId`, because an aggregate's `keyOf` sees only the command's input; and `commandId` receipts are kept per aggregate instance, so the same `commandId` with a different id isn't caught as a retry.
 - **Cloudflare:** Workers, Durable Objects, R2 for attachments and the Todoist archive, and KV for OAuth. Deployed to the owner's Cloudflare account on `workers.dev`.
 - **MCP:** `DomainAi.toMcp` as it ships: every write is marked destructive, and tool arguments are nested under `input`.
 - **Agent Skill:** `SKILL.md` lives in this repo, and other repos install it from `clakr/noteit`.
