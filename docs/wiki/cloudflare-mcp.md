@@ -15,6 +15,7 @@ Research done by a subagent on 2026-12-17.
   - `OAuthResourceServer` wraps the MCP handler and validates tokens over a Service Binding.
 - Other options: Cloudflare Access, Stytch, Auth0, WorkOS, Descope.
 - On 2026-12-17 the owner chose OAuth with one client per agent (so every write records which agent made it), plus personal tokens for the CLI.
+- Later on 2026-12-17 the owner ruled out Cloudflare Access for authentication, because its settings apply to the whole account rather than to one project.
 
 ## File uploads
 - File upload is not part of the core MCP spec. A working group is drafting it (SEP-2356), not finalised as of 2026-12-17. ([working group](https://modelcontextprotocol.io/community/working-groups/file-uploads.md))

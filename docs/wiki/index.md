@@ -10,4 +10,5 @@ The chief of staff's memory. These pages are a historical record: every claim is
 - [Alchemy v2 and Alchemy Domain](alchemy-v2.md): version, building blocks, one Api served as MCP, CLI and HTTP, and its gaps.
 - [Cloudflare MCP, OAuth and file uploads](cloudflare-mcp.md): Agents SDK v0.20, the OAuth provider split, and the state of MCP file uploads.
 - [Agent interfaces](agent-interfaces.md): which clients render MCP Apps, and the options that work across harnesses.
+- [MCP spike (2026-12-17)](spike-mcp-2026-12-17.md): one aggregate, a Story, toMcp vs createMcpHandler, and the contract test. All three worked. The open risk is the protocol version.
 - [Todoist usage survey (2026-12-17)](todoist-survey-2026-12-17.md): counts and patterns that back each pain point.
