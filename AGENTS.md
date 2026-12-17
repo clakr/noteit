@@ -28,6 +28,10 @@ Uses the five default triage labels (`needs-triage`, `needs-info`, `ready-for-ag
 
 Single-context: one `GLOSSARY.md` and one `docs/adr/` at the root, shared by every package. See `docs/agents/domain.md`.
 
+## Implementing tickets
+
+Work in this checkout. Don't create git worktrees or new folders under `~/projects`. Branch off `main`, commit there, push, and open a PR that closes the ticket.
+
 ## Deploy
 
 Deploy with the root scripts, which pin the Alchemy stage to `prod`: `pnpm run plan`, `pnpm run deploy`, `pnpm run destroy` (plain `pnpm deploy` is a pnpm built-in, not the script). `.env` is gitignored. Add `ALCHEMY_STAGE=prod` to it in each checkout so a bare `alchemy deploy` uses `prod` too; without it, a bare deploy uses `live_$USER`. Alchemy state is local, in `.alchemy/` (gitignored), so destroy from the checkout that deployed.
