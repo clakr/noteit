@@ -6,9 +6,6 @@
   "exports": {
     "./*": "./src/*.ts"
   },
-  "scripts": {
-    "test": "vitest run"
-  },
   "dependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.88",
     "@alchemy.run/domain": "2.0.0-beta.88",
@@ -18,8 +15,6 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261216.1",
-    "@effect/vitest": "4.2.1",
-    "@types/node": "^24.19.5",
-    "vitest": "5.1.2"
+    "@types/node": "^24.19.5"
   }
 }

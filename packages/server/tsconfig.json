@@ -9,8 +9,7 @@
     "tsBuildInfoFile": "dist-types/tsconfig.tsbuildinfo"
   },
   "include": [
-    "src",
-    "test"
+    "src"
   ],
   "references": [
     {
