@@ -30,7 +30,7 @@ Single-context: one `GLOSSARY.md` and one `docs/adr/` at the root, shared by eve
 
 ## Deploy
 
-Deploy with the root scripts, which pin the Alchemy stage to `prod`: `pnpm run plan`, `pnpm run deploy`, `pnpm run destroy` (plain `pnpm deploy` is a pnpm built-in, not the script). The committed `.env` sets `ALCHEMY_STAGE=prod`, so a bare `alchemy deploy` uses `prod` too. Never put secrets in `.env`; it is public. Alchemy state is local, in `.alchemy/` (gitignored), so destroy from the checkout that deployed.
+Deploy with the root scripts, which pin the Alchemy stage to `prod`: `pnpm run plan`, `pnpm run deploy`, `pnpm run destroy` (plain `pnpm deploy` is a pnpm built-in, not the script). `.env` is gitignored. Add `ALCHEMY_STAGE=prod` to it in each checkout so a bare `alchemy deploy` uses `prod` too; without it, a bare deploy uses `live_$USER`. Alchemy state is local, in `.alchemy/` (gitignored), so destroy from the checkout that deployed.
 
 # Learning more about Effect
 
