@@ -5,10 +5,12 @@
   "dependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.88",
     "@alchemy.run/domain": "2.0.0-beta.88",
+    "@effect/platform-node": "4.2.1",
     "@modelcontextprotocol/server": "2.4.0",
     "agents": "0.37.0",
     "alchemy": "2.0.0-beta.88",
     "effect": "~4.2.1",
+    "ws": "8.23.3",
     "zod": "4.6.7"
   },
   "devDependencies": {
