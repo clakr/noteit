@@ -2,11 +2,17 @@ import * as Effect from "effect/Effect";
 import { HttpServerRequest } from "effect/http/HttpServerRequest";
 import type * as HttpServerResponse from "effect/http/HttpServerResponse";
 
+interface ClientInfo {
+  readonly name?: string;
+  readonly version?: string;
+}
+
 interface JsonRpcMessage {
   readonly method?: string;
   readonly params?: {
     readonly protocolVersion?: string;
-    readonly clientInfo?: { readonly name?: string; readonly version?: string };
+    readonly clientInfo?: ClientInfo;
+    readonly _meta?: { readonly "io.modelcontextprotocol/clientInfo"?: ClientInfo };
   };
 }
 
@@ -23,6 +29,7 @@ export const logMcpRequest = <E, R>(handler: Effect.Effect<HttpServerResponse.Ht
     const request = yield* HttpServerRequest;
     const body = request.method === "POST" ? yield* request.json.pipe(Effect.orElseSucceed(() => undefined)) : undefined;
     const message = firstMessage(body);
+    const client = message?.params?.clientInfo ?? message?.params?._meta?.["io.modelcontextprotocol/clientInfo"];
     const response = yield* handler;
     yield* Effect.logInfo("mcp request").pipe(
       Effect.annotateLogs(
@@ -31,8 +38,8 @@ export const logMcpRequest = <E, R>(handler: Effect.Effect<HttpServerResponse.Ht
           mcpProtocolVersion: request.headers["mcp-protocol-version"],
           rpcMethod: message?.method,
           initializeProtocolVersion: message?.params?.protocolVersion,
-          clientName: message?.params?.clientInfo?.name,
-          clientVersion: message?.params?.clientInfo?.version,
+          clientName: client?.name,
+          clientVersion: client?.version,
           userAgent: request.headers["user-agent"],
           status: response.status,
         }),

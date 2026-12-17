@@ -55,7 +55,7 @@ it.effect("serves CreateProject over MCP and records the protocol version", () =
     expect(JSON.parse(rejected.content[0]!.text)).toEqual({ _tag: "ProjectExists", projectId: "p-1" });
 
     expect(logged).toContainEqual(
-      expect.objectContaining({ mcpProtocolVersion: "2026-07-28", rpcMethod: "tools/call", status: 200 }),
+      expect.objectContaining({ mcpProtocolVersion: "2026-07-28", rpcMethod: "tools/call", clientName: "test-client", status: 200 }),
     );
   }).pipe(Effect.scoped),
 );
