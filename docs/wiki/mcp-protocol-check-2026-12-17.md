@@ -15,9 +15,15 @@ On 2026-12-17 a subagent built the walking skeleton for [#2](https://github.com/
 | MCP TypeScript SDK client 2.4.0, `mode: "legacy"` | 2.4.0 | none | `initialize` with `protocolVersion: "2025-11-25"` | 400, `MCP-Protocol-Version header is required` (as expected) |
 | Claude Code, headless (`claude -p --mcp-config`) | 2.1.332 (client info `claude-code` 2.1.332) | `2026-07-28` | `server/discover`, `tools/list`, `tools/call` | Called `CreateProject`; got the reply |
 | OpenCode, `opencode run` with a temporary config | CLI 2.4.3 (client info `opencode` 2.6.0) | `2026-07-28` | `server/discover`, `tools/list`, `tools/call` | Called `CreateProject`; got the reply |
-| Claude.ai (custom connector) | | | | **Not checked yet.** Connecting it needs the owner |
+| Claude.ai (custom connector, added by the owner in the browser) | client info `Anthropic` 1.0.0, user agent `python-httpx/0.28.1` | `2025-11-25` | `initialize` with `protocolVersion: "2025-11-25"` | **400.** The UI said "noteit doesn't seem to be a connector that Claude supports". The connector stays listed in settings but isn't connected |
 
-Neither Claude Code nor OpenCode fell back to the legacy 2025-11-25 protocol. Both sent 2026-07-28 on every request and called the tool, so neither needs the `createMcpHandler` fallback.
+Claude Code and OpenCode sent 2026-07-28 on every request and called the tool. Claude.ai speaks only 2025-11-25, so `toMcp` alone can't serve it, and the `createMcpHandler` fallback (`DomainAi.toToolkit` served through the Agents SDK, which speaks both versions) is needed. It is filed as [#10](https://github.com/clakr/noteit/issues/10) under [#1](https://github.com/clakr/noteit/issues/1).
 
-## Still open
-- **Claude.ai:** the owner adds the Worker as a custom connector and calls the tool. Add its row above. If it sends only 2025-11-25 (an `initialize` with no `MCP-Protocol-Version` header, answered 400), file the `createMcpHandler` fallback ticket under [#1](https://github.com/clakr/noteit/issues/1), as #2 says.
+## Claude.ai probes OAuth discovery
+After the 400, Claude.ai probed for OAuth. Every probe got a 404, because the skeleton has no auth:
+- `GET /.well-known/oauth-protected-resource/mcp`
+- `GET /.well-known/oauth-protected-resource`
+- `GET /.well-known/oauth-authorization-server`
+- `POST /register` (Dynamic Client Registration)
+
+This matters for [#3](https://github.com/clakr/noteit/issues/3). Claude.ai looks for protected resource metadata (path-suffixed first, then at the root), then authorization server metadata, then registers itself as a client. So the OAuth server has to serve those discovery documents and accept dynamic registration, or Claude.ai can't get its own OAuth client. Note that spec 2026-07-28 deprecates Dynamic Client Registration (see [cloudflare-mcp](cloudflare-mcp.md)), but Claude.ai, which speaks 2025-11-25, still uses it.
