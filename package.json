@@ -10,9 +10,7 @@
   },
   "scripts": {
     "typecheck": "tsc -p packages/domain && tsc -p packages/server && tsc -p tsconfig.stack.json",
-    "test": "pnpm -r test",
-    "deploy": "alchemy deploy",
-    "destroy": "alchemy destroy"
+    "test": "pnpm -r test"
   },
   "dependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.88",
