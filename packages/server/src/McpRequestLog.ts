@@ -1,4 +1,5 @@
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import { HttpServerRequest } from "effect/http/HttpServerRequest";
 import type * as HttpServerResponse from "effect/http/HttpServerResponse";
 
@@ -30,7 +31,7 @@ export const logMcpRequest = <E, R>(handler: Effect.Effect<HttpServerResponse.Ht
     const body = request.method === "POST" ? yield* request.json.pipe(Effect.orElseSucceed(() => undefined)) : undefined;
     const message = firstMessage(body);
     const client = message?.params?.clientInfo ?? message?.params?._meta?.["io.modelcontextprotocol/clientInfo"];
-    const response = yield* handler;
+    const exit = yield* Effect.exit(handler);
     yield* Effect.logInfo("mcp request").pipe(
       Effect.annotateLogs(
         defined({
@@ -41,9 +42,9 @@ export const logMcpRequest = <E, R>(handler: Effect.Effect<HttpServerResponse.Ht
           clientName: client?.name,
           clientVersion: client?.version,
           userAgent: request.headers["user-agent"],
-          status: response.status,
+          status: Exit.isSuccess(exit) ? exit.value.status : "failed",
         }),
       ),
     );
-    return response;
+    return yield* exit;
   });
