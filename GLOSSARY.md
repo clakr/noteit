@@ -24,6 +24,22 @@ _Avoid_: Child item, checklist item
 The Markdown body of a task that holds its context.
 _Avoid_: Body, details
 
+**Task status**:
+Where a task stands: open, in progress or completed.
+_Avoid_: State, stage, column
+
+**In progress**:
+The status of a task someone has started and not yet stopped or completed.
+_Avoid_: Doing, active, started
+
+**Start**:
+Moving an open task to in progress. Starting a task with an open blocker needs a forced override.
+_Avoid_: Begin, pick up
+
+**Stop**:
+Moving an in-progress task back to open without completing it.
+_Avoid_: Pause, unstart
+
 **Reopen**:
 Returning a completed task to open, which is the only way to edit it again.
 _Avoid_: Uncomplete, undo
@@ -35,7 +51,7 @@ _Avoid_: Actionable, unblocked
 ## People
 
 **Person**:
-Someone tasks and notes refer to, such as a client or a collaborator. A person is not a user of the app.
+Someone tasks and notes refer to, such as a client or a collaborator. A person is app-wide, not owned by one project, and is not a user of the app.
 _Avoid_: Contact, user, person label
 
 **Requested by**:
@@ -67,7 +83,7 @@ A typed, directed link between a task and another task or a person.
 _Avoid_: Link, dependency, reference
 
 **Blocks**:
-A relation meaning the blocking task must be completed before the blocked task can be completed. Only a forced override with a reason gets past it.
+A relation meaning the blocking task must be completed before the blocked task can be started or completed. Only a forced override with a reason gets past it.
 _Avoid_: Depends on, blocked-by label
 
 **Waiting on**:

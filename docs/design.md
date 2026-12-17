@@ -26,8 +26,11 @@ noteit replaces Todoist for one owner, and agents do most of the writing (76% of
 - **HTTP/OpenAPI**
 
 **Auth.**
-- OAuth, with a separate client for each agent, so that the actor is known on every write.
-- Personal API tokens for the CLI.
+- OAuth, with a separate client for each agent, so that the actor is known on every write. A grant covers all projects.
+- Signing in goes through login providers, and adding one should be easy. GitHub is the only provider for now.
+- Only an allowlist of (provider, user id) pairs can sign in.
+- No Cloudflare Access: its settings apply to the whole Cloudflare account, not to one project.
+- The CLI signs in with the same OAuth flow. There are no personal API tokens.
 
 **Files.** The tool returns a presigned R2 upload URL, the agent PUTs the file, then attaches it to a note.
 
@@ -43,6 +46,7 @@ noteit replaces Todoist for one owner, and agents do most of the writing (76% of
 - A task has an optional parent. There is no depth limit.
 - A task's section is independent of its parent's, but the task must be in the same project.
 - The description is Markdown.
+- A task's status is `open`, `in progress` or `completed`. Start and stop commands move a task between `open` and `in progress`, which helps with long-running tasks. A task can be completed straight from `open`.
 - A task can have a due date. No recurring tasks in v1.
 - Completed tasks can't be edited. Reopen a task to change it, and rules apply again from that point.
 - Some things can still happen to a completed task: adding notes, resolving FYIs, and becoming the target of new relations. Each of these is flagged as a late note.
@@ -50,6 +54,8 @@ noteit replaces Todoist for one owner, and agents do most of the writing (76% of
 
 ### People
 - People are entities, not labels.
+- People are app-wide, not scoped to a project, because one person can be involved in several projects. They live in one directory, which is its own aggregate.
+- A project refers to a person by id. The id is checked against the read side, not in the same transaction as the project's write.
 - A task's `requestedBy` lists the people it is for or who asked for it.
 
 ### Priority
@@ -61,8 +67,8 @@ noteit replaces Todoist for one owner, and agents do most of the writing (76% of
 - The Future section becomes the `future` level.
 
 ### Relations
-- **`blocks`**: task to task, within one project. Completing or starting a blocked task is rejected unless the write is forced with a reason, and the override is logged. A task counts as blocked only while its blocker is open.
-- **`waitingOn`**: from a task to a person or to free text. It has an optional follow-up date, which triggers a reminder.
+- **`blocks`**: task to task, within one project. Completing or starting a blocked task is rejected unless the write is forced with a reason, and the override is logged. A task counts as blocked only while its blocker is open. A `blocks` relation that would create a cycle is rejected.
+- **`waitingOn`**: from a task to a person or to free text. It has an optional follow-up date, which is stored and shown in queries. No reminder is sent.
 - **`followUpOf`**: task to task, within one project. Its reason is one of `split`, `side effect` or `replaces`.
 - **`relatesTo`**: task to task. It is the only relation that can cross projects, and it enforces nothing.
 - Built-in queries: **ready** (open, not blocked, not waiting on anything), **blocked**, and **waiting by person**.
@@ -103,18 +109,29 @@ noteit replaces Todoist for one owner, and agents do most of the writing (76% of
 
 - **Alchemy v2** (`2.0.0-beta.x`, built on Effect), pinned. Expect breaking upgrades.
 - **Alchemy Domain**, event-sourced:
-  - **Aggregate:** one per project, so that blocks and rules are checked within a single consistency boundary. Each aggregate is a Durable Object.
+  - **Aggregates:** one per project, so that blocks and rules are checked within a single consistency boundary, plus one app-wide people directory. Each aggregate is a Durable Object.
   - **Read side:** queries and the tree/timeline view are views and projections.
-- **Cloudflare:** Workers, Durable Objects, R2 for attachments and the Todoist archive, and KV for OAuth.
+  - **Ids:** every id (project, section, task, note, person and so on) is derived from the write's `commandId`, because `decide` is pure and can't make random ids. The client sends a `commandId`, or the edge makes one. A retry with the same `commandId` makes the same id.
+- **Cloudflare:** Workers, Durable Objects, R2 for attachments and the Todoist archive, and KV for OAuth. Deployed to the owner's Cloudflare account on `workers.dev`.
+- **MCP:** `DomainAi.toMcp` as it ships: every write is marked destructive, and tool arguments are nested under `input`.
+- **Agent Skill:** `SKILL.md` lives in this repo, and other repos install it from `clakr/noteit`.
 - **Layout:** `packages/domain`, `packages/server`, `packages/web`, and `alchemy.run.ts` at the root.
 
 ## Leaving Todoist
 
 - noteit has no Todoist integration.
-- While moving over, `delegate-tasks` (in the client's storefront repo) creates the matching noteit task, with the Todoist link and id, **when work starts**. It puts notes and evidence into noteit, and completes the task in both places.
+- While moving over, `delegate-tasks` (in the client's storefront repo) creates the matching noteit task **when work starts**, and puts the Todoist link and id in a note on it. There is no dedicated field, since it would only serve the move. It puts notes and evidence into noteit, and completes the task in both places.
 - New tasks are created only in noteit, as soon as v1 can create tasks, complete them and take evidence. The Waiting and Future sections are moved by hand.
 - Before the Todoist account is deleted, an agent archives everything (JSON plus attachments) to R2, and noteit's Todoist links are rewritten to point at the archive.
 - Final, separate step, done whenever the owner chooses: remove the Todoist-specific instructions in the client's storefront repo (`docs/agents/issue-tracker.md`, `delegate-tasks`, and the evidence rules in AGENTS.md).
+
+## Delivery
+
+Four specs, in this order:
+1. **Switchover MVP** ([#1](https://github.com/clakr/noteit/issues/1)): projects, sections, tasks and subtasks; task status with start and stop; `blocks`, `waitingOn`, `followUpOf` and `relatesTo`; app-wide people and `requestedBy`; notes, attachments and FYIs; the activity log; the default scale plus untriaged; the ready, blocked and waiting-by-person queries and `taskContext`; remote MCP and the CLI with its Agent Skill, behind OAuth.
+2. **Rules and custom priority scales**, including reprioritisation, plus due dates, labels, and soft delete with restore.
+3. **Web app**: list, board, Waiting-by-person, tree/timeline, and the WYSIWYG editor.
+4. **The rest**: MCP Apps, agent state, delegation stages (a) and (b), the person and project context queries, HTTP/OpenAPI, and the Todoist archive.
 
 ## Still open
 

@@ -4,6 +4,7 @@ The chief of staff's memory. These pages are a historical record: every claim is
 
 ## Decisions and history
 - [Design grilling session (2026-12-17)](grilling-session-2026-12-17.md): corrections and preferences from the owner that shaped the design.
+- [Switchover MVP spec grilling (2026-12-17)](spec-grilling-2026-12-17.md): answers to the spec's open questions, app-wide people, in progress, sign-in without Access, and removing private names.
 - [delegate-tasks and moving off Todoist](delegate-tasks.md): where the skill lives, what it does, and the plan for moving off Todoist.
 
 ## Research
