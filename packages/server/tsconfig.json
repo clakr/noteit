@@ -9,7 +9,9 @@
     "tsBuildInfoFile": "dist-types/tsconfig.tsbuildinfo"
   },
   "include": [
-    "src"
+    "src",
+    "test",
+    "vitest.config.ts"
   ],
   "references": [
     {

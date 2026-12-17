@@ -1,0 +1,97 @@
+#!/usr/bin/env node
+import { spawn } from "node:child_process";
+import * as Domain from "@alchemy.run/domain";
+import { toCli } from "@alchemy.run/domain/Cli";
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { AgentApi } from "@noteit/domain/AgentApi.api";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
+import * as Clock from "effect/Clock";
+import * as Console from "effect/Console";
+import * as Effect from "effect/Effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import { readCredentials, removeCredentials, writeCredentials } from "./CredentialStore.ts";
+import { NodeLoopback } from "./NodeLoopback.ts";
+import { type Http, login, LoginFailed, refresh } from "./OAuthClient.ts";
+
+const http: Http = (request) => fetch(request);
+const now = Clock.currentTimeMillis;
+
+const openBrowser = (url: string) =>
+  Effect.gen(function* () {
+    yield* Console.log(`Sign in in your browser. If it doesn't open, go to:\n${url}`);
+    yield* Effect.sync(() => {
+      const opener = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";
+      spawn(opener, [url], { detached: true, stdio: "ignore" })
+        .on("error", () => {})
+        .unref();
+    });
+  });
+
+const signedIn = readCredentials.pipe(
+  Effect.flatMap(
+    Option.match({
+      onNone: () => Effect.fail(new LoginFailed({ message: "Not signed in: run `noteit login --url <server url>`." })),
+      onSome: Effect.succeed,
+    }),
+  ),
+);
+
+/** The saved credentials, refreshed first when the access token is about to expire. */
+const freshCredentials = Effect.gen(function* () {
+  const credentials = yield* signedIn;
+  if (credentials.expiresAt - 60_000 > (yield* now)) return credentials;
+  const refreshed = yield* refresh({ credentials, http, now });
+  yield* writeCredentials(refreshed);
+  return refreshed;
+});
+
+const loginCommand = Command.make(
+  "login",
+  { url: Flag.String("url").pipe(Flag.withDescription("The noteit server's URL.")) },
+  ({ url }) =>
+    Effect.gen(function* () {
+      const loopback = yield* NodeLoopback;
+      const credentials = yield* login({ url, http, loopback, openBrowser, now });
+      yield* writeCredentials(credentials);
+      yield* Console.log(`Signed in to ${credentials.url}.`);
+    }).pipe(Effect.scoped),
+).pipe(
+  Command.withDescription(
+    "Sign in through your browser, as this CLI's own OAuth client. The first sign-in creates your account.",
+  ),
+);
+
+const logoutCommand = Command.make("logout", {}, () =>
+  removeCredentials.pipe(Effect.andThen(Console.log("Signed out."))),
+).pipe(Command.withDescription("Forget this machine's sign-in."));
+
+/** HTTP to the server, as the signed-in CLI: its OAuth access token on every request. */
+const SignedInHttpClient = Layer.effect(
+  HttpClient.HttpClient,
+  Effect.gen(function* () {
+    const client = yield* HttpClient.HttpClient;
+    const { accessToken } = yield* freshCredentials;
+    return client.pipe(HttpClient.mapRequest(HttpClientRequest.bearerToken(accessToken)));
+  }),
+).pipe(Layer.provide(FetchHttpClient.layer));
+
+const apiCommand = toCli(AgentApi, { name: "api", expose: ["CreateProject", "WhoAmI"] }).pipe(
+  Command.provide(
+    Layer.unwrap(signedIn.pipe(Effect.map(({ url }) => Domain.protocolHttp(`${url}/mcp/rpc`)))).pipe(
+      Layer.provide(SignedInHttpClient),
+    ),
+  ),
+);
+
+const noteit = Command.make("noteit").pipe(
+  Command.withDescription("noteit, from the command line. Start with `noteit login --url <server url>`."),
+  Command.withSubcommands([loginCommand, logoutCommand, apiCommand]),
+);
+
+Command.run(noteit, { version: "0.0.0" }).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);
