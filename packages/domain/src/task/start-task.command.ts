@@ -1,0 +1,42 @@
+import * as Domain from "@alchemy.run/domain";
+import { Actor } from "../current-actor.context.ts";
+import { NoAccess } from "../project/no-access.rejection.ts";
+import { NoSuchProject } from "../project/no-such-project.rejection.ts";
+import { InProject } from "../project/project.id.ts";
+import { Session } from "../session.middleware.ts";
+import { toolDescription } from "../tool-description.ts";
+import { NoSuchTask } from "./no-such-task.rejection.ts";
+import { TaskIsCompleted } from "./task-is-completed.rejection.ts";
+import { TaskStatus } from "./task-status.ts";
+import { TaskId } from "./task.id.ts";
+
+export class TaskStarted extends Domain.Event("TaskStarted", {
+  taskId: TaskId,
+  actor: Actor,
+}) {}
+
+export class TaskNotOpen extends Domain.Rejection(
+  "TaskNotOpen",
+  { taskId: TaskId, status: TaskStatus },
+  {
+    description:
+      "Only an open task can be started, and this one is already in progress. Leave it, or stop it with StopTask.",
+  },
+) {}
+
+export class StartTask extends Domain.Command(
+  "StartTask",
+  {
+    middleware: [Session],
+    input: { ...InProject, taskId: TaskId },
+    events: [TaskStarted],
+    rejects: [NoAccess, NoSuchProject, NoSuchTask, TaskIsCompleted, TaskNotOpen],
+  },
+  {
+    description: toolDescription("Start an open task: it moves to in progress.", {
+      spaceId: "<your userId>",
+      projectId: "<project id>",
+      taskId: "<task id>",
+    }),
+  },
+) {}

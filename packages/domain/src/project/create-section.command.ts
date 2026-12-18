@@ -1,0 +1,46 @@
+import * as Domain from "@alchemy.run/domain";
+import * as Schema from "effect/Schema";
+import { Actor } from "../current-actor.context.ts";
+import { Session } from "../session.middleware.ts";
+import { toolDescription } from "../tool-description.ts";
+import { NoAccess } from "./no-access.rejection.ts";
+import { NoSuchProject } from "./no-such-project.rejection.ts";
+import { InProject } from "./project.id.ts";
+import { SectionId } from "./section.id.ts";
+
+export class SectionCreated extends Domain.Event("SectionCreated", {
+  sectionId: SectionId,
+  name: Schema.NonEmptyString,
+  actor: Actor,
+}) {}
+
+export class SectionAlreadyExists extends Domain.Rejection(
+  "SectionAlreadyExists",
+  { sectionId: SectionId },
+  {
+    description: "This project already has a section with this sectionId. Pick another sectionId.",
+  },
+) {}
+
+export class CreateSection extends Domain.Command(
+  "CreateSection",
+  {
+    middleware: [Session],
+    input: { ...InProject, sectionId: SectionId, name: Schema.NonEmptyString },
+    events: [SectionCreated],
+    rejects: [NoAccess, NoSuchProject, SectionAlreadyExists],
+  },
+  {
+    description: toolDescription(
+      "Create a section, a named grouping of a project's tasks, at the end of the project's sections. " +
+        "Sections are for categorising, not for status. " +
+        "Choose a new sectionId and reuse it, with the same commandId, when you retry.",
+      {
+        spaceId: "<your userId>",
+        projectId: "<project id>",
+        sectionId: "<new id>",
+        name: "<name>",
+      },
+    ),
+  },
+) {}
