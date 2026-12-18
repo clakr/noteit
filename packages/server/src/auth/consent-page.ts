@@ -1,5 +1,5 @@
 import type { ConsentDescription } from "@cloudflare/workers-oauth-provider";
-import type { LoginProvider } from "./LoginProvider.ts";
+import type { LoginProvider } from "./login-provider.ts";
 
 const escape = (text: string) =>
   text

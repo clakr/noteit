@@ -1,11 +1,11 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as DomainAi from "@alchemy.run/domain/Ai";
 import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare";
-import { AgentApi } from "@noteit/domain/AgentApi.api";
-import { Noteit, NoteitHandlers } from "@noteit/domain/Noteit.model";
-import { SignInApi } from "@noteit/domain/SignInApi.api";
-import type { LoginIdentityId } from "@noteit/domain/User/LoginIdentity.id";
-import { UserId } from "@noteit/domain/User/User.id";
+import { AgentApi } from "@noteit/domain/agent-api.api";
+import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
+import { SignInApi } from "@noteit/domain/sign-in-api.api";
+import type { LoginIdentityId } from "@noteit/domain/user/login-identity.id";
+import { UserId } from "@noteit/domain/user/user.id";
 import * as Model from "@alchemy.run/domain/Model";
 import type { RuntimeContext } from "alchemy/RuntimeContext";
 import { McpProtocol, McpServer } from "effect/ai";
@@ -16,9 +16,9 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Layer from "effect/Layer";
 import type * as Scope from "effect/Scope";
-import { GitHubLoginProvider } from "./Auth/GitHubLoginProvider.ts";
-import { logRequest } from "./RequestLog.ts";
-import { SessionLive } from "./Session.ts";
+import { GitHubLoginProvider } from "./auth/github-login-provider.ts";
+import { logRequest } from "./request-log.ts";
+import { SessionLive } from "./session.ts";
 
 const NoteitLive = Noteit.layer(NoteitHandlers).pipe(Layer.provide(DomainCloudflare.layerDurableObjects()));
 
@@ -92,7 +92,7 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
 
         // Loaded per request, not at the top: the stack module runs in Node, where
         // the provider's `cloudflare:workers` import doesn't resolve.
-        const { makeNoteitOAuth } = yield* Effect.promise(() => import("./Auth/NoteitOAuth.ts"));
+        const { makeNoteitOAuth } = yield* Effect.promise(() => import("./auth/noteit-oauth.ts"));
         const oauth = makeNoteitOAuth({ loginProviders: [github], signIn, api, rateLimit });
         const body = path === "/mcp" && web.method === "POST" ? yield* Effect.promise(() => web.clone().text()) : "";
         const rawKv = yield* kv.raw;

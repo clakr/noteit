@@ -1,11 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
-import { ActorHeader } from "@noteit/server/ActorHeader";
-import type { LoginProvider } from "@noteit/server/Auth/LoginProvider";
-import { makeNoteitOAuth } from "@noteit/server/Auth/NoteitOAuth";
-import { UserId } from "@noteit/domain/User/User.id";
+import { ActorHeader } from "@noteit/server/actor-header";
+import type { LoginProvider } from "@noteit/server/auth/login-provider";
+import { makeNoteitOAuth } from "@noteit/server/auth/noteit-oauth";
+import { UserId } from "@noteit/domain/user/user.id";
 import * as Effect from "effect/Effect";
-import { MemoryKV } from "../../server/test/MemoryKV.ts";
-import { type Http, login, type Loopback, refresh } from "../src/OAuthClient.ts";
+import { MemoryKV } from "../../server/test/memory-kv.ts";
+import { type Http, login, type Loopback, refresh } from "../src/oauth-client.ts";
 
 const origin = "http://localhost:8787";
 const redirectUri = "http://127.0.0.1:53682/callback";

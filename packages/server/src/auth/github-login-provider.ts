@@ -1,6 +1,6 @@
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import type { LoginFailed, LoginProvider } from "./LoginProvider.ts";
+import type { LoginFailed, LoginProvider } from "./login-provider.ts";
 
 const TokenGranted = Schema.Struct({ access_token: Schema.String });
 const TokenRefused = Schema.Struct({ error: Schema.String });

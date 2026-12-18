@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import type { UserId } from "../User/User.id.ts";
+import type { UserId } from "../user/user.id.ts";
 
 /** The id a client chooses for a project, unique within its space. */
 export const ProjectId = Schema.NonEmptyString.pipe(Schema.brand("ProjectId"));

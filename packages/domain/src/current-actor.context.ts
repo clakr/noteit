@@ -1,6 +1,6 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
-import { UserId } from "./User/User.id.ts";
+import { UserId } from "./user/user.id.ts";
 
 export const AgentClient = Schema.Struct({
   id: Schema.NonEmptyString,

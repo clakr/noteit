@@ -1,12 +1,12 @@
 import { describe, it } from "@effect/vitest";
 import { Story } from "@alchemy.run/domain/Story";
-import { type Actor, CurrentActor } from "../src/CurrentActor.context.ts";
-import { Noteit, NoteitHandlers } from "../src/Noteit.model.ts";
-import { CreateProject, ProjectAlreadyExists, ProjectCreated } from "../src/Project/CreateProject.command.ts";
-import { Project } from "../src/Project/Project.aggregate.ts";
-import { ProjectId, projectKey } from "../src/Project/Project.id.ts";
-import { NoAccess } from "../src/Project/NoAccess.rejection.ts";
-import { UserId } from "../src/User/User.id.ts";
+import { type Actor, CurrentActor } from "../src/current-actor.context.ts";
+import { Noteit, NoteitHandlers } from "../src/noteit.model.ts";
+import { CreateProject, ProjectAlreadyExists, ProjectCreated } from "../src/project/create-project.command.ts";
+import { Project } from "../src/project/project.aggregate.ts";
+import { ProjectId, projectKey } from "../src/project/project.id.ts";
+import { NoAccess } from "../src/project/no-access.rejection.ts";
+import { UserId } from "../src/user/user.id.ts";
 
 const story = Story.make(Noteit, { layer: NoteitHandlers });
 

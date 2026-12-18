@@ -1,10 +1,10 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { CurrentActor } from "../CurrentActor.context.ts";
-import { CreateProject, ProjectAlreadyExists, ProjectCreated } from "./CreateProject.command.ts";
-import { ProjectKey, projectKey } from "./Project.id.ts";
-import { checkProjectAccess } from "./ProjectAccess.ts";
+import { CurrentActor } from "../current-actor.context.ts";
+import { CreateProject, ProjectAlreadyExists, ProjectCreated } from "./create-project.command.ts";
+import { ProjectKey, projectKey } from "./project.id.ts";
+import { checkProjectAccess } from "./project-access.ts";
 
 export const ProjectState = Schema.Union([
   Schema.TaggedStruct("Unborn", {}),

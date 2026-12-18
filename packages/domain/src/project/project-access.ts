@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
-import { CurrentActor } from "../CurrentActor.context.ts";
-import type { UserId } from "../User/User.id.ts";
-import { NoAccess } from "./NoAccess.rejection.ts";
+import { CurrentActor } from "../current-actor.context.ts";
+import type { UserId } from "../user/user.id.ts";
+import { NoAccess } from "./no-access.rejection.ts";
 
 /**
  * Whether the current actor may use the projects in a space. The one place

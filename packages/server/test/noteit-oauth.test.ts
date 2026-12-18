@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ActorHeader } from "../src/ActorHeader.ts";
-import type { LoginProvider } from "../src/Auth/LoginProvider.ts";
-import { makeNoteitOAuth } from "../src/Auth/NoteitOAuth.ts";
-import { UserId } from "@noteit/domain/User/User.id";
-import { MemoryKV } from "./MemoryKV.ts";
+import { ActorHeader } from "../src/actor-header.ts";
+import type { LoginProvider } from "../src/auth/login-provider.ts";
+import { makeNoteitOAuth } from "../src/auth/noteit-oauth.ts";
+import { UserId } from "@noteit/domain/user/user.id";
+import { MemoryKV } from "./memory-kv.ts";
 
 const origin = "http://localhost:8787";
 const resource = `${origin}/mcp`;

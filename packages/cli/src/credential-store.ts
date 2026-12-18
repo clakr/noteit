@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Credentials } from "./OAuthClient.ts";
+import { Credentials } from "./oauth-client.ts";
 
 const OwnerOnlyDirectoryMode = 0o700;
 const OwnerOnlyFileMode = 0o600;

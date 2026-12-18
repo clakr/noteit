@@ -1,8 +1,8 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
-import { LoginIdentityId } from "./LoginIdentity.id.ts";
-import { SignIn, UserSignedUp } from "./SignIn.command.ts";
-import { UserId } from "./User.id.ts";
+import { LoginIdentityId } from "./login-identity.id.ts";
+import { SignIn, UserSignedUp } from "./sign-in.command.ts";
+import { UserId } from "./user.id.ts";
 
 export const LoginIdentityState = Schema.Union([
   Schema.TaggedStruct("New", {}),
