@@ -7,7 +7,10 @@
     "deploy": "alchemy deploy --stage prod",
     "destroy": "alchemy destroy --stage prod",
     "test": "pnpm -r --if-present test",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "lint": "oxlint",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
   },
   "intent": {
     "skills": [
@@ -25,6 +28,8 @@
     "@types/node": "^24.19.5",
     "alchemy": "2.0.0-beta.88",
     "effect": "4.2.1",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
     "typescript": "7.0.2",
     "ws": "^8.23.3"
   }
