@@ -6,6 +6,9 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Credentials } from "./OAuthClient.ts";
 
+const OwnerOnlyDirectoryMode = 0o700;
+const OwnerOnlyFileMode = 0o600;
+
 const CredentialsJson = Schema.fromJsonString(Credentials);
 
 /** `$XDG_CONFIG_HOME/noteit/credentials.json`, or `~/.config/noteit/credentials.json`. */
@@ -22,9 +25,9 @@ export const readCredentials: Effect.Effect<Option.Option<Credentials>> = Effect
 export const writeCredentials = (credentials: Credentials) =>
   Effect.promise(async () => {
     const path = credentialsPath();
-    await mkdir(dirname(path), { recursive: true, mode: 0o700 });
-    await writeFile(path, Schema.encodeSync(CredentialsJson)(credentials), { mode: 0o600 });
-    await chmod(path, 0o600);
+    await mkdir(dirname(path), { recursive: true, mode: OwnerOnlyDirectoryMode });
+    await writeFile(path, Schema.encodeSync(CredentialsJson)(credentials), { mode: OwnerOnlyFileMode });
+    await chmod(path, OwnerOnlyFileMode);
   });
 
 export const removeCredentials = Effect.promise(() => rm(credentialsPath(), { force: true }));

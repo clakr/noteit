@@ -6,6 +6,7 @@ import {
   OAuthProvider,
 } from "@cloudflare/workers-oauth-provider";
 import type { Actor } from "@noteit/domain/CurrentActor.context";
+import { HttpStatus } from "@noteit/domain/HttpStatus";
 import { type LoginIdentityId, loginIdentityId } from "@noteit/domain/User/LoginIdentity.id";
 import type { UserId } from "@noteit/domain/User/User.id";
 import * as Schema from "effect/Schema";
@@ -30,6 +31,7 @@ export interface NoteitOAuthEnv {
 /** The one protected resource: MCP at `/mcp`, and the CLI's RPC at `/mcp/rpc` under it. */
 const ResourcePath = "/mcp";
 const RateLimitedPaths = new Set(["/register", "/authorize", "/callback", "/token"]);
+const CodeVerifierBytes = 32;
 
 const Upstream = Schema.Struct({ provider: Schema.String, codeVerifier: Schema.String });
 const decodeUpstream = Schema.decodeUnknownSync(Upstream);
@@ -40,7 +42,7 @@ const base64Url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 
 const pkce = async () => {
-  const codeVerifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const codeVerifier = base64Url(crypto.getRandomValues(new Uint8Array(CodeVerifierBytes)));
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(codeVerifier));
   return { codeVerifier, codeChallenge: base64Url(new Uint8Array(digest)) };
 };
@@ -54,14 +56,14 @@ const callbackUri = (request: Request) => new URL("/callback", request.url).toSt
 
 const redirect = (location: string, headers = new Headers()) => {
   headers.set("location", location);
-  return new Response(null, { status: 302, headers });
+  return new Response(null, { status: HttpStatus.Found, headers });
 };
 
 /** A failed authorization request: back to the client when that's safe, else a page. */
 const authorizationFailed = (error: unknown) => {
   if (error instanceof AuthorizationError) {
     return error.redirectTo === undefined
-      ? html(errorPage(error.description), 400)
+      ? html(errorPage(error.description), HttpStatus.BadRequest)
       : redirect(error.redirectTo);
   }
   throw error;
@@ -87,16 +89,16 @@ export const makeNoteitOAuth = (options: NoteitOAuthOptions) => {
       }
       const consent = await oauth.beginConsent(authRequest);
       const description = await oauth.describeConsent(authRequest);
-      return html(consentPage({ description, handle: consent.handle, providers: options.loginProviders }), 200, consent.headers);
+      return html(consentPage({ description, handle: consent.handle, providers: options.loginProviders }), HttpStatus.Ok, consent.headers);
     }
-    if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
+    if (request.method !== "POST") return new Response("Method Not Allowed", { status: HttpStatus.MethodNotAllowed });
     const form = await request.formData();
     const handle = String(form.get("handle") ?? "");
     const provider = providers.get(String(form.get("provider") ?? ""));
     try {
       if (provider === undefined) {
         const denied = await oauth.denyConsent(request, handle);
-        return new Response(null, { status: 302, headers: denied.headers });
+        return new Response(null, { status: HttpStatus.Found, headers: denied.headers });
       }
       const approved = await oauth.approveConsent(request, handle);
       const { codeVerifier, codeChallenge } = await pkce();
@@ -153,7 +155,7 @@ export const makeNoteitOAuth = (options: NoteitOAuthOptions) => {
       const path = new URL(request.url).pathname;
       if (path === "/authorize") return authorize(request, env);
       if (path === "/callback" && request.method === "GET") return callback(request, env);
-      return Promise.resolve(new Response("Not Found", { status: 404 }));
+      return Promise.resolve(new Response("Not Found", { status: HttpStatus.NotFound }));
     },
   };
 
@@ -192,7 +194,7 @@ export const makeNoteitOAuth = (options: NoteitOAuthOptions) => {
       const url = new URL(request.url);
       if (RateLimitedPaths.has(url.pathname)) {
         const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
-        if (!(await options.rateLimit(ip))) return new Response("Too Many Requests", { status: 429 });
+        if (!(await options.rateLimit(ip))) return new Response("Too Many Requests", { status: HttpStatus.TooManyRequests });
       }
       const ctx = { props: {}, waitUntil: () => {}, passThroughOnException: () => {} };
       return providerFor(url.origin).fetch(request, env as Env, ctx as never);
