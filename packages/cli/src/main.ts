@@ -9,6 +9,7 @@ import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
 import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
@@ -21,6 +22,9 @@ import { type Http, login, LoginFailed, refresh } from "./OAuthClient.ts";
 
 const http: Http = (request) => fetch(request);
 const now = Clock.currentTimeMillis;
+
+/** How long before the access token expires the CLI refreshes it. */
+const RefreshMargin = Duration.minutes(1);
 
 const openBrowser = (url: string) =>
   Effect.gen(function* () {
@@ -45,7 +49,7 @@ const signedIn = readCredentials.pipe(
 /** The saved credentials, refreshed first when the access token is about to expire. */
 const freshCredentials = Effect.gen(function* () {
   const credentials = yield* signedIn;
-  if (credentials.expiresAt - 60_000 > (yield* now)) return credentials;
+  if (credentials.expiresAt - Duration.toMillis(RefreshMargin) > (yield* now)) return credentials;
   const refreshed = yield* refresh({ credentials, http, now });
   yield* writeCredentials(refreshed);
   return refreshed;

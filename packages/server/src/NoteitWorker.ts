@@ -35,6 +35,10 @@ const NoteitMcp = DomainAi.toMcp(AgentApi, { expose: ["CreateProject", "WhoAmI"]
 
 export const OAuthKV = Cloudflare.KV.Namespace("OAuthKV");
 
+const SignInRateLimitNamespaceId = 3001;
+const SignInRequestsPerPeriod = 30;
+const SignInRateLimitPeriodSeconds = 60;
+
 export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
   "NoteitWorker",
   {
@@ -44,8 +48,8 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
   Effect.gen(function* () {
     const kv = yield* Cloudflare.KV.ReadWriteNamespace(OAuthKV);
     const signInLimit = yield* Cloudflare.RateLimit("SIGN_IN_RATE_LIMIT", {
-      namespaceId: 3001,
-      simple: { limit: 30, period: 60 },
+      namespaceId: SignInRateLimitNamespaceId,
+      simple: { limit: SignInRequestsPerPeriod, period: SignInRateLimitPeriodSeconds },
     });
     const github = GitHubLoginProvider({
       clientId: yield* Config.String("GITHUB_CLIENT_ID"),

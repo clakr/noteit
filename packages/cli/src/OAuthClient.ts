@@ -1,3 +1,4 @@
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -62,10 +63,14 @@ const form = (url: string, fields: Record<string, string>) =>
     body: new URLSearchParams(fields),
   });
 
+/** The access token's lifetime when the token response doesn't say (`expires_in`). */
+const DefaultTokenLifetime = Duration.hours(1);
+const RandomValueBytes = 32;
+
 const base64Url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 
-const random = () => base64Url(crypto.getRandomValues(new Uint8Array(32)));
+const random = () => base64Url(crypto.getRandomValues(new Uint8Array(RandomValueBytes)));
 
 const challengeOf = (verifier: string) =>
   Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))).pipe(
@@ -77,7 +82,9 @@ const toCredentials = (url: string, clientId: string, tokens: typeof Tokens.Type
   clientId,
   accessToken: tokens.access_token,
   refreshToken: tokens.refresh_token ?? null,
-  expiresAt: now + (tokens.expires_in ?? 3600) * 1000,
+  expiresAt:
+    now +
+    Duration.toMillis(tokens.expires_in === undefined ? DefaultTokenLifetime : Duration.seconds(tokens.expires_in)),
 });
 
 /**
