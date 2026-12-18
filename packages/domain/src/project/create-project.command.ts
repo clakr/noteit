@@ -14,7 +14,10 @@ export class ProjectCreated extends Domain.Event("ProjectCreated", {
 export class ProjectAlreadyExists extends Domain.Rejection(
   "ProjectAlreadyExists",
   { projectId: ProjectId },
-  { description: "A project with this projectId already exists in this space. Pick another projectId." },
+  {
+    description:
+      "A project with this projectId already exists in this space. Pick another projectId.",
+  },
 ) {}
 
 export class CreateProject extends Domain.Command(

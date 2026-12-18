@@ -37,7 +37,10 @@ export const consentPage = (options: {
     ? `<p class="warning">It sends you back to an app on this computer. Only continue if you started this sign-in yourself.</p>`
     : "";
   const buttons = providers
-    .map((provider) => `<button type="submit" name="provider" value="${escape(provider.id)}">Continue with ${escape(provider.name)}</button>`)
+    .map(
+      (provider) =>
+        `<button type="submit" name="provider" value="${escape(provider.id)}">Continue with ${escape(provider.name)}</button>`,
+    )
     .join("\n");
   return page(
     "Sign in to noteit",

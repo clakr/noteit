@@ -17,7 +17,10 @@ const World = SessionLive.pipe(Layer.provideMerge(NoteitInMemory));
 
 const ana = UserId.make("u-ana");
 const ben = UserId.make("u-ben");
-const anaInClaudeCode: Actor = { userId: ana, client: { id: "c-claude-code", name: "Claude Code" } };
+const anaInClaudeCode: Actor = {
+  userId: ana,
+  client: { id: "c-claude-code", name: "Claude Code" },
+};
 const benInOpenCode: Actor = { userId: ben, client: { id: "c-opencode", name: "OpenCode" } };
 const as = (actor: Actor) => ({ headers: { [ActorHeader]: encodeActor(actor) } });
 
@@ -44,9 +47,15 @@ describe("AgentApi behind the session middleware", () => {
     Effect.gen(function* () {
       const noteit = yield* AgentApi.clientInProcess;
       const website = ProjectId.make("p-website");
-      yield* noteit.CreateProject({ spaceId: ana, projectId: website, name: "Website" }, as(anaInClaudeCode));
+      yield* noteit.CreateProject(
+        { spaceId: ana, projectId: website, name: "Website" },
+        as(anaInClaudeCode),
+      );
       const refused = yield* noteit
-        .CreateProject({ spaceId: ana, projectId: ProjectId.make("p-planted"), name: "Planted" }, as(benInOpenCode))
+        .CreateProject(
+          { spaceId: ana, projectId: ProjectId.make("p-planted"), name: "Planted" },
+          as(benInOpenCode),
+        )
         .pipe(Effect.flip);
       expect(refused).toMatchObject({ _tag: "NoAccess", spaceId: ana, yourUserId: ben });
       const own = yield* noteit.CreateProject(
@@ -67,11 +76,17 @@ describe("AgentApi over HTTP, as the CLI reaches it", () => {
       const { fetch } = yield* AgentApi;
       const request = new Request("http://localhost/rpc", {
         method: "POST",
-        headers: { "content-type": "application/ndjson", [ActorHeader]: encodeActor(anaInClaudeCode) },
+        headers: {
+          "content-type": "application/ndjson",
+          [ActorHeader]: encodeActor(anaInClaudeCode),
+        },
         body,
       });
       const response = yield* fetch.pipe(
-        Effect.provideService(HttpServerRequest.HttpServerRequest, HttpServerRequest.fromWeb(request)),
+        Effect.provideService(
+          HttpServerRequest.HttpServerRequest,
+          HttpServerRequest.fromWeb(request),
+        ),
       );
       return yield* Effect.promise(() => HttpServerResponse.toWeb(response).text());
     });

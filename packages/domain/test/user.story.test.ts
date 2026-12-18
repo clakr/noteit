@@ -43,7 +43,10 @@ describe("SignIn", () => {
 
 describe("WhoAmI", () => {
   it.effect("answers with the signed-in actor", () => {
-    const actor: Actor = { userId: UserId.make("u-1"), client: { id: "c-cli", name: "noteit CLI" } };
+    const actor: Actor = {
+      userId: UserId.make("u-1"),
+      client: { id: "c-cli", name: "noteit CLI" },
+    };
     return story(Story.provide(CurrentActor, actor), Story.query(WhoAmI, {}, actor));
   });
 });

@@ -39,7 +39,10 @@ const decodeUpstream = Schema.decodeUnknownSync(Upstream);
 type Env = NoteitOAuthEnv & { readonly OAUTH_PROVIDER: OAuthHelpers };
 
 const base64Url = (bytes: Uint8Array) =>
-  btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
 
 const pkce = async () => {
   const codeVerifier = base64Url(crypto.getRandomValues(new Uint8Array(CodeVerifierBytes)));
@@ -89,9 +92,14 @@ export const makeNoteitOAuth = (options: NoteitOAuthOptions) => {
       }
       const consent = await oauth.beginConsent(authRequest);
       const description = await oauth.describeConsent(authRequest);
-      return html(consentPage({ description, handle: consent.handle, providers: options.loginProviders }), HttpStatus.Ok, consent.headers);
+      return html(
+        consentPage({ description, handle: consent.handle, providers: options.loginProviders }),
+        HttpStatus.Ok,
+        consent.headers,
+      );
     }
-    if (request.method !== "POST") return new Response("Method Not Allowed", { status: HttpStatus.MethodNotAllowed });
+    if (request.method !== "POST")
+      return new Response("Method Not Allowed", { status: HttpStatus.MethodNotAllowed });
     const form = await request.formData();
     const handle = String(form.get("handle") ?? "");
     const provider = providers.get(String(form.get("provider") ?? ""));
@@ -107,7 +115,11 @@ export const makeNoteitOAuth = (options: NoteitOAuthOptions) => {
         headers: approved.headers,
       });
       return redirect(
-        provider.authorizeUrl({ state: upstream.state, redirectUri: callbackUri(request), codeChallenge }),
+        provider.authorizeUrl({
+          state: upstream.state,
+          redirectUri: callbackUri(request),
+          codeChallenge,
+        }),
         upstream.headers,
       );
     } catch (error) {
@@ -128,17 +140,30 @@ export const makeNoteitOAuth = (options: NoteitOAuthOptions) => {
     const provider = providers.get(providerId);
     const code = params.get("code");
     if (params.get("error") !== null || code === null || provider === undefined) {
-      return redirect(authorizationErrorRedirect(resumed.request, "access_denied"), resumed.headers);
+      return redirect(
+        authorizationErrorRedirect(resumed.request, "access_denied"),
+        resumed.headers,
+      );
     }
-    const identity = await provider.identify({ code, codeVerifier, redirectUri: callbackUri(request) });
+    const identity = await provider.identify({
+      code,
+      codeVerifier,
+      redirectUri: callbackUri(request),
+    });
     if (identity._tag === "LoginFailed") {
-      return redirect(authorizationErrorRedirect(resumed.request, "access_denied", identity.reason), resumed.headers);
+      return redirect(
+        authorizationErrorRedirect(resumed.request, "access_denied", identity.reason),
+        resumed.headers,
+      );
     }
     const userId = await options.signIn(loginIdentityId(provider.id, identity.id));
     const client = await oauth.lookupClient(resumed.request.clientId);
     const actor: Actor = {
       userId,
-      client: { id: resumed.request.clientId, name: client?.clientName ?? resumed.request.clientId },
+      client: {
+        id: resumed.request.clientId,
+        name: client?.clientName ?? resumed.request.clientId,
+      },
     };
     const { redirectTo } = await oauth.completeAuthorization({
       request: resumed.request,
@@ -194,7 +219,8 @@ export const makeNoteitOAuth = (options: NoteitOAuthOptions) => {
       const url = new URL(request.url);
       if (RateLimitedPaths.has(url.pathname)) {
         const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
-        if (!(await options.rateLimit(ip))) return new Response("Too Many Requests", { status: HttpStatus.TooManyRequests });
+        if (!(await options.rateLimit(ip)))
+          return new Response("Too Many Requests", { status: HttpStatus.TooManyRequests });
       }
       const ctx = { props: {}, waitUntil: () => {}, passThroughOnException: () => {} };
       return providerFor(url.origin).fetch(request, env as Env, ctx as never);

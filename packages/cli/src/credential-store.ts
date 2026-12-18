@@ -18,7 +18,9 @@ export const credentialsPath = () =>
 export const readCredentials: Effect.Effect<Option.Option<Credentials>> = Effect.promise(() =>
   readFile(credentialsPath(), "utf8").catch(() => null),
 ).pipe(
-  Effect.map((text) => (text === null ? Option.none() : Schema.decodeUnknownOption(CredentialsJson)(text))),
+  Effect.map((text) =>
+    text === null ? Option.none() : Schema.decodeUnknownOption(CredentialsJson)(text),
+  ),
 );
 
 /** Saved readable by this user only: it holds a refresh token. */
@@ -26,7 +28,9 @@ export const writeCredentials = (credentials: Credentials) =>
   Effect.promise(async () => {
     const path = credentialsPath();
     await mkdir(dirname(path), { recursive: true, mode: OwnerOnlyDirectoryMode });
-    await writeFile(path, Schema.encodeSync(CredentialsJson)(credentials), { mode: OwnerOnlyFileMode });
+    await writeFile(path, Schema.encodeSync(CredentialsJson)(credentials), {
+      mode: OwnerOnlyFileMode,
+    });
     await chmod(path, OwnerOnlyFileMode);
   });
 

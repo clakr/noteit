@@ -30,7 +30,12 @@ const openBrowser = (url: string) =>
   Effect.gen(function* () {
     yield* Console.log(`Sign in in your browser. If it doesn't open, go to:\n${url}`);
     yield* Effect.sync(() => {
-      const opener = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";
+      const opener =
+        process.platform === "darwin"
+          ? "open"
+          : process.platform === "win32"
+            ? "explorer"
+            : "xdg-open";
       spawn(opener, [url], { detached: true, stdio: "ignore" })
         .on("error", () => {})
         .unref();
@@ -40,7 +45,10 @@ const openBrowser = (url: string) =>
 const signedIn = readCredentials.pipe(
   Effect.flatMap(
     Option.match({
-      onNone: () => Effect.fail(new LoginFailed({ message: "Not signed in: run `noteit login --url <server url>`." })),
+      onNone: () =>
+        Effect.fail(
+          new LoginFailed({ message: "Not signed in: run `noteit login --url <server url>`." }),
+        ),
       onSome: Effect.succeed,
     }),
   ),
@@ -87,15 +95,20 @@ const SignedInHttpClient = Layer.effect(
 
 const apiCommand = toCli(AgentApi, { name: "api", expose: ["CreateProject", "WhoAmI"] }).pipe(
   Command.provide(
-    Layer.unwrap(signedIn.pipe(Effect.map(({ url }) => Domain.protocolHttp(`${url}/mcp/rpc`)))).pipe(
-      Layer.provide(SignedInHttpClient),
-    ),
+    Layer.unwrap(
+      signedIn.pipe(Effect.map(({ url }) => Domain.protocolHttp(`${url}/mcp/rpc`))),
+    ).pipe(Layer.provide(SignedInHttpClient)),
   ),
 );
 
 const noteit = Command.make("noteit").pipe(
-  Command.withDescription("noteit, from the command line. Start with `noteit login --url <server url>`."),
+  Command.withDescription(
+    "noteit, from the command line. Start with `noteit login --url <server url>`.",
+  ),
   Command.withSubcommands([loginCommand, logoutCommand, apiCommand]),
 );
 
-Command.run(noteit, { version: "0.0.0" }).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);
+Command.run(noteit, { version: "0.0.0" }).pipe(
+  Effect.provide(NodeServices.layer),
+  NodeRuntime.runMain,
+);

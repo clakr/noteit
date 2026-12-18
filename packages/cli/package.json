@@ -1,11 +1,11 @@
 {
   "name": "@noteit/cli",
   "private": true,
-  "type": "module",
-  "sideEffects": false,
   "bin": {
     "noteit": "./src/main.ts"
   },
+  "type": "module",
+  "sideEffects": false,
   "exports": {
     "./*": "./src/*.ts"
   },

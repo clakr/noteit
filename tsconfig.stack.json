@@ -1,14 +1,10 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "types": [
-      "node"
-    ],
+    "types": ["node"],
     "outDir": ".tsc/stack"
   },
-  "include": [
-    "alchemy.run.ts"
-  ],
+  "include": ["alchemy.run.ts"],
   "references": [
     {
       "path": "./packages/server"

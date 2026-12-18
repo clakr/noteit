@@ -20,7 +20,8 @@ export class Project extends Domain.Aggregate("Project", {
   decide: {
     CreateProject: Effect.fn(function* (project, cmd) {
       yield* checkProjectAccess(cmd.spaceId);
-      if (project._tag !== "Unborn") return yield* new ProjectAlreadyExists({ projectId: cmd.projectId });
+      if (project._tag !== "Unborn")
+        return yield* new ProjectAlreadyExists({ projectId: cmd.projectId });
       return [new ProjectCreated({ name: cmd.name, actor: yield* CurrentActor })];
     }),
   },
