@@ -1,39 +1,57 @@
 import { describe, it } from "@effect/vitest";
 import { Story } from "@alchemy.run/domain/Story";
-import { type Actor, CurrentActor } from "../src/current-actor.context.ts";
+import { CurrentActor } from "../src/current-actor.context.ts";
 import { Noteit, NoteitHandlers } from "../src/noteit.model.ts";
 import {
   CreateProject,
   ProjectAlreadyExists,
   ProjectCreated,
 } from "../src/project/create-project.command.ts";
+import {
+  CreateSection,
+  SectionAlreadyExists,
+  SectionCreated,
+} from "../src/project/create-section.command.ts";
+import { ListProjects } from "../src/project/list-projects.query.ts";
+import { NoAccess } from "../src/project/no-access.rejection.ts";
+import { NoSuchProject } from "../src/project/no-such-project.rejection.ts";
+import { NoSuchSection } from "../src/project/no-such-section.rejection.ts";
 import { Project } from "../src/project/project.aggregate.ts";
 import { ProjectId, projectKey } from "../src/project/project.id.ts";
-import { NoAccess } from "../src/project/no-access.rejection.ts";
-import { UserId } from "../src/user/user.id.ts";
+import { ProjectRenamed, RenameProject } from "../src/project/rename-project.command.ts";
+import { RenameSection, SectionRenamed } from "../src/project/rename-section.command.ts";
+import {
+  ReorderSections,
+  SectionOrderMismatch,
+  SectionsReordered,
+} from "../src/project/reorder-sections.command.ts";
+import { SectionId } from "../src/project/section.id.ts";
+import {
+  ana,
+  anaInClaudeCode,
+  anaInOpenCode,
+  anasShop,
+  anasWebsite,
+  ben,
+  benInClaudeCode,
+  bensWebsite,
+  shop,
+  website,
+  websiteCreated,
+} from "./fixtures.ts";
 
 const story = Story.make(Noteit, { layer: NoteitHandlers });
 
-const ana = UserId.make("u-ana");
-const ben = UserId.make("u-ben");
-const website = ProjectId.make("p-website");
-
-const anaInClaudeCode: Actor = {
-  userId: ana,
-  client: { id: "c-claude-code", name: "Claude Code" },
-};
-const anaInOpenCode: Actor = { userId: ana, client: { id: "c-opencode", name: "OpenCode" } };
-const benInClaudeCode: Actor = { userId: ben, client: { id: "c-ben", name: "Claude Code" } };
-
-const anasWebsite = Project.ref(projectKey(ana, website));
-const bensWebsite = Project.ref(projectKey(ben, website));
+const design = SectionId.make("s-design");
+const build = SectionId.make("s-build");
+const launch = SectionId.make("s-launch");
 
 describe("CreateProject", () => {
   it.effect("creates a project in the user's space, attributed to the client that sent it", () =>
     story(
       Story.provide(CurrentActor, anaInClaudeCode),
       Story.when(new CreateProject({ spaceId: ana, projectId: website, name: "Website" })),
-      Story.then(anasWebsite, new ProjectCreated({ name: "Website", actor: anaInClaudeCode })),
+      Story.then(anasWebsite, websiteCreated),
     ),
   );
 
@@ -41,21 +59,16 @@ describe("CreateProject", () => {
     story(
       Story.provide(CurrentActor, anaInClaudeCode),
       Story.when(new CreateProject({ spaceId: ana, projectId: website, name: "Website" })),
-      Story.then(anasWebsite, new ProjectCreated({ name: "Website", actor: anaInClaudeCode })),
+      Story.then(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, anaInOpenCode),
-      Story.when(
-        new CreateProject({ spaceId: ana, projectId: ProjectId.make("p-shop"), name: "Shop" }),
-      ),
-      Story.then(
-        Project.ref(projectKey(ana, ProjectId.make("p-shop"))),
-        new ProjectCreated({ name: "Shop", actor: anaInOpenCode }),
-      ),
+      Story.when(new CreateProject({ spaceId: ana, projectId: shop, name: "Shop" })),
+      Story.then(anasShop, new ProjectCreated({ name: "Shop", actor: anaInOpenCode })),
     ),
   );
 
   it.effect("rejects a second project with the same id", () =>
     story(
-      Story.given(anasWebsite, new ProjectCreated({ name: "Website", actor: anaInClaudeCode })),
+      Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, anaInOpenCode),
       Story.when(new CreateProject({ spaceId: ana, projectId: website, name: "Another" })),
       Story.rejected(new ProjectAlreadyExists({ projectId: website })),
@@ -65,7 +78,7 @@ describe("CreateProject", () => {
 
   it.effect("lets two users choose the same project id without meeting", () =>
     story(
-      Story.given(anasWebsite, new ProjectCreated({ name: "Website", actor: anaInClaudeCode })),
+      Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, benInClaudeCode),
       Story.when(new CreateProject({ spaceId: ben, projectId: website, name: "Ben's site" })),
       Story.then(bensWebsite, new ProjectCreated({ name: "Ben's site", actor: benInClaudeCode })),
@@ -75,7 +88,7 @@ describe("CreateProject", () => {
 
   it.effect("rejects a write to another user's space", () =>
     story(
-      Story.given(anasWebsite, new ProjectCreated({ name: "Website", actor: anaInClaudeCode })),
+      Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, benInClaudeCode),
       Story.when(
         new CreateProject({ spaceId: ana, projectId: ProjectId.make("p-new"), name: "Planted" }),
@@ -88,16 +101,219 @@ describe("CreateProject", () => {
     ),
   );
 
-  it.effect("treats a retry with the same commandId as the same write", () =>
+  it.effect("treats a retry with the same commandId and the same id as the same write", () =>
     story(
       Story.provide(CurrentActor, anaInClaudeCode),
       Story.when(new CreateProject({ spaceId: ana, projectId: website, name: "Website" }), {
         commandId: "c-1",
       }),
-      Story.then(anasWebsite, new ProjectCreated({ name: "Website", actor: anaInClaudeCode })),
+      Story.then(anasWebsite, websiteCreated),
       Story.when(new CreateProject({ spaceId: ana, projectId: website, name: "Website" }), {
         commandId: "c-1",
       }),
+      Story.then(anasWebsite),
+    ),
+  );
+});
+
+describe("RenameProject", () => {
+  it.effect("renames a project", () =>
+    story(
+      Story.given(anasWebsite, websiteCreated),
+      Story.provide(CurrentActor, anaInOpenCode),
+      Story.when(new RenameProject({ spaceId: ana, projectId: website, name: "Web" })),
+      Story.then(anasWebsite, new ProjectRenamed({ name: "Web", actor: anaInOpenCode })),
+    ),
+  );
+
+  it.effect("rejects renaming a project that doesn't exist", () =>
+    story(
+      Story.provide(CurrentActor, anaInClaudeCode),
+      Story.when(new RenameProject({ spaceId: ana, projectId: website, name: "Web" })),
+      Story.rejected(new NoSuchProject({ projectId: website })),
+      Story.then(anasWebsite),
+    ),
+  );
+
+  it.effect("rejects renaming another user's project", () =>
+    story(
+      Story.given(anasWebsite, websiteCreated),
+      Story.provide(CurrentActor, benInClaudeCode),
+      Story.when(new RenameProject({ spaceId: ana, projectId: website, name: "Mine" })),
+      Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
+      Story.then(anasWebsite),
+    ),
+  );
+});
+
+describe("ListProjects", () => {
+  it.effect("lists only the signed-in user's projects, oldest first, with their names", () =>
+    story(
+      Story.given(anasWebsite, websiteCreated),
+      Story.given(anasShop, new ProjectCreated({ name: "Shop", actor: anaInOpenCode })),
+      Story.given(bensWebsite, new ProjectCreated({ name: "Ben's site", actor: benInClaudeCode })),
+      Story.given(anasWebsite, new ProjectRenamed({ name: "Web", actor: anaInOpenCode })),
+      Story.provide(CurrentActor, anaInClaudeCode),
+      Story.query(
+        ListProjects,
+        { spaceId: ana },
+        {
+          projects: [
+            { projectId: website, name: "Web" },
+            { projectId: shop, name: "Shop" },
+          ],
+        },
+      ),
+      Story.provide(CurrentActor, benInClaudeCode),
+      Story.query(
+        ListProjects,
+        { spaceId: ben },
+        { projects: [{ projectId: website, name: "Ben's site" }] },
+      ),
+    ),
+  );
+
+  it.effect("lists nothing for a user with no projects", () =>
+    story(
+      Story.given(anasWebsite, websiteCreated),
+      Story.provide(CurrentActor, benInClaudeCode),
+      Story.query(ListProjects, { spaceId: ben }, { projects: [] }),
+    ),
+  );
+
+  it.effect("rejects listing another user's projects", () =>
+    story(
+      Story.given(anasWebsite, websiteCreated),
+      Story.provide(CurrentActor, benInClaudeCode),
+      Story.query(ListProjects, { spaceId: ana }),
+      Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
+    ),
+  );
+});
+
+describe("Sections", () => {
+  const designCreated = new SectionCreated({
+    sectionId: design,
+    name: "Design",
+    actor: anaInClaudeCode,
+  });
+  const buildCreated = new SectionCreated({
+    sectionId: build,
+    name: "Build",
+    actor: anaInClaudeCode,
+  });
+
+  it.effect("creates sections in a project", () =>
+    story(
+      Story.given(anasWebsite, websiteCreated),
+      Story.provide(CurrentActor, anaInClaudeCode),
+      Story.when(
+        new CreateSection({ spaceId: ana, projectId: website, sectionId: design, name: "Design" }),
+      ),
+      Story.then(anasWebsite, designCreated),
+    ),
+  );
+
+  it.effect("rejects a section in a project that doesn't exist", () =>
+    story(
+      Story.provide(CurrentActor, anaInClaudeCode),
+      Story.when(
+        new CreateSection({ spaceId: ana, projectId: website, sectionId: design, name: "Design" }),
+      ),
+      Story.rejected(new NoSuchProject({ projectId: website })),
+      Story.then(anasWebsite),
+    ),
+  );
+
+  it.effect("rejects a second section with the same id", () =>
+    story(
+      Story.given(anasWebsite, websiteCreated, designCreated),
+      Story.provide(CurrentActor, anaInClaudeCode),
+      Story.when(
+        new CreateSection({ spaceId: ana, projectId: website, sectionId: design, name: "Again" }),
+      ),
+      Story.rejected(new SectionAlreadyExists({ sectionId: design })),
+      Story.then(anasWebsite),
+    ),
+  );
+
+  it.effect("treats a retry with the same commandId and the same id as the same write", () =>
+    story(
+      Story.given(anasWebsite, websiteCreated),
+      Story.provide(CurrentActor, anaInClaudeCode),
+      Story.when(
+        new CreateSection({ spaceId: ana, projectId: website, sectionId: design, name: "Design" }),
+        { commandId: "c-1" },
+      ),
+      Story.then(anasWebsite, designCreated),
+      Story.when(
+        new CreateSection({ spaceId: ana, projectId: website, sectionId: design, name: "Design" }),
+        { commandId: "c-1" },
+      ),
+      Story.then(anasWebsite),
+    ),
+  );
+
+  it.effect("rejects a section in another user's project", () =>
+    story(
+      Story.given(anasWebsite, websiteCreated),
+      Story.provide(CurrentActor, benInClaudeCode),
+      Story.when(
+        new CreateSection({ spaceId: ana, projectId: website, sectionId: design, name: "Mine" }),
+      ),
+      Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
+      Story.then(anasWebsite),
+    ),
+  );
+
+  it.effect("renames a section, and rejects renaming one that doesn't exist", () =>
+    story(
+      Story.given(anasWebsite, websiteCreated, designCreated),
+      Story.provide(CurrentActor, anaInClaudeCode),
+      Story.when(
+        new RenameSection({ spaceId: ana, projectId: website, sectionId: design, name: "UX" }),
+      ),
+      Story.then(
+        anasWebsite,
+        new SectionRenamed({ sectionId: design, name: "UX", actor: anaInClaudeCode }),
+      ),
+      Story.when(
+        new RenameSection({ spaceId: ana, projectId: website, sectionId: build, name: "Dev" }),
+      ),
+      Story.rejected(new NoSuchSection({ sectionId: build })),
+      Story.then(anasWebsite),
+    ),
+  );
+
+  it.effect("reorders sections, and rejects an order that doesn't list each one once", () =>
+    story(
+      Story.given(anasWebsite, websiteCreated, designCreated, buildCreated),
+      Story.provide(CurrentActor, anaInClaudeCode),
+      Story.when(
+        new ReorderSections({ spaceId: ana, projectId: website, sectionIds: [build, design] }),
+      ),
+      Story.then(
+        anasWebsite,
+        new SectionsReordered({ sectionIds: [build, design], actor: anaInClaudeCode }),
+      ),
+      Story.when(new ReorderSections({ spaceId: ana, projectId: website, sectionIds: [design] })),
+      Story.rejected(new SectionOrderMismatch({ sectionIds: [build, design] })),
+      Story.when(
+        new ReorderSections({
+          spaceId: ana,
+          projectId: website,
+          sectionIds: [design, design],
+        }),
+      ),
+      Story.rejected(new SectionOrderMismatch({ sectionIds: [build, design] })),
+      Story.when(
+        new ReorderSections({
+          spaceId: ana,
+          projectId: website,
+          sectionIds: [design, launch],
+        }),
+      ),
+      Story.rejected(new SectionOrderMismatch({ sectionIds: [build, design] })),
       Story.then(anasWebsite),
     ),
   );

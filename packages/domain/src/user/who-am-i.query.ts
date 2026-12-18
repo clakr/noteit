@@ -2,6 +2,7 @@ import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import { Actor, CurrentActor } from "../current-actor.context.ts";
 import { Session } from "../session.middleware.ts";
+import { toolDescription } from "../tool-description.ts";
 
 export class WhoAmI extends Domain.Query(
   "WhoAmI",
@@ -11,8 +12,11 @@ export class WhoAmI extends Domain.Query(
     middleware: [Session],
   },
   {
-    description:
-      "Who you are signed in as: your userId and your agent client. Every command takes your userId in its input.",
+    description: toolDescription(
+      "Who you are signed in as: your userId and your agent client. " +
+        "Your userId is the spaceId every other call takes.",
+      {},
+    ),
   },
 ) {}
 

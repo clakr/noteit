@@ -2,20 +2,145 @@ import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { CurrentActor } from "../current-actor.context.ts";
+import { CompleteTask, TaskCompleted } from "../task/complete-task.command.ts";
+import { CreateTask, TaskAlreadyExists, TaskCreated } from "../task/create-task.command.ts";
+import { EditTask, TaskDescriptionEdited, TaskRetitled } from "../task/edit-task.command.ts";
+import { MoveTask, TaskMoved, TaskUnderItself } from "../task/move-task.command.ts";
+import { NoSuchParentTask } from "../task/no-such-parent-task.rejection.ts";
+import { NoSuchTask } from "../task/no-such-task.rejection.ts";
+import { DefaultScale, isScaleLevel, PriorityLevel, Untriaged } from "../task/priority-level.ts";
+import { ReopenTask, TaskNotCompleted, TaskReopened } from "../task/reopen-task.command.ts";
+import {
+  LevelNotInScale,
+  SetTaskPriority,
+  TaskPrioritySet,
+} from "../task/set-task-priority.command.ts";
+import { StartTask, TaskNotOpen, TaskStarted } from "../task/start-task.command.ts";
+import { StopTask, TaskNotInProgress, TaskStopped } from "../task/stop-task.command.ts";
+import { TaskIsCompleted } from "../task/task-is-completed.rejection.ts";
+import { TaskStatus } from "../task/task-status.ts";
+import { TaskId } from "../task/task.id.ts";
+import type { UserId } from "../user/user.id.ts";
 import { CreateProject, ProjectAlreadyExists, ProjectCreated } from "./create-project.command.ts";
-import { ProjectKey, projectKey } from "./project.id.ts";
+import { CreateSection, SectionAlreadyExists, SectionCreated } from "./create-section.command.ts";
+import { NoSuchProject } from "./no-such-project.rejection.ts";
+import { NoSuchSection } from "./no-such-section.rejection.ts";
+import { ProjectId, ProjectKey, projectKey } from "./project.id.ts";
 import { checkProjectAccess } from "./project-access.ts";
+import { ProjectRenamed, RenameProject } from "./rename-project.command.ts";
+import { RenameSection, SectionRenamed } from "./rename-section.command.ts";
+import {
+  ReorderSections,
+  SectionOrderMismatch,
+  SectionsReordered,
+} from "./reorder-sections.command.ts";
+import { SectionId } from "./section.id.ts";
+
+export const Section = Schema.Struct({ sectionId: SectionId, name: Schema.NonEmptyString });
+
+export const Task = Schema.Struct({
+  taskId: TaskId,
+  title: Schema.NonEmptyString,
+  description: Schema.String,
+  status: TaskStatus,
+  level: PriorityLevel,
+  sectionId: Schema.NullOr(SectionId),
+  parentId: Schema.NullOr(TaskId),
+});
+export type Task = typeof Task.Type;
 
 export const ProjectState = Schema.Union([
   Schema.TaggedStruct("Unborn", {}),
-  Schema.TaggedStruct("Active", { name: Schema.NonEmptyString }),
+  Schema.TaggedStruct("Active", {
+    name: Schema.NonEmptyString,
+    sections: Schema.Array(Section),
+    /** In the order they were created. */
+    tasks: Schema.Array(Task),
+  }),
 ]);
+export type ProjectState = typeof ProjectState.Type;
+export type Active = Extract<ProjectState, { _tag: "Active" }>;
+
+const activeProject = Effect.fnUntraced(function* (
+  project: ProjectState,
+  cmd: { readonly spaceId: UserId; readonly projectId: ProjectId },
+) {
+  yield* checkProjectAccess(cmd.spaceId);
+  if (project._tag !== "Active") return yield* new NoSuchProject({ projectId: cmd.projectId });
+  return project;
+});
+
+export const findTask = (project: Active, taskId: TaskId): Task | undefined =>
+  project.tasks.find((task) => task.taskId === taskId);
+
+const taskIn = Effect.fnUntraced(function* (project: Active, taskId: TaskId) {
+  const task = findTask(project, taskId);
+  if (task === undefined) return yield* new NoSuchTask({ taskId });
+  return task;
+});
+
+/** A task that may still change: one that isn't completed. */
+const changeableTask = Effect.fnUntraced(function* (project: Active, taskId: TaskId) {
+  const task = yield* taskIn(project, taskId);
+  if (task.status === "completed") return yield* new TaskIsCompleted({ taskId });
+  return task;
+});
+
+const sectionIn = Effect.fnUntraced(function* (project: Active, sectionId: SectionId | null) {
+  if (sectionId !== null && !project.sections.some((s) => s.sectionId === sectionId))
+    return yield* new NoSuchSection({ sectionId });
+  return sectionId;
+});
+
+const parentIn = Effect.fnUntraced(function* (project: Active, parentId: TaskId | null) {
+  if (parentId !== null && findTask(project, parentId) === undefined)
+    return yield* new NoSuchParentTask({ parentId });
+  return parentId;
+});
+
+/** Whether `taskId` is `candidate` or one of its ancestors. */
+const isSelfOrAncestor = (project: Active, taskId: TaskId, candidate: TaskId): boolean => {
+  const seen = new Set<TaskId>();
+  for (let at: TaskId | null = candidate; at !== null && !seen.has(at);) {
+    if (at === taskId) return true;
+    seen.add(at);
+    at = findTask(project, at)?.parentId ?? null;
+  }
+  return false;
+};
+
+const sameMembers = (a: ReadonlyArray<SectionId>, b: ReadonlyArray<SectionId>): boolean =>
+  a.length === b.length && new Set(a).size === a.length && a.every((id) => b.includes(id));
+
+const withTask =
+  (taskId: TaskId, change: (task: Task) => Task) =>
+  (project: ProjectState): ProjectState => {
+    if (project._tag !== "Active") return project;
+    return {
+      ...project,
+      tasks: project.tasks.map((task) => (task.taskId === taskId ? change(task) : task)),
+    };
+  };
 
 export class Project extends Domain.Aggregate("Project", {
   id: ProjectKey,
   state: ProjectState,
   initial: { _tag: "Unborn" },
-  commands: [CreateProject],
+  commands: [
+    CreateProject,
+    RenameProject,
+    CreateSection,
+    RenameSection,
+    ReorderSections,
+    CreateTask,
+    EditTask,
+    MoveTask,
+    StartTask,
+    StopTask,
+    CompleteTask,
+    ReopenTask,
+    SetTaskPriority,
+  ],
   keyOf: (cmd) => projectKey(cmd.spaceId, cmd.projectId),
   decide: {
     CreateProject: Effect.fn(function* (project, cmd) {
@@ -24,8 +149,190 @@ export class Project extends Domain.Aggregate("Project", {
         return yield* new ProjectAlreadyExists({ projectId: cmd.projectId });
       return [new ProjectCreated({ name: cmd.name, actor: yield* CurrentActor })];
     }),
+    RenameProject: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      if (project.name === cmd.name) return [];
+      return [new ProjectRenamed({ name: cmd.name, actor: yield* CurrentActor })];
+    }),
+    CreateSection: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      if (project.sections.some((s) => s.sectionId === cmd.sectionId))
+        return yield* new SectionAlreadyExists({ sectionId: cmd.sectionId });
+      return [
+        new SectionCreated({
+          sectionId: cmd.sectionId,
+          name: cmd.name,
+          actor: yield* CurrentActor,
+        }),
+      ];
+    }),
+    RenameSection: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const section = project.sections.find((s) => s.sectionId === cmd.sectionId);
+      if (section === undefined) return yield* new NoSuchSection({ sectionId: cmd.sectionId });
+      if (section.name === cmd.name) return [];
+      return [
+        new SectionRenamed({
+          sectionId: cmd.sectionId,
+          name: cmd.name,
+          actor: yield* CurrentActor,
+        }),
+      ];
+    }),
+    ReorderSections: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const current = project.sections.map((s) => s.sectionId);
+      if (!sameMembers(cmd.sectionIds, current))
+        return yield* new SectionOrderMismatch({ sectionIds: current });
+      return [new SectionsReordered({ sectionIds: cmd.sectionIds, actor: yield* CurrentActor })];
+    }),
+    CreateTask: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      if (findTask(project, cmd.taskId) !== undefined)
+        return yield* new TaskAlreadyExists({ taskId: cmd.taskId });
+      return [
+        new TaskCreated({
+          taskId: cmd.taskId,
+          title: cmd.title,
+          description: cmd.description ?? "",
+          sectionId: yield* sectionIn(project, cmd.sectionId ?? null),
+          parentId: yield* parentIn(project, cmd.parentId ?? null),
+          actor: yield* CurrentActor,
+        }),
+      ];
+    }),
+    EditTask: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* changeableTask(project, cmd.taskId);
+      const actor = yield* CurrentActor;
+      return [
+        ...(cmd.title === undefined || cmd.title === task.title
+          ? []
+          : [new TaskRetitled({ taskId: cmd.taskId, title: cmd.title, actor })]),
+        ...(cmd.description === undefined || cmd.description === task.description
+          ? []
+          : [
+              new TaskDescriptionEdited({
+                taskId: cmd.taskId,
+                description: cmd.description,
+                previousDescription: task.description,
+                actor,
+              }),
+            ]),
+      ];
+    }),
+    MoveTask: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* changeableTask(project, cmd.taskId);
+      const sectionId = yield* sectionIn(
+        project,
+        cmd.sectionId === undefined ? task.sectionId : cmd.sectionId,
+      );
+      const parentId = yield* parentIn(
+        project,
+        cmd.parentId === undefined ? task.parentId : cmd.parentId,
+      );
+      if (parentId !== null && isSelfOrAncestor(project, cmd.taskId, parentId))
+        return yield* new TaskUnderItself({ taskId: cmd.taskId, parentId });
+      if (sectionId === task.sectionId && parentId === task.parentId) return [];
+      return [
+        new TaskMoved({ taskId: cmd.taskId, sectionId, parentId, actor: yield* CurrentActor }),
+      ];
+    }),
+    StartTask: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* changeableTask(project, cmd.taskId);
+      if (task.status !== "open")
+        return yield* new TaskNotOpen({ taskId: cmd.taskId, status: task.status });
+      return [new TaskStarted({ taskId: cmd.taskId, actor: yield* CurrentActor })];
+    }),
+    StopTask: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* changeableTask(project, cmd.taskId);
+      if (task.status !== "in progress")
+        return yield* new TaskNotInProgress({ taskId: cmd.taskId, status: task.status });
+      return [new TaskStopped({ taskId: cmd.taskId, actor: yield* CurrentActor })];
+    }),
+    CompleteTask: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      yield* changeableTask(project, cmd.taskId);
+      return [new TaskCompleted({ taskId: cmd.taskId, actor: yield* CurrentActor })];
+    }),
+    ReopenTask: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* taskIn(project, cmd.taskId);
+      if (task.status !== "completed")
+        return yield* new TaskNotCompleted({ taskId: cmd.taskId, status: task.status });
+      return [new TaskReopened({ taskId: cmd.taskId, actor: yield* CurrentActor })];
+    }),
+    SetTaskPriority: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* changeableTask(project, cmd.taskId);
+      if (!isScaleLevel(cmd.level))
+        return yield* new LevelNotInScale({ level: cmd.level, scale: DefaultScale });
+      if (task.level === cmd.level) return [];
+      return [
+        new TaskPrioritySet({ taskId: cmd.taskId, level: cmd.level, actor: yield* CurrentActor }),
+      ];
+    }),
   },
   evolve: {
-    ProjectCreated: (_, e) => ({ _tag: "Active" as const, name: e.name }),
+    ProjectCreated: (_, e) => ({
+      _tag: "Active" as const,
+      name: e.name,
+      sections: [],
+      tasks: [],
+    }),
+    ProjectRenamed: (s, e) => (s._tag === "Active" ? { ...s, name: e.name } : s),
+    SectionCreated: (s, e) =>
+      s._tag === "Active"
+        ? { ...s, sections: [...s.sections, { sectionId: e.sectionId, name: e.name }] }
+        : s,
+    SectionRenamed: (s, e) =>
+      s._tag === "Active"
+        ? {
+            ...s,
+            sections: s.sections.map((section) =>
+              section.sectionId === e.sectionId ? { ...section, name: e.name } : section,
+            ),
+          }
+        : s,
+    SectionsReordered: (s, e) =>
+      s._tag === "Active"
+        ? {
+            ...s,
+            sections: e.sectionIds.flatMap((id) =>
+              s.sections.filter((section) => section.sectionId === id),
+            ),
+          }
+        : s,
+    TaskCreated: (s, e) =>
+      s._tag === "Active"
+        ? {
+            ...s,
+            tasks: [
+              ...s.tasks,
+              {
+                taskId: e.taskId,
+                title: e.title,
+                description: e.description,
+                status: "open" as const,
+                level: Untriaged,
+                sectionId: e.sectionId,
+                parentId: e.parentId,
+              },
+            ],
+          }
+        : s,
+    TaskRetitled: (s, e) => withTask(e.taskId, (t) => ({ ...t, title: e.title }))(s),
+    TaskDescriptionEdited: (s, e) =>
+      withTask(e.taskId, (t) => ({ ...t, description: e.description }))(s),
+    TaskMoved: (s, e) =>
+      withTask(e.taskId, (t) => ({ ...t, sectionId: e.sectionId, parentId: e.parentId }))(s),
+    TaskStarted: (s, e) => withTask(e.taskId, (t) => ({ ...t, status: "in progress" }))(s),
+    TaskStopped: (s, e) => withTask(e.taskId, (t) => ({ ...t, status: "open" }))(s),
+    TaskCompleted: (s, e) => withTask(e.taskId, (t) => ({ ...t, status: "completed" }))(s),
+    TaskReopened: (s, e) => withTask(e.taskId, (t) => ({ ...t, status: "open" }))(s),
+    TaskPrioritySet: (s, e) => withTask(e.taskId, (t) => ({ ...t, level: e.level }))(s),
   },
 }) {}

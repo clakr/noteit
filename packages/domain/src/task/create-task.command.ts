@@ -1,0 +1,63 @@
+import * as Domain from "@alchemy.run/domain";
+import * as Schema from "effect/Schema";
+import { Actor } from "../current-actor.context.ts";
+import { NoAccess } from "../project/no-access.rejection.ts";
+import { NoSuchProject } from "../project/no-such-project.rejection.ts";
+import { NoSuchSection } from "../project/no-such-section.rejection.ts";
+import { InProject } from "../project/project.id.ts";
+import { SectionId } from "../project/section.id.ts";
+import { Session } from "../session.middleware.ts";
+import { toolDescription } from "../tool-description.ts";
+import { NoSuchParentTask } from "./no-such-parent-task.rejection.ts";
+import { TaskId } from "./task.id.ts";
+
+export class TaskCreated extends Domain.Event("TaskCreated", {
+  taskId: TaskId,
+  title: Schema.NonEmptyString,
+  description: Schema.String,
+  sectionId: Schema.NullOr(SectionId),
+  parentId: Schema.NullOr(TaskId),
+  actor: Actor,
+}) {}
+
+export class TaskAlreadyExists extends Domain.Rejection(
+  "TaskAlreadyExists",
+  { taskId: TaskId },
+  {
+    description: "This project already has a task with this taskId. Pick another taskId.",
+  },
+) {}
+
+export class CreateTask extends Domain.Command(
+  "CreateTask",
+  {
+    middleware: [Session],
+    input: {
+      ...InProject,
+      taskId: TaskId,
+      title: Schema.NonEmptyString,
+      description: Schema.optionalKey(Schema.String),
+      sectionId: Schema.optionalKey(SectionId),
+      parentId: Schema.optionalKey(TaskId),
+    },
+    events: [TaskCreated],
+    rejects: [NoAccess, NoSuchProject, TaskAlreadyExists, NoSuchSection, NoSuchParentTask],
+  },
+  {
+    description: toolDescription(
+      "Create an open, untriaged task in a project. description is Markdown. " +
+        "Give a parentId to make it a subtask of another task in the same project, at any depth. " +
+        "sectionId is optional and independent of the parent's section. " +
+        "Choose a new taskId and reuse it, with the same commandId, when you retry.",
+      {
+        spaceId: "<your userId>",
+        projectId: "<project id>",
+        taskId: "<new id>",
+        title: "<title>",
+        description: "<Markdown, optional>",
+        sectionId: "<section id, optional>",
+        parentId: "<parent task id, optional>",
+      },
+    ),
+  },
+) {}

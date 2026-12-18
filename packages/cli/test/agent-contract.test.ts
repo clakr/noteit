@@ -1,0 +1,99 @@
+import * as Domain from "@alchemy.run/domain";
+import * as DomainAi from "@alchemy.run/domain/Ai";
+import { kebab } from "@alchemy.run/domain/Cli";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { expect, it } from "@effect/vitest";
+import { AgentApi, AgentCalls } from "@noteit/domain/agent-api.api";
+import { type Actor, CurrentActor } from "@noteit/domain/current-actor.context";
+import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
+import { Session } from "@noteit/domain/session.middleware";
+import { AgentMcp } from "@noteit/server/agent-mcp";
+import { McpProtocol, McpTest } from "effect/ai";
+import * as Command from "effect/cli/Command";
+import * as Console from "effect/Console";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import { apiCommand } from "../src/api-command.ts";
+
+const actor: Actor = { userId: "u-ana" as Actor["userId"], client: { id: "c-1", name: "Agent" } };
+const at = { spaceId: actor.userId, projectId: "p-website" };
+
+/** One fresh in-memory noteit per run, with every call made as `actor`. */
+const World = Noteit.layer(NoteitHandlers).pipe(
+  Layer.provideMerge(
+    Layer.succeed(Session, (effect) => Effect.provideService(effect, CurrentActor, actor)),
+  ),
+  Layer.provide(Domain.InMemory),
+);
+
+const queries: ReadonlyArray<string> = [
+  "WhoAmI",
+  "ListProjects",
+  "ProjectOutline",
+  "UntriagedTasks",
+];
+
+/** The scenario, as [call, input] pairs. The last one is rejected. */
+const scenario = [
+  ["WhoAmI", {}],
+  ["CreateProject", { ...at, name: "Website" }],
+  ["CreateTask", { ...at, taskId: "t-1", title: "Homepage" }],
+  ["ProjectOutline", at],
+  ["UntriagedTasks", at],
+  ["SetTaskPriority", { ...at, taskId: "t-1", level: "high" }],
+] as const;
+
+const viaMcp = Effect.gen(function* () {
+  const mcp = yield* McpTest.makeClient(AgentMcp, { protocols: [McpProtocol.v2026_07_28] });
+  const names = (yield* mcp.listTools({})).tools.map((tool) => tool.name);
+  const out: Array<unknown> = [];
+  for (const [call, input] of scenario) {
+    const operation = queries.includes(call) ? "ask" : "send";
+    const result = yield* mcp.callTool({
+      name: DomainAi.toolName({ api: "AgentApi", name: call, operation }),
+      arguments: { input },
+    });
+    const [content] = result.content as ReadonlyArray<{ readonly text: string }>;
+    out.push(JSON.parse(content!.text));
+  }
+  return { names, out };
+}).pipe(Effect.scoped, Effect.provide(World));
+
+const viaCli = Effect.gen(function* () {
+  const run = Command.runWith(apiCommand, { version: "0.0.0" });
+  const out: Array<unknown> = [];
+  const push = (text: string) => void out.push(JSON.parse(text));
+  const capture = Effect.provideService(Console.Console, { ...console, log: push, error: push });
+  for (const [call, input] of scenario) {
+    yield* run([kebab(call), "--json", JSON.stringify({ input })]).pipe(capture, Effect.ignore);
+  }
+  const names = apiCommand.subcommands.flatMap(({ commands }) => commands.map((c) => c.name));
+  return { names, out };
+}).pipe(
+  Effect.provide(Domain.protocolInProcess(AgentApi)),
+  Effect.provide(World),
+  Effect.provide(NodeServices.layer),
+);
+
+it.effect("MCP and the CLI expose the same calls and answer with the same wire JSON", () =>
+  Effect.gen(function* () {
+    const mcp = yield* viaMcp;
+    const cli = yield* viaCli;
+    expect(mcp.names.toSorted()).toEqual(
+      AgentCalls.map((name) =>
+        DomainAi.toolName({
+          api: "AgentApi",
+          name,
+          operation: queries.includes(name) ? "ask" : "send",
+        }),
+      ).toSorted(),
+    );
+    expect(cli.names.toSorted()).toEqual(AgentCalls.map(kebab).toSorted());
+    expect(cli.out).toEqual(mcp.out);
+    expect(mcp.out.at(-1)).toEqual({
+      _tag: "LevelNotInScale",
+      level: "high",
+      scale: ["p1", "p2", "p3"],
+    });
+  }),
+);
