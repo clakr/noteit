@@ -1,0 +1,151 @@
+import { describe, it } from "@effect/vitest";
+import { Story } from "@alchemy.run/domain/Story";
+import { CurrentActor } from "../src/current-actor.context.ts";
+import { Noteit, NoteitHandlers } from "../src/noteit.model.ts";
+import { SectionCreated } from "../src/project/create-section.command.ts";
+import { NoAccess } from "../src/project/no-access.rejection.ts";
+import { NoSuchProject } from "../src/project/no-such-project.rejection.ts";
+import { ProjectOutline } from "../src/project/project-outline.query.ts";
+import { SectionsReordered } from "../src/project/reorder-sections.command.ts";
+import { SectionId } from "../src/project/section.id.ts";
+import { TaskCompleted } from "../src/task/complete-task.command.ts";
+import { TaskCreated } from "../src/task/create-task.command.ts";
+import { MoveTask, TaskMoved } from "../src/task/move-task.command.ts";
+import { TaskPrioritySet } from "../src/task/set-task-priority.command.ts";
+import { StartTask, TaskStarted } from "../src/task/start-task.command.ts";
+import { TaskId } from "../src/task/task.id.ts";
+import {
+  ana,
+  anaInClaudeCode as actor,
+  anasWebsite,
+  ben,
+  benInClaudeCode,
+  shop,
+  website,
+  websiteCreated,
+} from "./fixtures.ts";
+
+const story = Story.make(Noteit, { layer: NoteitHandlers });
+
+const design = SectionId.make("s-design");
+const build = SectionId.make("s-build");
+const homepage = TaskId.make("t-homepage");
+const hero = TaskId.make("t-hero");
+const heroCopy = TaskId.make("t-hero-copy");
+const numeric = TaskId.make("42");
+
+const at = { spaceId: ana, projectId: website };
+
+const created = (taskId: TaskId, placement: { sectionId?: SectionId; parentId?: TaskId } = {}) =>
+  new TaskCreated({
+    taskId,
+    title: taskId,
+    description: "Not in the outline",
+    sectionId: placement.sectionId ?? null,
+    parentId: placement.parentId ?? null,
+    actor,
+  });
+
+const row = (
+  id: TaskId,
+  fields: Partial<{
+    status: "open" | "in progress" | "completed";
+    priority: "untriaged" | "p1" | "p2" | "p3";
+    sectionId: SectionId | null;
+    parentId: TaskId | null;
+  }> = {},
+) => ({
+  id,
+  title: id,
+  status: "open" as const,
+  priority: "untriaged" as const,
+  sectionId: null,
+  parentId: null,
+  ...fields,
+});
+
+const outline = (
+  tasks: ReadonlyArray<ReturnType<typeof row>>,
+  sections = [
+    { id: design, name: "Design" },
+    { id: build, name: "Build" },
+  ],
+) => ({ project: { id: website, name: "Website" }, sections, tasks });
+
+const given = Story.given(
+  anasWebsite,
+  websiteCreated,
+  new SectionCreated({ sectionId: design, name: "Design", actor }),
+  new SectionCreated({ sectionId: build, name: "Build", actor }),
+  created(homepage, { sectionId: build }),
+  created(hero, { parentId: homepage, sectionId: design }),
+  created(heroCopy, { parentId: hero }),
+  created(numeric),
+);
+
+describe("ProjectOutline", () => {
+  it.effect("lists sections in order and every task flat, in creation order", () =>
+    story(
+      given,
+      Story.provide(CurrentActor, actor),
+      Story.query(
+        ProjectOutline,
+        at,
+        outline([
+          row(homepage, { sectionId: build }),
+          row(hero, { parentId: homepage, sectionId: design }),
+          row(heroCopy, { parentId: hero }),
+          row(numeric),
+        ]),
+      ),
+    ),
+  );
+
+  it.effect("follows section order, moves, status and priority, keeping completed tasks", () =>
+    story(
+      given,
+      Story.given(
+        anasWebsite,
+        new SectionsReordered({ sectionIds: [build, design], actor }),
+        new TaskPrioritySet({ taskId: homepage, level: "p1", actor }),
+        new TaskCompleted({ taskId: numeric, actor }),
+      ),
+      Story.provide(CurrentActor, actor),
+      Story.when(new MoveTask({ ...at, taskId: heroCopy, sectionId: build, parentId: homepage })),
+      Story.then(
+        anasWebsite,
+        new TaskMoved({ taskId: heroCopy, sectionId: build, parentId: homepage, actor }),
+      ),
+      Story.when(new StartTask({ ...at, taskId: hero })),
+      Story.then(anasWebsite, new TaskStarted({ taskId: hero, actor })),
+      Story.query(
+        ProjectOutline,
+        at,
+        outline(
+          [
+            row(homepage, { sectionId: build, priority: "p1" }),
+            row(hero, { parentId: homepage, sectionId: design, status: "in progress" }),
+            row(heroCopy, { parentId: homepage, sectionId: build }),
+            row(numeric, { status: "completed" }),
+          ],
+          [
+            { id: build, name: "Build" },
+            { id: design, name: "Design" },
+          ],
+        ),
+      ),
+    ),
+  );
+
+  it.effect("rejects another user's project and a project that doesn't exist", () =>
+    story(
+      given,
+      Story.provide(CurrentActor, benInClaudeCode),
+      Story.query(ProjectOutline, at),
+      Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
+      Story.provide(CurrentActor, actor),
+      Story.query(ProjectOutline, { spaceId: ana, projectId: shop }),
+      Story.rejected(new NoSuchProject({ projectId: shop })),
+    ),
+  );
+});

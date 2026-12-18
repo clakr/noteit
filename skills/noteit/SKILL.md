@@ -28,10 +28,11 @@ The CLI prints the reply as JSON on stdout. A rejection is printed as JSON on st
 
 1. Call `WhoAmI`. Its `userId` is your space's id: pass it as `spaceId` to every other call. You can only use your own space.
 2. Call `ListProjects` to find the project a request belongs to, or `CreateProject` to start one.
+3. Call `ProjectOutline` to see the project's sections and tasks, with their ids.
 
 ## Ids and retries
 
-You choose the id of everything you create: `projectId`, `sectionId`, `taskId`. Use a fresh unique value, such as a UUID, and remember it: nothing lists sections or every task yet.
+You choose the id of everything you create: `projectId`, `sectionId`, `taskId`. Use a fresh unique value, such as a UUID. To find ids later, call `ProjectOutline`.
 
 To retry a create safely, resend the same `commandId` (the `--command-id` flag, or `commandId` next to `input` over MCP) and the same id. The retry is then the same write, never a duplicate. A new `commandId` with an id that already exists is rejected (`ProjectAlreadyExists`, `SectionAlreadyExists`, `TaskAlreadyExists`).
 
@@ -41,6 +42,7 @@ To retry a create safely, resend the same `commandId` (the `--command-id` flag, 
 |---|---|
 | `WhoAmI` | Your `userId` and your agent client. |
 | `ListProjects` | Your projects, oldest first, as `{ projects }`. |
+| `ProjectOutline` | A project's structure as `{ project, sections, tasks }`: `project` is `{ id, name }`; `sections` are `{ id, name }` in order; `tasks` are flat, in creation order and including completed ones, each `{ id, title, status, priority, sectionId, parentId }`. A subtask names its parent in `parentId`. Descriptions aren't included. |
 | `CreateProject`, `RenameProject` | Create or rename a project. |
 | `CreateSection`, `RenameSection` | Create a section at the end of the project's sections, or rename one. |
 | `ReorderSections` | Put the sections in a new order. `sectionIds` lists every section exactly once. |

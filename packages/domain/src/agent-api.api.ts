@@ -5,6 +5,7 @@ import { Noteit } from "./noteit.model.ts";
 export const AgentCalls = [
   "WhoAmI",
   "ListProjects",
+  "ProjectOutline",
   "CreateProject",
   "RenameProject",
   "CreateSection",
@@ -42,7 +43,7 @@ export class AgentApi extends Domain.Api(
     ],
     views: [],
     streams: [],
-    queries: ["WhoAmI", "ListProjects", "UntriagedTasks"],
+    queries: ["WhoAmI", "ListProjects", "ProjectOutline", "UntriagedTasks"],
   },
   {
     description:

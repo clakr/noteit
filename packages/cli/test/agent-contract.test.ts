@@ -26,11 +26,19 @@ const World = Noteit.layer(NoteitHandlers).pipe(
   Layer.provide(Domain.InMemory),
 );
 
+const queries: ReadonlyArray<string> = [
+  "WhoAmI",
+  "ListProjects",
+  "ProjectOutline",
+  "UntriagedTasks",
+];
+
 /** The scenario, as [call, input] pairs. The last one is rejected. */
 const scenario = [
   ["WhoAmI", {}],
   ["CreateProject", { ...at, name: "Website" }],
   ["CreateTask", { ...at, taskId: "t-1", title: "Homepage" }],
+  ["ProjectOutline", at],
   ["UntriagedTasks", at],
   ["SetTaskPriority", { ...at, taskId: "t-1", level: "high" }],
 ] as const;
@@ -40,7 +48,7 @@ const viaMcp = Effect.gen(function* () {
   const names = (yield* mcp.listTools({})).tools.map((tool) => tool.name);
   const out: Array<unknown> = [];
   for (const [call, input] of scenario) {
-    const operation = call === "WhoAmI" || call === "UntriagedTasks" ? "ask" : "send";
+    const operation = queries.includes(call) ? "ask" : "send";
     const result = yield* mcp.callTool({
       name: DomainAi.toolName({ api: "AgentApi", name: call, operation }),
       arguments: { input },
@@ -76,7 +84,7 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
         DomainAi.toolName({
           api: "AgentApi",
           name,
-          operation: ["WhoAmI", "ListProjects", "UntriagedTasks"].includes(name) ? "ask" : "send",
+          operation: queries.includes(name) ? "ask" : "send",
         }),
       ).toSorted(),
     );

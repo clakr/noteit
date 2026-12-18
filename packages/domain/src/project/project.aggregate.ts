@@ -39,6 +39,7 @@ import { SectionId } from "./section.id.ts";
 export const Section = Schema.Struct({ sectionId: SectionId, name: Schema.NonEmptyString });
 
 export const Task = Schema.Struct({
+  taskId: TaskId,
   title: Schema.NonEmptyString,
   description: Schema.String,
   status: TaskStatus,
@@ -53,11 +54,12 @@ export const ProjectState = Schema.Union([
   Schema.TaggedStruct("Active", {
     name: Schema.NonEmptyString,
     sections: Schema.Array(Section),
-    tasks: Schema.Record(TaskId, Task),
+    /** In the order they were created. */
+    tasks: Schema.Array(Task),
   }),
 ]);
 export type ProjectState = typeof ProjectState.Type;
-type Active = Extract<ProjectState, { _tag: "Active" }>;
+export type Active = Extract<ProjectState, { _tag: "Active" }>;
 
 const activeProject = Effect.fnUntraced(function* (
   project: ProjectState,
@@ -68,8 +70,11 @@ const activeProject = Effect.fnUntraced(function* (
   return project;
 });
 
+export const findTask = (project: Active, taskId: TaskId): Task | undefined =>
+  project.tasks.find((task) => task.taskId === taskId);
+
 const taskIn = Effect.fnUntraced(function* (project: Active, taskId: TaskId) {
-  const task = project.tasks[taskId];
+  const task = findTask(project, taskId);
   if (task === undefined) return yield* new NoSuchTask({ taskId });
   return task;
 });
@@ -88,7 +93,7 @@ const sectionIn = Effect.fnUntraced(function* (project: Active, sectionId: Secti
 });
 
 const parentIn = Effect.fnUntraced(function* (project: Active, parentId: TaskId | null) {
-  if (parentId !== null && project.tasks[parentId] === undefined)
+  if (parentId !== null && findTask(project, parentId) === undefined)
     return yield* new NoSuchParentTask({ parentId });
   return parentId;
 });
@@ -99,7 +104,7 @@ const isSelfOrAncestor = (project: Active, taskId: TaskId, candidate: TaskId): b
   for (let at: TaskId | null = candidate; at !== null && !seen.has(at);) {
     if (at === taskId) return true;
     seen.add(at);
-    at = project.tasks[at]?.parentId ?? null;
+    at = findTask(project, at)?.parentId ?? null;
   }
   return false;
 };
@@ -111,10 +116,10 @@ const withTask =
   (taskId: TaskId, change: (task: Task) => Task) =>
   (project: ProjectState): ProjectState => {
     if (project._tag !== "Active") return project;
-    const task = project.tasks[taskId];
-    return task === undefined
-      ? project
-      : { ...project, tasks: { ...project.tasks, [taskId]: change(task) } };
+    return {
+      ...project,
+      tasks: project.tasks.map((task) => (task.taskId === taskId ? change(task) : task)),
+    };
   };
 
 export class Project extends Domain.Aggregate("Project", {
@@ -183,7 +188,7 @@ export class Project extends Domain.Aggregate("Project", {
     }),
     CreateTask: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);
-      if (project.tasks[cmd.taskId] !== undefined)
+      if (findTask(project, cmd.taskId) !== undefined)
         return yield* new TaskAlreadyExists({ taskId: cmd.taskId });
       return [
         new TaskCreated({
@@ -276,7 +281,7 @@ export class Project extends Domain.Aggregate("Project", {
       _tag: "Active" as const,
       name: e.name,
       sections: [],
-      tasks: {},
+      tasks: [],
     }),
     ProjectRenamed: (s, e) => (s._tag === "Active" ? { ...s, name: e.name } : s),
     SectionCreated: (s, e) =>
@@ -305,9 +310,10 @@ export class Project extends Domain.Aggregate("Project", {
       s._tag === "Active"
         ? {
             ...s,
-            tasks: {
+            tasks: [
               ...s.tasks,
-              [e.taskId]: {
+              {
+                taskId: e.taskId,
                 title: e.title,
                 description: e.description,
                 status: "open" as const,
@@ -315,7 +321,7 @@ export class Project extends Domain.Aggregate("Project", {
                 sectionId: e.sectionId,
                 parentId: e.parentId,
               },
-            },
+            ],
           }
         : s,
     TaskRetitled: (s, e) => withTask(e.taskId, (t) => ({ ...t, title: e.title }))(s),

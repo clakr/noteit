@@ -1,0 +1,72 @@
+import * as Domain from "@alchemy.run/domain";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import { Session } from "../session.middleware.ts";
+import { PriorityLevel } from "../task/priority-level.ts";
+import { TaskStatus } from "../task/task-status.ts";
+import { TaskId } from "../task/task.id.ts";
+import { toolDescription } from "../tool-description.ts";
+import { NoAccess } from "./no-access.rejection.ts";
+import { NoSuchProject } from "./no-such-project.rejection.ts";
+import { Project } from "./project.aggregate.ts";
+import { InProject, ProjectId, projectKey } from "./project.id.ts";
+import { checkProjectAccess } from "./project-access.ts";
+import { SectionId } from "./section.id.ts";
+
+export const Outline = Schema.Struct({
+  project: Schema.Struct({ id: ProjectId, name: Schema.NonEmptyString }),
+  sections: Schema.Array(Schema.Struct({ id: SectionId, name: Schema.NonEmptyString })),
+  tasks: Schema.Array(
+    Schema.Struct({
+      id: TaskId,
+      title: Schema.NonEmptyString,
+      status: TaskStatus,
+      priority: PriorityLevel,
+      sectionId: Schema.NullOr(SectionId),
+      parentId: Schema.NullOr(TaskId),
+    }),
+  ),
+});
+
+export class ProjectOutline extends Domain.Query(
+  "ProjectOutline",
+  {
+    input: InProject,
+    success: Outline,
+    middleware: [Session],
+    rejects: [NoAccess, NoSuchProject],
+  },
+  {
+    description: toolDescription(
+      "A project's structure: its name, its sections in order, and every task, completed ones too, in the order they were created. " +
+        "Tasks are flat: a subtask names its parent in parentId. Use it to find the ids of sections and tasks.",
+      { spaceId: "<your userId>", projectId: "<project id>" },
+    ),
+  },
+) {}
+
+export const ProjectOutlineLive = ProjectOutline.toLayer(
+  Effect.gen(function* () {
+    const projects = yield* Project;
+    return Effect.fn(function* ({ spaceId, projectId }) {
+      yield* checkProjectAccess(spaceId);
+      const project = yield* projects.get(projectKey(spaceId, projectId));
+      if (project._tag !== "Active") return yield* new NoSuchProject({ projectId });
+      return {
+        project: { id: projectId, name: project.name },
+        sections: project.sections.map((section) => ({
+          id: section.sectionId,
+          name: section.name,
+        })),
+        tasks: project.tasks.map((task) => ({
+          id: task.taskId,
+          title: task.title,
+          status: task.status,
+          priority: task.level,
+          sectionId: task.sectionId,
+          parentId: task.parentId,
+        })),
+      };
+    });
+  }),
+);

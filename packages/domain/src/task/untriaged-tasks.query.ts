@@ -44,11 +44,11 @@ export const UntriagedTasksLive = UntriagedTasks.toLayer(
       yield* checkProjectAccess(spaceId);
       const project = yield* projects.get(projectKey(spaceId, projectId));
       if (project._tag !== "Active") return yield* new NoSuchProject({ projectId });
-      const tasks = Object.entries(project.tasks).flatMap(([taskId, task]) =>
+      const tasks = project.tasks.flatMap((task) =>
         task.level === Untriaged && task.status !== "completed"
           ? [
               {
-                taskId: TaskId.make(taskId),
+                taskId: task.taskId,
                 title: task.title,
                 status: task.status,
                 sectionId: task.sectionId,
