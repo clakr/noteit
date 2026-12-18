@@ -154,12 +154,22 @@ describe("ListProjects", () => {
       Story.given(bensWebsite, new ProjectCreated({ name: "Ben's site", actor: benInClaudeCode })),
       Story.given(anasWebsite, new ProjectRenamed({ name: "Web", actor: anaInOpenCode })),
       Story.provide(CurrentActor, anaInClaudeCode),
-      Story.query(ListProjects, { spaceId: ana }, [
-        { projectId: website, name: "Web" },
-        { projectId: shop, name: "Shop" },
-      ]),
+      Story.query(
+        ListProjects,
+        { spaceId: ana },
+        {
+          projects: [
+            { projectId: website, name: "Web" },
+            { projectId: shop, name: "Shop" },
+          ],
+        },
+      ),
       Story.provide(CurrentActor, benInClaudeCode),
-      Story.query(ListProjects, { spaceId: ben }, [{ projectId: website, name: "Ben's site" }]),
+      Story.query(
+        ListProjects,
+        { spaceId: ben },
+        { projects: [{ projectId: website, name: "Ben's site" }] },
+      ),
     ),
   );
 
@@ -167,7 +177,7 @@ describe("ListProjects", () => {
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, benInClaudeCode),
-      Story.query(ListProjects, { spaceId: ben }, []),
+      Story.query(ListProjects, { spaceId: ben }, { projects: [] }),
     ),
   );
 

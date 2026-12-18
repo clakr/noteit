@@ -1,10 +1,8 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
 import * as Domain from "@alchemy.run/domain";
-import { toCli } from "@alchemy.run/domain/Cli";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { AgentApi } from "@noteit/domain/agent-api.api";
 import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
 import * as Clock from "effect/Clock";
@@ -16,6 +14,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import { apiCommand } from "./api-command.ts";
 import { readCredentials, removeCredentials, writeCredentials } from "./credential-store.ts";
 import { NodeLoopback } from "./node-loopback.ts";
 import { type Http, login, LoginFailed, refresh } from "./oauth-client.ts";
@@ -93,7 +92,7 @@ const SignedInHttpClient = Layer.effect(
   }),
 ).pipe(Layer.provide(FetchHttpClient.layer));
 
-const apiCommand = toCli(AgentApi, { name: "api", expose: ["CreateProject", "WhoAmI"] }).pipe(
+const signedInApiCommand = apiCommand.pipe(
   Command.provide(
     Layer.unwrap(
       signedIn.pipe(Effect.map(({ url }) => Domain.protocolHttp(`${url}/mcp/rpc`))),
@@ -105,7 +104,7 @@ const noteit = Command.make("noteit").pipe(
   Command.withDescription(
     "noteit, from the command line. Start with `noteit login --url <server url>`.",
   ),
-  Command.withSubcommands([loginCommand, logoutCommand, apiCommand]),
+  Command.withSubcommands([loginCommand, logoutCommand, signedInApiCommand]),
 );
 
 Command.run(noteit, { version: "0.0.0" }).pipe(

@@ -105,9 +105,17 @@ describe("CreateTask", () => {
           actor,
         }),
       ),
-      Story.query(UntriagedTasks, at, [
-        { taskId: homepage, title: "Homepage", status: "open", sectionId: design, parentId: null },
-      ]),
+      Story.query(UntriagedTasks, at, {
+        tasks: [
+          {
+            taskId: homepage,
+            title: "Homepage",
+            status: "open",
+            sectionId: design,
+            parentId: null,
+          },
+        ],
+      }),
     ),
   );
 
@@ -453,18 +461,22 @@ describe("Priority", () => {
         new TaskCompleted({ taskId: heroCopy, actor }),
       ),
       Story.provide(CurrentActor, actor),
-      Story.query(UntriagedTasks, at, [
-        untriaged(homepage),
-        untriaged(hero, { parentId: homepage, sectionId: design }),
-        untriaged(footer),
-      ]),
+      Story.query(UntriagedTasks, at, {
+        tasks: [
+          untriaged(homepage),
+          untriaged(hero, { parentId: homepage, sectionId: design }),
+          untriaged(footer),
+        ],
+      }),
       Story.when(new SetTaskPriority({ ...at, taskId: homepage, level: "p1" })),
       Story.then(anasWebsite, new TaskPrioritySet({ taskId: homepage, level: "p1", actor })),
       Story.when(new SetTaskPriority({ ...at, taskId: footer, level: "p3" })),
       Story.then(anasWebsite, new TaskPrioritySet({ taskId: footer, level: "p3", actor })),
       Story.when(new SetTaskPriority({ ...at, taskId: footer, level: "p2" })),
       Story.then(anasWebsite, new TaskPrioritySet({ taskId: footer, level: "p2", actor })),
-      Story.query(UntriagedTasks, at, [untriaged(hero, { parentId: homepage, sectionId: design })]),
+      Story.query(UntriagedTasks, at, {
+        tasks: [untriaged(hero, { parentId: homepage, sectionId: design })],
+      }),
     ),
   );
 
@@ -477,7 +489,7 @@ describe("Priority", () => {
       Story.when(new SetTaskPriority({ ...at, taskId: homepage, level: "untriaged" })),
       Story.rejected(new LevelNotInScale({ level: "untriaged", scale: ["p1", "p2", "p3"] })),
       Story.then(anasWebsite),
-      Story.query(UntriagedTasks, at, [untriaged(homepage)]),
+      Story.query(UntriagedTasks, at, { tasks: [untriaged(homepage)] }),
     ),
   );
 

@@ -25,7 +25,7 @@ export class UntriagedTasks extends Domain.Query(
   "UntriagedTasks",
   {
     input: InProject,
-    success: Schema.Array(UntriagedTask),
+    success: Schema.Struct({ tasks: Schema.Array(UntriagedTask) }),
     middleware: [Session],
     rejects: [NoAccess, NoSuchProject],
   },
@@ -44,7 +44,7 @@ export const UntriagedTasksLive = UntriagedTasks.toLayer(
       yield* checkProjectAccess(spaceId);
       const project = yield* projects.get(projectKey(spaceId, projectId));
       if (project._tag !== "Active") return yield* new NoSuchProject({ projectId });
-      return Object.entries(project.tasks).flatMap(([taskId, task]) =>
+      const tasks = Object.entries(project.tasks).flatMap(([taskId, task]) =>
         task.level === Untriaged && task.status !== "completed"
           ? [
               {
@@ -57,6 +57,7 @@ export const UntriagedTasksLive = UntriagedTasks.toLayer(
             ]
           : [],
       );
+      return { tasks };
     });
   }),
 );

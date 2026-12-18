@@ -13,7 +13,7 @@ export class ListProjects extends Domain.Query(
   "ListProjects",
   {
     input: { spaceId: UserId },
-    success: Schema.Array(ProjectSummary),
+    success: Schema.Struct({ projects: Schema.Array(ProjectSummary) }),
     waitsFor: [ProjectList],
     middleware: [Session],
     rejects: [NoAccess],
@@ -31,7 +31,7 @@ export const ListProjectsLive = ListProjects.toLayer(
     return Effect.fn(function* ({ spaceId }) {
       yield* checkProjectAccess(spaceId);
       const list = yield* lists.get(spaceId).pipe(Effect.orDie);
-      return Option.match(list, { onNone: () => [], onSome: (l) => l.projects });
+      return { projects: Option.match(list, { onNone: () => [], onSome: (l) => l.projects }) };
     });
   }),
 );

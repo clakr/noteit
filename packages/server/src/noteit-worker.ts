@@ -1,5 +1,4 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
-import * as DomainAi from "@alchemy.run/domain/Ai";
 import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare";
 import { AgentApi } from "@noteit/domain/agent-api.api";
 import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
@@ -16,6 +15,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Layer from "effect/Layer";
 import type * as Scope from "effect/Scope";
+import { AgentMcp } from "./agent-mcp.ts";
 import { GitHubLoginProvider } from "./auth/github-login-provider.ts";
 import { logRequest } from "./request-log.ts";
 import { SessionLive } from "./session.ts";
@@ -24,7 +24,7 @@ const NoteitLive = Noteit.layer(NoteitHandlers).pipe(
   Layer.provide(DomainCloudflare.layerDurableObjects()),
 );
 
-const NoteitMcp = DomainAi.toMcp(AgentApi, { expose: ["CreateProject", "WhoAmI"] }).pipe(
+const NoteitMcp = AgentMcp.pipe(
   Layer.provide(
     McpServer.layerHttpRequestScoped({
       name: "noteit",
