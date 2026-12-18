@@ -35,7 +35,8 @@ export const NodeLoopback = Effect.gen(function* () {
     callback: Deferred.await(landed).pipe(
       Effect.timeoutOrElse({
         duration: "5 minutes",
-        orElse: () => Effect.fail(new LoginFailed({ message: "Timed out waiting for the browser sign-in." })),
+        orElse: () =>
+          Effect.fail(new LoginFailed({ message: "Timed out waiting for the browser sign-in." })),
       }),
     ),
   };

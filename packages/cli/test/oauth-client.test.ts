@@ -23,7 +23,8 @@ const server = () => {
   const oauth = makeNoteitOAuth({
     loginProviders: [FakeProvider],
     signIn: async () => UserId.make("user-1"),
-    api: async (request) => Response.json({ actor: JSON.parse(request.headers.get(ActorHeader) ?? "null") }),
+    api: async (request) =>
+      Response.json({ actor: JSON.parse(request.headers.get(ActorHeader) ?? "null") }),
     rateLimit: async () => true,
   });
   const http: Http = (request) => oauth.fetch(request, env);
@@ -40,14 +41,21 @@ const userSignsIn = (http: Http, account: string) => {
       const cookies: Array<string> = [];
       const visit = async (target: string, init: RequestInit = {}) => {
         const response = await http(
-          new Request(new URL(target, origin), { ...init, headers: { cookie: cookies.join("; ") }, redirect: "manual" }),
+          new Request(new URL(target, origin), {
+            ...init,
+            headers: { cookie: cookies.join("; ") },
+            redirect: "manual",
+          }),
         );
         for (const cookie of response.headers.getSetCookie()) cookies.push(cookie.split(";")[0]!);
         return response;
       };
       const page = await (await visit(url)).text();
       const handle = /name="handle" value="([^"]+)"/.exec(page)?.[1] ?? "";
-      const toProvider = await visit("/authorize", { method: "POST", body: new URLSearchParams({ handle, provider: "fake" }) });
+      const toProvider = await visit("/authorize", {
+        method: "POST",
+        body: new URLSearchParams({ handle, provider: "fake" }),
+      });
       const state = new URL(toProvider.headers.get("location")!).searchParams.get("state")!;
       const back = await visit(`/callback?${new URLSearchParams({ code: account, state })}`);
       landed(new URL(back.headers.get("location")!).searchParams);
@@ -61,13 +69,26 @@ describe("noteit login", () => {
   it.effect("signs the CLI in as its own OAuth client, with no personal token", () =>
     Effect.gen(function* () {
       const http = server();
-      const credentials = yield* login({ url: `${origin}/anything`, http, now, ...userSignsIn(http, "1001") });
+      const credentials = yield* login({
+        url: `${origin}/anything`,
+        http,
+        now,
+        ...userSignsIn(http, "1001"),
+      });
       expect(credentials).toMatchObject({ url: origin, expiresAt: 1_000 + 3_600_000 });
       const response = yield* Effect.promise(() =>
-        http(new Request(`${origin}/mcp/rpc`, { method: "POST", headers: { authorization: `Bearer ${credentials.accessToken}` } })),
+        http(
+          new Request(`${origin}/mcp/rpc`, {
+            method: "POST",
+            headers: { authorization: `Bearer ${credentials.accessToken}` },
+          }),
+        ),
       );
       const { actor } = (yield* Effect.promise(() => response.json())) as { actor: unknown };
-      expect(actor).toEqual({ userId: "user-1", client: { id: credentials.clientId, name: "noteit CLI" } });
+      expect(actor).toEqual({
+        userId: "user-1",
+        client: { id: credentials.clientId, name: "noteit CLI" },
+      });
     }),
   );
 
@@ -79,7 +100,12 @@ describe("noteit login", () => {
       expect(second.accessToken).not.toBe(first.accessToken);
       expect(second.clientId).toBe(first.clientId);
       const response = yield* Effect.promise(() =>
-        http(new Request(`${origin}/mcp/rpc`, { method: "POST", headers: { authorization: `Bearer ${second.accessToken}` } })),
+        http(
+          new Request(`${origin}/mcp/rpc`, {
+            method: "POST",
+            headers: { authorization: `Bearer ${second.accessToken}` },
+          }),
+        ),
       );
       expect(response.status).toBe(200);
     }),
@@ -92,7 +118,13 @@ describe("noteit login", () => {
         redirectUri,
         callback: Effect.succeed(new URLSearchParams({ code: "stolen", state: "not-ours" })),
       };
-      const failure = yield* login({ url: origin, http, now, loopback, openBrowser: () => Effect.void }).pipe(Effect.flip);
+      const failure = yield* login({
+        url: origin,
+        http,
+        now,
+        loopback,
+        openBrowser: () => Effect.void,
+      }).pipe(Effect.flip);
       expect(failure.message).toContain("wrong state");
     }),
   );

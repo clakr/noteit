@@ -34,10 +34,14 @@ const setup = (options: { readonly rateLimit?: (key: string) => Promise<boolean>
       return userId;
     },
     api: async (request) =>
-      Response.json({ path: new URL(request.url).pathname, actor: JSON.parse(request.headers.get(ActorHeader) ?? "null") }),
+      Response.json({
+        path: new URL(request.url).pathname,
+        actor: JSON.parse(request.headers.get(ActorHeader) ?? "null"),
+      }),
     rateLimit: options.rateLimit ?? (async () => true),
   });
-  const send = (path: string, init?: RequestInit) => oauth.fetch(new Request(new URL(path, origin), init), env);
+  const send = (path: string, init?: RequestInit) =>
+    oauth.fetch(new Request(new URL(path, origin), init), env);
   return { send, users };
 };
 
@@ -48,7 +52,8 @@ const browser = (send: Send) => {
   const cookies = new Map<string, string>();
   return async (path: string, init: RequestInit = {}) => {
     const headers = new Headers(init.headers);
-    if (cookies.size > 0) headers.set("cookie", [...cookies].map(([k, v]) => `${k}=${v}`).join("; "));
+    if (cookies.size > 0)
+      headers.set("cookie", [...cookies].map(([k, v]) => `${k}=${v}`).join("; "));
     const response = await send(path, { ...init, headers, redirect: "manual" });
     for (const cookie of response.headers.getSetCookie()) {
       const [pair = ""] = cookie.split(";");
@@ -60,7 +65,10 @@ const browser = (send: Send) => {
 };
 
 const base64Url = (bytes: Uint8Array) =>
-  btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
 
 const register = async (send: Send, clientName: string) => {
   const response = await send("/register", {
@@ -104,7 +112,10 @@ const startAuthorization = async (send: Send, clientId: string) => {
 const signIn = async (send: Send, clientName: string, account: string) => {
   const clientId = await register(send, clientName);
   const { visit, handle, codeVerifier } = await startAuthorization(send, clientId);
-  const toProvider = await visit("/authorize", { method: "POST", body: new URLSearchParams({ handle, provider: "fake" }) });
+  const toProvider = await visit("/authorize", {
+    method: "POST",
+    body: new URLSearchParams({ handle, provider: "fake" }),
+  });
   expect(toProvider.status).toBe(302);
   const providerUrl = new URL(toProvider.headers.get("location")!);
   expect(providerUrl.origin).toBe("https://login.example");
@@ -133,7 +144,11 @@ const signIn = async (send: Send, clientName: string, account: string) => {
 };
 
 const callMcp = (send: Send, accessToken: string, headers: Record<string, string> = {}) =>
-  send("/mcp", { method: "POST", headers: { authorization: `Bearer ${accessToken}`, ...headers }, body: "{}" });
+  send("/mcp", {
+    method: "POST",
+    headers: { authorization: `Bearer ${accessToken}`, ...headers },
+    body: "{}",
+  });
 
 describe("discovery, as Claude.ai probes it", () => {
   it("serves protected resource metadata at the path-suffixed URL it tries first", async () => {
@@ -163,14 +178,17 @@ describe("discovery, as Claude.ai probes it", () => {
 });
 
 describe("unauthenticated requests", () => {
-  it.each(["/mcp", "/mcp/rpc"])("rejects %s with a challenge that points at the metadata", async (path) => {
-    const { send } = setup();
-    const response = await send(path, { method: "POST", body: "{}" });
-    expect(response.status).toBe(401);
-    expect(response.headers.get("www-authenticate")).toContain(
-      `resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`,
-    );
-  });
+  it.each(["/mcp", "/mcp/rpc"])(
+    "rejects %s with a challenge that points at the metadata",
+    async (path) => {
+      const { send } = setup();
+      const response = await send(path, { method: "POST", body: "{}" });
+      expect(response.status).toBe(401);
+      expect(response.headers.get("www-authenticate")).toContain(
+        `resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`,
+      );
+    },
+  );
 
   it("rejects a forged actor header without a token", async () => {
     const { send } = setup();
@@ -198,17 +216,29 @@ describe("sign-in", () => {
     const { send } = setup();
     const claude = await signIn(send, "Claude Code", "1001");
     const opencode = await signIn(send, "OpenCode", "1001");
-    const fromClaude = (await (await callMcp(send, claude.accessToken)).json()) as { actor: unknown };
-    const fromOpenCode = (await (await callMcp(send, opencode.accessToken)).json()) as { actor: unknown };
-    expect(fromClaude.actor).toEqual({ userId: "user-1", client: { id: claude.clientId, name: "Claude Code" } });
-    expect(fromOpenCode.actor).toEqual({ userId: "user-1", client: { id: opencode.clientId, name: "OpenCode" } });
+    const fromClaude = (await (await callMcp(send, claude.accessToken)).json()) as {
+      actor: unknown;
+    };
+    const fromOpenCode = (await (await callMcp(send, opencode.accessToken)).json()) as {
+      actor: unknown;
+    };
+    expect(fromClaude.actor).toEqual({
+      userId: "user-1",
+      client: { id: claude.clientId, name: "Claude Code" },
+    });
+    expect(fromOpenCode.actor).toEqual({
+      userId: "user-1",
+      client: { id: opencode.clientId, name: "OpenCode" },
+    });
   });
 
   it("gives another account its own user (open signup)", async () => {
     const { send } = setup();
     await signIn(send, "Claude Code", "1001");
     const other = await signIn(send, "Claude Code", "2002");
-    const response = (await (await callMcp(send, other.accessToken)).json()) as { actor: { userId: string } };
+    const response = (await (await callMcp(send, other.accessToken)).json()) as {
+      actor: { userId: string };
+    };
     expect(response.actor.userId).toBe("user-2");
   });
 
@@ -216,7 +246,9 @@ describe("sign-in", () => {
     const { send } = setup();
     const { accessToken } = await signIn(send, "Claude Code", "1001");
     const forged = JSON.stringify({ userId: "user-2", client: null });
-    const response = (await (await callMcp(send, accessToken, { [ActorHeader]: forged })).json()) as {
+    const response = (await (
+      await callMcp(send, accessToken, { [ActorHeader]: forged })
+    ).json()) as {
       actor: { userId: string };
     };
     expect(response.actor.userId).toBe("user-1");
@@ -225,7 +257,10 @@ describe("sign-in", () => {
   it("reaches the CLI's /mcp/rpc with the same token", async () => {
     const { send } = setup();
     const { accessToken } = await signIn(send, "noteit CLI", "1001");
-    const response = await send("/mcp/rpc", { method: "POST", headers: { authorization: `Bearer ${accessToken}` } });
+    const response = await send("/mcp/rpc", {
+      method: "POST",
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
     expect(((await response.json()) as { path: string }).path).toBe("/mcp/rpc");
   });
 
@@ -233,7 +268,10 @@ describe("sign-in", () => {
     const { send } = setup();
     const clientId = await register(send, "Claude");
     const { visit, handle } = await startAuthorization(send, clientId);
-    const toProvider = await visit("/authorize", { method: "POST", body: new URLSearchParams({ handle, provider: "fake" }) });
+    const toProvider = await visit("/authorize", {
+      method: "POST",
+      body: new URLSearchParams({ handle, provider: "fake" }),
+    });
     const state = new URL(toProvider.headers.get("location")!).searchParams.get("state")!;
     const back = await visit(`/callback?${new URLSearchParams({ code: "refused", state })}`);
     expect(back.status).toBe(302);
@@ -244,7 +282,10 @@ describe("sign-in", () => {
     const { send } = setup();
     const clientId = await register(send, "Claude");
     const { visit, handle } = await startAuthorization(send, clientId);
-    const denied = await visit("/authorize", { method: "POST", body: new URLSearchParams({ handle, provider: "" }) });
+    const denied = await visit("/authorize", {
+      method: "POST",
+      body: new URLSearchParams({ handle, provider: "" }),
+    });
     expect(denied.status).toBe(302);
     const location = new URL(denied.headers.get("location")!);
     expect(location.searchParams.get("error")).toBe("access_denied");

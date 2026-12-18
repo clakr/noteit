@@ -15,4 +15,7 @@ export const Actor = Schema.Struct({
 });
 export type Actor = typeof Actor.Type;
 
-export class CurrentActor extends Domain.RequestContext<CurrentActor>()("noteit/CurrentActor", Actor) {}
+export class CurrentActor extends Domain.RequestContext<CurrentActor>()(
+  "noteit/CurrentActor",
+  Actor,
+) {}

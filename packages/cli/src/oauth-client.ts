@@ -45,14 +45,23 @@ const send = <S extends Schema.Top>(http: Http, request: Request, schema: S) =>
       const body: unknown = await response.json().catch(() => null);
       return { status: response.status, ok: response.ok, body };
     },
-    catch: (cause) => new LoginFailed({ message: `Couldn't reach ${new URL(request.url).origin}: ${String(cause)}` }),
+    catch: (cause) =>
+      new LoginFailed({
+        message: `Couldn't reach ${new URL(request.url).origin}: ${String(cause)}`,
+      }),
   }).pipe(
     Effect.flatMap(({ status, ok, body }) =>
       ok
         ? Schema.decodeUnknownEffect(schema)(body).pipe(
-            Effect.mapError(() => new LoginFailed({ message: `Unexpected answer from ${request.url}` })),
+            Effect.mapError(
+              () => new LoginFailed({ message: `Unexpected answer from ${request.url}` }),
+            ),
           )
-        : Effect.fail(new LoginFailed({ message: `${request.url} answered ${status}: ${JSON.stringify(body)}` })),
+        : Effect.fail(
+            new LoginFailed({
+              message: `${request.url} answered ${status}: ${JSON.stringify(body)}`,
+            }),
+          ),
     ),
   );
 
@@ -69,7 +78,10 @@ const DefaultTokenLifetime = Duration.hours(1);
 const RandomValueBytes = 32;
 
 const base64Url = (bytes: Uint8Array) =>
-  btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
 
 const random = () => base64Url(crypto.getRandomValues(new Uint8Array(RandomValueBytes)));
 
@@ -78,14 +90,21 @@ const challengeOf = (verifier: string) =>
     Effect.map((digest) => base64Url(new Uint8Array(digest))),
   );
 
-const toCredentials = (url: string, clientId: string, tokens: typeof Tokens.Type, now: number): Credentials => ({
+const toCredentials = (
+  url: string,
+  clientId: string,
+  tokens: typeof Tokens.Type,
+  now: number,
+): Credentials => ({
   url,
   clientId,
   accessToken: tokens.access_token,
   refreshToken: tokens.refresh_token ?? null,
   expiresAt:
     now +
-    Duration.toMillis(tokens.expires_in === undefined ? DefaultTokenLifetime : Duration.seconds(tokens.expires_in)),
+    Duration.toMillis(
+      tokens.expires_in === undefined ? DefaultTokenLifetime : Duration.seconds(tokens.expires_in),
+    ),
 });
 
 /**
@@ -101,7 +120,11 @@ export const login = Effect.fn("login")(function* (options: {
 }) {
   const { http, loopback } = options;
   const url = new URL(options.url).origin;
-  const metadata = yield* send(http, new Request(`${url}/.well-known/oauth-authorization-server`), Metadata);
+  const metadata = yield* send(
+    http,
+    new Request(`${url}/.well-known/oauth-authorization-server`),
+    Metadata,
+  );
   const { client_id: clientId } = yield* send(
     http,
     new Request(metadata.registration_endpoint, {
@@ -132,9 +155,12 @@ export const login = Effect.fn("login")(function* (options: {
   yield* options.openBrowser(authorize.toString());
   const params = yield* loopback.callback;
   const code = params.get("code");
-  if (params.get("state") !== state) return yield* new LoginFailed({ message: "The sign-in came back with the wrong state." });
+  if (params.get("state") !== state)
+    return yield* new LoginFailed({ message: "The sign-in came back with the wrong state." });
   if (code === null) {
-    return yield* new LoginFailed({ message: `Sign-in failed: ${params.get("error") ?? "no code came back"}` });
+    return yield* new LoginFailed({
+      message: `Sign-in failed: ${params.get("error") ?? "no code came back"}`,
+    });
   }
   const tokens = yield* send(
     http,
@@ -161,7 +187,11 @@ export const refresh = Effect.fn("refresh")(function* (options: {
   if (credentials.refreshToken === null) {
     return yield* new LoginFailed({ message: "Signed out: run `noteit login` again." });
   }
-  const metadata = yield* send(http, new Request(`${credentials.url}/.well-known/oauth-authorization-server`), Metadata);
+  const metadata = yield* send(
+    http,
+    new Request(`${credentials.url}/.well-known/oauth-authorization-server`),
+    Metadata,
+  );
   const tokens = yield* send(
     http,
     form(metadata.token_endpoint, {

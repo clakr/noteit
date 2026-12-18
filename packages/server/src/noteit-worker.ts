@@ -20,7 +20,9 @@ import { GitHubLoginProvider } from "./auth/github-login-provider.ts";
 import { logRequest } from "./request-log.ts";
 import { SessionLive } from "./session.ts";
 
-const NoteitLive = Noteit.layer(NoteitHandlers).pipe(Layer.provide(DomainCloudflare.layerDurableObjects()));
+const NoteitLive = Noteit.layer(NoteitHandlers).pipe(
+  Layer.provide(DomainCloudflare.layerDurableObjects()),
+);
 
 const NoteitMcp = DomainAi.toMcp(AgentApi, { expose: ["CreateProject", "WhoAmI"] }).pipe(
   Layer.provide(
@@ -61,7 +63,9 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
     return {
       fetch: Effect.gen(function* () {
         const runInRequest = Effect.runPromiseWith(
-          yield* Effect.context<HttpServerRequest.HttpServerRequest | RuntimeContext | Scope.Scope>(),
+          yield* Effect.context<
+            HttpServerRequest.HttpServerRequest | RuntimeContext | Scope.Scope
+          >(),
         );
         const request = yield* HttpServerRequest.HttpServerRequest;
         const web = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie);
@@ -70,7 +74,10 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
         const api = (forwarded: Request) =>
           runInRequest(
             (new URL(forwarded.url).pathname.startsWith("/mcp/rpc") ? rpc : mcp).pipe(
-              Effect.provideService(HttpServerRequest.HttpServerRequest, HttpServerRequest.fromWeb(forwarded)),
+              Effect.provideService(
+                HttpServerRequest.HttpServerRequest,
+                HttpServerRequest.fromWeb(forwarded),
+              ),
               Effect.map((response) => HttpServerResponse.toWeb(response)),
             ),
           );
@@ -88,13 +95,21 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
           );
         // A limiter that fails lets the request through: it guards against abuse, not access.
         const rateLimit = (key: string) =>
-          runInRequest(signInLimit.limit({ key }).pipe(Effect.map(({ success }) => success), Effect.orElseSucceed(() => true)));
+          runInRequest(
+            signInLimit.limit({ key }).pipe(
+              Effect.map(({ success }) => success),
+              Effect.orElseSucceed(() => true),
+            ),
+          );
 
         // Loaded per request, not at the top: the stack module runs in Node, where
         // the provider's `cloudflare:workers` import doesn't resolve.
         const { makeNoteitOAuth } = yield* Effect.promise(() => import("./auth/noteit-oauth.ts"));
         const oauth = makeNoteitOAuth({ loginProviders: [github], signIn, api, rateLimit });
-        const body = path === "/mcp" && web.method === "POST" ? yield* Effect.promise(() => web.clone().text()) : "";
+        const body =
+          path === "/mcp" && web.method === "POST"
+            ? yield* Effect.promise(() => web.clone().text())
+            : "";
         const rawKv = yield* kv.raw;
         const response = yield* Effect.promise(() => oauth.fetch(web, { OAUTH_KV: rawKv }));
         yield* logRequest({

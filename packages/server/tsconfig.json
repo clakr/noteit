@@ -1,18 +1,11 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": [
-      "@cloudflare/workers-types",
-      "node"
-    ],
+    "types": ["@cloudflare/workers-types", "node"],
     "outDir": "dist-types",
     "tsBuildInfoFile": "dist-types/tsconfig.tsbuildinfo"
   },
-  "include": [
-    "src",
-    "test",
-    "vitest.config.ts"
-  ],
+  "include": ["src", "test", "vitest.config.ts"],
   "references": [
     {
       "path": "../domain"
