@@ -1,9 +1,9 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { HttpStatus } from "@noteit/domain/HttpStatus";
+import { HttpStatus } from "@noteit/domain/http-status";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import { LoginFailed, type Loopback } from "./OAuthClient.ts";
+import { LoginFailed, type Loopback } from "./oauth-client.ts";
 
 /** Port 0 asks the OS for any free port. */
 const AnyFreePort = 0;

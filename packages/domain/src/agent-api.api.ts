@@ -1,5 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
-import { Noteit } from "./Noteit.model.ts";
+import { Noteit } from "./noteit.model.ts";
 
 export class AgentApi extends Domain.Api(
   "AgentApi",

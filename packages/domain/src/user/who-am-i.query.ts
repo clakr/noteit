@@ -1,7 +1,7 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
-import { Actor, CurrentActor } from "../CurrentActor.context.ts";
-import { Session } from "../Session.middleware.ts";
+import { Actor, CurrentActor } from "../current-actor.context.ts";
+import { Session } from "../session.middleware.ts";
 
 export class WhoAmI extends Domain.Query(
   "WhoAmI",

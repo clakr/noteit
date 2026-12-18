@@ -1,6 +1,6 @@
 import * as Domain from "@alchemy.run/domain";
-import { HttpStatus } from "../HttpStatus.ts";
-import { UserId } from "../User/User.id.ts";
+import { HttpStatus } from "../http-status.ts";
+import { UserId } from "../user/user.id.ts";
 
 export class NoAccess extends Domain.Rejection(
   "NoAccess",

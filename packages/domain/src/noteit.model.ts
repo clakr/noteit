@@ -1,8 +1,8 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Layer from "effect/Layer";
-import { Project } from "./Project/Project.aggregate.ts";
-import { LoginIdentity } from "./User/LoginIdentity.aggregate.ts";
-import { WhoAmI, WhoAmILive } from "./User/WhoAmI.query.ts";
+import { Project } from "./project/project.aggregate.ts";
+import { LoginIdentity } from "./user/login-identity.aggregate.ts";
+import { WhoAmI, WhoAmILive } from "./user/who-am-i.query.ts";
 
 export class Noteit extends Domain.Model("Noteit", {
   aggregates: [Project, LoginIdentity],

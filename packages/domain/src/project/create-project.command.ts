@@ -1,10 +1,10 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
-import { Actor } from "../CurrentActor.context.ts";
-import { Session } from "../Session.middleware.ts";
-import { UserId } from "../User/User.id.ts";
-import { NoAccess } from "./NoAccess.rejection.ts";
-import { ProjectId } from "./Project.id.ts";
+import { Actor } from "../current-actor.context.ts";
+import { Session } from "../session.middleware.ts";
+import { UserId } from "../user/user.id.ts";
+import { NoAccess } from "./no-access.rejection.ts";
+import { ProjectId } from "./project.id.ts";
 
 export class ProjectCreated extends Domain.Event("ProjectCreated", {
   name: Schema.NonEmptyString,

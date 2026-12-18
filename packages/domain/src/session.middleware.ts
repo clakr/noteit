@@ -1,6 +1,6 @@
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 import * as Schema from "effect/Schema";
-import { CurrentActor } from "./CurrentActor.context.ts";
+import { CurrentActor } from "./current-actor.context.ts";
 
 export class Unauthorized extends Schema.TaggedError<Unauthorized>()(
   "Unauthorized",

@@ -5,14 +5,14 @@ import {
   type OAuthHelpers,
   OAuthProvider,
 } from "@cloudflare/workers-oauth-provider";
-import type { Actor } from "@noteit/domain/CurrentActor.context";
-import { HttpStatus } from "@noteit/domain/HttpStatus";
-import { type LoginIdentityId, loginIdentityId } from "@noteit/domain/User/LoginIdentity.id";
-import type { UserId } from "@noteit/domain/User/User.id";
+import type { Actor } from "@noteit/domain/current-actor.context";
+import { HttpStatus } from "@noteit/domain/http-status";
+import { type LoginIdentityId, loginIdentityId } from "@noteit/domain/user/login-identity.id";
+import type { UserId } from "@noteit/domain/user/user.id";
 import * as Schema from "effect/Schema";
-import { ActorHeader, encodeActor } from "../ActorHeader.ts";
-import { consentPage, errorPage } from "./ConsentPage.ts";
-import type { LoginProvider } from "./LoginProvider.ts";
+import { ActorHeader, encodeActor } from "../actor-header.ts";
+import { consentPage, errorPage } from "./consent-page.ts";
+import type { LoginProvider } from "./login-provider.ts";
 
 export interface NoteitOAuthOptions {
   readonly loginProviders: ReadonlyArray<LoginProvider>;
