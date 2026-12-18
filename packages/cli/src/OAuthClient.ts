@@ -65,6 +65,7 @@ const form = (url: string, fields: Record<string, string>) =>
 
 /** The access token's lifetime when the token response doesn't say (`expires_in`). */
 const DefaultTokenLifetime = Duration.hours(1);
+/** Entropy for the PKCE code verifier and the `state` value. */
 const RandomValueBytes = 32;
 
 const base64Url = (bytes: Uint8Array) =>
