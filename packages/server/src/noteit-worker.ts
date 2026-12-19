@@ -10,15 +10,13 @@ import type { LoginIdentityId } from "@noteit/domain/user/login-identity.id";
 import { UserId } from "@noteit/domain/user/user.id";
 import * as Model from "@alchemy.run/domain/Model";
 import type { RuntimeContext } from "alchemy/RuntimeContext";
-import { McpProtocol, McpServer } from "effect/ai";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
-import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Layer from "effect/Layer";
 import type * as Scope from "effect/Scope";
-import { AgentMcp } from "./agent-mcp.ts";
+import { AgentMcpEndpoint } from "./agent-mcp.ts";
 import { GitHubLoginProvider } from "./auth/github-login-provider.ts";
 import { R2AttachmentFiles, R2UploadStorage } from "./r2-attachments.ts";
 import { logRequest } from "./request-log.ts";
@@ -29,17 +27,6 @@ const NoteitLive = Layer.mergeAll(PeopleLookupLive, RejectionRecorderLive, Uploa
   Layer.provide(DomainCloudflare.layerDurableObjects()),
   Layer.provide(Layer.mergeAll(R2UploadStorage, R2AttachmentFiles)),
   Layer.provide(Cloudflare.R2.ReadWriteBucketBinding),
-);
-
-const NoteitMcp = AgentMcp.pipe(
-  Layer.provide(
-    McpServer.layerHttpRequestScoped({
-      name: "noteit",
-      version: "0.0.0",
-      path: "/mcp",
-      protocols: [McpProtocol.v2026_07_28],
-    }),
-  ),
 );
 
 export const OAuthKV = Cloudflare.KV.Namespace("OAuthKV");
@@ -63,7 +50,7 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
       clientId: yield* Config.String("GITHUB_CLIENT_ID"),
       clientSecret: yield* Config.Redacted("GITHUB_CLIENT_SECRET"),
     });
-    const mcp = yield* HttpRouter.toHttpEffect(NoteitMcp).pipe(Effect.orDie);
+    const mcp = yield* AgentMcpEndpoint;
     const rpc = (yield* AgentApi).fetch;
     const modelServices = yield* Effect.context<Model.Internals>();
 
@@ -80,13 +67,15 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
 
         const api = (forwarded: Request) =>
           runInRequest(
-            (new URL(forwarded.url).pathname.startsWith("/mcp/rpc") ? rpc : mcp).pipe(
-              Effect.provideService(
-                HttpServerRequest.HttpServerRequest,
-                HttpServerRequest.fromWeb(forwarded),
-              ),
-              Effect.map((response) => HttpServerResponse.toWeb(response)),
-            ),
+            new URL(forwarded.url).pathname.startsWith("/mcp/rpc")
+              ? rpc.pipe(
+                  Effect.provideService(
+                    HttpServerRequest.HttpServerRequest,
+                    HttpServerRequest.fromWeb(forwarded),
+                  ),
+                  Effect.map((response) => HttpServerResponse.toWeb(response)),
+                )
+              : mcp(forwarded),
           );
         const signIn = (loginIdentityId: LoginIdentityId) =>
           runInRequest(

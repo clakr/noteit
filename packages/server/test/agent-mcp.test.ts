@@ -1,0 +1,274 @@
+import * as Domain from "@alchemy.run/domain";
+import * as DomainAi from "@alchemy.run/domain/Ai";
+import { describe, expect, it } from "@effect/vitest";
+import {
+  Client,
+  ProtocolError,
+  ProtocolErrorCode,
+  SERVER_INFO_META_KEY,
+  StreamableHTTPClientTransport,
+  type VersionNegotiationMode,
+} from "@modelcontextprotocol/client";
+import { AgentCalls } from "@noteit/domain/agent-api.api";
+import { HttpStatus } from "@noteit/domain/http-status";
+import type { Actor } from "@noteit/domain/current-actor.context";
+import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
+import { noAttachmentFiles } from "@noteit/domain/note/attachment-files.external";
+import { memoryUploadStorage } from "@noteit/domain/note/upload-storage";
+import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";
+import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder.middleware";
+import { UploadCheckLive } from "@noteit/domain/upload-check.middleware";
+import { UserId } from "@noteit/domain/user/user.id";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
+import type * as Scope from "effect/Scope";
+import { ActorHeader, encodeActor } from "../src/actor-header.ts";
+import { AgentMcpEndpoint, McpPath } from "../src/agent-mcp.ts";
+import { LegacyProtocolVersion } from "../src/legacy-mcp.ts";
+import { SessionLive } from "../src/session.ts";
+
+const World = Layer.mergeAll(
+  SessionLive,
+  PeopleLookupLive,
+  RejectionRecorderLive,
+  UploadCheckLive,
+).pipe(
+  Layer.provideMerge(Noteit.layer(NoteitHandlers)),
+  Layer.provideMerge(Layer.mergeAll(memoryUploadStorage(), noAttachmentFiles)),
+  Layer.provide(Domain.InMemory),
+);
+
+const ModernProtocolVersion = "2026-07-28";
+const Endpoint = new URL(McpPath, "http://localhost");
+
+const ana = UserId.make("u-ana");
+const ben = UserId.make("u-ben");
+const anaInAgent: Actor = { userId: ana, client: { id: "c-agent", name: "Agent" } };
+const benInAgent: Actor = { userId: ben, client: { id: "c-other", name: "Other agent" } };
+const at = { spaceId: ana, projectId: "p-website" };
+
+const protocols = {
+  legacy: "legacy",
+  modern: { pin: ModernProtocolVersion },
+} satisfies Record<string, VersionNegotiationMode>;
+
+type Call = readonly [call: string, operation: "send" | "ask", args: Record<string, unknown>];
+
+/** The calls each protocol makes, as `anaInAgent` unless said otherwise. */
+const scenario: ReadonlyArray<Call> = [
+  ["WhoAmI", "ask", { input: {} }],
+  ["CreateProject", "send", { input: { ...at, name: "Website" } }],
+  [
+    "CreateTask",
+    "send",
+    {
+      input: { ...at, taskId: "t-1", title: "Homepage" },
+      commandId: "c-create-task",
+      consistency: "strong",
+    },
+  ],
+  ["ProjectOutline", "ask", { input: at }],
+  ["SetTaskPriority", "send", { input: { ...at, taskId: "t-1", level: "high" } }],
+];
+
+const isEmpty = (value: unknown) => Predicate.isObject(value) && Object.keys(value).length === 0;
+const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
+
+/**
+ * A result as the two protocols can be compared: text content parsed as the
+ * JSON it holds, each commit time replaced,
+ * since the two runs happen at different times, and without the server info
+ * 2026-07-28 puts in every result's `_meta` (2025-11-25 sends it once, in
+ * the `initialize` reply).
+ */
+const comparable = (result: unknown): unknown =>
+  JSON.parse(JSON.stringify(result), (key, value) =>
+    key === "at"
+      ? "<at>"
+      : key === "text"
+        ? Option.getOrElse(decodeJson(value), () => value)
+        : key === SERVER_INFO_META_KEY || (key === "_meta" && isEmpty(value))
+          ? undefined
+          : value,
+  );
+
+/**
+ * An MCP SDK client on `protocol`, talking to the endpoint in process. Every
+ * request carries `actor` in {@link ActorHeader}, as the OAuth layer would set it.
+ */
+const connect = (protocol: VersionNegotiationMode, actor: Actor | null) =>
+  Effect.gen(function* () {
+    const endpoint = yield* AgentMcpEndpoint;
+    const run = Effect.runPromiseWith(yield* Effect.context<never>());
+    const transport = new StreamableHTTPClientTransport(Endpoint, {
+      fetch: (input, init) => {
+        const request = new Request(input, init);
+        if (actor !== null) request.headers.set(ActorHeader, encodeActor(actor));
+        request.headers.set("host", Endpoint.host);
+        return run(Effect.scoped(endpoint(request)));
+      },
+    });
+    const client = new Client(
+      { name: "contract-test", version: "0.0.0" },
+      { versionNegotiation: { mode: protocol } },
+    );
+    yield* Effect.acquireRelease(
+      Effect.promise(() => client.connect(transport)),
+      () => Effect.promise(() => client.close()),
+    );
+    return client;
+  });
+
+const callAll = (client: Client, calls: ReadonlyArray<Call>) =>
+  Effect.forEach(calls, ([name, operation, args]) =>
+    Effect.promise(() =>
+      client.callTool({
+        name: DomainAi.toolName({ api: "AgentApi", name, operation }),
+        arguments: args,
+      }),
+    ).pipe(Effect.map(comparable)),
+  );
+
+/** One fresh in-memory noteit per protocol, so both runs start from nothing. */
+const inFreshWorld = <A, E>(
+  effect: Effect.Effect<A, E, Layer.Success<typeof World> | Scope.Scope>,
+) => effect.pipe(Effect.scoped, Effect.provide(World));
+
+describe("the MCP endpoint", () => {
+  it.live(
+    "answers a 2025-11-25 client on the legacy handler and a 2026-07-28 client on toMcp",
+    () =>
+      Effect.gen(function* () {
+        const legacy = yield* inFreshWorld(
+          Effect.map(connect(protocols.legacy, anaInAgent), (client) =>
+            client.getNegotiatedProtocolVersion(),
+          ),
+        );
+        const modern = yield* inFreshWorld(
+          Effect.map(connect(protocols.modern, anaInAgent), (client) =>
+            client.getNegotiatedProtocolVersion(),
+          ),
+        );
+        expect(legacy).toBe(LegacyProtocolVersion);
+        expect(modern).toBe(ModernProtocolVersion);
+      }),
+  );
+
+  it.live("answers an initialize that carries no MCP-Protocol-Version header", () =>
+    Effect.gen(function* () {
+      const endpoint = yield* AgentMcpEndpoint;
+      const initialize = new Request(Endpoint, {
+        method: "POST",
+        headers: {
+          host: Endpoint.host,
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          [ActorHeader]: encodeActor(anaInAgent),
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "initialize",
+          params: {
+            protocolVersion: LegacyProtocolVersion,
+            capabilities: {},
+            clientInfo: { name: "legacy-client", version: "1.0.0" },
+          },
+        }),
+      });
+      const response = yield* endpoint(initialize);
+      const body = yield* Effect.promise(() => response.text());
+      expect(response.status).toBe(HttpStatus.Ok);
+      expect(body).toContain(`"protocolVersion":"${LegacyProtocolVersion}"`);
+    }).pipe(Effect.scoped, Effect.provide(World)),
+  );
+
+  it.live("lists the same tools on both protocols, one per agent call", () =>
+    Effect.gen(function* () {
+      const list = (protocol: VersionNegotiationMode) =>
+        inFreshWorld(
+          connect(protocol, anaInAgent).pipe(
+            Effect.flatMap((client) => Effect.promise(() => client.listTools())),
+            Effect.map(({ tools }) => tools),
+          ),
+        );
+      const legacy = yield* list(protocols.legacy);
+      const modern = yield* list(protocols.modern);
+      expect(legacy).toEqual(modern);
+      expect(legacy).toHaveLength(AgentCalls.length);
+      expect(
+        legacy.find(({ name }) => name === "AgentApi_CreateProject_send")?.inputSchema,
+      ).toMatchObject({
+        type: "object",
+        required: ["input"],
+      });
+    }),
+  );
+
+  it.live("refuses a call to an unknown tool with the same error on both protocols", () =>
+    Effect.gen(function* () {
+      const refuse = (protocol: VersionNegotiationMode) =>
+        inFreshWorld(
+          connect(protocol, anaInAgent).pipe(
+            Effect.flatMap((client) =>
+              Effect.promise(() =>
+                client.callTool({ name: "AgentApi_NoSuchCall_send", arguments: {} }).then(
+                  () => null,
+                  (error: unknown) =>
+                    error instanceof ProtocolError
+                      ? { code: error.code, message: error.message }
+                      : null,
+                ),
+              ),
+            ),
+          ),
+        );
+      const legacy = yield* refuse(protocols.legacy);
+      const modern = yield* refuse(protocols.modern);
+      expect(legacy).toEqual(modern);
+      expect(legacy).toMatchObject({ code: ProtocolErrorCode.InvalidParams });
+    }),
+  );
+
+  it.live(
+    "answers the same calls with the same results on both protocols, rejections included",
+    () =>
+      Effect.gen(function* () {
+        const play = (protocol: VersionNegotiationMode) =>
+          inFreshWorld(
+            Effect.gen(function* () {
+              const asAna = yield* callAll(yield* connect(protocol, anaInAgent), scenario);
+              const asBen = yield* callAll(yield* connect(protocol, benInAgent), [
+                [
+                  "CreateProject",
+                  "send",
+                  { input: { ...at, projectId: "p-planted", name: "Planted" } },
+                ],
+              ]);
+              const anonymous = yield* callAll(yield* connect(protocol, null), [
+                ["WhoAmI", "ask", { input: {} }],
+              ]);
+              return [...asAna, ...asBen, ...anonymous];
+            }),
+          );
+        const legacy = yield* play(protocols.legacy);
+        const modern = yield* play(protocols.modern);
+        expect(legacy).toEqual(modern);
+        const reply = (text: unknown) => ({ content: [{ type: "text", text }] });
+        expect(legacy[0]).toMatchObject({ isError: false, ...reply(anaInAgent) });
+        expect(legacy[3]).toMatchObject(reply({ tasks: [{ id: "t-1", title: "Homepage" }] }));
+        expect(legacy[4]).toMatchObject({
+          isError: true,
+          ...reply({ _tag: "LevelNotInScale", level: "high" }),
+        });
+        expect(legacy[5]).toMatchObject({
+          isError: true,
+          ...reply({ _tag: "NoAccess", spaceId: ana, yourUserId: ben }),
+        });
+        expect(legacy[6]).toMatchObject({ isError: true, ...reply({ _tag: "Unauthorized" }) });
+      }),
+  );
+});

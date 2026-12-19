@@ -128,7 +128,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
   - **Read side:** queries and the tree/timeline view are views and projections.
   - **Ids:** every create command carries the id of what it creates (project, section, task, note, person and so on), chosen by the client, and `decide` never makes ids. A retry must resend the same `commandId` and the same id. Ids can't be derived from `commandId`, because an aggregate's `keyOf` sees only the command's input; and `commandId` receipts are kept per aggregate instance, so the same `commandId` with a different id isn't caught as a retry.
 - **Cloudflare:** Workers, Durable Objects, R2 for attachments ([ADR 0006](adr/0006-attachments-uploaded-to-r2-through-presigned-urls.md); upload URLs are signed with a hand-made R2 token scoped to the attachments bucket) and the Todoist archive, and KV for OAuth. Deployed to the owner's Cloudflare account on `workers.dev`.
-- **MCP:** `DomainAi.toMcp` as it ships: every write is marked destructive, and tool arguments are nested under `input`.
+- **MCP:** `DomainAi.toMcp` as it ships: every write is marked destructive, and tool arguments are nested under `input`. One endpoint, `/mcp`, serves both protocols: 2026-07-28 requests go to `toMcp`, and legacy 2025-11-25 clients (Claude.ai) go to the Agents SDK's `createMcpHandler`, which answers from the same tools, so names, arguments, replies and rejections match ([ADR 0007](adr/0007-legacy-mcp-clients-served-through-the-agents-sdk.md)).
 - **Agent Skill:** `SKILL.md` lives in this repo, and other repos install it from `clakr/noteit`.
 - **Layout:** `packages/domain`, `packages/server`, `packages/web`, and `alchemy.run.ts` at the root.
 
