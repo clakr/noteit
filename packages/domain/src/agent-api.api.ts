@@ -21,6 +21,13 @@ export const AgentCalls = [
   "SetTaskPriority",
   "UntriagedTasks",
   "TaskActivityLog",
+  "CreatePerson",
+  "ListPeople",
+  "FindPeople",
+  "SetRequestedBy",
+  "AddWaitingOn",
+  "ClearWaitingOn",
+  "WaitingByPerson",
 ] as const;
 
 export class AgentApi extends Domain.Api(
@@ -41,14 +48,27 @@ export class AgentApi extends Domain.Api(
       "CompleteTask",
       "ReopenTask",
       "SetTaskPriority",
+      "CreatePerson",
+      "SetRequestedBy",
+      "AddWaitingOn",
+      "ClearWaitingOn",
     ],
     views: [],
     streams: [],
-    queries: ["WhoAmI", "ListProjects", "ProjectOutline", "UntriagedTasks", "TaskActivityLog"],
+    queries: [
+      "WhoAmI",
+      "ListProjects",
+      "ProjectOutline",
+      "UntriagedTasks",
+      "TaskActivityLog",
+      "ListPeople",
+      "FindPeople",
+      "WaitingByPerson",
+    ],
   },
   {
     description:
-      'noteit for agents: your projects, sections and tasks. Arguments go under "input". ' +
+      'noteit for agents: your projects, sections, tasks and people. Arguments go under "input". ' +
       "Start with WhoAmI to learn your userId, which is the spaceId every other call takes.",
   },
 ) {}

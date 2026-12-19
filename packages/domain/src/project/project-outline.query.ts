@@ -1,10 +1,12 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import { PersonId } from "../people/person.id.ts";
 import { Session } from "../session.middleware.ts";
 import { PriorityLevel } from "../task/priority-level.ts";
 import { TaskStatus } from "../task/task-status.ts";
 import { TaskId } from "../task/task.id.ts";
+import { Wait } from "../task/wait.ts";
 import { toolDescription } from "../tool-description.ts";
 import { NoAccess } from "./no-access.rejection.ts";
 import { NoSuchProject } from "./no-such-project.rejection.ts";
@@ -24,6 +26,8 @@ export const Outline = Schema.Struct({
       priority: PriorityLevel,
       sectionId: Schema.NullOr(SectionId),
       parentId: Schema.NullOr(TaskId),
+      requestedBy: Schema.Array(PersonId),
+      waitingOn: Schema.Array(Wait),
     }),
   ),
 });
@@ -39,7 +43,8 @@ export class ProjectOutline extends Domain.Query(
   {
     description: toolDescription(
       "A project's structure: its name, its sections in order, and every task, completed ones too, in the order they were created. " +
-        "Tasks are flat: a subtask names its parent in parentId. Use it to find the ids of sections and tasks.",
+        "Tasks are flat: a subtask names its parent in parentId. Each task lists its requestedBy people and what it is waitingOn. " +
+        "Use it to find the ids of sections and tasks.",
       { spaceId: "<your userId>", projectId: "<project id>" },
     ),
   },
@@ -65,6 +70,8 @@ export const ProjectOutlineLive = ProjectOutline.toLayer(
           priority: task.level,
           sectionId: task.sectionId,
           parentId: task.parentId,
+          requestedBy: task.requestedBy,
+          waitingOn: task.waitingOn,
         })),
       };
     });

@@ -6,6 +6,7 @@ import { RejectedWrites } from "../src/activity/rejected-writes.aggregate.ts";
 import { AgentApi } from "../src/agent-api.api.ts";
 import { CurrentActor } from "../src/current-actor.context.ts";
 import { Noteit, NoteitHandlers } from "../src/noteit.model.ts";
+import { PeopleLookupLive } from "../src/people-lookup.middleware.ts";
 import { RejectionRecorderLive } from "../src/rejection-recorder.middleware.ts";
 import { Session } from "../src/session.middleware.ts";
 import { TaskId } from "../src/task/task.id.ts";
@@ -25,6 +26,7 @@ const World = Layer.mergeAll(
       actors[headers[ActorName] as keyof typeof actors] ?? anaInClaudeCode,
     ),
   ),
+  PeopleLookupLive,
   RejectionRecorderLive,
 ).pipe(Layer.provideMerge(NoteitInMemory));
 
@@ -37,6 +39,7 @@ const RejectedWritesDown = Layer.effect(
 );
 const WorldWithoutRecording = Layer.mergeAll(
   Layer.succeed(Session, (effect) => Effect.provideService(effect, CurrentActor, anaInClaudeCode)),
+  PeopleLookupLive,
   RejectionRecorderLive.pipe(Layer.provide(RejectedWritesDown)),
 ).pipe(Layer.provideMerge(NoteitInMemory));
 

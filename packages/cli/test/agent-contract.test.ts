@@ -6,6 +6,7 @@ import { expect, it } from "@effect/vitest";
 import { AgentApi, AgentCalls } from "@noteit/domain/agent-api.api";
 import { type Actor, CurrentActor } from "@noteit/domain/current-actor.context";
 import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
+import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";
 import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder.middleware";
 import { Session } from "@noteit/domain/session.middleware";
 import { AgentMcp } from "@noteit/server/agent-mcp";
@@ -20,7 +21,7 @@ const actor: Actor = { userId: "u-ana" as Actor["userId"], client: { id: "c-1", 
 const at = { spaceId: actor.userId, projectId: "p-website" };
 
 /** One fresh in-memory noteit per run, with every call made as `actor`. */
-const World = RejectionRecorderLive.pipe(
+const World = Layer.mergeAll(PeopleLookupLive, RejectionRecorderLive).pipe(
   Layer.provideMerge(Noteit.layer(NoteitHandlers)),
   Layer.provideMerge(
     Layer.succeed(Session, (effect) => Effect.provideService(effect, CurrentActor, actor)),
@@ -34,6 +35,9 @@ const queries: ReadonlyArray<string> = [
   "ProjectOutline",
   "UntriagedTasks",
   "TaskActivityLog",
+  "ListPeople",
+  "FindPeople",
+  "WaitingByPerson",
 ];
 
 const session = { harness: "<harness>", sessionId: "<session id>" };
@@ -53,6 +57,23 @@ const scenario = [
   ["ProjectOutline", { input: at }],
   ["UntriagedTasks", { input: at }],
   ["TaskActivityLog", { input: { ...at, taskId: "t-1" }, take: 1 }],
+  [
+    "CreatePerson",
+    { input: { spaceId: actor.userId, personId: "pe-1", name: "Carla" }, consistency: "strong" },
+  ],
+  ["FindPeople", { input: { spaceId: actor.userId, name: "carl" } }],
+  [
+    "AddWaitingOn",
+    {
+      input: {
+        ...at,
+        taskId: "t-1",
+        on: { _tag: "Person", personId: "pe-1" },
+        followUpOn: "2027-06-01",
+      },
+    },
+  ],
+  ["WaitingByPerson", { input: { spaceId: actor.userId } }],
   ["SetTaskPriority", { input: { ...at, taskId: "t-1", level: "high" } }],
 ] as const;
 
@@ -108,6 +129,24 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
     expect(cli.names.toSorted()).toEqual(AgentCalls.map(kebab).toSorted());
     expect(cli.out).toEqual(mcp.out);
     expect(mcp.out.at(-2)).toEqual({
+      people: [
+        {
+          personId: "pe-1",
+          name: "Carla",
+          tasks: [
+            {
+              projectId: "p-website",
+              taskId: "t-1",
+              title: "Homepage",
+              status: "open",
+              parentId: null,
+              followUpOn: "2027-06-01",
+            },
+          ],
+        },
+      ],
+    });
+    expect(mcp.out.at(5)).toEqual({
       entries: [
         {
           at: "<at>",

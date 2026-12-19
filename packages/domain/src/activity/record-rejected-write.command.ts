@@ -7,10 +7,13 @@ import { TaskId } from "../task/task.id.ts";
 import { UserId } from "../user/user.id.ts";
 import { Provenance } from "./provenance.ts";
 
-/** What a write was aimed at: a project, and the task in it when there is one. */
+/**
+ * What a write was aimed at: a space, the project in it when there is one
+ * (a write to the people directory has none), and the task in that project.
+ */
 export const WriteTarget = Schema.Struct({
   spaceId: UserId,
-  projectId: ProjectId,
+  projectId: Schema.NullOr(ProjectId),
   taskId: Schema.NullOr(TaskId),
 });
 export type WriteTarget = typeof WriteTarget.Type;

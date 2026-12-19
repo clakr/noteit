@@ -37,7 +37,7 @@ const WritePayload = Schema.Struct({
   consistency: Schema.optional(Consistency),
   input: Schema.Struct({
     spaceId: UserId,
-    projectId: ProjectId,
+    projectId: Schema.optionalKey(ProjectId),
     taskId: Schema.optionalKey(TaskId),
     ...Provenance,
   }),
@@ -73,7 +73,7 @@ export const RejectionRecorderLive = Layer.effect(
                 const actor = yield* CurrentActor;
                 const target = {
                   spaceId: input.spaceId,
-                  projectId: input.projectId,
+                  projectId: input.projectId ?? null,
                   taskId: input.taskId ?? null,
                 };
                 const receipt = yield* rejectedWrites.send(

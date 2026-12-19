@@ -62,8 +62,9 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 ### People
 - People are entities, not labels.
 - People belong to one user, not to a project, because one person can be involved in several of that user's projects. Each user has one directory, which is its own aggregate.
-- A project refers to a person by id. The id is checked against the read side, not in the same transaction as the project's write.
+- A project refers to a person by id. The id is checked against the read side, not in the same transaction as the project's write: the Api's middleware reads the actor's own directory from the read side and hands it to the project's `decide`. A person who isn't in that directory, including another user's person, is rejected. The read side can trail a new person by a moment, so a person is created with strong consistency before a task refers to them.
 - A task's `requestedBy` lists the people it is for or who asked for it.
+- People are created, listed and found by name. They can't be renamed or removed yet.
 
 ### Priority
 - The app default scale is `p1, p2, p3`, plus untriaged as the default for new tasks.
@@ -75,10 +76,10 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 
 ### Relations
 - **`blocks`**: task to task, within one project. Completing or starting a blocked task is rejected unless the write is forced with a reason, and the override is logged. A task counts as blocked only while its blocker is open. A `blocks` relation that would create a cycle is rejected.
-- **`waitingOn`**: from a task to a person or to free text. It has an optional follow-up date, which is stored and shown in queries. The MVP sends no reminders.
+- **`waitingOn`**: from a task to a person or to free text. A task can wait on several at once. Each has an optional follow-up date (a calendar day), which is stored and shown in queries. The MVP sends no reminders. Waiting doesn't move a task: a waiting subtask stays under its parent.
 - **`followUpOf`**: task to task, within one project. Its reason is one of `split`, `side effect` or `replaces`.
 - **`relatesTo`**: task to task. It is the only relation that can cross projects, and it enforces nothing.
-- Built-in queries: **ready** (status `open`, so not `in progress`; not blocked; not waiting on anything), **blocked**, and **waiting by person**.
+- Built-in queries: **ready** (status `open`, so not `in progress`; not blocked; not waiting on anything), **blocked**, and **waiting by person** (each person's waiting tasks that aren't completed, across the user's projects, soonest follow-up first).
 
 ### Notes
 - Plain notes can hold several attachments in one note.

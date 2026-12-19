@@ -26,7 +26,7 @@ export const taskActivityKey = (
  * user's space stays in its actor's own space.
  */
 export const rejectedWriteLog = (space: UserId, target: WriteTarget): TaskActivityKey | undefined =>
-  target.taskId !== null && target.spaceId === space
+  target.projectId !== null && target.taskId !== null && target.spaceId === space
     ? taskActivityKey(target.spaceId, target.projectId, target.taskId)
     : undefined;
 
