@@ -261,6 +261,90 @@ describe("Starting or completing a blocked task", () => {
   );
 });
 
+describe("A blocks link in the activity log", () => {
+  it.effect("shows on both tasks, each saying which way it points", () =>
+    story(
+      ...threeTasks,
+      Story.when(
+        new AddBlocker({ ...at, taskId: build, blockerId: design, reason: "Needs specs" }),
+      ),
+      Story.then(
+        anasWebsite,
+        new BlockerAdded({ taskId: build, blockerId: design, actor, reason: "Needs specs" }),
+      ),
+      Story.when(new RemoveBlocker({ ...at, taskId: build, blockerId: design })),
+      Story.then(anasWebsite, new BlockerRemoved({ taskId: build, blockerId: design, actor })),
+      Story.query(TaskActivityLog, onBuild, (page) => {
+        expect(page.entries.slice(1).map(({ reason, outcome }) => ({ reason, outcome }))).toEqual([
+          {
+            reason: "Needs specs",
+            outcome: {
+              _tag: "Applied",
+              event: { _tag: "BlockerAdded", taskId: build, blockerId: design },
+              link: { relation: "blocked by", taskId: design },
+            },
+          },
+          {
+            reason: undefined,
+            outcome: {
+              _tag: "Applied",
+              event: { _tag: "BlockerRemoved", taskId: build, blockerId: design },
+              link: { relation: "blocked by", taskId: design },
+            },
+          },
+        ]);
+      }),
+      Story.query(TaskActivityLog, { ...at, taskId: design }, (page) => {
+        expect(page.entries.slice(1).map(({ reason, outcome }) => ({ reason, outcome }))).toEqual([
+          {
+            reason: "Needs specs",
+            outcome: {
+              _tag: "Applied",
+              event: { _tag: "BlockerAdded", taskId: build, blockerId: design },
+              link: { relation: "blocks", taskId: build },
+            },
+          },
+          {
+            reason: undefined,
+            outcome: {
+              _tag: "Applied",
+              event: { _tag: "BlockerRemoved", taskId: build, blockerId: design },
+              link: { relation: "blocks", taskId: build },
+            },
+          },
+        ]);
+      }),
+      Story.query(TaskActivityLog, { ...at, taskId: launch }, (page) => {
+        expect(page.entries).toHaveLength(1);
+      }),
+    ),
+  );
+
+  it.effect("keeps a forced override in the started task's log only", () =>
+    story(
+      ...threeTasks,
+      Story.given(anasWebsite, new BlockerAdded({ taskId: build, blockerId: design, actor })),
+      Story.when(new StartTask({ ...onBuild, force: true, reason: "Agreed on a call" })),
+      Story.then(
+        anasWebsite,
+        new TaskStarted({
+          taskId: build,
+          overrodeBlockers: [design],
+          actor,
+          reason: "Agreed on a call",
+        }),
+      ),
+      Story.query(TaskActivityLog, { ...at, taskId: design }, (page) => {
+        expect(
+          page.entries.map(({ outcome }) =>
+            outcome._tag === "Applied" ? outcome.event["_tag"] : outcome.command,
+          ),
+        ).toEqual(["TaskCreated", "BlockerAdded"]);
+      }),
+    ),
+  );
+});
+
 describe("RemoveBlocker", () => {
   it.effect("removes one blocker, leaving the others", () =>
     story(

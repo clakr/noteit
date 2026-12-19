@@ -149,7 +149,7 @@ describe("AddFollowUpOf", () => {
     ),
   );
 
-  it.effect("shows in the follow-up's activity log", () =>
+  it.effect("shows in both tasks' activity logs, each saying which way it points", () =>
     story(
       ...threeTasks,
       Story.when(new AddFollowUpOf({ ...onHero, of: homepage, kind: "split" })),
@@ -164,9 +164,31 @@ describe("AddFollowUpOf", () => {
           {
             _tag: "Applied",
             event: { _tag: "FollowUpOfAdded", taskId: hero, of: homepage, kind: "split" },
+            link: { relation: "follow-up of", taskId: homepage },
           },
-          { _tag: "Applied", event: { _tag: "FollowUpOfRemoved", taskId: hero, of: homepage } },
+          {
+            _tag: "Applied",
+            event: { _tag: "FollowUpOfRemoved", taskId: hero, of: homepage },
+            link: { relation: "follow-up of", taskId: homepage },
+          },
         ]);
+      }),
+      Story.query(TaskActivityLog, { ...at, taskId: homepage }, (page) => {
+        expect(page.entries.slice(1).map((entry) => entry.outcome)).toEqual([
+          {
+            _tag: "Applied",
+            event: { _tag: "FollowUpOfAdded", taskId: hero, of: homepage, kind: "split" },
+            link: { relation: "followed up by", taskId: hero },
+          },
+          {
+            _tag: "Applied",
+            event: { _tag: "FollowUpOfRemoved", taskId: hero, of: homepage },
+            link: { relation: "followed up by", taskId: hero },
+          },
+        ]);
+      }),
+      Story.query(TaskActivityLog, { ...at, taskId: footer }, (page) => {
+        expect(page.entries).toHaveLength(1);
       }),
     ),
   );

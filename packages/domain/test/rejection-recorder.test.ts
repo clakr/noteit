@@ -111,7 +111,7 @@ describe("RejectionRecorder", () => {
     }).pipe(Effect.scoped, Effect.provide(World)),
   );
 
-  it.live("logs a blocked start and the forced override that followed it", () =>
+  it.live("logs a blocked start and its forced override, and the link on the blocker too", () =>
     Effect.gen(function* () {
       const noteit = yield* AgentApi.clientInProcess.pipe(
         Effect.provideService(Domain.DefaultConsistency, "strong"),
@@ -144,6 +144,16 @@ describe("RejectionRecorder", () => {
             _tag: "Applied",
             event: { _tag: "TaskStarted", taskId: homepage, overrodeBlockers: [design] },
           },
+        },
+      ]);
+
+      const blockerPage = yield* noteit.TaskActivityLog({ ...onHomepage, taskId: design }, me);
+      expect(blockerPage.entries.map((entry) => entry.outcome)).toMatchObject([
+        { _tag: "Applied", event: { _tag: "TaskCreated" } },
+        {
+          _tag: "Applied",
+          event: { _tag: "BlockerAdded", taskId: homepage, blockerId: design },
+          link: { relation: "blocks", taskId: homepage },
         },
       ]);
     }).pipe(Effect.scoped, Effect.provide(World)),
