@@ -6,7 +6,7 @@ import { RuntimeContext } from "alchemy/RuntimeContext";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Redacted from "effect/Redacted";
+import * as Config from "effect/Config";
 
 /** How long an upload may wait unattached before R2 expires it: a day, well past its URL. */
 const PendingUploadLifetimeSeconds = 24 * 60 * 60;
@@ -39,32 +39,36 @@ const inRuntime = <A, E>(effect: Effect.Effect<A, E, RuntimeContext>): Effect.Ef
 
 /**
  * Upload storage on R2. Upload URLs are SigV4-presigned against R2's S3 API
- * with credentials Alchemy derives from a bucket-scoped API token, and sign
- * the content type and length, so R2 refuses a PUT of any other type or size.
- * Files are looked up through the Worker's R2 binding.
+ * with the keys of an R2 API token the owner makes for this bucket (ADR 0006),
+ * read from the deploy's environment and bound to the Worker as secrets. They
+ * sign the content type and length, so R2 refuses a PUT of any other type or
+ * size. Files are looked up through the Worker's R2 binding.
  */
 export const R2UploadStorage = Layer.effect(
   UploadStorage,
   Effect.gen(function* () {
     const bucket = yield* Cloudflare.R2.ReadWriteBucket(Attachments);
-    const credentials = yield* Cloudflare.R2.S3Credentials(Attachments, { access: "write" });
+    const resource = yield* Attachments;
+    const bucketName = yield* resource.bucketName;
+    const accountId = yield* resource.accountId;
+    const accessKeyId = yield* Config.String("R2_ACCESS_KEY_ID");
+    const secretAccessKey = yield* Config.Redacted("R2_SECRET_ACCESS_KEY");
     return UploadStorage.of({
       presignUpload: ({ key, contentType, size, expiresInSeconds }) =>
         Effect.gen(function* () {
-          const s3 = yield* inRuntime(credentials);
           const path = key.split("/").map(encodeURIComponent).join("/");
           const url = new URL(
-            `${s3.endpoint.replace(/\/+$/, "")}/${encodeURIComponent(s3.bucketName)}/${path}`,
+            `https://${yield* accountId}.r2.cloudflarestorage.com/${encodeURIComponent(yield* bucketName)}/${path}`,
           );
           url.searchParams.set("X-Amz-Expires", String(expiresInSeconds));
           const signed = yield* SigV4.sign({
             method: "PUT",
             url: url.toString(),
             headers: { "content-type": contentType, "content-length": String(size) },
-            accessKeyId: s3.accessKeyId,
-            secretAccessKey: Redacted.make(s3.secretAccessKey),
+            accessKeyId,
+            secretAccessKey,
             service: "s3",
-            region: s3.region,
+            region: "auto",
             signQuery: true,
             allHeaders: true,
           });
