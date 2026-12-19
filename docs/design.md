@@ -86,6 +86,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 - A note is Markdown on one task, with an id the client chooses. Editing it keeps the previous body in the activity log.
 - Plain notes can hold several attachments in one note. Files are attached when the note is written or later, and only after they were uploaded ([ADR 0006](adr/0006-attachments-uploaded-to-r2-through-presigned-urls.md)).
 - Deleting an attachment removes its file; the note keeps the attachment, marked deleted.
+- No upload stays in storage unattached: a refused one is discarded at once, and storage expires any other a day after upload.
 - FYI notes are addressed to one or more people from the user's directory and move from open to resolved, e.g. "What are the open FYIs for the collaborator?" followed by "Told them" (the resolution's `reason`). **Open FYIs** lists a person's open FYIs across the user's projects.
 - More kinds of note (research, status, meeting minutes, evidence) are deferred until a need for them shows up.
 
