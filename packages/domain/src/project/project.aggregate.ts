@@ -5,6 +5,9 @@ import { attribution } from "../activity/provenance.ts";
 import { KnownPeople } from "../known-people.context.ts";
 import { NoSuchPerson } from "../people/no-such-person.rejection.ts";
 import { PersonId } from "../people/person.id.ts";
+import { AddBlocker, BlockerAdded, BlocksCycle } from "../task/add-blocker.command.ts";
+import { AddFollowUpOf, FollowUpOfAdded } from "../task/add-follow-up-of.command.ts";
+import { RelatesToAdded } from "../task/add-relates-to.command.ts";
 import { AddWaitingOn, WaitingOnAdded } from "../task/add-waiting-on.command.ts";
 import {
   ClearWaitingOn,
@@ -14,10 +17,20 @@ import {
 import { CompleteTask, TaskCompleted } from "../task/complete-task.command.ts";
 import { CreateTask, TaskAlreadyExists, TaskCreated } from "../task/create-task.command.ts";
 import { EditTask, TaskDescriptionEdited, TaskRetitled } from "../task/edit-task.command.ts";
+import { FollowUp } from "../task/follow-up.ts";
+import { ForceNeedsReason } from "../task/force-needs-reason.rejection.ts";
 import { MoveTask, TaskMoved, TaskUnderItself } from "../task/move-task.command.ts";
 import { NoSuchParentTask } from "../task/no-such-parent-task.rejection.ts";
 import { NoSuchTask } from "../task/no-such-task.rejection.ts";
 import { DefaultScale, isScaleLevel, PriorityLevel, Untriaged } from "../task/priority-level.ts";
+import { RelatedToItself } from "../task/related-to-itself.rejection.ts";
+import { BlockerRemoved, NotBlockedBy, RemoveBlocker } from "../task/remove-blocker.command.ts";
+import {
+  FollowUpOfRemoved,
+  NotFollowUpOf,
+  RemoveFollowUpOf,
+} from "../task/remove-follow-up-of.command.ts";
+import { RelatesToRemoved } from "../task/remove-relates-to.command.ts";
 import { ReopenTask, TaskNotCompleted, TaskReopened } from "../task/reopen-task.command.ts";
 import { RequestedBySet, SetRequestedBy } from "../task/set-requested-by.command.ts";
 import {
@@ -27,7 +40,10 @@ import {
 } from "../task/set-task-priority.command.ts";
 import { StartTask, TaskNotOpen, TaskStarted } from "../task/start-task.command.ts";
 import { StopTask, TaskNotInProgress, TaskStopped } from "../task/stop-task.command.ts";
+import { TaskIsBlocked } from "../task/task-is-blocked.rejection.ts";
 import { TaskIsCompleted } from "../task/task-is-completed.rejection.ts";
+import { TaskNotInProject } from "../task/task-not-in-project.rejection.ts";
+import { sameTask, TaskRef } from "../task/task-ref.ts";
 import { TaskStatus } from "../task/task-status.ts";
 import { TaskId } from "../task/task.id.ts";
 import { sameTarget, Wait } from "../task/wait.ts";
@@ -61,6 +77,12 @@ export const Task = Schema.Struct({
   requestedBy: Schema.Array(PersonId),
   /** What the task is waiting on, oldest first. */
   waitingOn: Schema.Array(Wait),
+  /** The tasks in this project that block it, oldest first, open or not. */
+  blockedBy: Schema.Array(TaskId),
+  /** The tasks in this project it is a follow-up of, oldest first. */
+  followUpOf: Schema.Array(FollowUp),
+  /** The tasks it relates to, in this project or another of the space's, oldest first. */
+  relatesTo: Schema.Array(TaskRef),
 });
 export type Task = typeof Task.Type;
 
@@ -76,7 +98,7 @@ export const ProjectState = Schema.Union([
 export type ProjectState = typeof ProjectState.Type;
 export type Active = Extract<ProjectState, { _tag: "Active" }>;
 
-const activeProject = Effect.fnUntraced(function* (
+export const activeProject = Effect.fnUntraced(function* (
   project: ProjectState,
   cmd: { readonly spaceId: UserId; readonly projectId: ProjectId },
 ) {
@@ -88,14 +110,14 @@ const activeProject = Effect.fnUntraced(function* (
 export const findTask = (project: Active, taskId: TaskId): Task | undefined =>
   project.tasks.find((task) => task.taskId === taskId);
 
-const taskIn = Effect.fnUntraced(function* (project: Active, taskId: TaskId) {
+export const taskIn = Effect.fnUntraced(function* (project: Active, taskId: TaskId) {
   const task = findTask(project, taskId);
   if (task === undefined) return yield* new NoSuchTask({ taskId });
   return task;
 });
 
 /** A task that may still change: one that isn't completed. */
-const changeableTask = Effect.fnUntraced(function* (project: Active, taskId: TaskId) {
+export const changeableTask = Effect.fnUntraced(function* (project: Active, taskId: TaskId) {
   const task = yield* taskIn(project, taskId);
   if (task.status === "completed") return yield* new TaskIsCompleted({ taskId });
   return task;
@@ -123,6 +145,71 @@ const isSelfOrAncestor = (project: Active, taskId: TaskId, candidate: TaskId): b
   }
   return false;
 };
+
+/**
+ * The task a relation from `cmd.taskId` points at, which must be another task
+ * in the same project.
+ */
+const otherTaskIn = Effect.fnUntraced(function* (
+  project: Active,
+  cmd: { readonly projectId: ProjectId; readonly taskId: TaskId },
+  otherId: TaskId,
+) {
+  if (otherId === cmd.taskId) return yield* new RelatedToItself({ taskId: otherId });
+  const other = findTask(project, otherId);
+  if (other === undefined)
+    return yield* new TaskNotInProject({ taskId: otherId, projectId: cmd.projectId });
+  return other;
+});
+
+/**
+ * A path from `from` to `to` through the tasks each one is blocked by, with
+ * both ends, if there is one. Completed blockers count: a cycle is wrong
+ * whatever the tasks' status.
+ */
+const blockingPath = (
+  project: Active,
+  from: TaskId,
+  to: TaskId,
+): ReadonlyArray<TaskId> | undefined => {
+  const seen = new Set<TaskId>();
+  const walk = (at: TaskId): ReadonlyArray<TaskId> | undefined => {
+    if (at === to) return [at];
+    if (seen.has(at)) return undefined;
+    seen.add(at);
+    for (const blocker of findTask(project, at)?.blockedBy ?? []) {
+      const rest = walk(blocker);
+      if (rest !== undefined) return [at, ...rest];
+    }
+    return undefined;
+  };
+  return walk(from);
+};
+
+/** The tasks blocking `task` that aren't completed yet. */
+export const openBlockers = (project: Active, task: Task): ReadonlyArray<Task> =>
+  task.blockedBy.flatMap((id) => {
+    const blocker = findTask(project, id);
+    return blocker !== undefined && blocker.status !== "completed" ? [blocker] : [];
+  });
+
+/**
+ * Whether a start or a completion of `task` may go ahead past its blockers:
+ * the event field recording the override when it was forced past any.
+ */
+const pastBlockers = Effect.fnUntraced(function* (
+  project: Active,
+  task: Task,
+  write: { readonly force?: boolean; readonly reason?: string },
+) {
+  const open = openBlockers(project, task).map((blocker) => blocker.taskId);
+  if (open.length === 0) return {};
+  if (write.force !== true)
+    return yield* new TaskIsBlocked({ taskId: task.taskId, openBlockers: open });
+  if (write.reason === undefined)
+    return yield* new ForceNeedsReason({ taskId: task.taskId, openBlockers: open });
+  return { overrodeBlockers: open };
+});
 
 /**
  * Each person a write refers to, once and in order, if every one is in the
@@ -169,7 +256,13 @@ export class Project extends Domain.Aggregate("Project", {
     SetRequestedBy,
     AddWaitingOn,
     ClearWaitingOn,
+    AddBlocker,
+    RemoveBlocker,
+    AddFollowUpOf,
+    RemoveFollowUpOf,
   ],
+  /** Recorded on both projects a relatesTo links, by a decision that reads them both. */
+  events: [RelatesToAdded, RelatesToRemoved],
   keyOf: (cmd) => projectKey(cmd.spaceId, cmd.projectId),
   decide: {
     CreateProject: Effect.fn(function* (project, cmd) {
@@ -273,7 +366,8 @@ export class Project extends Domain.Aggregate("Project", {
       const task = yield* changeableTask(project, cmd.taskId);
       if (task.status !== "open")
         return yield* new TaskNotOpen({ taskId: cmd.taskId, status: task.status });
-      return [new TaskStarted({ taskId: cmd.taskId, ...(yield* attribution(cmd)) })];
+      const override = yield* pastBlockers(project, task, cmd);
+      return [new TaskStarted({ taskId: cmd.taskId, ...override, ...(yield* attribution(cmd)) })];
     }),
     StopTask: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);
@@ -284,8 +378,9 @@ export class Project extends Domain.Aggregate("Project", {
     }),
     CompleteTask: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);
-      yield* changeableTask(project, cmd.taskId);
-      return [new TaskCompleted({ taskId: cmd.taskId, ...(yield* attribution(cmd)) })];
+      const task = yield* changeableTask(project, cmd.taskId);
+      const override = yield* pastBlockers(project, task, cmd);
+      return [new TaskCompleted({ taskId: cmd.taskId, ...override, ...(yield* attribution(cmd)) })];
     }),
     ReopenTask: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);
@@ -342,6 +437,70 @@ export class Project extends Domain.Aggregate("Project", {
         new WaitingOnCleared({ taskId: cmd.taskId, on: cmd.on, ...(yield* attribution(cmd)) }),
       ];
     }),
+    AddBlocker: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* changeableTask(project, cmd.taskId);
+      yield* otherTaskIn(project, cmd, cmd.blockerId);
+      const cycle = blockingPath(project, cmd.blockerId, cmd.taskId);
+      if (cycle !== undefined)
+        return yield* new BlocksCycle({
+          taskId: cmd.taskId,
+          blockerId: cmd.blockerId,
+          cycle: cycle.toReversed(),
+        });
+      if (task.blockedBy.includes(cmd.blockerId)) return [];
+      return [
+        new BlockerAdded({
+          taskId: cmd.taskId,
+          blockerId: cmd.blockerId,
+          ...(yield* attribution(cmd)),
+        }),
+      ];
+    }),
+    RemoveBlocker: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* changeableTask(project, cmd.taskId);
+      if (!task.blockedBy.includes(cmd.blockerId))
+        return yield* new NotBlockedBy({
+          taskId: cmd.taskId,
+          blockerId: cmd.blockerId,
+          blockedBy: task.blockedBy,
+        });
+      return [
+        new BlockerRemoved({
+          taskId: cmd.taskId,
+          blockerId: cmd.blockerId,
+          ...(yield* attribution(cmd)),
+        }),
+      ];
+    }),
+    AddFollowUpOf: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* changeableTask(project, cmd.taskId);
+      yield* otherTaskIn(project, cmd, cmd.of);
+      if (task.followUpOf.some((f) => f.taskId === cmd.of && f.kind === cmd.kind)) return [];
+      return [
+        new FollowUpOfAdded({
+          taskId: cmd.taskId,
+          of: cmd.of,
+          kind: cmd.kind,
+          ...(yield* attribution(cmd)),
+        }),
+      ];
+    }),
+    RemoveFollowUpOf: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* changeableTask(project, cmd.taskId);
+      if (!task.followUpOf.some((f) => f.taskId === cmd.of))
+        return yield* new NotFollowUpOf({
+          taskId: cmd.taskId,
+          of: cmd.of,
+          followUpOf: task.followUpOf,
+        });
+      return [
+        new FollowUpOfRemoved({ taskId: cmd.taskId, of: cmd.of, ...(yield* attribution(cmd)) }),
+      ];
+    }),
   },
   evolve: {
     ProjectCreated: (_, e) => ({
@@ -389,6 +548,9 @@ export class Project extends Domain.Aggregate("Project", {
                 parentId: e.parentId,
                 requestedBy: [],
                 waitingOn: [],
+                blockedBy: [],
+                followUpOf: [],
+                relatesTo: [],
               },
             ],
           }
@@ -417,6 +579,37 @@ export class Project extends Domain.Aggregate("Project", {
       withTask(e.taskId, (t) => ({
         ...t,
         waitingOn: t.waitingOn.filter((wait) => !sameTarget(wait.on, e.on)),
+      }))(s),
+    BlockerAdded: (s, e) =>
+      withTask(e.taskId, (t) => ({ ...t, blockedBy: [...t.blockedBy, e.blockerId] }))(s),
+    BlockerRemoved: (s, e) =>
+      withTask(e.taskId, (t) => ({
+        ...t,
+        blockedBy: t.blockedBy.filter((id) => id !== e.blockerId),
+      }))(s),
+    FollowUpOfAdded: (s, e) =>
+      withTask(e.taskId, (t) => ({
+        ...t,
+        followUpOf: t.followUpOf.some((f) => f.taskId === e.of)
+          ? t.followUpOf.map((f) => (f.taskId === e.of ? { taskId: e.of, kind: e.kind } : f))
+          : [...t.followUpOf, { taskId: e.of, kind: e.kind }],
+      }))(s),
+    FollowUpOfRemoved: (s, e) =>
+      withTask(e.taskId, (t) => ({
+        ...t,
+        followUpOf: t.followUpOf.filter((f) => f.taskId !== e.of),
+      }))(s),
+    RelatesToAdded: (s, e) =>
+      withTask(e.taskId, (t) => ({
+        ...t,
+        relatesTo: t.relatesTo.some((r) => sameTask(r, e.related))
+          ? t.relatesTo
+          : [...t.relatesTo, e.related],
+      }))(s),
+    RelatesToRemoved: (s, e) =>
+      withTask(e.taskId, (t) => ({
+        ...t,
+        relatesTo: t.relatesTo.filter((r) => !sameTask(r, e.related)),
       }))(s),
   },
 }) {}

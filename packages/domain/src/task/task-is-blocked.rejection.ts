@@ -1,0 +1,13 @@
+import * as Domain from "@alchemy.run/domain";
+import * as Schema from "effect/Schema";
+import { TaskId } from "./task.id.ts";
+
+export class TaskIsBlocked extends Domain.Rejection(
+  "TaskIsBlocked",
+  { taskId: TaskId, openBlockers: Schema.Array(TaskId) },
+  {
+    description:
+      "This task is blocked: openBlockers lists the tasks blocking it that aren't completed yet. " +
+      "Complete those first, or, if it really must go ahead, send the write again with force: true and a reason.",
+  },
+) {}

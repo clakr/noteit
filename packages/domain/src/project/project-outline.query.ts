@@ -6,6 +6,8 @@ import { Session } from "../session.middleware.ts";
 import { PriorityLevel } from "../task/priority-level.ts";
 import { TaskStatus } from "../task/task-status.ts";
 import { TaskId } from "../task/task.id.ts";
+import { FollowUp } from "../task/follow-up.ts";
+import { TaskRef } from "../task/task-ref.ts";
 import { Wait } from "../task/wait.ts";
 import { toolDescription } from "../tool-description.ts";
 import { NoAccess } from "./no-access.rejection.ts";
@@ -28,6 +30,9 @@ export const Outline = Schema.Struct({
       parentId: Schema.NullOr(TaskId),
       requestedBy: Schema.Array(PersonId),
       waitingOn: Schema.Array(Wait),
+      blockedBy: Schema.Array(TaskId),
+      followUpOf: Schema.Array(FollowUp),
+      relatesTo: Schema.Array(TaskRef),
     }),
   ),
 });
@@ -43,7 +48,8 @@ export class ProjectOutline extends Domain.Query(
   {
     description: toolDescription(
       "A project's structure: its name, its sections in order, and every task, completed ones too, in the order they were created. " +
-        "Tasks are flat: a subtask names its parent in parentId. Each task lists its requestedBy people and what it is waitingOn. " +
+        "Tasks are flat: a subtask names its parent in parentId. Each task lists its requestedBy people, what it is waitingOn, the tasks it is blockedBy (completed ones too), " +
+        "the tasks it is a followUpOf, and the tasks it relatesTo (with their projectId). " +
         "Use it to find the ids of sections and tasks.",
       { spaceId: "<your userId>", projectId: "<project id>" },
     ),
@@ -72,6 +78,9 @@ export const ProjectOutlineLive = ProjectOutline.toLayer(
           parentId: task.parentId,
           requestedBy: task.requestedBy,
           waitingOn: task.waitingOn,
+          blockedBy: task.blockedBy,
+          followUpOf: task.followUpOf,
+          relatesTo: task.relatesTo,
         })),
       };
     });

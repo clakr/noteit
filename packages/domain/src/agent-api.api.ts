@@ -28,6 +28,14 @@ export const AgentCalls = [
   "AddWaitingOn",
   "ClearWaitingOn",
   "WaitingByPerson",
+  "AddBlocker",
+  "RemoveBlocker",
+  "AddFollowUpOf",
+  "RemoveFollowUpOf",
+  "AddRelatesTo",
+  "RemoveRelatesTo",
+  "ReadyTasks",
+  "BlockedTasks",
 ] as const;
 
 export class AgentApi extends Domain.Api(
@@ -52,6 +60,12 @@ export class AgentApi extends Domain.Api(
       "SetRequestedBy",
       "AddWaitingOn",
       "ClearWaitingOn",
+      "AddBlocker",
+      "RemoveBlocker",
+      "AddFollowUpOf",
+      "RemoveFollowUpOf",
+      "AddRelatesTo",
+      "RemoveRelatesTo",
     ],
     views: [],
     streams: [],
@@ -64,6 +78,8 @@ export class AgentApi extends Domain.Api(
       "ListPeople",
       "FindPeople",
       "WaitingByPerson",
+      "ReadyTasks",
+      "BlockedTasks",
     ],
   },
   {

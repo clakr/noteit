@@ -63,6 +63,9 @@ const row = (
   parentId: null,
   requestedBy: [],
   waitingOn: [],
+  blockedBy: [],
+  followUpOf: [],
+  relatesTo: [],
   ...fields,
 });
 

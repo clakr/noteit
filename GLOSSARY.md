@@ -112,6 +112,14 @@ _Avoid_: Link, dependency, reference
 A relation meaning the blocking task must be completed before the blocked task can be started or completed. Only a forced override with a reason gets past it.
 _Avoid_: Depends on, blocked-by label
 
+**Blocker**:
+A task that blocks another. It is open while it isn't completed, and only an open blocker stops the blocked task.
+_Avoid_: Dependency, prerequisite
+
+**Blocked task**:
+A task with at least one open blocker.
+_Avoid_: Stuck, on hold
+
 **Waiting on**:
 A relation from a task to a person, or to something described in text, that the task cannot move without. It may have a follow-up date.
 _Avoid_: Waiting section, on hold, pending
@@ -121,7 +129,7 @@ The day to chase a waiting-on relation, given as a calendar day. It is shown in 
 _Avoid_: Due date, reminder, deadline
 
 **Follow-up of**:
-A relation meaning the task exists because of another task. It carries a reason such as split, side effect or replaces.
+A relation meaning the task exists because of another task in the same project. It carries a kind: split, side effect or replaces.
 _Avoid_: Split from, raised after, replaces, parent effort
 
 **Relates to**:
@@ -129,7 +137,7 @@ A context-only relation between two tasks with no ordering, which may cross proj
 _Avoid_: See also, linked task
 
 **Forced override**:
-Completing or starting a task despite an open blocker, with a mandatory reason.
+Completing or starting a task despite an open blocker, with a mandatory reason. The activity log records the blockers it went past.
 _Avoid_: Skip, bypass
 
 ## Notes
