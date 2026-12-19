@@ -14,13 +14,16 @@
     "@alchemy.run/domain": "2.0.0-beta.88",
     "@cloudflare/workers-oauth-provider": "1.4.2",
     "@distilled.cloud/aws4signer": "1.0.0-rc.23",
+    "@modelcontextprotocol/server": "2.4.0",
     "@noteit/domain": "workspace:*",
+    "agents": "0.37.1",
     "alchemy": "2.0.0-beta.88",
     "effect": "4.2.1"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261216.1",
     "@effect/vitest": "4.2.1",
+    "@modelcontextprotocol/client": "2.4.0",
     "@types/node": "^24.19.5",
     "vitest": "5.1.2"
   }
