@@ -75,10 +75,11 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 - The Future section becomes the `future` level.
 
 ### Relations
-- **`blocks`**: task to task, within one project. Completing or starting a blocked task is rejected unless the write is forced with a reason, and the override is logged. A task counts as blocked only while its blocker is open. A `blocks` relation that would create a cycle is rejected.
+- **`blocks`**: task to task, within one project. Completing or starting a blocked task is rejected unless the write is forced with a reason, and the override is logged: the event records the open blockers it went past. A task counts as blocked only while its blocker is open (open or in progress), so completing the blocker unblocks it and reopening the blocker blocks it again. A `blocks` relation that would create a cycle is rejected, whatever the status of the tasks in it. The blocked task lists its blockers in `blockedBy`.
 - **`waitingOn`**: from a task to a person or to free text. A task can wait on several at once. Each has an optional follow-up date (a calendar day), which is stored and shown in queries. The MVP sends no reminders. Waiting doesn't move a task: a waiting subtask stays under its parent.
-- **`followUpOf`**: task to task, within one project. Its reason is one of `split`, `side effect` or `replaces`.
-- **`relatesTo`**: task to task. It is the only relation that can cross projects, and it enforces nothing.
+- **`followUpOf`**: task to task, within one project. Its reason (`kind`, since `reason` is every write's own field) is one of `split`, `side effect` or `replaces`. A task can be a follow-up of several tasks, and it enforces nothing.
+- **`relatesTo`**: task to task, with no direction. It is the only relation that can cross projects, and it enforces nothing. Both tasks list the other, recorded on both projects at once by a decision ([ADR 0005](adr/0005-relates-to-recorded-on-both-projects.md)).
+- A relation is added and removed from the task it belongs to, which must not be completed. The task at its other end may be completed.
 - Built-in queries: **ready** (status `open`, so not `in progress`; not blocked; not waiting on anything), **blocked**, and **waiting by person** (each person's waiting tasks that aren't completed, across the user's projects, soonest follow-up first).
 
 ### Notes
@@ -118,7 +119,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 
 - **Alchemy v2** (`2.0.0-beta.x`, built on Effect), pinned. Expect breaking upgrades.
 - **Alchemy Domain**, event-sourced:
-  - **Aggregates:** one per project, so that blocks and rules are checked within a single consistency boundary, plus one people directory per user. Each aggregate is a Durable Object, and the key of everything in a space starts with the space's id (the id of its user), so one user's ids never reach another user's objects ([ADR 0004](adr/0004-per-user-spaces-and-open-signup.md)).
+  - **Aggregates:** one per project, so that blocks and rules are checked within a single consistency boundary, plus one people directory per user. A `relatesTo` between two projects is the one write that spans projects: a decision records it on both ([ADR 0005](adr/0005-relates-to-recorded-on-both-projects.md)). Each aggregate is a Durable Object, and the key of everything in a space starts with the space's id (the id of its user), so one user's ids never reach another user's objects ([ADR 0004](adr/0004-per-user-spaces-and-open-signup.md)).
   - **Read side:** queries and the tree/timeline view are views and projections.
   - **Ids:** every create command carries the id of what it creates (project, section, task, note, person and so on), chosen by the client, and `decide` never makes ids. A retry must resend the same `commandId` and the same id. Ids can't be derived from `commandId`, because an aggregate's `keyOf` sees only the command's input; and `commandId` receipts are kept per aggregate instance, so the same `commandId` with a different id isn't caught as a retry.
 - **Cloudflare:** Workers, Durable Objects, R2 for attachments and the Todoist archive, and KV for OAuth. Deployed to the owner's Cloudflare account on `workers.dev`.
