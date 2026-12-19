@@ -38,6 +38,8 @@ Deploy with the root scripts, which pin the Alchemy stage to `prod`: `pnpm run p
 
 The deploy reads the GitHub login provider's OAuth App from `.env`: `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. The app's callback URL is the Worker's URL plus `/callback`.
 
+It also reads the S3 keys that sign attachment upload URLs from `.env`: `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`. Create them as an R2 API token in the Cloudflare dashboard (R2, Manage API tokens) with Object Read & Write permission, applied only to the attachments bucket, whose name starts with `noteit-attachments-prod-` in the dashboard's bucket list ([ADR 0006](docs/adr/0006-attachments-uploaded-to-r2-through-presigned-urls.md)). The deploy fails if either is missing. R2 must be enabled on the account.
+
 # Learning more about Effect
 
 This repository uses the Effect Typescript library.

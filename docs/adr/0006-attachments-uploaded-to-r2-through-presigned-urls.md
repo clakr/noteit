@@ -7,17 +7,17 @@ Agents attach files, mostly screenshots used as evidence, from harnesses whose M
 - **An attached file moves out of `pending/`.** The `AttachmentFiling` policy reacts to `FilesAttached` and moves each file through the `AttachmentFiles` external system: R2 has no rename, so it copies the object to its final key and deletes the pending one. A move that finds nothing pending does nothing, so a redelivered event is harmless.
 - **Deleting an attachment keeps its record.** `DeleteAttachment` records `AttachmentDeleted`, and the attachment stays on the note marked `deleted`. The same policy then removes the file from both keys, so it goes whether or not it had moved. One policy handles both events, so a project's events reach it in order and a removal never overtakes the move before it. A deleted attachment's id can't be used again.
 - **No upload is left behind.** When `decide` refuses a file for its size or type, `UploadCheck` deletes the pending upload at once, as a best effort. Everything else under `pending/` (uploads never attached, or a failed delete) is expired by an R2 lifecycle rule on the bucket a day after upload, well past the URL's 15 minutes.
-- **No secrets to manage.** Signing needs S3 credentials. Alchemy's `Cloudflare.R2.S3Credentials` makes them at deploy time from an account API token scoped to this bucket's objects, and binds them to the Worker as a secret. The signing itself is Alchemy's SigV4 signer (`@distilled.cloud/aws4signer`), because Alchemy's ready-made `PresignPutObject` signs only the content type.
+- **A hand-made, bucket-scoped R2 token signs the URLs.** Signing needs S3 credentials. The owner creates an R2 API token in the Cloudflare dashboard with Object Read & Write on the attachments bucket only, and puts its S3 keys in `.env` as `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`. The deploy reads them like the GitHub OAuth App's, fails if either is missing, and binds both to the Worker as secrets. The S3 endpoint is built from the bucket's own `accountId` and `bucketName` outputs, so nothing else goes in `.env`. The signing itself is Alchemy's SigV4 signer (`@distilled.cloud/aws4signer`), because Alchemy's ready-made `PresignPutObject` signs only the content type.
 
 ## Considered Options
 
 - **Upload through the Worker** (base64 in a tool call, or a multipart endpoint): MCP tool calls can't carry files well, and every byte would go through the Worker and its limits.
 - **Trust the presigned URL alone**: simpler, but a size or type the signature doesn't cover would be attached unchecked.
-- **Static R2 API keys in `.env`**: the owner would have to create and rotate them by hand, and they would reach every bucket the token allows.
+- **Credentials Alchemy makes** (`Cloudflare.R2.S3Credentials`, used at first): it creates an account API token at deploy time and derives the keys from it, so there would be nothing to create or store by hand. Rejected on 2026-12-19 because Cloudflare refuses every account API token call (list, permission groups, create) from Alchemy's OAuth login with error 9109, even with the `account_api_tokens:create` scope granted.
 
 ## Consequences
 
-- R2 must be enabled on the Cloudflare account, and the deploy's credentials must be allowed to create account API tokens.
+- R2 must be enabled on the Cloudflare account, and the owner creates, stores and rotates the R2 token by hand. Scoping it to the one bucket keeps a leaked key away from any other bucket.
 - Two ports reach R2: `UploadStorage` (presign, look up and discard) for the query and the middleware, and the `AttachmentFiles` external system (move and remove) for the policy. Middleware and query handlers can't require the runtime context that external system operations need, so the lookup isn't an external system; the Worker's adapter finds the runtime context of the request it serves.
 - An upload can be attached only within a day of being uploaded; after that the lifecycle rule may have expired it, and the attach is refused with `NoSuchUpload`.
 - A move is a copy and a delete, so an attached file of up to 25 MB passes through the Worker once.
