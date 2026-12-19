@@ -36,6 +36,15 @@ export const AgentCalls = [
   "RemoveRelatesTo",
   "ReadyTasks",
   "BlockedTasks",
+  "UploadUrl",
+  "AddNote",
+  "AddFyi",
+  "EditNote",
+  "AttachFiles",
+  "DeleteAttachment",
+  "ResolveFyi",
+  "TaskNotes",
+  "OpenFyis",
 ] as const;
 
 export class AgentApi extends Domain.Api(
@@ -66,6 +75,12 @@ export class AgentApi extends Domain.Api(
       "RemoveFollowUpOf",
       "AddRelatesTo",
       "RemoveRelatesTo",
+      "AddNote",
+      "AddFyi",
+      "EditNote",
+      "AttachFiles",
+      "DeleteAttachment",
+      "ResolveFyi",
     ],
     views: [],
     streams: [],
@@ -80,11 +95,14 @@ export class AgentApi extends Domain.Api(
       "WaitingByPerson",
       "ReadyTasks",
       "BlockedTasks",
+      "UploadUrl",
+      "TaskNotes",
+      "OpenFyis",
     ],
   },
   {
     description:
-      'noteit for agents: your projects, sections, tasks and people. Arguments go under "input". ' +
+      'noteit for agents: your projects, sections, tasks, notes and people. Arguments go under "input". ' +
       "Start with WhoAmI to learn your userId, which is the spaceId every other call takes.",
   },
 ) {}

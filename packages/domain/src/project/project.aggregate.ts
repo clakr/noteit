@@ -3,6 +3,25 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { attribution } from "../activity/provenance.ts";
 import { KnownPeople } from "../known-people.context.ts";
+import { AddFyi, FyiAdded } from "../note/add-fyi.command.ts";
+import { AddNote, NoteAdded } from "../note/add-note.command.ts";
+import { AttachFiles, FilesAttached } from "../note/attach-files.command.ts";
+import { AttachmentAlreadyExists } from "../note/attachment-already-exists.rejection.ts";
+import type { AttachmentId } from "../note/attachment.id.ts";
+import {
+  AttachmentDeleted,
+  DeleteAttachment,
+  NoSuchAttachment,
+} from "../note/delete-attachment.command.ts";
+import { EditNote, NoteEdited } from "../note/edit-note.command.ts";
+import { NoSuchNote } from "../note/no-such-note.rejection.ts";
+import { NoSuchUpload } from "../note/no-such-upload.rejection.ts";
+import { type Attachment, type AttachmentRequest, Note } from "../note/note.ts";
+import type { NoteId } from "../note/note.id.ts";
+import { NoteAlreadyExists } from "../note/note-already-exists.rejection.ts";
+import { FyiResolved, NotAnFyi, ResolveFyi } from "../note/resolve-fyi.command.ts";
+import { checkUpload } from "../note/upload-rules.ts";
+import { UploadedFiles } from "../uploaded-files.context.ts";
 import { NoSuchPerson } from "../people/no-such-person.rejection.ts";
 import { PersonId } from "../people/person.id.ts";
 import { AddBlocker, BlockerAdded, BlocksCycle } from "../task/add-blocker.command.ts";
@@ -84,6 +103,8 @@ export const Task = Schema.Struct({
   followUpOf: Schema.Array(FollowUp),
   /** The tasks it relates to, in this project or another of the space's, oldest first. */
   relatesTo: Schema.Array(TaskRef),
+  /** Its notes, oldest first. */
+  notes: Schema.Array(Note),
 });
 export type Task = typeof Task.Type;
 
@@ -223,6 +244,55 @@ const knownPeople = Effect.fnUntraced(function* (people: ReadonlyArray<PersonId>
   return [...new Set(people)];
 });
 
+const noteIn = Effect.fnUntraced(function* (task: Task, noteId: NoteId) {
+  const note = task.notes.find((n) => n.noteId === noteId);
+  if (note === undefined) return yield* new NoSuchNote({ taskId: task.taskId, noteId });
+  return note;
+});
+
+/** The note an attachment id is used by anywhere in the project, with its record. */
+const attachmentUse = (project: Active, attachmentId: AttachmentId) => {
+  for (const task of project.tasks)
+    for (const note of task.notes) {
+      const record = note.attachments.find((a) => a.attachmentId === attachmentId);
+      if (record !== undefined) return { noteId: note.noteId, record };
+    }
+  return undefined;
+};
+
+/**
+ * The files to attach to note `noteId`, each as storage has it, leaving out
+ * those already attached to it. Each must have been uploaded, be small enough
+ * and of a type an attachment may have, and not be used by another note.
+ */
+const uploadsToAttach = Effect.fnUntraced(function* (
+  project: Active,
+  noteId: NoteId,
+  requests: ReadonlyArray<AttachmentRequest>,
+) {
+  const uploaded = yield* UploadedFiles;
+  const attachments: Array<Attachment> = [];
+  for (const { attachmentId, fileName } of requests) {
+    if (attachments.some((a) => a.attachmentId === attachmentId)) continue;
+    const use = attachmentUse(project, attachmentId);
+    if (use !== undefined) {
+      if (use.noteId === noteId && !use.record.deleted) continue;
+      return yield* new AttachmentAlreadyExists({ attachmentId });
+    }
+    const file = uploaded.find((f) => f.attachmentId === attachmentId);
+    if (file === undefined) return yield* new NoSuchUpload({ attachmentId });
+    yield* checkUpload(file);
+    attachments.push({ attachmentId, fileName, contentType: file.contentType, size: file.size });
+  }
+  return attachments;
+});
+
+const withNote = (taskId: TaskId, noteId: NoteId, change: (note: Note) => Note) =>
+  withTask(taskId, (t) => ({
+    ...t,
+    notes: t.notes.map((note) => (note.noteId === noteId ? change(note) : note)),
+  }));
+
 const sameMembers = <A>(a: ReadonlyArray<A>, b: ReadonlyArray<A>): boolean =>
   a.length === b.length && new Set(a).size === a.length && a.every((id) => b.includes(id));
 
@@ -261,6 +331,12 @@ export class Project extends Domain.Aggregate("Project", {
     RemoveBlocker,
     AddFollowUpOf,
     RemoveFollowUpOf,
+    AddNote,
+    AddFyi,
+    EditNote,
+    AttachFiles,
+    DeleteAttachment,
+    ResolveFyi,
   ],
   /** Recorded on both projects a relatesTo links, by a decision that reads them both. */
   events: [RelatesToAdded, RelatesToRemoved],
@@ -504,6 +580,104 @@ export class Project extends Domain.Aggregate("Project", {
         new FollowUpOfRemoved({ taskId: cmd.taskId, of: cmd.of, ...(yield* attribution(cmd)) }),
       ];
     }),
+    AddNote: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* taskIn(project, cmd.taskId);
+      if (task.notes.some((n) => n.noteId === cmd.noteId))
+        return yield* new NoteAlreadyExists({ noteId: cmd.noteId });
+      const attachments = yield* uploadsToAttach(project, cmd.noteId, cmd.attachments ?? []);
+      const on = { taskId: cmd.taskId, noteId: cmd.noteId, ...lateOn(task) };
+      const by = yield* attribution(cmd);
+      return [
+        new NoteAdded({ ...on, body: cmd.body, ...by }),
+        ...(attachments.length === 0 ? [] : [new FilesAttached({ ...on, attachments, ...by })]),
+      ];
+    }),
+    AddFyi: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* taskIn(project, cmd.taskId);
+      if (task.notes.some((n) => n.noteId === cmd.noteId))
+        return yield* new NoteAlreadyExists({ noteId: cmd.noteId });
+      return [
+        new FyiAdded({
+          taskId: cmd.taskId,
+          noteId: cmd.noteId,
+          body: cmd.body,
+          to: yield* knownPeople(cmd.to),
+          ...lateOn(task),
+          ...(yield* attribution(cmd)),
+        }),
+      ];
+    }),
+    EditNote: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* taskIn(project, cmd.taskId);
+      const note = yield* noteIn(task, cmd.noteId);
+      if (note.body === cmd.body) return [];
+      return [
+        new NoteEdited({
+          taskId: cmd.taskId,
+          noteId: cmd.noteId,
+          body: cmd.body,
+          previousBody: note.body,
+          ...lateOn(task),
+          ...(yield* attribution(cmd)),
+        }),
+      ];
+    }),
+    AttachFiles: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* taskIn(project, cmd.taskId);
+      yield* noteIn(task, cmd.noteId);
+      const attachments = yield* uploadsToAttach(project, cmd.noteId, cmd.attachments);
+      if (attachments.length === 0) return [];
+      return [
+        new FilesAttached({
+          taskId: cmd.taskId,
+          noteId: cmd.noteId,
+          attachments,
+          ...lateOn(task),
+          ...(yield* attribution(cmd)),
+        }),
+      ];
+    }),
+    DeleteAttachment: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* taskIn(project, cmd.taskId);
+      const note = yield* noteIn(task, cmd.noteId);
+      const attachment = note.attachments.find((a) => a.attachmentId === cmd.attachmentId);
+      if (attachment === undefined)
+        return yield* new NoSuchAttachment({
+          noteId: cmd.noteId,
+          attachmentId: cmd.attachmentId,
+          attachments: note.attachments.map((a) => a.attachmentId),
+        });
+      if (attachment.deleted) return [];
+      return [
+        new AttachmentDeleted({
+          taskId: cmd.taskId,
+          noteId: cmd.noteId,
+          attachmentId: cmd.attachmentId,
+          ...lateOn(task),
+          ...(yield* attribution(cmd)),
+        }),
+      ];
+    }),
+    ResolveFyi: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* taskIn(project, cmd.taskId);
+      const note = yield* noteIn(task, cmd.noteId);
+      if (note.fyi === null) return yield* new NotAnFyi({ noteId: cmd.noteId });
+      if (note.fyi.status === "resolved") return [];
+      return [
+        new FyiResolved({
+          taskId: cmd.taskId,
+          noteId: cmd.noteId,
+          ...lateOn(task),
+          ...(yield* attribution(cmd)),
+        }),
+      ];
+    }),
   },
   evolve: {
     ProjectCreated: (_, e) => ({
@@ -554,6 +728,7 @@ export class Project extends Domain.Aggregate("Project", {
                 blockedBy: [],
                 followUpOf: [],
                 relatesTo: [],
+                notes: [],
               },
             ],
           }
@@ -613,6 +788,49 @@ export class Project extends Domain.Aggregate("Project", {
       withTask(e.taskId, (t) => ({
         ...t,
         relatesTo: t.relatesTo.filter((r) => !sameTask(r, e.related)),
+      }))(s),
+    NoteAdded: (s, e) =>
+      withTask(e.taskId, (t) => ({
+        ...t,
+        notes: [
+          ...t.notes,
+          { noteId: e.noteId, body: e.body, late: e.late === true, attachments: [], fyi: null },
+        ],
+      }))(s),
+    FyiAdded: (s, e) =>
+      withTask(e.taskId, (t) => ({
+        ...t,
+        notes: [
+          ...t.notes,
+          {
+            noteId: e.noteId,
+            body: e.body,
+            late: e.late === true,
+            attachments: [],
+            fyi: { to: e.to, status: "open" as const },
+          },
+        ],
+      }))(s),
+    NoteEdited: (s, e) => withNote(e.taskId, e.noteId, (n) => ({ ...n, body: e.body }))(s),
+    FilesAttached: (s, e) =>
+      withNote(e.taskId, e.noteId, (n) => ({
+        ...n,
+        attachments: [
+          ...n.attachments,
+          ...e.attachments.map((attachment) => ({ ...attachment, deleted: false })),
+        ],
+      }))(s),
+    AttachmentDeleted: (s, e) =>
+      withNote(e.taskId, e.noteId, (n) => ({
+        ...n,
+        attachments: n.attachments.map((a) =>
+          a.attachmentId === e.attachmentId ? { ...a, deleted: true } : a,
+        ),
+      }))(s),
+    FyiResolved: (s, e) =>
+      withNote(e.taskId, e.noteId, (n) => ({
+        ...n,
+        fyi: n.fyi === null ? null : { ...n.fyi, status: "resolved" as const },
       }))(s),
   },
 }) {}

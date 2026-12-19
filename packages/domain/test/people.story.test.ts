@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Story } from "@alchemy.run/domain/Story";
+import { Noteit } from "../src/noteit.model.ts";
 import { CurrentActor } from "../src/current-actor.context.ts";
-import { Noteit, NoteitHandlers } from "../src/noteit.model.ts";
 import { NoAccess } from "../src/project/no-access.rejection.ts";
 import {
   CreatePerson,
@@ -12,9 +12,9 @@ import { FindPeople } from "../src/people/find-people.query.ts";
 import { ListPeople } from "../src/people/list-people.query.ts";
 import { PeopleDirectory } from "../src/people/people-directory.aggregate.ts";
 import { PersonId } from "../src/people/person.id.ts";
-import { ana, anaInClaudeCode, ben, benInClaudeCode } from "./fixtures.ts";
+import { ana, anaInClaudeCode, ben, benInClaudeCode, storyOptions } from "./fixtures.ts";
 
-const story = Story.make(Noteit, { layer: NoteitHandlers });
+const story = Story.make(Noteit, storyOptions);
 
 const carla = PersonId.make("pe-carla");
 const dan = PersonId.make("pe-dan");

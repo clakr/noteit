@@ -3,6 +3,10 @@ import * as Layer from "effect/Layer";
 import { RejectedWrites } from "./activity/rejected-writes.aggregate.ts";
 import { TaskActivity } from "./activity/task-activity.view.ts";
 import { TaskActivityLog, TaskActivityLogLive } from "./activity/task-activity-log.query.ts";
+import { AttachmentRemoval, AttachmentRemovalLive } from "./note/attachment-removal.policy.ts";
+import { OpenFyis, OpenFyisLive } from "./note/open-fyis.query.ts";
+import { TaskNotes, TaskNotesLive } from "./note/task-notes.query.ts";
+import { UploadUrl, UploadUrlLive } from "./note/upload-url.query.ts";
 import { FindPeople, FindPeopleLive } from "./people/find-people.query.ts";
 import { ListPeople, ListPeopleLive } from "./people/list-people.query.ts";
 import { PeopleDirectory } from "./people/people-directory.aggregate.ts";
@@ -24,6 +28,7 @@ export class Noteit extends Domain.Model("Noteit", {
   aggregates: [Project, PeopleDirectory, LoginIdentity, RejectedWrites],
   decisions: [AddingRelatesTo, RemovingRelatesTo],
   views: [ProjectList, PeopleList, TaskActivity],
+  policies: [AttachmentRemoval],
   queries: [
     WhoAmI,
     ListProjects,
@@ -35,6 +40,9 @@ export class Noteit extends Domain.Model("Noteit", {
     WaitingByPerson,
     ReadyTasks,
     BlockedTasks,
+    UploadUrl,
+    TaskNotes,
+    OpenFyis,
   ],
 }) {}
 
@@ -49,4 +57,8 @@ export const NoteitHandlers = Layer.mergeAll(
   WaitingByPersonLive,
   ReadyTasksLive,
   BlockedTasksLive,
+  UploadUrlLive,
+  TaskNotesLive,
+  OpenFyisLive,
+  AttachmentRemovalLive,
 );

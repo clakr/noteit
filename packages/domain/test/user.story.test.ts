@@ -1,14 +1,15 @@
 import { describe, it } from "@effect/vitest";
 import { Story } from "@alchemy.run/domain/Story";
+import { Noteit } from "../src/noteit.model.ts";
+import { storyOptions } from "./fixtures.ts";
+
+const story = Story.make(Noteit, storyOptions);
 import { type Actor, CurrentActor } from "../src/current-actor.context.ts";
-import { Noteit, NoteitHandlers } from "../src/noteit.model.ts";
 import { LoginIdentity } from "../src/user/login-identity.aggregate.ts";
 import { loginIdentityId } from "../src/user/login-identity.id.ts";
 import { SignIn, UserSignedUp } from "../src/user/sign-in.command.ts";
 import { UserId } from "../src/user/user.id.ts";
 import { WhoAmI } from "../src/user/who-am-i.query.ts";
-
-const story = Story.make(Noteit, { layer: NoteitHandlers });
 
 const anaAtGitHub = loginIdentityId("github", "1001");
 const benAtGitHub = loginIdentityId("github", "2002");

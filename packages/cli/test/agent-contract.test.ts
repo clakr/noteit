@@ -6,6 +6,9 @@ import { expect, it } from "@effect/vitest";
 import { AgentApi, AgentCalls } from "@noteit/domain/agent-api.api";
 import { type Actor, CurrentActor } from "@noteit/domain/current-actor.context";
 import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
+import { noAttachmentFiles } from "@noteit/domain/note/attachment-files.external";
+import { memoryUploadStorage } from "@noteit/domain/note/upload-storage";
+import { UploadCheckLive } from "@noteit/domain/upload-check.middleware";
 import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";
 import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder.middleware";
 import { Session } from "@noteit/domain/session.middleware";
@@ -21,8 +24,9 @@ const actor: Actor = { userId: "u-ana" as Actor["userId"], client: { id: "c-1", 
 const at = { spaceId: actor.userId, projectId: "p-website" };
 
 /** One fresh in-memory noteit per run, with every call made as `actor`. */
-const World = Layer.mergeAll(PeopleLookupLive, RejectionRecorderLive).pipe(
+const World = Layer.mergeAll(PeopleLookupLive, RejectionRecorderLive, UploadCheckLive).pipe(
   Layer.provideMerge(Noteit.layer(NoteitHandlers)),
+  Layer.provideMerge(Layer.mergeAll(memoryUploadStorage(), noAttachmentFiles)),
   Layer.provideMerge(
     Layer.succeed(Session, (effect) => Effect.provideService(effect, CurrentActor, actor)),
   ),
@@ -40,6 +44,9 @@ const queries: ReadonlyArray<string> = [
   "WaitingByPerson",
   "ReadyTasks",
   "BlockedTasks",
+  "UploadUrl",
+  "TaskNotes",
+  "OpenFyis",
 ];
 
 const session = { harness: "<harness>", sessionId: "<session id>" };
@@ -76,6 +83,14 @@ const scenario = [
     },
   ],
   ["WaitingByPerson", { input: { spaceId: actor.userId } }],
+  ["UploadUrl", { input: { ...at, attachmentId: "a-1", contentType: "image/png", size: 1024 } }],
+  ["AddNote", { input: { ...at, taskId: "t-1", noteId: "n-1", body: "Shipped the **hero**" } }],
+  [
+    "AddFyi",
+    { input: { ...at, taskId: "t-1", noteId: "n-2", body: "Copy is final", to: ["pe-1"] } },
+  ],
+  ["TaskNotes", { input: { ...at, taskId: "t-1" } }],
+  ["OpenFyis", { input: { spaceId: actor.userId, personId: "pe-1" } }],
   ["CreateTask", { input: { ...at, taskId: "t-2", title: "Launch" } }],
   ["AddBlocker", { input: { ...at, taskId: "t-2", blockerId: "t-1" } }],
   [
@@ -89,7 +104,9 @@ const scenario = [
 
 /** Wire JSON with each commit time replaced, since the two runs happen at different times. */
 const withoutTimes = (json: string): unknown =>
-  JSON.parse(json, (key, value) => (key === "at" ? "<at>" : value));
+  JSON.parse(json, (key, value) =>
+    key === "at" ? "<at>" : key === "expiresAt" ? "<expiresAt>" : value,
+  );
 
 const viaMcp = Effect.gen(function* () {
   const mcp = yield* McpTest.makeClient(AgentMcp, { protocols: [McpProtocol.v2026_07_28] });
@@ -166,6 +183,41 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
               followUpOn: "2027-06-01",
             },
           ],
+        },
+      ],
+    });
+    expect(mcp.out.at(10)).toEqual({
+      attachmentId: "a-1",
+      url: "memory://uploads/u-ana/p-website/a-1?type=image%2Fpng&size=1024&expires=900",
+      method: "PUT",
+      headers: { "content-type": "image/png", "content-length": "1024" },
+      expiresAt: "<expiresAt>",
+    });
+    expect(mcp.out.at(13)).toEqual({
+      notes: [
+        { noteId: "n-1", body: "Shipped the **hero**", late: false, attachments: [], fyi: null },
+        {
+          noteId: "n-2",
+          body: "Copy is final",
+          late: false,
+          attachments: [],
+          fyi: { to: ["pe-1"], status: "open" },
+        },
+      ],
+    });
+    expect(mcp.out.at(14)).toEqual({
+      personId: "pe-1",
+      name: "Carla",
+      fyis: [
+        {
+          projectId: "p-website",
+          taskId: "t-1",
+          taskTitle: "Homepage",
+          taskStatus: "open",
+          noteId: "n-2",
+          body: "Copy is final",
+          to: ["pe-1"],
+          late: false,
         },
       ],
     });

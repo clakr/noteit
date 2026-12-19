@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Story } from "@alchemy.run/domain/Story";
+import { Noteit } from "../src/noteit.model.ts";
 import { CurrentActor } from "../src/current-actor.context.ts";
-import { Noteit, NoteitHandlers } from "../src/noteit.model.ts";
 import { ProjectCreated } from "../src/project/create-project.command.ts";
 import { NoAccess } from "../src/project/no-access.rejection.ts";
 import { ProjectOutline } from "../src/project/project-outline.query.ts";
@@ -26,11 +26,12 @@ import {
   anasWebsite,
   ben,
   benInClaudeCode,
+  storyOptions,
   website,
   websiteCreated,
 } from "./fixtures.ts";
 
-const story = Story.make(Noteit, { layer: NoteitHandlers });
+const story = Story.make(Noteit, storyOptions);
 
 const design = TaskId.make("t-design");
 const build = TaskId.make("t-build");
@@ -131,27 +132,29 @@ describe("AddBlocker", () => {
     ),
   );
 
-  it.effect("accepts a completed blocker as a late note, and rejects a completed blocked task", () =>
-    story(
-      ...threeTasks,
-      Story.given(anasWebsite, new TaskCompleted({ taskId: design, actor })),
-      Story.when(new AddBlocker({ ...at, taskId: build, blockerId: design })),
-      Story.then(
-        anasWebsite,
-        new BlockerAdded({ taskId: build, blockerId: design, late: true, actor }),
+  it.effect(
+    "accepts a completed blocker as a late note, and rejects a completed blocked task",
+    () =>
+      story(
+        ...threeTasks,
+        Story.given(anasWebsite, new TaskCompleted({ taskId: design, actor })),
+        Story.when(new AddBlocker({ ...at, taskId: build, blockerId: design })),
+        Story.then(
+          anasWebsite,
+          new BlockerAdded({ taskId: build, blockerId: design, late: true, actor }),
+        ),
+        Story.query(TaskActivityLog, { ...at, taskId: design }, (page) => {
+          expect(page.entries.at(-1)?.outcome).toMatchObject({
+            link: { relation: "blocks", taskId: build },
+            late: true,
+          });
+        }),
+        Story.query(TaskActivityLog, onBuild, (page) => {
+          expect(page.entries.at(-1)?.outcome).not.toHaveProperty("late");
+        }),
+        Story.when(new AddBlocker({ ...at, taskId: design, blockerId: launch })),
+        Story.rejected(new TaskIsCompleted({ taskId: design })),
       ),
-      Story.query(TaskActivityLog, { ...at, taskId: design }, (page) => {
-        expect(page.entries.at(-1)?.outcome).toMatchObject({
-          link: { relation: "blocks", taskId: build },
-          late: true,
-        });
-      }),
-      Story.query(TaskActivityLog, onBuild, (page) => {
-        expect(page.entries.at(-1)?.outcome).not.toHaveProperty("late");
-      }),
-      Story.when(new AddBlocker({ ...at, taskId: design, blockerId: launch })),
-      Story.rejected(new TaskIsCompleted({ taskId: design })),
-    ),
   );
 
   it.effect("rejects a missing task and another user's space", () =>
