@@ -1,15 +1,28 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as SigV4 from "@distilled.cloud/aws4signer";
 import { AttachmentFiles } from "@noteit/domain/note/attachment-files.external";
-import { UploadStorage } from "@noteit/domain/note/upload-storage";
+import { PendingPrefix, UploadStorage } from "@noteit/domain/note/upload-storage";
 import { RuntimeContext } from "alchemy/RuntimeContext";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 
-/** The R2 bucket attachments' files are uploaded to. */
-export const Attachments = Cloudflare.R2.Bucket("Attachments");
+/** How long an upload may wait unattached before R2 expires it: a day, well past its URL. */
+const PendingUploadLifetimeSeconds = 24 * 60 * 60;
+
+/** The R2 bucket attachments' files are uploaded to. Uploads never attached expire. */
+export const Attachments = Cloudflare.R2.Bucket("Attachments", {
+  lifecycleRules: [
+    {
+      id: "expire-pending-uploads",
+      prefix: PendingPrefix,
+      deleteObjectsTransition: {
+        condition: { type: "Age", maxAge: PendingUploadLifetimeSeconds },
+      },
+    },
+  ],
+});
 
 /**
  * Runs `effect` in the Worker invocation's runtime. The domain's ports don't
@@ -66,14 +79,30 @@ export const R2UploadStorage = Layer.effect(
           ),
           Effect.orDie,
         ),
+      discard: (key) => inRuntime(bucket.delete(key)).pipe(Effect.orDie),
     });
   }),
 );
 
-/** Removes attachments' files through the Worker's R2 binding. */
+/**
+ * Moves and removes attachments' files through the Worker's R2 binding. R2
+ * has no rename, so a move copies the object, then deletes the original.
+ */
 export const R2AttachmentFiles = AttachmentFiles.toLayer(
   Effect.gen(function* () {
     const bucket = yield* Cloudflare.R2.ReadWriteBucket(Attachments);
-    return { remove: ({ key }) => bucket.delete(key).pipe(Effect.orDie) };
+    return {
+      move: ({ from, to }) =>
+        Effect.gen(function* () {
+          const object = yield* bucket.get(from);
+          if (object === null) return;
+          yield* bucket.put(to, object.body, {
+            contentLength: object.size,
+            ...(object.httpMetadata === undefined ? {} : { httpMetadata: object.httpMetadata }),
+          });
+          yield* bucket.delete(from);
+        }).pipe(Effect.orDie),
+      remove: ({ keys }) => bucket.delete([...keys]).pipe(Effect.orDie),
+    };
   }),
 );

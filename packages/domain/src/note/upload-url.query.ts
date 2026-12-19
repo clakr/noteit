@@ -13,7 +13,7 @@ import { toolDescription } from "../tool-description.ts";
 import { AttachmentAlreadyExists } from "./attachment-already-exists.rejection.ts";
 import { AttachmentId } from "./attachment.id.ts";
 import { UnsupportedFileType } from "./unsupported-file-type.rejection.ts";
-import { attachmentKey, UploadStorage } from "./upload-storage.ts";
+import { pendingKey, UploadStorage } from "./upload-storage.ts";
 import { checkUpload, ContentType, FileSize, UploadUrlLifetime } from "./upload-rules.ts";
 import { UploadTooLarge } from "./upload-too-large.rejection.ts";
 
@@ -73,7 +73,7 @@ export const UploadUrlLive = UploadUrl.toLayer(
       if (used) return yield* new AttachmentAlreadyExists({ attachmentId });
       const expiresInSeconds = Duration.toSeconds(UploadUrlLifetime);
       const url = yield* storage.presignUpload({
-        key: attachmentKey(spaceId, projectId, attachmentId),
+        key: pendingKey(spaceId, projectId, attachmentId),
         contentType,
         size,
         expiresInSeconds,

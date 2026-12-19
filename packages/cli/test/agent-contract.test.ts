@@ -188,7 +188,7 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
     });
     expect(mcp.out.at(10)).toEqual({
       attachmentId: "a-1",
-      url: "memory://uploads/u-ana/p-website/a-1?type=image%2Fpng&size=1024&expires=900",
+      url: "memory://pending/u-ana/p-website/a-1?type=image%2Fpng&size=1024&expires=900",
       method: "PUT",
       headers: { "content-type": "image/png", "content-length": "1024" },
       expiresAt: "<expiresAt>",

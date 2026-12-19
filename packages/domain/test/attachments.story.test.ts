@@ -58,6 +58,17 @@ const afterFile = { attachmentId: after, fileName: "after.pdf" };
 const beforeAttached = { ...beforeFile, contentType: "image/png", size: 120_000 };
 const afterAttached = { ...afterFile, contentType: "application/pdf", size: 2_000_000 };
 
+const beforeKey = "u-ana/p-website/a-before";
+const afterKey = "u-ana/p-website/a-after";
+const pending = (key: string) => `pending/${key}`;
+
+/** The steps asserting that an attached file moved out of its pending upload. */
+const moved = (key: string) =>
+  [
+    Story.call(AttachmentFiles.move, { from: pending(key), to: key }),
+    Story.succeed(AttachmentFiles.move, undefined),
+  ] as const;
+
 const evidenceAdded = new NoteAdded({
   taskId: homepage,
   noteId: evidence,
@@ -95,7 +106,7 @@ describe("UploadUrl", () => {
           { ...at, attachmentId: before, contentType: "image/png", size: 120_000 },
           {
             attachmentId: before,
-            url: "memory://uploads/u-ana/p-website/a-before?type=image%2Fpng&size=120000&expires=900",
+            url: "memory://pending/u-ana/p-website/a-before?type=image%2Fpng&size=120000&expires=900",
             method: "PUT",
             headers: { "content-type": "image/png", "content-length": "120000" },
           },
@@ -199,6 +210,8 @@ describe("AttachFiles", () => {
           actor,
         }),
       ),
+      ...moved(beforeKey),
+      ...moved(afterKey),
       Story.query(TaskNotes, onHomepage, (result) => {
         expect(result.notes[0]?.attachments).toEqual([
           { ...beforeAttached, deleted: false },
@@ -234,6 +247,7 @@ describe("AttachFiles", () => {
           actor,
         }),
       ),
+      ...moved(afterKey),
     ),
   );
 
@@ -252,6 +266,7 @@ describe("AttachFiles", () => {
           actor,
         }),
       ),
+      ...moved(beforeKey),
     ),
   );
 
@@ -339,6 +354,8 @@ describe("AddNote with attachments", () => {
           actor,
         }),
       ),
+      ...moved(beforeKey),
+      ...moved(afterKey),
     ),
   );
 
@@ -383,7 +400,7 @@ describe("DeleteAttachment", () => {
           reason: "Wrong shot",
         }),
       ),
-      Story.call(AttachmentFiles.remove, { key: "u-ana/p-website/a-before" }),
+      Story.call(AttachmentFiles.remove, { keys: [beforeKey, pending(beforeKey)] }),
       Story.succeed(AttachmentFiles.remove, undefined),
       Story.query(TaskNotes, onHomepage, (result) => {
         expect(result.notes[0]?.attachments).toEqual([
@@ -397,6 +414,31 @@ describe("DeleteAttachment", () => {
           outcome: { _tag: "Applied", event: { _tag: "AttachmentDeleted", attachmentId: before } },
         });
       }),
+    ),
+  );
+
+  it.effect("removes a file attached and deleted at once, after moving it, from both keys", () =>
+    story(
+      ...evidenceNote,
+      Story.when(new AttachFiles({ ...onEvidence, attachments: [beforeFile] })),
+      Story.then(
+        anasWebsite,
+        new FilesAttached({
+          taskId: homepage,
+          noteId: evidence,
+          attachments: [beforeAttached],
+          actor,
+        }),
+      ),
+      Story.call(AttachmentFiles.move, { from: pending(beforeKey), to: beforeKey }),
+      Story.when(new DeleteAttachment({ ...onEvidence, attachmentId: before })),
+      Story.then(
+        anasWebsite,
+        new AttachmentDeleted({ taskId: homepage, noteId: evidence, attachmentId: before, actor }),
+      ),
+      Story.succeed(AttachmentFiles.move, undefined),
+      Story.call(AttachmentFiles.remove, { keys: [beforeKey, pending(beforeKey)] }),
+      Story.succeed(AttachmentFiles.remove, undefined),
     ),
   );
 
@@ -438,7 +480,7 @@ describe("DeleteAttachment", () => {
           actor,
         }),
       ),
-      Story.call(AttachmentFiles.remove, { key: "u-ana/p-website/a-after" }),
+      Story.call(AttachmentFiles.remove, { keys: [afterKey, pending(afterKey)] }),
       Story.succeed(AttachmentFiles.remove, undefined),
     ),
   );

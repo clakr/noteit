@@ -3,7 +3,7 @@ import * as Layer from "effect/Layer";
 import { RejectedWrites } from "./activity/rejected-writes.aggregate.ts";
 import { TaskActivity } from "./activity/task-activity.view.ts";
 import { TaskActivityLog, TaskActivityLogLive } from "./activity/task-activity-log.query.ts";
-import { AttachmentRemoval, AttachmentRemovalLive } from "./note/attachment-removal.policy.ts";
+import { AttachmentFiling, AttachmentFilingLive } from "./note/attachment-filing.policy.ts";
 import { OpenFyis, OpenFyisLive } from "./note/open-fyis.query.ts";
 import { TaskNotes, TaskNotesLive } from "./note/task-notes.query.ts";
 import { UploadUrl, UploadUrlLive } from "./note/upload-url.query.ts";
@@ -28,7 +28,7 @@ export class Noteit extends Domain.Model("Noteit", {
   aggregates: [Project, PeopleDirectory, LoginIdentity, RejectedWrites],
   decisions: [AddingRelatesTo, RemovingRelatesTo],
   views: [ProjectList, PeopleList, TaskActivity],
-  policies: [AttachmentRemoval],
+  policies: [AttachmentFiling],
   queries: [
     WhoAmI,
     ListProjects,
@@ -60,5 +60,5 @@ export const NoteitHandlers = Layer.mergeAll(
   UploadUrlLive,
   TaskNotesLive,
   OpenFyisLive,
-  AttachmentRemovalLive,
+  AttachmentFilingLive,
 );

@@ -3,7 +3,9 @@ import * as Layer from "effect/Layer";
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 import * as Schema from "effect/Schema";
 import { AttachmentId } from "./note/attachment.id.ts";
-import { attachmentKey, UploadStorage } from "./note/upload-storage.ts";
+import { UnsupportedFileType } from "./note/unsupported-file-type.rejection.ts";
+import { pendingKey, UploadStorage } from "./note/upload-storage.ts";
+import { UploadTooLarge } from "./note/upload-too-large.rejection.ts";
 import { ProjectId } from "./project/project.id.ts";
 import { RejectionRecorder } from "./rejection-recorder.middleware.ts";
 import { Session } from "./session.middleware.ts";
@@ -11,8 +13,10 @@ import { UploadedFiles } from "./uploaded-files.context.ts";
 import { UserId } from "./user/user.id.ts";
 
 /**
- * Looks up the files a write attaches in storage and provides what it found
- * as {@link UploadedFiles}, for the project's `decide` to check.
+ * Looks up the files a write attaches among the pending uploads and provides
+ * what it found as {@link UploadedFiles}, for the project's `decide` to check.
+ * When `decide` refuses a file for its size or type, the upload is discarded
+ * at once, so it never waits for storage to expire it.
  */
 export class UploadCheck extends RpcMiddleware.Service<UploadCheck, { provides: UploadedFiles }>()(
   "noteit/UploadCheck",
@@ -22,6 +26,9 @@ export class UploadCheck extends RpcMiddleware.Service<UploadCheck, { provides: 
 export const AttachWriteMiddleware = [Session, UploadCheck, RejectionRecorder] as const;
 
 /** What a write's payload says about the files it attaches. */
+/** A refusal that means the uploaded file can never be attached. */
+const Unattachable = Schema.Union([UploadTooLarge, UnsupportedFileType]);
+
 const AttachPayload = Schema.Struct({
   input: Schema.Struct({
     spaceId: UserId,
@@ -43,7 +50,7 @@ export const UploadCheckLive = Layer.effect(
         ids,
         (attachmentId) =>
           storage
-            .head(attachmentKey(input.spaceId, input.projectId, attachmentId))
+            .head(pendingKey(input.spaceId, input.projectId, attachmentId))
             .pipe(
               Effect.map((file) =>
                 file === null
@@ -53,7 +60,18 @@ export const UploadCheckLive = Layer.effect(
             ),
         { concurrency: "unbounded" },
       );
-      return yield* Effect.provideService(effect, UploadedFiles, found.flat());
+      return yield* Effect.provideService(effect, UploadedFiles, found.flat()).pipe(
+        Effect.tapError((error) =>
+          Schema.is(Unattachable)(error)
+            ? storage.discard(pendingKey(input.spaceId, input.projectId, error.attachmentId)).pipe(
+                // Best effort: storage expires a pending upload anyway.
+                Effect.catchCause((cause) =>
+                  Effect.logWarning("Could not discard a refused upload", cause),
+                ),
+              )
+            : Effect.void,
+        ),
+      );
     });
   }),
 );
