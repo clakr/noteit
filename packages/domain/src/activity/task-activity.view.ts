@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema";
 import { Actor } from "../current-actor.context.ts";
 import { Project } from "../project/project.aggregate.ts";
 import { type ProjectId, projectIdOf, spaceOf } from "../project/project.id.ts";
-import type { TaskId } from "../task/task.id.ts";
+import { TaskId } from "../task/task.id.ts";
 import type { UserId } from "../user/user.id.ts";
 import { Provenance, provenanceOf } from "./provenance.ts";
 import type { WriteTarget } from "./record-rejected-write.command.ts";
@@ -30,9 +30,23 @@ export const rejectedWriteLog = (space: UserId, target: WriteTarget): TaskActivi
     ? taskActivityKey(target.spaceId, target.projectId, target.taskId)
     : undefined;
 
+/**
+ * How the task whose log an entry is in relates to the other task of a
+ * blocks or followUpOf change, which both tasks' logs show.
+ */
+export const TaskLink = Schema.Struct({
+  relation: Schema.Literals(["blocked by", "blocks", "follow-up of", "followed up by"]),
+  taskId: TaskId,
+});
+export type TaskLink = typeof TaskLink.Type;
+
 /** What came of a write: the event it recorded, or the rejection its sender received. */
 export const ActivityOutcome = Schema.Union([
-  Schema.TaggedStruct("Applied", { event: Schema.JsonObject }),
+  Schema.TaggedStruct("Applied", {
+    event: Schema.JsonObject,
+    /** For a blocks or followUpOf change: this task's side of the link. */
+    link: Schema.optionalKey(TaskLink),
+  }),
   Schema.TaggedStruct("Rejected", {
     command: Schema.NonEmptyString,
     rejection: Schema.JsonObject,
@@ -64,11 +78,59 @@ const changeOf = ({
   source: _source,
   session: _session,
   ...change
-}: Domain.Aggregate.EventOf<typeof Project>): Schema.JsonObject => change;
+}: ProjectEvent): Schema.JsonObject => change;
+
+type ProjectEvent = Domain.Aggregate.EventOf<typeof Project>;
+
+/**
+ * Both sides of the link a blocks or followUpOf change is about: `onTask`
+ * as the task the event names as taskId sees it, and `onLinked` as the task
+ * at the other end (`onTask.taskId`) sees it.
+ */
+const linkSides = (
+  event: ProjectEvent,
+): { readonly onTask: TaskLink; readonly onLinked: TaskLink } | undefined => {
+  switch (event._tag) {
+    case "BlockerAdded":
+    case "BlockerRemoved":
+      return {
+        onTask: { relation: "blocked by", taskId: event.blockerId },
+        onLinked: { relation: "blocks", taskId: event.taskId },
+      };
+    case "FollowUpOfAdded":
+    case "FollowUpOfRemoved":
+      return {
+        onTask: { relation: "follow-up of", taskId: event.of },
+        onLinked: { relation: "followed up by", taskId: event.taskId },
+      };
+    default:
+      return undefined;
+  }
+};
+
+const applied = (
+  log: TaskLog,
+  event: ProjectEvent,
+  at: ActivityEntry["at"],
+  commandId: string,
+  link: TaskLink | undefined,
+): TaskLog =>
+  appended(log, {
+    at,
+    commandId,
+    actor: event.actor,
+    ...provenanceOf(event),
+    outcome: {
+      _tag: "Applied",
+      event: changeOf(event),
+      ...(link === undefined ? {} : { link }),
+    },
+  });
 
 /**
  * Every write to each task, applied or rejected, oldest first: an
- * append-only log read through TaskActivityLog, never served itself. Its
+ * append-only log read through TaskActivityLog, never served itself. A
+ * blocks or followUpOf change is in both its tasks' logs. Its
  * props are a thunk: the Api's rejection recorder, which every project
  * command lists, reads it.
  */
@@ -76,23 +138,29 @@ export class TaskActivity extends Domain.View("TaskActivity", () => ({
   from: [Project, RejectedWrites],
   key: TaskActivityKey,
   keyOf: {
-    Project: ({ event, source }) =>
-      "taskId" in event
-        ? taskActivityKey(spaceOf(source.id), projectIdOf(source.id), event.taskId)
-        : undefined,
+    Project: {
+      task: ({ event, source }) =>
+        "taskId" in event
+          ? taskActivityKey(spaceOf(source.id), projectIdOf(source.id), event.taskId)
+          : undefined,
+      linkedTask: ({ event, source }) => {
+        const linked = linkSides(event)?.onTask.taskId;
+        return linked === undefined
+          ? undefined
+          : taskActivityKey(spaceOf(source.id), projectIdOf(source.id), linked);
+      },
+    },
     RejectedWrites: ({ event, source }) => rejectedWriteLog(source.id, event.target),
   },
   state: TaskLog,
   initial: { entries: [] },
   evolve: {
-    Project: (log, event, { at, envelope }) =>
-      appended(log, {
-        at,
-        commandId: envelope.commandId,
-        actor: event.actor,
-        ...provenanceOf(event),
-        outcome: { _tag: "Applied", event: changeOf(event) },
-      }),
+    Project: {
+      task: (log, event, { at, envelope }) =>
+        applied(log, event, at, envelope.commandId, linkSides(event)?.onTask),
+      linkedTask: (log, event, { at, envelope }) =>
+        applied(log, event, at, envelope.commandId, linkSides(event)?.onLinked),
+    },
     RejectedWrites: (log, event, { at }) =>
       appended(log, {
         at,

@@ -6,12 +6,16 @@ import { NoAccess } from "../project/no-access.rejection.ts";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
 import { InProject } from "../project/project.id.ts";
 import { toolDescription } from "../tool-description.ts";
+import { ForceNeedsReason } from "./force-needs-reason.rejection.ts";
+import { ForceInput, OverrodeBlockers } from "./forced-override.ts";
 import { NoSuchTask } from "./no-such-task.rejection.ts";
+import { TaskIsBlocked } from "./task-is-blocked.rejection.ts";
 import { TaskIsCompleted } from "./task-is-completed.rejection.ts";
 import { TaskId } from "./task.id.ts";
 
 export class TaskCompleted extends Domain.Event("TaskCompleted", {
   taskId: TaskId,
+  ...OverrodeBlockers,
   actor: Actor,
   ...Provenance,
 }) {}
@@ -20,17 +24,27 @@ export class CompleteTask extends Domain.Command(
   "CompleteTask",
   {
     middleware: WriteMiddleware,
-    input: { ...InProject, taskId: TaskId, ...Provenance },
+    input: { ...InProject, taskId: TaskId, ...ForceInput, ...Provenance },
     events: [TaskCompleted],
-    rejects: [NoAccess, NoSuchProject, NoSuchTask, TaskIsCompleted],
+    rejects: [
+      NoAccess,
+      NoSuchProject,
+      NoSuchTask,
+      TaskIsCompleted,
+      TaskIsBlocked,
+      ForceNeedsReason,
+    ],
   },
   {
     description: toolDescription(
-      "Complete an open or in-progress task. A completed task can't be changed until it is reopened.",
+      "Complete an open or in-progress task. A completed task can't be changed until it is reopened. " +
+        "A task with an open blocker can't be completed unless forced with a reason.",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",
         taskId: "<task id>",
+        force: "<true to go past open blockers, optional>",
+        reason: "<why, needed with force>",
       },
     ),
   },

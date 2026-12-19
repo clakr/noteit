@@ -1,6 +1,6 @@
 ---
 name: noteit
-description: Track work in noteit, an agent-first task tracker, through its MCP server or the `noteit` CLI. Use to create, list, rename and organise projects and sections, to create, edit, move, start, stop, complete, reopen and prioritise tasks and subtasks, to keep a people directory, record who a task is requested by and what it is waiting on, list waiting tasks by person, and to read a task's activity log. Explains that every call's arguments nest under `input`, and how to say why a write is made.
+description: Track work in noteit, an agent-first task tracker, through its MCP server or the `noteit` CLI. Use to create, list, rename and organise projects and sections, to create, edit, move, start, stop, complete, reopen and prioritise tasks and subtasks, to keep a people directory, record who a task is requested by and what it is waiting on, list waiting tasks by person, link tasks with blocks, followUpOf and relatesTo, ask for ready and blocked tasks, and to read a task's activity log. Explains that every call's arguments nest under `input`, and how to say why a write is made.
 ---
 
 # noteit
@@ -61,11 +61,30 @@ noteit api start-task --space-id <your userId> --project-id <project id> --task-
 noteit api add-waiting-on --json '{"input":{"spaceId":"<your userId>","projectId":"<project id>","taskId":"<task id>","on":{"_tag":"Person","personId":"<person id>"},"followUpOn":"2027-06-01"}}'
 ```
 
+## Relations and what can move
+
+- `AddBlocker` records that `blockerId` blocks `taskId`, both in the same project. While a blocker is open (not completed), `StartTask` and `CompleteTask` on the blocked task are rejected with `TaskIsBlocked`, which lists its `openBlockers`. Completing the blocker unblocks it; nothing else needs doing.
+- To go past open blockers anyway, send the start or completion with `"force": true` and a `reason`. Without a reason it is rejected (`ForceNeedsReason`). The logged event lists the blockers it overrode in `overrodeBlockers`. Only force when the user says the blocker doesn't matter.
+- A `blocks` that would make a cycle is rejected (`BlocksCycle`, with the `cycle`).
+- `AddFollowUpOf` records that `taskId` exists because of another task in the same project (`of`), with a `kind`: `split`, `side effect` or `replaces`.
+- `AddRelatesTo` links two tasks for context only, even across projects. Name the other task as `related: { "projectId": ..., "taskId": ... }`. Both tasks list the link, and either side can remove it.
+- `blocks` and `followUpOf` can't cross projects (`TaskNotInProject`): use `relatesTo` for a task in another project.
+- Add and remove a relation from the task it belongs to (the blocked task, the follow-up, either side of `relatesTo`); that task must not be completed, but the task at the other end may be.
+- `ReadyTasks` lists what can move now: open tasks (not in progress) with no open blocker and nothing they wait on. Use it to pick work. `BlockedTasks` lists what is stuck, with each task's open blockers.
+
+```sh
+noteit api add-blocker --space-id <your userId> --project-id <project id> --task-id <blocked task id> --blocker-id <blocking task id>
+noteit api complete-task --space-id <your userId> --project-id <project id> --task-id <task id> --force --reason "<why it can't wait>"
+noteit api add-relates-to --json '{"input":{"spaceId":"<your userId>","projectId":"<project id>","taskId":"<task id>","related":{"projectId":"<other project id>","taskId":"<other task id>"}}}'
+noteit api ready-tasks --space-id <your userId> --project-id <project id>
+```
+
 ## Activity log
 
 Every write is recorded with its actor (you, as your agent client) in an append-only activity log, rejected writes included. Read a task's log with `TaskActivityLog` before working on the task. It is separate from the task's description and doesn't hold notes.
 
 - It answers `{ entries, cursor }`, oldest first. Each entry is `{ at, commandId, actor, reason?, source?, session?, outcome }`. `outcome` is `{ "_tag": "Applied", event }` with the event the write recorded (such as `{ "_tag": "TaskStarted", "taskId": ... }`), or `{ "_tag": "Rejected", command, rejection }` with the call that was refused and the rejection it got.
+- A `blocks` or `followUpOf` change shows in the logs of both its tasks. Its `Applied` outcome then also has `link: { relation, taskId }`, saying how this task relates to the other one: `blocked by` or `blocks`, `follow-up of` or `followed up by`. A `relatesTo` change shows in both logs as its own event, naming the other task in `related`. A rejected write is logged only on the task it was sent for.
 - Pages hold 50 entries. Pass `take` (at most 200) next to `input` for another size. If `cursor` isn't `null`, pass it as `after` for the next page: `{ "input": { ... }, "after": "<cursor>" }`, or `--after <cursor>` with the CLI.
 - The log can trail a write by a moment. To read your own write at once, send the write with `"consistency": "strong"` next to `input` (`--consistency strong`); its reply then waits until the log has it, whether the write went through or was rejected.
 - A write you make in another user's space is refused, and is logged in your own space, not in theirs.
@@ -76,15 +95,15 @@ Every write is recorded with its actor (you, as your agent client) in an append-
 |---|---|
 | `WhoAmI` | Your `userId` and your agent client. |
 | `ListProjects` | Your projects, oldest first, as `{ projects }`. |
-| `ProjectOutline` | A project's structure as `{ project, sections, tasks }`: `project` is `{ id, name }`; `sections` are `{ id, name }` in order; `tasks` are flat, in creation order and including completed ones, each `{ id, title, status, priority, sectionId, parentId, requestedBy, waitingOn }`. A subtask names its parent in `parentId`. `requestedBy` lists person ids; `waitingOn` lists `{ on, followUpOn }`. Descriptions aren't included. |
+| `ProjectOutline` | A project's structure as `{ project, sections, tasks }`: `project` is `{ id, name }`; `sections` are `{ id, name }` in order; `tasks` are flat, in creation order and including completed ones, each `{ id, title, status, priority, sectionId, parentId, requestedBy, waitingOn, blockedBy, followUpOf, relatesTo }`. A subtask names its parent in `parentId`. `requestedBy` lists person ids; `waitingOn` lists `{ on, followUpOn }`; `blockedBy` lists the ids of the tasks blocking it, completed ones too; `followUpOf` lists `{ taskId, kind }`; `relatesTo` lists `{ projectId, taskId }`. Descriptions aren't included. |
 | `CreateProject`, `RenameProject` | Create or rename a project. |
 | `CreateSection`, `RenameSection` | Create a section at the end of the project's sections, or rename one. |
 | `ReorderSections` | Put the sections in a new order. `sectionIds` lists every section exactly once. |
 | `CreateTask` | Create an open, untriaged task. `description` (Markdown), `sectionId` and `parentId` are optional; the parent must be in the same project. |
 | `EditTask` | Change the `title`, the `description`, or both. The previous description is kept. |
 | `MoveTask` | Change the task's `sectionId` or `parentId` within its project. Leave out what stays the same; `null` removes the section or the parent. |
-| `StartTask`, `StopTask` | Move a task from `open` to `in progress`, and back. |
-| `CompleteTask` | Complete a task that is `open` or `in progress`. |
+| `StartTask`, `StopTask` | Move a task from `open` to `in progress`, and back. Starting a blocked task needs `force` and a `reason`. |
+| `CompleteTask` | Complete a task that is `open` or `in progress`. Completing a blocked task needs `force` and a `reason`. |
 | `ReopenTask` | Move a completed task back to `open`. A completed task can't be changed until it is reopened. |
 | `SetTaskPriority` | Set the level to `p1`, `p2` or `p3` (most to least important). New tasks are `untriaged`. |
 | `UntriagedTasks` | The project's untriaged tasks that aren't completed, as `{ tasks }`. |
@@ -96,6 +115,11 @@ Every write is recorded with its actor (you, as your agent client) in an append-
 | `AddWaitingOn` | Mark a task as waiting on a person or on text (`on`), with an optional `followUpOn`. A task can wait on several; adding one it already has changes its `followUpOn`. |
 | `ClearWaitingOn` | Remove one wait (`on`) from a task. |
 | `WaitingByPerson` | Each person's waiting tasks that aren't completed, across your projects, as `{ people }`, each `{ personId, name, tasks }`; each task is `{ projectId, taskId, title, status, parentId, followUpOn }`, soonest `followUpOn` first and those without one last. Pass `personId` for one person. Waits on text aren't listed here. |
+| `AddBlocker`, `RemoveBlocker` | Record or remove that `blockerId` blocks `taskId`, in the same project. Adding one already there changes nothing. |
+| `AddFollowUpOf`, `RemoveFollowUpOf` | Record or remove that `taskId` is a follow-up of `of`, in the same project, with a `kind` (`split`, `side effect`, `replaces`). Adding one already there with another `kind` changes its `kind`. |
+| `AddRelatesTo`, `RemoveRelatesTo` | Link or unlink `taskId` and `related` (`{ projectId, taskId }`), in any of your projects, on both tasks. |
+| `ReadyTasks` | The project's ready tasks as `{ tasks }`, each `{ taskId, title, priority, sectionId, parentId }`, in creation order. |
+| `BlockedTasks` | The project's blocked tasks that aren't completed as `{ tasks }`, each `{ taskId, title, status, sectionId, parentId, openBlockers }`; each blocker is `{ taskId, title, status }`. |
 
 ## Rejections
 
@@ -119,5 +143,11 @@ A rejected call changes nothing (it is only recorded in the activity log) and an
 | `NoSuchPerson` | The person isn't in your people directory. Find them with `FindPeople`, or create them with `CreatePerson` (strong consistency) first. |
 | `PersonAlreadyExists` | Pick another `personId`, or resend the original `commandId` if this was a retry. |
 | `NotWaitingOn` | The task isn't waiting on that. Its `waitingOn` lists what it is waiting on; send one of those as `on`. |
+| `TaskIsBlocked` | Complete the tasks in `openBlockers` first, or, if the user says it can't wait, send it again with `force: true` and a `reason`. |
+| `ForceNeedsReason` | A forced write needs a `reason`. Send it again with one. |
+| `TaskNotInProject` | `blocks` and `followUpOf` only link tasks in the same project. Check the id, or use `AddRelatesTo` for a task in another project. |
+| `RelatedToItself` | Name two different tasks. |
+| `BlocksCycle` | The blocker already waits on this task through `blocks`; `cycle` lists the chain. Remove one of its blocks first, or leave this one out. |
+| `NotBlockedBy`, `NotFollowUpOf`, `NotRelatedTo` | The task doesn't have that relation. The rejection lists the ones it has: send one of those. |
 | `NoSuchCursor` | Pass a `cursor` from an earlier page of the same log as `after`, or leave `after` out. |
 | `Unauthorized` | Not signed in. With the CLI, run `noteit login --url <server url>`. |
