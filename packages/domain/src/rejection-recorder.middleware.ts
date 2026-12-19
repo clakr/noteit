@@ -20,6 +20,8 @@ import { UserId } from "./user/user.id.ts";
  * recorded here, around it. Needs the current actor, so it comes after
  * Session. A write sent with strong consistency is answered once its task's
  * log shows the rejection, as an applied one is once the log shows its events.
+ * If the rejection can't be recorded, the sender still gets the rejection and
+ * the failure goes to the Worker's logs.
  */
 export class RejectionRecorder extends RpcMiddleware.Service<
   RejectionRecorder,
@@ -91,7 +93,12 @@ export const RejectionRecorderLive = Layer.effect(
                     .get(log, { atLeast: receipt })
                     .pipe(Effect.catchTag("ConsistencyTimeout", () => Effect.void));
                 }
-              }).pipe(Effect.orDie),
+              }).pipe(
+                // The sender acts on the rejection, so a failed recording never hides it.
+                Effect.catchCause((cause) =>
+                  Effect.logWarning("Could not record a rejected write", cause),
+                ),
+              ),
         ),
       );
   }),

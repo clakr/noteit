@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import { RejectedWrites } from "../src/activity/rejected-writes.aggregate.ts";
 import { AgentApi } from "../src/agent-api.api.ts";
 import { CurrentActor } from "../src/current-actor.context.ts";
 import { Noteit, NoteitHandlers } from "../src/noteit.model.ts";
@@ -25,6 +26,18 @@ const World = Layer.mergeAll(
     ),
   ),
   RejectionRecorderLive,
+).pipe(Layer.provideMerge(NoteitInMemory));
+
+const RejectedWritesDown = Layer.effect(
+  RejectedWrites,
+  Effect.gen(function* () {
+    const client = yield* RejectedWrites;
+    return { ...client, send: () => Effect.die("rejected writes are down") };
+  }),
+);
+const WorldWithoutRecording = Layer.mergeAll(
+  Layer.succeed(Session, (effect) => Effect.provideService(effect, CurrentActor, anaInClaudeCode)),
+  RejectionRecorderLive.pipe(Layer.provide(RejectedWritesDown)),
 ).pipe(Layer.provideMerge(NoteitInMemory));
 
 const homepage = TaskId.make("t-homepage");
@@ -85,5 +98,15 @@ describe("RejectionRecorder", () => {
       const page = yield* noteit.TaskActivityLog(onHomepage, as("anaInClaudeCode"));
       expect(page.entries).toMatchObject([{ outcome: { _tag: "Applied" } }]);
     }).pipe(Effect.scoped, Effect.provide(World)),
+  );
+
+  it.live("still answers with the rejection when it can't be recorded", () =>
+    Effect.gen(function* () {
+      const noteit = yield* AgentApi.clientInProcess.pipe(
+        Effect.provideService(Domain.DefaultConsistency, "strong"),
+      );
+      const refused = yield* noteit.StartTask(onHomepage, as("anaInClaudeCode")).pipe(Effect.flip);
+      expect(refused._tag).toBe("NoSuchProject");
+    }).pipe(Effect.scoped, Effect.provide(WorldWithoutRecording)),
   );
 });
