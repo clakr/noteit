@@ -1,0 +1,20 @@
+# Attachments are uploaded straight to R2 through presigned URLs
+
+Agents attach files, mostly screenshots used as evidence, from harnesses whose MCP clients can't send files. So a file never goes through noteit. `UploadUrl` hands out a presigned R2 URL for one PUT, the agent uploads the file to it, and then attaches it to a note with `AddNote` or `AttachFiles` under the same `attachmentId`. The file is stored under `<space id>/<project id>/<attachment id>`, so an attachment id is unique in its project.
+
+- **The URL allows one file of one type and size.** `UploadUrl` takes the file's `contentType` and `size`, refuses anything over 25 MB or other than PNG, JPEG, GIF, WebP and PDF, and signs the `content-type` and `content-length` headers into the URL, which expires after 15 minutes. SVG is left out because it can carry scripts.
+- **The attach is checked against what was really stored.** A presigned URL can't enforce everything (R2 doesn't document whether it checks a signed `content-length`), and `decide` can't reach storage. So the `UploadCheck` middleware looks up each attached file in R2 and hands what it found to `decide` as the `UploadedFiles` request context, the way `PeopleLookup` hands over `KnownPeople` ([ADR 0001](0001-one-aggregate-per-project.md)). `decide` refuses a file that isn't there (`NoSuchUpload`), is too big (`UploadTooLarge`) or has another type (`UnsupportedFileType`), and records the size and type it found.
+- **Deleting an attachment keeps its record.** `DeleteAttachment` records `AttachmentDeleted`, and the attachment stays on the note marked `deleted`. The `AttachmentRemoval` policy then removes the file through the `AttachmentFiles` external system. Removing a file twice is harmless, so a redelivered event is too. A deleted attachment's id can't be used again.
+- **No secrets to manage.** Signing needs S3 credentials. Alchemy's `Cloudflare.R2.S3Credentials` makes them at deploy time from an account API token scoped to this bucket's objects, and binds them to the Worker as a secret. The signing itself is Alchemy's SigV4 signer (`@distilled.cloud/aws4signer`), because Alchemy's ready-made `PresignPutObject` signs only the content type.
+
+## Considered Options
+
+- **Upload through the Worker** (base64 in a tool call, or a multipart endpoint): MCP tool calls can't carry files well, and every byte would go through the Worker and its limits.
+- **Trust the presigned URL alone**: simpler, but a size or type the signature doesn't cover would be attached unchecked.
+- **Static R2 API keys in `.env`**: the owner would have to create and rotate them by hand, and they would reach every bucket the token allows.
+
+## Consequences
+
+- R2 must be enabled on the Cloudflare account, and the deploy's credentials must be allowed to create account API tokens.
+- Two ports reach R2: `UploadStorage` (presign and look up) for the query and the middleware, and the `AttachmentFiles` external system (remove) for the policy. Middleware and query handlers can't require the runtime context that external system operations need, so the lookup isn't an external system; the Worker's adapter finds the runtime context of the request it serves.
+- A file that is uploaded but never attached, or that an attach refuses, stays in the bucket. Nothing cleans those up yet.
