@@ -18,6 +18,7 @@ import { CompleteTask, TaskCompleted } from "../task/complete-task.command.ts";
 import { CreateTask, TaskAlreadyExists, TaskCreated } from "../task/create-task.command.ts";
 import { EditTask, TaskDescriptionEdited, TaskRetitled } from "../task/edit-task.command.ts";
 import { FollowUp } from "../task/follow-up.ts";
+import { lateOn } from "../task/late-note.ts";
 import { ForceNeedsReason } from "../task/force-needs-reason.rejection.ts";
 import { MoveTask, TaskMoved, TaskUnderItself } from "../task/move-task.command.ts";
 import { NoSuchParentTask } from "../task/no-such-parent-task.rejection.ts";
@@ -440,7 +441,7 @@ export class Project extends Domain.Aggregate("Project", {
     AddBlocker: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);
       const task = yield* changeableTask(project, cmd.taskId);
-      yield* otherTaskIn(project, cmd, cmd.blockerId);
+      const blocker = yield* otherTaskIn(project, cmd, cmd.blockerId);
       const cycle = blockingPath(project, cmd.blockerId, cmd.taskId);
       if (cycle !== undefined)
         return yield* new BlocksCycle({
@@ -453,6 +454,7 @@ export class Project extends Domain.Aggregate("Project", {
         new BlockerAdded({
           taskId: cmd.taskId,
           blockerId: cmd.blockerId,
+          ...lateOn(blocker),
           ...(yield* attribution(cmd)),
         }),
       ];
@@ -477,13 +479,14 @@ export class Project extends Domain.Aggregate("Project", {
     AddFollowUpOf: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);
       const task = yield* changeableTask(project, cmd.taskId);
-      yield* otherTaskIn(project, cmd, cmd.of);
+      const of = yield* otherTaskIn(project, cmd, cmd.of);
       if (task.followUpOf.some((f) => f.taskId === cmd.of && f.kind === cmd.kind)) return [];
       return [
         new FollowUpOfAdded({
           taskId: cmd.taskId,
           of: cmd.of,
           kind: cmd.kind,
+          ...lateOn(of),
           ...(yield* attribution(cmd)),
         }),
       ];

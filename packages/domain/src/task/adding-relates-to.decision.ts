@@ -5,6 +5,7 @@ import { changeableTask, Project, taskIn } from "../project/project.aggregate.ts
 import { AddRelatesTo, RelatesToAdded } from "./add-relates-to.command.ts";
 import { RelatedToItself } from "./related-to-itself.rejection.ts";
 import { linkedProject, linkedProjects } from "./relates-to-link.ts";
+import { lateOn } from "./late-note.ts";
 import { sameTask } from "./task-ref.ts";
 
 /**
@@ -21,12 +22,19 @@ export class AddingRelatesTo extends Domain.Decision(AddRelatesTo, {
     const self = { projectId: cmd.projectId, taskId: cmd.taskId };
     if (sameTask(self, cmd.related)) return yield* new RelatedToItself({ taskId: cmd.taskId });
     const other = yield* linkedProject(projects, cmd.spaceId, cmd.related.projectId);
-    yield* taskIn(other.project, cmd.related.taskId);
+    const related = yield* taskIn(other.project, cmd.related.taskId);
     if (task.relatesTo.some((r) => sameTask(r, cmd.related))) return [];
     const by = yield* attribution(cmd);
     return [
       own.read.record(new RelatesToAdded({ taskId: cmd.taskId, related: cmd.related, ...by })),
-      other.read.record(new RelatesToAdded({ taskId: cmd.related.taskId, related: self, ...by })),
+      other.read.record(
+        new RelatesToAdded({
+          taskId: cmd.related.taskId,
+          related: self,
+          ...lateOn(related),
+          ...by,
+        }),
+      ),
     ];
   }),
 }) {}

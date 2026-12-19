@@ -131,12 +131,24 @@ describe("AddBlocker", () => {
     ),
   );
 
-  it.effect("accepts a completed blocker, and rejects a completed blocked task", () =>
+  it.effect("accepts a completed blocker as a late note, and rejects a completed blocked task", () =>
     story(
       ...threeTasks,
       Story.given(anasWebsite, new TaskCompleted({ taskId: design, actor })),
       Story.when(new AddBlocker({ ...at, taskId: build, blockerId: design })),
-      Story.then(anasWebsite, new BlockerAdded({ taskId: build, blockerId: design, actor })),
+      Story.then(
+        anasWebsite,
+        new BlockerAdded({ taskId: build, blockerId: design, late: true, actor }),
+      ),
+      Story.query(TaskActivityLog, { ...at, taskId: design }, (page) => {
+        expect(page.entries.at(-1)?.outcome).toMatchObject({
+          link: { relation: "blocks", taskId: build },
+          late: true,
+        });
+      }),
+      Story.query(TaskActivityLog, onBuild, (page) => {
+        expect(page.entries.at(-1)?.outcome).not.toHaveProperty("late");
+      }),
       Story.when(new AddBlocker({ ...at, taskId: design, blockerId: launch })),
       Story.rejected(new TaskIsCompleted({ taskId: design })),
     ),

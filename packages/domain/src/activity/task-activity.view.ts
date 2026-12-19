@@ -46,6 +46,8 @@ export const ActivityOutcome = Schema.Union([
     event: Schema.JsonObject,
     /** For a blocks or followUpOf change: this task's side of the link. */
     link: Schema.optionalKey(TaskLink),
+    /** Set in the log of the completed task a late note reached. */
+    late: Schema.optionalKey(Schema.Literal(true)),
   }),
   Schema.TaggedStruct("Rejected", {
     command: Schema.NonEmptyString,
@@ -108,14 +110,26 @@ const linkSides = (
   }
 };
 
+/**
+ * Whether a late note landed in this log. A blocks or followUpOf change is
+ * late for the task at its other end, the only one of the two that may be
+ * completed; every other late change is late for the task it names.
+ */
+const isLateFor = (event: ProjectEvent, side: "task" | "linkedTask"): boolean =>
+  "late" in event &&
+  event.late === true &&
+  (linkSides(event) === undefined ? side === "task" : side === "linkedTask");
+
 const applied = (
   log: TaskLog,
   event: ProjectEvent,
   at: ActivityEntry["at"],
   commandId: string,
-  link: TaskLink | undefined,
-): TaskLog =>
-  appended(log, {
+  side: "task" | "linkedTask",
+): TaskLog => {
+  const sides = linkSides(event);
+  const link = side === "task" ? sides?.onTask : sides?.onLinked;
+  return appended(log, {
     at,
     commandId,
     actor: event.actor,
@@ -124,8 +138,10 @@ const applied = (
       _tag: "Applied",
       event: changeOf(event),
       ...(link === undefined ? {} : { link }),
+      ...(isLateFor(event, side) ? { late: true as const } : {}),
     },
   });
+};
 
 /**
  * Every write to each task, applied or rejected, oldest first: an
@@ -156,10 +172,9 @@ export class TaskActivity extends Domain.View("TaskActivity", () => ({
   initial: { entries: [] },
   evolve: {
     Project: {
-      task: (log, event, { at, envelope }) =>
-        applied(log, event, at, envelope.commandId, linkSides(event)?.onTask),
+      task: (log, event, { at, envelope }) => applied(log, event, at, envelope.commandId, "task"),
       linkedTask: (log, event, { at, envelope }) =>
-        applied(log, event, at, envelope.commandId, linkSides(event)?.onLinked),
+        applied(log, event, at, envelope.commandId, "linkedTask"),
     },
     RejectedWrites: (log, event, { at }) =>
       appended(log, {

@@ -113,15 +113,21 @@ describe("AddFollowUpOf", () => {
     ),
   );
 
-  it.effect("accepts a completed task as what it follows up", () =>
+  it.effect("accepts a completed task as what it follows up, as a late note", () =>
     story(
       ...threeTasks,
       Story.given(anasWebsite, new TaskCompleted({ taskId: homepage, actor })),
       Story.when(new AddFollowUpOf({ ...onHero, of: homepage, kind: "side effect" })),
       Story.then(
         anasWebsite,
-        new FollowUpOfAdded({ taskId: hero, of: homepage, kind: "side effect", actor }),
+        new FollowUpOfAdded({ taskId: hero, of: homepage, kind: "side effect", late: true, actor }),
       ),
+      Story.query(TaskActivityLog, { ...at, taskId: homepage }, (page) => {
+        expect(page.entries.at(-1)?.outcome).toMatchObject({
+          link: { relation: "followed up by", taskId: hero },
+          late: true,
+        });
+      }),
     ),
   );
 
