@@ -6,6 +6,7 @@ The chief of staff's memory. These pages are a historical record: every claim is
 - [Design grilling session (2026-12-17)](grilling-session-2026-12-17.md): corrections and preferences from the owner that shaped the design.
 - [Switchover MVP spec grilling (2026-12-17)](spec-grilling-2026-12-17.md): answers to the spec's open questions, app-wide people, in progress, sign-in without Access, and removing private names.
 - [Test data, the wipe and real data (2026-12-19)](data-wipe-2026-12-19.md): no compatibility code for stored state until real data exists; build the MVP first, then wipe on the move to the custom domain.
+- [Deploying #8 and the R2 upload keys (2026-12-19)](deploy-2026-12-19.md): the first deploy since #3, why the R2 keys are a hand-made token in `.env`, backfill behaviour on deploy, and the deployed upload check.
 - [delegate-tasks and moving off Todoist](delegate-tasks.md): where the skill lives, what it does, and the plan for moving off Todoist.
 
 ## Research
