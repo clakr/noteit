@@ -3,6 +3,9 @@ import * as Domain from "@alchemy.run/domain";
 import { AgentApi } from "@noteit/domain/agent-api.api";
 import type { Actor } from "@noteit/domain/current-actor.context";
 import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
+import { noAttachmentFiles } from "@noteit/domain/note/attachment-files.external";
+import { memoryUploadStorage } from "@noteit/domain/note/upload-storage";
+import { UploadCheckLive } from "@noteit/domain/upload-check.middleware";
 import { ProjectId } from "@noteit/domain/project/project.id";
 import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";
 import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder.middleware";
@@ -14,10 +17,16 @@ import * as Layer from "effect/Layer";
 import { ActorHeader, encodeActor } from "../src/actor-header.ts";
 import { SessionLive } from "../src/session.ts";
 
-const NoteitInMemory = Noteit.layer(NoteitHandlers).pipe(Layer.provide(Domain.InMemory));
-const World = Layer.mergeAll(SessionLive, PeopleLookupLive, RejectionRecorderLive).pipe(
-  Layer.provideMerge(NoteitInMemory),
+const NoteitInMemory = Noteit.layer(NoteitHandlers).pipe(
+  Layer.provide(Domain.InMemory),
+  Layer.provideMerge(Layer.mergeAll(memoryUploadStorage(), noAttachmentFiles)),
 );
+const World = Layer.mergeAll(
+  SessionLive,
+  PeopleLookupLive,
+  RejectionRecorderLive,
+  UploadCheckLive,
+).pipe(Layer.provideMerge(NoteitInMemory));
 
 const ana = UserId.make("u-ana");
 const ben = UserId.make("u-ben");

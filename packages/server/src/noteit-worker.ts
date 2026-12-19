@@ -4,6 +4,7 @@ import { AgentApi } from "@noteit/domain/agent-api.api";
 import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
 import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";
 import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder.middleware";
+import { UploadCheckLive } from "@noteit/domain/upload-check.middleware";
 import { SignInApi } from "@noteit/domain/sign-in-api.api";
 import type { LoginIdentityId } from "@noteit/domain/user/login-identity.id";
 import { UserId } from "@noteit/domain/user/user.id";
@@ -19,12 +20,15 @@ import * as Layer from "effect/Layer";
 import type * as Scope from "effect/Scope";
 import { AgentMcp } from "./agent-mcp.ts";
 import { GitHubLoginProvider } from "./auth/github-login-provider.ts";
+import { R2AttachmentFiles, R2UploadStorage } from "./r2-attachments.ts";
 import { logRequest } from "./request-log.ts";
 import { SessionLive } from "./session.ts";
 
-const NoteitLive = Layer.mergeAll(PeopleLookupLive, RejectionRecorderLive).pipe(
+const NoteitLive = Layer.mergeAll(PeopleLookupLive, RejectionRecorderLive, UploadCheckLive).pipe(
   Layer.provideMerge(Noteit.layer(NoteitHandlers)),
   Layer.provide(DomainCloudflare.layerDurableObjects()),
+  Layer.provide(Layer.mergeAll(R2UploadStorage, R2AttachmentFiles)),
+  Layer.provide(Cloudflare.R2.ReadWriteBucketBinding),
 );
 
 const NoteitMcp = AgentMcp.pipe(
