@@ -61,6 +61,8 @@ const row = (
   priority: "untriaged" as const,
   sectionId: null,
   parentId: null,
+  requestedBy: [],
+  waitingOn: [],
   ...fields,
 });
 

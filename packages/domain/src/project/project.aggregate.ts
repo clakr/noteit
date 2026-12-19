@@ -2,6 +2,15 @@ import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { attribution } from "../activity/provenance.ts";
+import { KnownPeople } from "../known-people.context.ts";
+import { NoSuchPerson } from "../people/no-such-person.rejection.ts";
+import { PersonId } from "../people/person.id.ts";
+import { AddWaitingOn, WaitingOnAdded } from "../task/add-waiting-on.command.ts";
+import {
+  ClearWaitingOn,
+  NotWaitingOn,
+  WaitingOnCleared,
+} from "../task/clear-waiting-on.command.ts";
 import { CompleteTask, TaskCompleted } from "../task/complete-task.command.ts";
 import { CreateTask, TaskAlreadyExists, TaskCreated } from "../task/create-task.command.ts";
 import { EditTask, TaskDescriptionEdited, TaskRetitled } from "../task/edit-task.command.ts";
@@ -10,6 +19,7 @@ import { NoSuchParentTask } from "../task/no-such-parent-task.rejection.ts";
 import { NoSuchTask } from "../task/no-such-task.rejection.ts";
 import { DefaultScale, isScaleLevel, PriorityLevel, Untriaged } from "../task/priority-level.ts";
 import { ReopenTask, TaskNotCompleted, TaskReopened } from "../task/reopen-task.command.ts";
+import { RequestedBySet, SetRequestedBy } from "../task/set-requested-by.command.ts";
 import {
   LevelNotInScale,
   SetTaskPriority,
@@ -20,6 +30,7 @@ import { StopTask, TaskNotInProgress, TaskStopped } from "../task/stop-task.comm
 import { TaskIsCompleted } from "../task/task-is-completed.rejection.ts";
 import { TaskStatus } from "../task/task-status.ts";
 import { TaskId } from "../task/task.id.ts";
+import { sameTarget, Wait } from "../task/wait.ts";
 import type { UserId } from "../user/user.id.ts";
 import { CreateProject, ProjectAlreadyExists, ProjectCreated } from "./create-project.command.ts";
 import { CreateSection, SectionAlreadyExists, SectionCreated } from "./create-section.command.ts";
@@ -46,6 +57,10 @@ export const Task = Schema.Struct({
   level: PriorityLevel,
   sectionId: Schema.NullOr(SectionId),
   parentId: Schema.NullOr(TaskId),
+  /** The people the task is for or who asked for it, by id in the space's people directory. */
+  requestedBy: Schema.Array(PersonId),
+  /** What the task is waiting on, oldest first. */
+  waitingOn: Schema.Array(Wait),
 });
 export type Task = typeof Task.Type;
 
@@ -109,7 +124,18 @@ const isSelfOrAncestor = (project: Active, taskId: TaskId, candidate: TaskId): b
   return false;
 };
 
-const sameMembers = (a: ReadonlyArray<SectionId>, b: ReadonlyArray<SectionId>): boolean =>
+/**
+ * Each person a write refers to, once and in order, if every one is in the
+ * actor's directory as the read side has it.
+ */
+const knownPeople = Effect.fnUntraced(function* (people: ReadonlyArray<PersonId>) {
+  const known = yield* KnownPeople;
+  const unknown = people.find((personId) => !known.includes(personId));
+  if (unknown !== undefined) return yield* new NoSuchPerson({ personId: unknown });
+  return [...new Set(people)];
+});
+
+const sameMembers = <A>(a: ReadonlyArray<A>, b: ReadonlyArray<A>): boolean =>
   a.length === b.length && new Set(a).size === a.length && a.every((id) => b.includes(id));
 
 const withTask =
@@ -140,6 +166,9 @@ export class Project extends Domain.Aggregate("Project", {
     CompleteTask,
     ReopenTask,
     SetTaskPriority,
+    SetRequestedBy,
+    AddWaitingOn,
+    ClearWaitingOn,
   ],
   keyOf: (cmd) => projectKey(cmd.spaceId, cmd.projectId),
   decide: {
@@ -275,6 +304,44 @@ export class Project extends Domain.Aggregate("Project", {
         new TaskPrioritySet({ taskId: cmd.taskId, level: cmd.level, ...(yield* attribution(cmd)) }),
       ];
     }),
+    SetRequestedBy: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* changeableTask(project, cmd.taskId);
+      const requestedBy = yield* knownPeople(cmd.requestedBy);
+      if (sameMembers(requestedBy, task.requestedBy)) return [];
+      return [
+        new RequestedBySet({ taskId: cmd.taskId, requestedBy, ...(yield* attribution(cmd)) }),
+      ];
+    }),
+    AddWaitingOn: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* changeableTask(project, cmd.taskId);
+      if (cmd.on._tag === "Person") yield* knownPeople([cmd.on.personId]);
+      const followUpOn = cmd.followUpOn ?? null;
+      const existing = task.waitingOn.find((wait) => sameTarget(wait.on, cmd.on));
+      if (existing !== undefined && existing.followUpOn === followUpOn) return [];
+      return [
+        new WaitingOnAdded({
+          taskId: cmd.taskId,
+          on: cmd.on,
+          followUpOn,
+          ...(yield* attribution(cmd)),
+        }),
+      ];
+    }),
+    ClearWaitingOn: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* changeableTask(project, cmd.taskId);
+      if (!task.waitingOn.some((wait) => sameTarget(wait.on, cmd.on)))
+        return yield* new NotWaitingOn({
+          taskId: cmd.taskId,
+          on: cmd.on,
+          waitingOn: task.waitingOn,
+        });
+      return [
+        new WaitingOnCleared({ taskId: cmd.taskId, on: cmd.on, ...(yield* attribution(cmd)) }),
+      ];
+    }),
   },
   evolve: {
     ProjectCreated: (_, e) => ({
@@ -320,6 +387,8 @@ export class Project extends Domain.Aggregate("Project", {
                 level: Untriaged,
                 sectionId: e.sectionId,
                 parentId: e.parentId,
+                requestedBy: [],
+                waitingOn: [],
               },
             ],
           }
@@ -334,5 +403,20 @@ export class Project extends Domain.Aggregate("Project", {
     TaskCompleted: (s, e) => withTask(e.taskId, (t) => ({ ...t, status: "completed" }))(s),
     TaskReopened: (s, e) => withTask(e.taskId, (t) => ({ ...t, status: "open" }))(s),
     TaskPrioritySet: (s, e) => withTask(e.taskId, (t) => ({ ...t, level: e.level }))(s),
+    RequestedBySet: (s, e) => withTask(e.taskId, (t) => ({ ...t, requestedBy: e.requestedBy }))(s),
+    WaitingOnAdded: (s, e) =>
+      withTask(e.taskId, (t) => ({
+        ...t,
+        waitingOn: t.waitingOn.some((wait) => sameTarget(wait.on, e.on))
+          ? t.waitingOn.map((wait) =>
+              sameTarget(wait.on, e.on) ? { on: e.on, followUpOn: e.followUpOn } : wait,
+            )
+          : [...t.waitingOn, { on: e.on, followUpOn: e.followUpOn }],
+      }))(s),
+    WaitingOnCleared: (s, e) =>
+      withTask(e.taskId, (t) => ({
+        ...t,
+        waitingOn: t.waitingOn.filter((wait) => !sameTarget(wait.on, e.on)),
+      }))(s),
   },
 }) {}

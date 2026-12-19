@@ -7,7 +7,7 @@ export class NoAccess extends Domain.Rejection(
   { spaceId: UserId, yourUserId: UserId },
   {
     description:
-      "You can't use projects in this space. Your own space's spaceId is your userId (from WhoAmI).",
+      "You can't use the projects or people in this space. Your own space's spaceId is your userId (from WhoAmI).",
     httpApiStatus: HttpStatus.Forbidden,
   },
 ) {}
