@@ -1,4 +1,6 @@
 import * as Domain from "@alchemy.run/domain";
+import { Provenance } from "../activity/provenance.ts";
+import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import * as Schema from "effect/Schema";
 import { Actor } from "../current-actor.context.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
@@ -6,7 +8,6 @@ import { NoSuchProject } from "../project/no-such-project.rejection.ts";
 import { NoSuchSection } from "../project/no-such-section.rejection.ts";
 import { InProject } from "../project/project.id.ts";
 import { SectionId } from "../project/section.id.ts";
-import { Session } from "../session.middleware.ts";
 import { toolDescription } from "../tool-description.ts";
 import { NoSuchParentTask } from "./no-such-parent-task.rejection.ts";
 import { TaskId } from "./task.id.ts";
@@ -18,6 +19,7 @@ export class TaskCreated extends Domain.Event("TaskCreated", {
   sectionId: Schema.NullOr(SectionId),
   parentId: Schema.NullOr(TaskId),
   actor: Actor,
+  ...Provenance,
 }) {}
 
 export class TaskAlreadyExists extends Domain.Rejection(
@@ -31,9 +33,10 @@ export class TaskAlreadyExists extends Domain.Rejection(
 export class CreateTask extends Domain.Command(
   "CreateTask",
   {
-    middleware: [Session],
+    middleware: WriteMiddleware,
     input: {
       ...InProject,
+      ...Provenance,
       taskId: TaskId,
       title: Schema.NonEmptyString,
       description: Schema.optionalKey(Schema.String),

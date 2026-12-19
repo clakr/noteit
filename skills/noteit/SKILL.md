@@ -1,6 +1,6 @@
 ---
 name: noteit
-description: Track work in noteit, an agent-first task tracker, through its MCP server or the `noteit` CLI. Use to create, list, rename and organise projects and sections, and to create, edit, move, start, stop, complete, reopen and prioritise tasks and subtasks. Explains that every call's arguments nest under `input`.
+description: Track work in noteit, an agent-first task tracker, through its MCP server or the `noteit` CLI. Use to create, list, rename and organise projects and sections, to create, edit, move, start, stop, complete, reopen and prioritise tasks and subtasks, and to read a task's activity log. Explains that every call's arguments nest under `input`, and how to say why a write is made.
 ---
 
 # noteit
@@ -36,6 +36,28 @@ You choose the id of everything you create: `projectId`, `sectionId`, `taskId`. 
 
 To retry a create safely, resend the same `commandId` (the `--command-id` flag, or `commandId` next to `input` over MCP) and the same id. The retry is then the same write, never a duplicate. A new `commandId` with an id that already exists is rejected (`ProjectAlreadyExists`, `SectionAlreadyExists`, `TaskAlreadyExists`).
 
+## Say why: reason, source and session
+
+Every write (each call except `WhoAmI` and the queries) also takes three optional fields in `input`, which land in the activity log with the write:
+
+- `reason`: why you're making the write, when it isn't obvious from the change itself.
+- `source`: where the instruction came from, such as a message from a person on a date.
+- `session`: your session reference, `{ "harness": "<harness name>", "sessionId": "<session id>" }`.
+
+```sh
+noteit api start-task --space-id <your userId> --project-id <project id> --task-id <task id> \
+  --reason "Unblocked by the design review" --session '{"harness":"<harness name>","sessionId":"<session id>"}'
+```
+
+## Activity log
+
+Every write is recorded with its actor (you, as your agent client) in an append-only activity log, rejected writes included. Read a task's log with `TaskActivityLog` before working on the task. It is separate from the task's description and doesn't hold notes.
+
+- It answers `{ entries, cursor }`, oldest first. Each entry is `{ at, commandId, actor, reason?, source?, session?, outcome }`. `outcome` is `{ "_tag": "Applied", event }` with the event the write recorded (such as `{ "_tag": "TaskStarted", "taskId": ... }`), or `{ "_tag": "Rejected", command, rejection }` with the call that was refused and the rejection it got.
+- Pages hold 50 entries. Pass `take` (at most 200) next to `input` for another size. If `cursor` isn't `null`, pass it as `after` for the next page: `{ "input": { ... }, "after": "<cursor>" }`, or `--after <cursor>` with the CLI.
+- The log can trail a write by a moment. To read your own write at once, send the write with `"consistency": "strong"` next to `input` (`--consistency strong`); its reply then waits until the log has it, whether the write went through or was rejected.
+- A write you make in another user's space is refused, and is logged in your own space, not in theirs.
+
 ## Calls
 
 | Call | What it does |
@@ -54,10 +76,11 @@ To retry a create safely, resend the same `commandId` (the `--command-id` flag, 
 | `ReopenTask` | Move a completed task back to `open`. A completed task can't be changed until it is reopened. |
 | `SetTaskPriority` | Set the level to `p1`, `p2` or `p3` (most to least important). New tasks are `untriaged`. |
 | `UntriagedTasks` | The project's untriaged tasks that aren't completed, as `{ tasks }`. |
+| `TaskActivityLog` | A task's activity log, a page at a time: see "Activity log". |
 
 ## Rejections
 
-A rejected call changes nothing and answers with a typed rejection: a `_tag` plus the fields you need to fix the call. Fix it and send it again.
+A rejected call changes nothing (it is only recorded in the activity log) and answers with a typed rejection: a `_tag` plus the fields you need to fix the call. Fix it and send it again.
 
 | Rejection | What to do |
 |---|---|
@@ -74,4 +97,5 @@ A rejected call changes nothing and answers with a typed rejection: a `_tag` plu
 | `TaskNotInProgress` | Only an in-progress task can be stopped. |
 | `TaskNotCompleted` | Only a completed task can be reopened. |
 | `LevelNotInScale` | Use one of the levels in its `scale`. |
+| `NoSuchCursor` | Pass a `cursor` from an earlier page of the same log as `after`, or leave `after` out. |
 | `Unauthorized` | Not signed in. With the CLI, run `noteit login --url <server url>`. |

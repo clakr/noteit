@@ -1,10 +1,11 @@
 import * as Domain from "@alchemy.run/domain";
+import { Provenance } from "../activity/provenance.ts";
+import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import * as Schema from "effect/Schema";
 import { Actor } from "../current-actor.context.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
 import { InProject } from "../project/project.id.ts";
-import { Session } from "../session.middleware.ts";
 import { toolDescription } from "../tool-description.ts";
 import { NoSuchTask } from "./no-such-task.rejection.ts";
 import { ScaleLevel } from "./priority-level.ts";
@@ -15,6 +16,7 @@ export class TaskPrioritySet extends Domain.Event("TaskPrioritySet", {
   taskId: TaskId,
   level: ScaleLevel,
   actor: Actor,
+  ...Provenance,
 }) {}
 
 export class LevelNotInScale extends Domain.Rejection(
@@ -29,8 +31,8 @@ export class LevelNotInScale extends Domain.Rejection(
 export class SetTaskPriority extends Domain.Command(
   "SetTaskPriority",
   {
-    middleware: [Session],
-    input: { ...InProject, taskId: TaskId, level: Schema.NonEmptyString },
+    middleware: WriteMiddleware,
+    input: { ...InProject, taskId: TaskId, level: Schema.NonEmptyString, ...Provenance },
     events: [TaskPrioritySet],
     rejects: [NoAccess, NoSuchProject, NoSuchTask, TaskIsCompleted, LevelNotInScale],
   },

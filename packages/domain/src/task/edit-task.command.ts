@@ -1,10 +1,11 @@
 import * as Domain from "@alchemy.run/domain";
+import { Provenance } from "../activity/provenance.ts";
+import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import * as Schema from "effect/Schema";
 import { Actor } from "../current-actor.context.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
 import { InProject } from "../project/project.id.ts";
-import { Session } from "../session.middleware.ts";
 import { toolDescription } from "../tool-description.ts";
 import { NoSuchTask } from "./no-such-task.rejection.ts";
 import { TaskIsCompleted } from "./task-is-completed.rejection.ts";
@@ -14,6 +15,7 @@ export class TaskRetitled extends Domain.Event("TaskRetitled", {
   taskId: TaskId,
   title: Schema.NonEmptyString,
   actor: Actor,
+  ...Provenance,
 }) {}
 
 /** A new description, with the one it replaced kept. */
@@ -22,14 +24,16 @@ export class TaskDescriptionEdited extends Domain.Event("TaskDescriptionEdited",
   description: Schema.String,
   previousDescription: Schema.String,
   actor: Actor,
+  ...Provenance,
 }) {}
 
 export class EditTask extends Domain.Command(
   "EditTask",
   {
-    middleware: [Session],
+    middleware: WriteMiddleware,
     input: {
       ...InProject,
+      ...Provenance,
       taskId: TaskId,
       title: Schema.optionalKey(Schema.NonEmptyString),
       description: Schema.optionalKey(Schema.String),

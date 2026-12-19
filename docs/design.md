@@ -98,6 +98,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 
 ### Activity log
 - It is append-only. Every write is recorded, including rejected writes and forced overrides.
+- A rejected write is kept in the space of the actor who sent it, so a write the access check refuses never lands in another user's space.
 - Each entry has the **actor**, plus an optional **reason**, **source** and **session reference**. Agents give a reason when the why isn't obvious.
 - Editing a description or a note keeps the previous version.
 - Deleting an attachment removes the file but keeps the record that it existed.

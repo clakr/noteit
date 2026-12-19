@@ -2,6 +2,7 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare";
 import { AgentApi } from "@noteit/domain/agent-api.api";
 import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
+import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder.middleware";
 import { SignInApi } from "@noteit/domain/sign-in-api.api";
 import type { LoginIdentityId } from "@noteit/domain/user/login-identity.id";
 import { UserId } from "@noteit/domain/user/user.id";
@@ -20,7 +21,8 @@ import { GitHubLoginProvider } from "./auth/github-login-provider.ts";
 import { logRequest } from "./request-log.ts";
 import { SessionLive } from "./session.ts";
 
-const NoteitLive = Noteit.layer(NoteitHandlers).pipe(
+const NoteitLive = RejectionRecorderLive.pipe(
+  Layer.provideMerge(Noteit.layer(NoteitHandlers)),
   Layer.provide(DomainCloudflare.layerDurableObjects()),
 );
 

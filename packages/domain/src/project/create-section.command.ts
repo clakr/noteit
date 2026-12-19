@@ -1,7 +1,8 @@
 import * as Domain from "@alchemy.run/domain";
+import { Provenance } from "../activity/provenance.ts";
+import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import * as Schema from "effect/Schema";
 import { Actor } from "../current-actor.context.ts";
-import { Session } from "../session.middleware.ts";
 import { toolDescription } from "../tool-description.ts";
 import { NoAccess } from "./no-access.rejection.ts";
 import { NoSuchProject } from "./no-such-project.rejection.ts";
@@ -12,6 +13,7 @@ export class SectionCreated extends Domain.Event("SectionCreated", {
   sectionId: SectionId,
   name: Schema.NonEmptyString,
   actor: Actor,
+  ...Provenance,
 }) {}
 
 export class SectionAlreadyExists extends Domain.Rejection(
@@ -25,8 +27,8 @@ export class SectionAlreadyExists extends Domain.Rejection(
 export class CreateSection extends Domain.Command(
   "CreateSection",
   {
-    middleware: [Session],
-    input: { ...InProject, sectionId: SectionId, name: Schema.NonEmptyString },
+    middleware: WriteMiddleware,
+    input: { ...InProject, sectionId: SectionId, name: Schema.NonEmptyString, ...Provenance },
     events: [SectionCreated],
     rejects: [NoAccess, NoSuchProject, SectionAlreadyExists],
   },
