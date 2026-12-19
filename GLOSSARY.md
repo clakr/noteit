@@ -76,6 +76,10 @@ _Avoid_: App, integration, token
 Someone tasks and notes refer to, such as a client or a collaborator. A person belongs to one user, not to one project, and is not a user of the app.
 _Avoid_: Contact, user, person label
 
+**People directory**:
+One user's people, kept apart from their projects so one person can be involved in several of them. Tasks may only refer to people in their user's own directory.
+_Avoid_: Contacts, address book, people list
+
 **Requested by**:
 The people a task is for or who asked for it.
 _Avoid_: Stakeholder label, owner, client
@@ -111,6 +115,10 @@ _Avoid_: Depends on, blocked-by label
 **Waiting on**:
 A relation from a task to a person, or to something described in text, that the task cannot move without. It may have a follow-up date.
 _Avoid_: Waiting section, on hold, pending
+
+**Follow-up date**:
+The day to chase a waiting-on relation, given as a calendar day. It is shown in queries; nothing sends a reminder.
+_Avoid_: Due date, reminder, deadline
 
 **Follow-up of**:
 A relation meaning the task exists because of another task. It carries a reason such as split, side effect or replaces.

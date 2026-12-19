@@ -1,11 +1,11 @@
 ---
 name: noteit
-description: Track work in noteit, an agent-first task tracker, through its MCP server or the `noteit` CLI. Use to create, list, rename and organise projects and sections, to create, edit, move, start, stop, complete, reopen and prioritise tasks and subtasks, and to read a task's activity log. Explains that every call's arguments nest under `input`, and how to say why a write is made.
+description: Track work in noteit, an agent-first task tracker, through its MCP server or the `noteit` CLI. Use to create, list, rename and organise projects and sections, to create, edit, move, start, stop, complete, reopen and prioritise tasks and subtasks, to keep a people directory, record who a task is requested by and what it is waiting on, list waiting tasks by person, and to read a task's activity log. Explains that every call's arguments nest under `input`, and how to say why a write is made.
 ---
 
 # noteit
 
-noteit holds a user's projects. A project has sections (for categorising, never for status) and tasks. A task can have a parent task, at any depth, and sits in at most one section of its project; a subtask's section is independent of its parent's. The words used here are defined in noteit's `GLOSSARY.md`.
+noteit holds a user's projects and people. A project has sections (for categorising, never for status) and tasks. A task can have a parent task, at any depth, and sits in at most one section of its project; a subtask's section is independent of its parent's. People (such as clients and collaborators) live in the user's people directory, apart from projects, and tasks refer to them by id. The words used here are defined in noteit's `GLOSSARY.md`.
 
 ## Arguments nest under `input`
 
@@ -32,9 +32,9 @@ The CLI prints the reply as JSON on stdout. A rejection is printed as JSON on st
 
 ## Ids and retries
 
-You choose the id of everything you create: `projectId`, `sectionId`, `taskId`. Use a fresh unique value, such as a UUID. To find ids later, call `ProjectOutline`.
+You choose the id of everything you create: `projectId`, `sectionId`, `taskId`, `personId`. Use a fresh unique value, such as a UUID. To find ids later, call `ProjectOutline`, or `ListPeople` and `FindPeople` for people.
 
-To retry a create safely, resend the same `commandId` (the `--command-id` flag, or `commandId` next to `input` over MCP) and the same id. The retry is then the same write, never a duplicate. A new `commandId` with an id that already exists is rejected (`ProjectAlreadyExists`, `SectionAlreadyExists`, `TaskAlreadyExists`).
+To retry a create safely, resend the same `commandId` (the `--command-id` flag, or `commandId` next to `input` over MCP) and the same id. The retry is then the same write, never a duplicate. A new `commandId` with an id that already exists is rejected (`ProjectAlreadyExists`, `SectionAlreadyExists`, `TaskAlreadyExists`, `PersonAlreadyExists`).
 
 ## Say why: reason, source and session
 
@@ -47,6 +47,18 @@ Every write (each call except `WhoAmI` and the queries) also takes three optiona
 ```sh
 noteit api start-task --space-id <your userId> --project-id <project id> --task-id <task id> \
   --reason "Unblocked by the design review" --session '{"harness":"<harness name>","sessionId":"<session id>"}'
+```
+
+## People and waiting
+
+- Before adding a person, call `FindPeople` with part of their name, and reuse the person if they are there. Otherwise `CreatePerson`.
+- `SetRequestedBy` and `AddWaitingOn` only take people from your own directory. A person you have just created may not be known for a moment: send `CreatePerson` with `"consistency": "strong"` next to `input` (`--consistency strong`) before you refer to them.
+- `on` names what a task waits on: `{ "_tag": "Person", "personId": "<person id>" }` or `{ "_tag": "Text", "text": "<what it waits on>" }`. With the CLI, pass it as JSON: `--on '{"_tag":"Text","text":"Legal sign-off"}'`.
+- `followUpOn` is an optional day, `YYYY-MM-DD`, to chase the wait. It is shown in `WaitingByPerson` and `ProjectOutline`; nothing reminds anyone.
+- Waiting never moves a task: a waiting subtask stays under its parent. Clear the wait with `ClearWaitingOn` when it is over, sending `on` exactly as `ProjectOutline` lists it.
+
+```sh
+noteit api add-waiting-on --json '{"input":{"spaceId":"<your userId>","projectId":"<project id>","taskId":"<task id>","on":{"_tag":"Person","personId":"<person id>"},"followUpOn":"2027-06-01"}}'
 ```
 
 ## Activity log
@@ -64,7 +76,7 @@ Every write is recorded with its actor (you, as your agent client) in an append-
 |---|---|
 | `WhoAmI` | Your `userId` and your agent client. |
 | `ListProjects` | Your projects, oldest first, as `{ projects }`. |
-| `ProjectOutline` | A project's structure as `{ project, sections, tasks }`: `project` is `{ id, name }`; `sections` are `{ id, name }` in order; `tasks` are flat, in creation order and including completed ones, each `{ id, title, status, priority, sectionId, parentId }`. A subtask names its parent in `parentId`. Descriptions aren't included. |
+| `ProjectOutline` | A project's structure as `{ project, sections, tasks }`: `project` is `{ id, name }`; `sections` are `{ id, name }` in order; `tasks` are flat, in creation order and including completed ones, each `{ id, title, status, priority, sectionId, parentId, requestedBy, waitingOn }`. A subtask names its parent in `parentId`. `requestedBy` lists person ids; `waitingOn` lists `{ on, followUpOn }`. Descriptions aren't included. |
 | `CreateProject`, `RenameProject` | Create or rename a project. |
 | `CreateSection`, `RenameSection` | Create a section at the end of the project's sections, or rename one. |
 | `ReorderSections` | Put the sections in a new order. `sectionIds` lists every section exactly once. |
@@ -77,6 +89,13 @@ Every write is recorded with its actor (you, as your agent client) in an append-
 | `SetTaskPriority` | Set the level to `p1`, `p2` or `p3` (most to least important). New tasks are `untriaged`. |
 | `UntriagedTasks` | The project's untriaged tasks that aren't completed, as `{ tasks }`. |
 | `TaskActivityLog` | A task's activity log, a page at a time: see "Activity log". |
+| `CreatePerson` | Add a person to your people directory, with a `personId` you choose and a `name`. |
+| `ListPeople` | Your people, oldest first, as `{ people }`, each `{ personId, name }`. |
+| `FindPeople` | Your people whose name contains `name`, ignoring case, as `{ people }`. |
+| `SetRequestedBy` | Set the people a task is for or who asked for it. `requestedBy` replaces the whole list; `[]` clears it. |
+| `AddWaitingOn` | Mark a task as waiting on a person or on text (`on`), with an optional `followUpOn`. A task can wait on several; adding one it already has changes its `followUpOn`. |
+| `ClearWaitingOn` | Remove one wait (`on`) from a task. |
+| `WaitingByPerson` | Each person's waiting tasks that aren't completed, across your projects, as `{ people }`, each `{ personId, name, tasks }`; each task is `{ projectId, taskId, title, status, parentId, followUpOn }`, soonest `followUpOn` first and those without one last. Pass `personId` for one person. Waits on text aren't listed here. |
 
 ## Rejections
 
@@ -97,5 +116,8 @@ A rejected call changes nothing (it is only recorded in the activity log) and an
 | `TaskNotInProgress` | Only an in-progress task can be stopped. |
 | `TaskNotCompleted` | Only a completed task can be reopened. |
 | `LevelNotInScale` | Use one of the levels in its `scale`. |
+| `NoSuchPerson` | The person isn't in your people directory. Find them with `FindPeople`, or create them with `CreatePerson` (strong consistency) first. |
+| `PersonAlreadyExists` | Pick another `personId`, or resend the original `commandId` if this was a retry. |
+| `NotWaitingOn` | The task isn't waiting on that. Its `waitingOn` lists what it is waiting on; send one of those as `on`. |
 | `NoSuchCursor` | Pass a `cursor` from an earlier page of the same log as `after`, or leave `after` out. |
 | `Unauthorized` | Not signed in. With the CLI, run `noteit login --url <server url>`. |
