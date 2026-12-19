@@ -151,12 +151,16 @@ A note addressed to one or more people that stays open until it is resolved, mea
 _Avoid_: For <person>, FYI for <person>, message
 
 **Late note**:
-A note, FYI resolution or incoming relation added after its task was completed.
+A note, a change to one, an FYI resolution or an incoming relation that reached its task after the task was completed. It is allowed, and flagged.
 _Avoid_: Post-completion comment
 
 **Attachment**:
-A file belonging to a note, such as a screenshot used as evidence.
+A file belonging to a note, such as a screenshot used as evidence: an image or a PDF. Deleting one removes the file and keeps the record that it existed.
 _Avoid_: Upload, file comment
+
+**Upload URL**:
+A short-lived presigned URL that lets an agent PUT one file for an attachment straight into storage, before attaching it to a note.
+_Avoid_: Upload link, signed link
 
 ## Rules
 

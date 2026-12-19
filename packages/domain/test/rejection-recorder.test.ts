@@ -6,6 +6,9 @@ import { RejectedWrites } from "../src/activity/rejected-writes.aggregate.ts";
 import { AgentApi } from "../src/agent-api.api.ts";
 import { CurrentActor } from "../src/current-actor.context.ts";
 import { Noteit, NoteitHandlers } from "../src/noteit.model.ts";
+import { noAttachmentFiles } from "../src/note/attachment-files.external.ts";
+import { memoryUploadStorage } from "../src/note/upload-storage.ts";
+import { UploadCheckLive } from "../src/upload-check.middleware.ts";
 import { PeopleLookupLive } from "../src/people-lookup.middleware.ts";
 import { RejectionRecorderLive } from "../src/rejection-recorder.middleware.ts";
 import { Session } from "../src/session.middleware.ts";
@@ -25,7 +28,11 @@ const actors = { anaInClaudeCode, anaInOpenCode, benInClaudeCode };
 const ActorName = "x-test-actor";
 const as = (name: keyof typeof actors) => ({ headers: { [ActorName]: name } });
 
-const NoteitInMemory = Noteit.layer(NoteitHandlers).pipe(Layer.provide(Domain.InMemory));
+const Storage = Layer.mergeAll(memoryUploadStorage(), noAttachmentFiles);
+const NoteitInMemory = Noteit.layer(NoteitHandlers).pipe(
+  Layer.provide(Domain.InMemory),
+  Layer.provideMerge(Storage),
+);
 const World = Layer.mergeAll(
   Layer.succeed(Session, (effect, { headers }) =>
     Effect.provideService(
@@ -36,6 +43,7 @@ const World = Layer.mergeAll(
   ),
   PeopleLookupLive,
   RejectionRecorderLive,
+  UploadCheckLive,
 ).pipe(Layer.provideMerge(NoteitInMemory));
 
 const RejectedWritesDown = Layer.effect(
@@ -49,6 +57,7 @@ const WorldWithoutRecording = Layer.mergeAll(
   Layer.succeed(Session, (effect) => Effect.provideService(effect, CurrentActor, anaInClaudeCode)),
   PeopleLookupLive,
   RejectionRecorderLive.pipe(Layer.provide(RejectedWritesDown)),
+  UploadCheckLive,
 ).pipe(Layer.provideMerge(NoteitInMemory));
 
 const homepage = TaskId.make("t-homepage");

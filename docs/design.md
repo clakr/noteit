@@ -32,7 +32,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 - No Cloudflare Access: its settings apply to the whole Cloudflare account, not to one project.
 - The CLI signs in with the same OAuth flow. There are no personal API tokens.
 
-**Files.** The tool returns a presigned R2 upload URL, the agent PUTs the file, then attaches it to a note.
+**Files.** `UploadUrl` returns a presigned R2 upload URL, the agent PUTs the file to it, then attaches it to a note. An attachment is an image (PNG, JPEG, GIF, WebP) or a PDF of at most 25 MB, and an upload URL expires after 15 minutes ([ADR 0006](adr/0006-attachments-uploaded-to-r2-through-presigned-urls.md)).
 
 **Reads, in order:**
 1. A web app (React and TanStack, tentative) with list, board, Waiting-by-person and the tree/timeline view.
@@ -49,7 +49,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 - A task's status is `open`, `in progress` or `completed`. Start and stop commands move a task between `open` and `in progress`, which helps with long-running tasks. A task can be completed straight from `open`.
 - A task can have a due date. No recurring tasks in v1.
 - Completed tasks can't be edited. Reopen a task to change it, and rules apply again from that point.
-- Some things can still happen to a completed task: adding notes, resolving FYIs, and becoming the target of new relations. Each of these is flagged as a late note.
+- Some things can still happen to a completed task: adding notes (and editing them or their attachments), resolving FYIs, and becoming the target of new relations. Each of these is flagged as a late note: its event has `late: true`, and so does its entry in the completed task's activity log. A note written after its task was completed stays `late` in queries.
 - Deleting a task is a soft delete. The history is kept and the task can be restored.
 
 ### Users
@@ -83,8 +83,11 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 - Built-in queries: **ready** (status `open`, so not `in progress`; not blocked; not waiting on anything), **blocked**, and **waiting by person** (each person's waiting tasks that aren't completed, across the user's projects, soonest follow-up first).
 
 ### Notes
-- Plain notes can hold several attachments in one note.
-- FYI notes are addressed to people and move from open to resolved, e.g. "What are the open FYIs for the collaborator?" followed by "Told them".
+- A note is Markdown on one task, with an id the client chooses. Editing it keeps the previous body in the activity log.
+- Plain notes can hold several attachments in one note. Files are attached when the note is written or later, and only after they were uploaded ([ADR 0006](adr/0006-attachments-uploaded-to-r2-through-presigned-urls.md)).
+- Deleting an attachment removes its file; the note keeps the attachment, marked deleted.
+- No upload stays in storage unattached: a refused one is discarded at once, and storage expires any other a day after upload.
+- FYI notes are addressed to one or more people from the user's directory and move from open to resolved, e.g. "What are the open FYIs for the collaborator?" followed by "Told them" (the resolution's `reason`). **Open FYIs** lists a person's open FYIs across the user's projects.
 - More kinds of note (research, status, meeting minutes, evidence) are deferred until a need for them shows up.
 
 ### Rules
@@ -105,6 +108,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 - Adding or removing a relation shows in the logs of both its tasks, like "marked this as blocking" on both issues in GitHub. A `blocks` or `followUpOf` entry says which way the link points from that task (`blocked by` or `blocks`, `follow-up of` or `followed up by`) and names the other task. A rejected write and a forced override are logged only on the task they were sent for.
 - Editing a description or a note keeps the previous version.
 - Deleting an attachment removes the file but keeps the record that it existed.
+- A late note is flagged in the log of the completed task it reached. A `blocks` or `followUpOf` added with a completed task at the other end is late for that task, not for the one it was added from.
 - Context queries:
   - `taskContext`: the task, its ancestors and subtree, its relations and their status, its notes and open FYIs, and its paginated activity log.
   - Equivalents for a person and for a project.
@@ -123,7 +127,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
   - **Aggregates:** one per project, so that blocks and rules are checked within a single consistency boundary, plus one people directory per user. A `relatesTo` between two projects is the one write that spans projects: a decision records it on both ([ADR 0005](adr/0005-relates-to-recorded-on-both-projects.md)). Each aggregate is a Durable Object, and the key of everything in a space starts with the space's id (the id of its user), so one user's ids never reach another user's objects ([ADR 0004](adr/0004-per-user-spaces-and-open-signup.md)).
   - **Read side:** queries and the tree/timeline view are views and projections.
   - **Ids:** every create command carries the id of what it creates (project, section, task, note, person and so on), chosen by the client, and `decide` never makes ids. A retry must resend the same `commandId` and the same id. Ids can't be derived from `commandId`, because an aggregate's `keyOf` sees only the command's input; and `commandId` receipts are kept per aggregate instance, so the same `commandId` with a different id isn't caught as a retry.
-- **Cloudflare:** Workers, Durable Objects, R2 for attachments and the Todoist archive, and KV for OAuth. Deployed to the owner's Cloudflare account on `workers.dev`.
+- **Cloudflare:** Workers, Durable Objects, R2 for attachments ([ADR 0006](adr/0006-attachments-uploaded-to-r2-through-presigned-urls.md); upload URLs are signed with a hand-made R2 token scoped to the attachments bucket) and the Todoist archive, and KV for OAuth. Deployed to the owner's Cloudflare account on `workers.dev`.
 - **MCP:** `DomainAi.toMcp` as it ships: every write is marked destructive, and tool arguments are nested under `input`.
 - **Agent Skill:** `SKILL.md` lives in this repo, and other repos install it from `clakr/noteit`.
 - **Layout:** `packages/domain`, `packages/server`, `packages/web`, and `alchemy.run.ts` at the root.

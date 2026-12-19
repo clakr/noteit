@@ -1,7 +1,7 @@
 import { describe, it } from "@effect/vitest";
 import { Story } from "@alchemy.run/domain/Story";
+import { Noteit } from "../src/noteit.model.ts";
 import { CurrentActor } from "../src/current-actor.context.ts";
-import { Noteit, NoteitHandlers } from "../src/noteit.model.ts";
 import { SectionCreated } from "../src/project/create-section.command.ts";
 import { NoAccess } from "../src/project/no-access.rejection.ts";
 import { NoSuchProject } from "../src/project/no-such-project.rejection.ts";
@@ -21,11 +21,12 @@ import {
   ben,
   benInClaudeCode,
   shop,
+  storyOptions,
   website,
   websiteCreated,
 } from "./fixtures.ts";
 
-const story = Story.make(Noteit, { layer: NoteitHandlers });
+const story = Story.make(Noteit, storyOptions);
 
 const design = SectionId.make("s-design");
 const build = SectionId.make("s-build");

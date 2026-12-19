@@ -1,6 +1,6 @@
 ---
 name: noteit
-description: Track work in noteit, an agent-first task tracker, through its MCP server or the `noteit` CLI. Use to create, list, rename and organise projects and sections, to create, edit, move, start, stop, complete, reopen and prioritise tasks and subtasks, to keep a people directory, record who a task is requested by and what it is waiting on, list waiting tasks by person, link tasks with blocks, followUpOf and relatesTo, ask for ready and blocked tasks, and to read a task's activity log. Explains that every call's arguments nest under `input`, and how to say why a write is made.
+description: Track work in noteit, an agent-first task tracker, through its MCP server or the `noteit` CLI. Use to create, list, rename and organise projects and sections, to create, edit, move, start, stop, complete, reopen and prioritise tasks and subtasks, to keep a people directory, record who a task is requested by and what it is waiting on, list waiting tasks by person, link tasks with blocks, followUpOf and relatesTo, ask for ready and blocked tasks, write notes with file attachments (screenshots, PDFs) uploaded through presigned URLs, track FYIs to people until they are resolved, and to read a task's activity log. Explains that every call's arguments nest under `input`, and how to say why a write is made.
 ---
 
 # noteit
@@ -32,9 +32,9 @@ The CLI prints the reply as JSON on stdout. A rejection is printed as JSON on st
 
 ## Ids and retries
 
-You choose the id of everything you create: `projectId`, `sectionId`, `taskId`, `personId`. Use a fresh unique value, such as a UUID. To find ids later, call `ProjectOutline`, or `ListPeople` and `FindPeople` for people.
+You choose the id of everything you create: `projectId`, `sectionId`, `taskId`, `personId`, `noteId`, `attachmentId`. Use a fresh unique value, such as a UUID. To find ids later, call `ProjectOutline`, or `ListPeople` and `FindPeople` for people.
 
-To retry a create safely, resend the same `commandId` (the `--command-id` flag, or `commandId` next to `input` over MCP) and the same id. The retry is then the same write, never a duplicate. A new `commandId` with an id that already exists is rejected (`ProjectAlreadyExists`, `SectionAlreadyExists`, `TaskAlreadyExists`, `PersonAlreadyExists`).
+To retry a create safely, resend the same `commandId` (the `--command-id` flag, or `commandId` next to `input` over MCP) and the same id. The retry is then the same write, never a duplicate. A new `commandId` with an id that already exists is rejected (`ProjectAlreadyExists`, `SectionAlreadyExists`, `TaskAlreadyExists`, `PersonAlreadyExists`, `NoteAlreadyExists`).
 
 ## Say why: reason, source and session
 
@@ -69,7 +69,7 @@ noteit api add-waiting-on --json '{"input":{"spaceId":"<your userId>","projectId
 - `AddFollowUpOf` records that `taskId` exists because of another task in the same project (`of`), with a `kind`: `split`, `side effect` or `replaces`.
 - `AddRelatesTo` links two tasks for context only, even across projects. Name the other task as `related: { "projectId": ..., "taskId": ... }`. Both tasks list the link, and either side can remove it.
 - `blocks` and `followUpOf` can't cross projects (`TaskNotInProject`): use `relatesTo` for a task in another project.
-- Add and remove a relation from the task it belongs to (the blocked task, the follow-up, either side of `relatesTo`); that task must not be completed, but the task at the other end may be.
+- Add and remove a relation from the task it belongs to (the blocked task, the follow-up, either side of `relatesTo`); that task must not be completed, but the task at the other end may be. Adding one that reaches a completed task is a late note (`late: true`).
 - `ReadyTasks` lists what can move now: open tasks (not in progress) with no open blocker and nothing they wait on. Use it to pick work. `BlockedTasks` lists what is stuck, with each task's open blockers.
 
 ```sh
@@ -79,11 +79,31 @@ noteit api add-relates-to --json '{"input":{"spaceId":"<your userId>","projectId
 noteit api ready-tasks --space-id <your userId> --project-id <project id>
 ```
 
+## Notes, attachments and FYIs
+
+- A note is Markdown on a task, kept apart from its description and from the activity log. Write one with `AddNote`; `EditNote` replaces its body and the log keeps the previous one. Read a task's notes with `TaskNotes`.
+- To attach a file (an image or a PDF, at most 25 MB):
+  1. Call `UploadUrl` with a new `attachmentId`, the file's `contentType` (`image/png`, `image/jpeg`, `image/gif`, `image/webp` or `application/pdf`) and its `size` in bytes.
+  2. PUT the file's bytes to the `url` it answers, with exactly the `headers` it gives, before `expiresAt` (15 minutes). With curl: `curl -X PUT -H "content-type: image/png" --data-binary @shot.png "<url>"`. curl sets `content-length` itself; the file must be exactly `size` bytes.
+  3. Attach it under the same `attachmentId`: in `attachments` of `AddNote`, or with `AttachFiles` on an existing note. Several files can go on one note. An expired URL can't be used: ask for a new one. Attach soon after uploading: an upload not attached within a day is deleted, and so is one an attach refuses for its size or type.
+- `DeleteAttachment` removes the file. The note keeps the attachment, with `deleted: true`. Its `attachmentId` can't be used again.
+- An FYI is a note for one or more people in your directory (`AddFyi`, with `to`), open until you resolve it with `ResolveFyi` once they've been told. Say how in `reason`, such as `"Told them on a call"`. `OpenFyis` lists a person's open FYIs across your projects: use it before you talk to them.
+- A completed task still takes notes, note edits, attachments, FYI resolutions and incoming relations. Each is a **late note**: its event has `late: true`, as does its entry in that task's activity log, and a note written after completion shows `late: true` in `TaskNotes` and `OpenFyis`.
+
+```sh
+noteit api upload-url --space-id <your userId> --project-id <project id> --attachment-id <new id> --content-type image/png --size 48213
+curl -X PUT -H "content-type: image/png" --data-binary @shot.png "<url from upload-url>"
+noteit api add-note --json '{"input":{"spaceId":"<your userId>","projectId":"<project id>","taskId":"<task id>","noteId":"<new id>","body":"Hero copy updated on the live site","attachments":[{"attachmentId":"<same id>","fileName":"shot.png"}]}}'
+noteit api add-fyi --json '{"input":{"spaceId":"<your userId>","projectId":"<project id>","taskId":"<task id>","noteId":"<new id>","body":"The hero copy is final","to":["<person id>"]}}'
+noteit api resolve-fyi --space-id <your userId> --project-id <project id> --task-id <task id> --note-id <note id> --reason "Told them on a call"
+```
+
 ## Activity log
 
 Every write is recorded with its actor (you, as your agent client) in an append-only activity log, rejected writes included. Read a task's log with `TaskActivityLog` before working on the task. It is separate from the task's description and doesn't hold notes.
 
 - It answers `{ entries, cursor }`, oldest first. Each entry is `{ at, commandId, actor, reason?, source?, session?, outcome }`. `outcome` is `{ "_tag": "Applied", event }` with the event the write recorded (such as `{ "_tag": "TaskStarted", "taskId": ... }`), or `{ "_tag": "Rejected", command, rejection }` with the call that was refused and the rejection it got.
+- A late note's `Applied` outcome also has `late: true` in the log of the completed task it reached. For a `blocks` or `followUpOf` added with a completed task at the other end, that is the other task's log.
 - A `blocks` or `followUpOf` change shows in the logs of both its tasks. Its `Applied` outcome then also has `link: { relation, taskId }`, saying how this task relates to the other one: `blocked by` or `blocks`, `follow-up of` or `followed up by`. A `relatesTo` change shows in both logs as its own event, naming the other task in `related`. A rejected write is logged only on the task it was sent for.
 - Pages hold 50 entries. Pass `take` (at most 200) next to `input` for another size. If `cursor` isn't `null`, pass it as `after` for the next page: `{ "input": { ... }, "after": "<cursor>" }`, or `--after <cursor>` with the CLI.
 - The log can trail a write by a moment. To read your own write at once, send the write with `"consistency": "strong"` next to `input` (`--consistency strong`); its reply then waits until the log has it, whether the write went through or was rejected.
@@ -120,6 +140,15 @@ Every write is recorded with its actor (you, as your agent client) in an append-
 | `AddRelatesTo`, `RemoveRelatesTo` | Link or unlink `taskId` and `related` (`{ projectId, taskId }`), in any of your projects, on both tasks. |
 | `ReadyTasks` | The project's ready tasks as `{ tasks }`, each `{ taskId, title, priority, sectionId, parentId }`, in creation order. |
 | `BlockedTasks` | The project's blocked tasks that aren't completed as `{ tasks }`, each `{ taskId, title, status, sectionId, parentId, openBlockers }`; each blocker is `{ taskId, title, status }`. |
+| `UploadUrl` | A presigned URL to PUT one file for `attachmentId`, as `{ attachmentId, url, method, headers, expiresAt }`: see "Notes, attachments and FYIs". |
+| `AddNote` | Write a Markdown note (`body`) on a task, with a `noteId` you choose and optional `attachments`, each `{ attachmentId, fileName }`. |
+| `EditNote` | Replace a note's `body`. The previous body is kept in the activity log. |
+| `AttachFiles` | Attach uploaded files (`attachments`) to an existing note. Files already on it are left as they are. |
+| `DeleteAttachment` | Remove an attachment's file; the note keeps the attachment, marked `deleted`. |
+| `AddFyi` | Write an FYI note (`body`) for the people in `to`, open until resolved. |
+| `ResolveFyi` | Resolve an FYI. Resolving one already resolved changes nothing. |
+| `TaskNotes` | A task's notes, oldest first, as `{ notes }`, each `{ noteId, body, late, attachments, fyi }`; each attachment is `{ attachmentId, fileName, contentType, size, deleted }`; `fyi` is `null` for a plain note, else `{ to, status }` with status `open` or `resolved`. |
+| `OpenFyis` | A person's open FYIs across your projects, as `{ personId, name, fyis }`, each `{ projectId, taskId, taskTitle, taskStatus, noteId, body, to, late }`. |
 
 ## Rejections
 
@@ -149,5 +178,12 @@ A rejected call changes nothing (it is only recorded in the activity log) and an
 | `RelatedToItself` | Name two different tasks. |
 | `BlocksCycle` | The blocker already waits on this task through `blocks`; `cycle` lists the chain. Remove one of its blocks first, or leave this one out. |
 | `NotBlockedBy`, `NotFollowUpOf`, `NotRelatedTo` | The task doesn't have that relation. The rejection lists the ones it has: send one of those. |
+| `NoSuchNote`, `NoteAlreadyExists` | Check `noteId` with `TaskNotes`, or pick another id for a new note (resend the original `commandId` if this was a retry). |
+| `NotAnFyi` | Only an FYI can be resolved; this is a plain note. |
+| `NoSuchUpload` | Nothing was uploaded under that `attachmentId`. Ask for a URL with `UploadUrl`, PUT the file before it expires, then attach it. |
+| `UploadTooLarge` | The file is over 25 MB (`maxSize`, in bytes). Shrink or split it. |
+| `UnsupportedFileType` | Only the types in `allowedTypes` can be attached. Convert the file, such as a screenshot to PNG. |
+| `AttachmentAlreadyExists` | That `attachmentId` is already used in the project, or was deleted. Upload the file again under a new id. |
+| `NoSuchAttachment` | The note has no such attachment; `attachments` lists the ones it has. |
 | `NoSuchCursor` | Pass a `cursor` from an earlier page of the same log as `after`, or leave `after` out. |
 | `Unauthorized` | Not signed in. With the CLI, run `noteit login --url <server url>`. |

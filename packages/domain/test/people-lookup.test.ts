@@ -5,6 +5,9 @@ import * as Layer from "effect/Layer";
 import { AgentApi } from "../src/agent-api.api.ts";
 import { CurrentActor } from "../src/current-actor.context.ts";
 import { Noteit, NoteitHandlers } from "../src/noteit.model.ts";
+import { noAttachmentFiles } from "../src/note/attachment-files.external.ts";
+import { memoryUploadStorage } from "../src/note/upload-storage.ts";
+import { UploadCheckLive } from "../src/upload-check.middleware.ts";
 import { PersonId } from "../src/people/person.id.ts";
 import { PeopleLookupLive } from "../src/people-lookup.middleware.ts";
 import { RejectionRecorderLive } from "../src/rejection-recorder.middleware.ts";
@@ -27,7 +30,11 @@ const World = Layer.mergeAll(
   ),
   PeopleLookupLive,
   RejectionRecorderLive,
-).pipe(Layer.provideMerge(Noteit.layer(NoteitHandlers).pipe(Layer.provide(Domain.InMemory))));
+  UploadCheckLive,
+).pipe(
+  Layer.provideMerge(Noteit.layer(NoteitHandlers).pipe(Layer.provide(Domain.InMemory))),
+  Layer.provideMerge(Layer.mergeAll(memoryUploadStorage(), noAttachmentFiles)),
+);
 
 const carla = PersonId.make("pe-carla");
 const eve = PersonId.make("pe-eve");

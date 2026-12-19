@@ -1,0 +1,279 @@
+import { describe, expect, it } from "@effect/vitest";
+import { Story } from "@alchemy.run/domain/Story";
+import { Noteit } from "../src/noteit.model.ts";
+import { CurrentActor } from "../src/current-actor.context.ts";
+import { KnownPeople } from "../src/known-people.context.ts";
+import { AddFyi, FyiAdded } from "../src/note/add-fyi.command.ts";
+import { NoteAdded } from "../src/note/add-note.command.ts";
+import { NoSuchNote } from "../src/note/no-such-note.rejection.ts";
+import { NoteAlreadyExists } from "../src/note/note-already-exists.rejection.ts";
+import { NoteId } from "../src/note/note.id.ts";
+import { OpenFyis } from "../src/note/open-fyis.query.ts";
+import { FyiResolved, NotAnFyi, ResolveFyi } from "../src/note/resolve-fyi.command.ts";
+import { TaskNotes } from "../src/note/task-notes.query.ts";
+import { PersonCreated } from "../src/people/create-person.command.ts";
+import { NoSuchPerson } from "../src/people/no-such-person.rejection.ts";
+import { PeopleDirectory } from "../src/people/people-directory.aggregate.ts";
+import { PersonId } from "../src/people/person.id.ts";
+import { ProjectCreated } from "../src/project/create-project.command.ts";
+import { NoAccess } from "../src/project/no-access.rejection.ts";
+import { TaskCompleted } from "../src/task/complete-task.command.ts";
+import { TaskCreated } from "../src/task/create-task.command.ts";
+import { TaskId } from "../src/task/task.id.ts";
+import {
+  ana,
+  anaInClaudeCode,
+  anasShop,
+  anasWebsite,
+  ben,
+  benInClaudeCode,
+  shop,
+  storyOptions,
+  website,
+  websiteCreated,
+} from "./fixtures.ts";
+
+const story = Story.make(Noteit, storyOptions);
+
+const carla = PersonId.make("pe-carla");
+const dan = PersonId.make("pe-dan");
+const eve = PersonId.make("pe-eve");
+const homepage = TaskId.make("t-homepage");
+const checkout = TaskId.make("t-checkout");
+const copy = NoteId.make("n-copy");
+const launch = NoteId.make("n-launch");
+const plain = NoteId.make("n-plain");
+const at = { spaceId: ana, projectId: website };
+const onHomepage = { ...at, taskId: homepage };
+const actor = anaInClaudeCode;
+const anasPeople = PeopleDirectory.ref(ana);
+
+const created = (taskId: TaskId) =>
+  new TaskCreated({
+    taskId,
+    title: taskId,
+    description: "",
+    sectionId: null,
+    parentId: null,
+    actor,
+  });
+
+/** Ana's website with a homepage task, and Carla and Dan in her directory. */
+const homepageWithPeople = [
+  Story.given(
+    anasPeople,
+    new PersonCreated({ personId: carla, name: "Carla Diaz", actor }),
+    new PersonCreated({ personId: dan, name: "Dan Ito", actor }),
+  ),
+  Story.given(anasWebsite, websiteCreated, created(homepage)),
+  Story.provide(CurrentActor, actor),
+  Story.provide(KnownPeople, [carla, dan]),
+] as const;
+
+const copyFyi = new FyiAdded({
+  taskId: homepage,
+  noteId: copy,
+  body: "The hero copy is final",
+  to: [carla, dan],
+  actor,
+});
+
+describe("AddFyi", () => {
+  it.effect("writes an open FYI to one or more people", () =>
+    story(
+      ...homepageWithPeople,
+      Story.when(
+        new AddFyi({
+          ...onHomepage,
+          noteId: copy,
+          body: "The hero copy is final",
+          to: [carla, dan],
+        }),
+      ),
+      Story.then(anasWebsite, copyFyi),
+      Story.query(TaskNotes, onHomepage, {
+        notes: [
+          {
+            noteId: copy,
+            body: "The hero copy is final",
+            late: false,
+            attachments: [],
+            fyi: { to: [carla, dan], status: "open" },
+          },
+        ],
+      }),
+    ),
+  );
+
+  it.effect("addresses each person once", () =>
+    story(
+      ...homepageWithPeople,
+      Story.when(new AddFyi({ ...onHomepage, noteId: copy, body: "Final", to: [carla, carla] })),
+      Story.then(
+        anasWebsite,
+        new FyiAdded({ taskId: homepage, noteId: copy, body: "Final", to: [carla], actor }),
+      ),
+    ),
+  );
+
+  it.effect("flags an FYI on a completed task as a late note", () =>
+    story(
+      ...homepageWithPeople,
+      Story.given(anasWebsite, new TaskCompleted({ taskId: homepage, actor })),
+      Story.when(new AddFyi({ ...onHomepage, noteId: copy, body: "Shipped", to: [carla] })),
+      Story.then(
+        anasWebsite,
+        new FyiAdded({
+          taskId: homepage,
+          noteId: copy,
+          body: "Shipped",
+          to: [carla],
+          late: true,
+          actor,
+        }),
+      ),
+    ),
+  );
+
+  it.effect("rejects a person not in the directory, a taken note id and another user", () =>
+    story(
+      ...homepageWithPeople,
+      Story.when(new AddFyi({ ...onHomepage, noteId: copy, body: "Final", to: [carla, eve] })),
+      Story.rejected(new NoSuchPerson({ personId: eve })),
+      Story.given(anasWebsite, copyFyi),
+      Story.when(new AddFyi({ ...onHomepage, noteId: copy, body: "Again", to: [carla] })),
+      Story.rejected(new NoteAlreadyExists({ noteId: copy })),
+      Story.provide(CurrentActor, benInClaudeCode),
+      Story.when(new AddFyi({ ...onHomepage, noteId: launch, body: "Planted", to: [carla] })),
+      Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
+      Story.then(anasWebsite),
+    ),
+  );
+});
+
+describe("ResolveFyi", () => {
+  it.effect("resolves an FYI once its people have been told", () =>
+    story(
+      ...homepageWithPeople,
+      Story.given(anasWebsite, copyFyi),
+      Story.when(new ResolveFyi({ ...onHomepage, noteId: copy, reason: "Told them" })),
+      Story.then(
+        anasWebsite,
+        new FyiResolved({ taskId: homepage, noteId: copy, actor, reason: "Told them" }),
+      ),
+      Story.query(TaskNotes, onHomepage, (result) => {
+        expect(result.notes[0]?.fyi).toEqual({ to: [carla, dan], status: "resolved" });
+      }),
+      Story.when(new ResolveFyi({ ...onHomepage, noteId: copy })),
+      Story.then(anasWebsite),
+    ),
+  );
+
+  it.effect("flags a resolution on a completed task as a late note", () =>
+    story(
+      ...homepageWithPeople,
+      Story.given(anasWebsite, copyFyi, new TaskCompleted({ taskId: homepage, actor })),
+      Story.when(new ResolveFyi({ ...onHomepage, noteId: copy })),
+      Story.then(
+        anasWebsite,
+        new FyiResolved({ taskId: homepage, noteId: copy, late: true, actor }),
+      ),
+    ),
+  );
+
+  it.effect("rejects a plain note, a missing note and another user", () =>
+    story(
+      ...homepageWithPeople,
+      Story.given(
+        anasWebsite,
+        copyFyi,
+        new NoteAdded({ taskId: homepage, noteId: plain, body: "Just a note", actor }),
+      ),
+      Story.when(new ResolveFyi({ ...onHomepage, noteId: plain })),
+      Story.rejected(new NotAnFyi({ noteId: plain })),
+      Story.when(new ResolveFyi({ ...onHomepage, noteId: launch })),
+      Story.rejected(new NoSuchNote({ taskId: homepage, noteId: launch })),
+      Story.provide(CurrentActor, benInClaudeCode),
+      Story.when(new ResolveFyi({ ...onHomepage, noteId: copy })),
+      Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
+      Story.then(anasWebsite),
+    ),
+  );
+});
+
+describe("OpenFyis", () => {
+  const fyisAcrossProjects = [
+    ...homepageWithPeople,
+    Story.given(
+      anasWebsite,
+      copyFyi,
+      new FyiAdded({ taskId: homepage, noteId: launch, body: "Launch moved", to: [dan], actor }),
+    ),
+    Story.given(
+      anasShop,
+      new ProjectCreated({ name: "Shop", actor }),
+      created(checkout),
+      new FyiAdded({ taskId: checkout, noteId: copy, body: "Checkout live", to: [carla], actor }),
+      new TaskCompleted({ taskId: checkout, actor }),
+      new FyiAdded({
+        taskId: checkout,
+        noteId: launch,
+        body: "Refunds too",
+        to: [carla],
+        late: true,
+        actor,
+      }),
+    ),
+  ] as const;
+
+  it.effect("lists a person's open FYIs across projects, leaving out resolved ones", () =>
+    story(
+      ...fyisAcrossProjects,
+      Story.given(anasShop, new FyiResolved({ taskId: checkout, noteId: copy, actor })),
+      Story.query(
+        OpenFyis,
+        { spaceId: ana, personId: carla },
+        {
+          personId: carla,
+          name: "Carla Diaz",
+          fyis: [
+            {
+              projectId: website,
+              taskId: homepage,
+              taskTitle: homepage,
+              taskStatus: "open",
+              noteId: copy,
+              body: "The hero copy is final",
+              to: [carla, dan],
+              late: false,
+            },
+            {
+              projectId: shop,
+              taskId: checkout,
+              taskTitle: checkout,
+              taskStatus: "completed",
+              noteId: launch,
+              body: "Refunds too",
+              to: [carla],
+              late: true,
+            },
+          ],
+        },
+      ),
+      Story.query(OpenFyis, { spaceId: ana, personId: dan }, (result) => {
+        expect(result.fyis.map((f) => f.noteId)).toEqual([copy, launch]);
+      }),
+    ),
+  );
+
+  it.effect("rejects a person not in the directory, and another user's space", () =>
+    story(
+      ...fyisAcrossProjects,
+      Story.query(OpenFyis, { spaceId: ana, personId: eve }),
+      Story.rejected(new NoSuchPerson({ personId: eve })),
+      Story.provide(CurrentActor, benInClaudeCode),
+      Story.query(OpenFyis, { spaceId: ana, personId: carla }),
+      Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
+    ),
+  );
+});

@@ -103,6 +103,9 @@ importers:
       '@cloudflare/workers-oauth-provider':
         specifier: 1.4.2
         version: 1.4.2
+      '@distilled.cloud/aws4signer':
+        specifier: 1.0.0-rc.23
+        version: 1.0.0-rc.23(effect@4.2.1)
       '@noteit/domain':
         specifier: workspace:*
         version: link:../domain

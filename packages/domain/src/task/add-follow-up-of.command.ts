@@ -4,6 +4,7 @@ import { Actor } from "../current-actor.context.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
 import { InProject } from "../project/project.id.ts";
+import { LateNote } from "./late-note.ts";
 import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import { toolDescription } from "../tool-description.ts";
 import { FollowUpKind } from "./follow-up.ts";
@@ -17,6 +18,8 @@ export class FollowUpOfAdded extends Domain.Event("FollowUpOfAdded", {
   taskId: TaskId,
   of: TaskId,
   kind: FollowUpKind,
+  /** Set when the task it follows up was already completed. */
+  ...LateNote,
   actor: Actor,
   ...Provenance,
 }) {}
