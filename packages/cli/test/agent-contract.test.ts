@@ -38,6 +38,8 @@ const queries: ReadonlyArray<string> = [
   "ListPeople",
   "FindPeople",
   "WaitingByPerson",
+  "ReadyTasks",
+  "BlockedTasks",
 ];
 
 const session = { harness: "<harness>", sessionId: "<session id>" };
@@ -74,6 +76,14 @@ const scenario = [
     },
   ],
   ["WaitingByPerson", { input: { spaceId: actor.userId } }],
+  ["CreateTask", { input: { ...at, taskId: "t-2", title: "Launch" } }],
+  ["AddBlocker", { input: { ...at, taskId: "t-2", blockerId: "t-1" } }],
+  [
+    "AddRelatesTo",
+    { input: { ...at, taskId: "t-2", related: { projectId: "p-website", taskId: "t-1" } } },
+  ],
+  ["ReadyTasks", { input: at }],
+  ["BlockedTasks", { input: at }],
   ["SetTaskPriority", { input: { ...at, taskId: "t-1", level: "high" } }],
 ] as const;
 
@@ -128,7 +138,20 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
     );
     expect(cli.names.toSorted()).toEqual(AgentCalls.map(kebab).toSorted());
     expect(cli.out).toEqual(mcp.out);
+    expect(mcp.out.at(-3)).toEqual({ tasks: [] });
     expect(mcp.out.at(-2)).toEqual({
+      tasks: [
+        {
+          taskId: "t-2",
+          title: "Launch",
+          status: "open",
+          sectionId: null,
+          parentId: null,
+          openBlockers: [{ taskId: "t-1", title: "Homepage", status: "open" }],
+        },
+      ],
+    });
+    expect(mcp.out.at(9)).toEqual({
       people: [
         {
           personId: "pe-1",

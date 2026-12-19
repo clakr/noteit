@@ -11,6 +11,10 @@ import { ListProjects, ListProjectsLive } from "./project/list-projects.query.ts
 import { Project } from "./project/project.aggregate.ts";
 import { ProjectOutline, ProjectOutlineLive } from "./project/project-outline.query.ts";
 import { ProjectList } from "./project/project-list.view.ts";
+import { AddingRelatesTo } from "./task/adding-relates-to.decision.ts";
+import { RemovingRelatesTo } from "./task/removing-relates-to.decision.ts";
+import { BlockedTasks, BlockedTasksLive } from "./task/blocked-tasks.query.ts";
+import { ReadyTasks, ReadyTasksLive } from "./task/ready-tasks.query.ts";
 import { UntriagedTasks, UntriagedTasksLive } from "./task/untriaged-tasks.query.ts";
 import { WaitingByPerson, WaitingByPersonLive } from "./task/waiting-by-person.query.ts";
 import { LoginIdentity } from "./user/login-identity.aggregate.ts";
@@ -18,6 +22,7 @@ import { WhoAmI, WhoAmILive } from "./user/who-am-i.query.ts";
 
 export class Noteit extends Domain.Model("Noteit", {
   aggregates: [Project, PeopleDirectory, LoginIdentity, RejectedWrites],
+  decisions: [AddingRelatesTo, RemovingRelatesTo],
   views: [ProjectList, PeopleList, TaskActivity],
   queries: [
     WhoAmI,
@@ -28,6 +33,8 @@ export class Noteit extends Domain.Model("Noteit", {
     ListPeople,
     FindPeople,
     WaitingByPerson,
+    ReadyTasks,
+    BlockedTasks,
   ],
 }) {}
 
@@ -40,4 +47,6 @@ export const NoteitHandlers = Layer.mergeAll(
   ListPeopleLive,
   FindPeopleLive,
   WaitingByPersonLive,
+  ReadyTasksLive,
+  BlockedTasksLive,
 );

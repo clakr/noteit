@@ -10,7 +10,15 @@ import { PeopleLookupLive } from "../src/people-lookup.middleware.ts";
 import { RejectionRecorderLive } from "../src/rejection-recorder.middleware.ts";
 import { Session } from "../src/session.middleware.ts";
 import { TaskId } from "../src/task/task.id.ts";
-import { ana, anaInClaudeCode, anaInOpenCode, ben, benInClaudeCode, website } from "./fixtures.ts";
+import {
+  ana,
+  anaInClaudeCode,
+  anaInOpenCode,
+  ben,
+  benInClaudeCode,
+  shop,
+  website,
+} from "./fixtures.ts";
 
 /** Which fixture actor a call is made as, by the header naming it. */
 const actors = { anaInClaudeCode, anaInOpenCode, benInClaudeCode };
@@ -100,6 +108,83 @@ describe("RejectionRecorder", () => {
 
       const page = yield* noteit.TaskActivityLog(onHomepage, as("anaInClaudeCode"));
       expect(page.entries).toMatchObject([{ outcome: { _tag: "Applied" } }]);
+    }).pipe(Effect.scoped, Effect.provide(World)),
+  );
+
+  it.live("logs a blocked start and the forced override that followed it", () =>
+    Effect.gen(function* () {
+      const noteit = yield* AgentApi.clientInProcess.pipe(
+        Effect.provideService(Domain.DefaultConsistency, "strong"),
+      );
+      const me = as("anaInClaudeCode");
+      const design = TaskId.make("t-design");
+      yield* noteit.CreateProject({ spaceId: ana, projectId: website, name: "Website" }, me);
+      yield* noteit.CreateTask({ ...onHomepage, title: "Homepage" }, me);
+      yield* noteit.CreateTask({ ...onHomepage, taskId: design, title: "Design" }, me);
+      yield* noteit.AddBlocker({ ...onHomepage, blockerId: design }, me);
+      const blocked = yield* noteit.StartTask(onHomepage, me).pipe(Effect.flip);
+      expect(blocked._tag).toBe("TaskIsBlocked");
+      yield* noteit.StartTask(
+        { ...onHomepage, force: true, reason: "Design agreed on a call" },
+        me,
+      );
+
+      const page = yield* noteit.TaskActivityLog(onHomepage, me);
+      expect(page.entries.slice(2)).toMatchObject([
+        {
+          outcome: {
+            _tag: "Rejected",
+            command: "StartTask",
+            rejection: { _tag: "TaskIsBlocked", taskId: homepage, openBlockers: [design] },
+          },
+        },
+        {
+          reason: "Design agreed on a call",
+          outcome: {
+            _tag: "Applied",
+            event: { _tag: "TaskStarted", taskId: homepage, overrodeBlockers: [design] },
+          },
+        },
+      ]);
+    }).pipe(Effect.scoped, Effect.provide(World)),
+  );
+
+  it.live("links tasks across projects through the Api, and logs a rejected link", () =>
+    Effect.gen(function* () {
+      const noteit = yield* AgentApi.clientInProcess.pipe(
+        Effect.provideService(Domain.DefaultConsistency, "strong"),
+      );
+      const me = as("anaInClaudeCode");
+      const checkout = TaskId.make("t-checkout");
+      const onCheckout = { spaceId: ana, projectId: shop, taskId: checkout };
+      yield* noteit.CreateProject({ spaceId: ana, projectId: website, name: "Website" }, me);
+      yield* noteit.CreateProject({ spaceId: ana, projectId: shop, name: "Shop" }, me);
+      yield* noteit.CreateTask({ ...onHomepage, title: "Homepage" }, me);
+      yield* noteit.CreateTask({ ...onCheckout, title: "Checkout" }, me);
+      yield* noteit.AddRelatesTo(
+        { ...onHomepage, related: { projectId: shop, taskId: checkout } },
+        me,
+      );
+      const shopOutline = yield* noteit.ProjectOutline({ spaceId: ana, projectId: shop }, me);
+      expect(shopOutline.tasks[0]?.relatesTo).toEqual([{ projectId: website, taskId: homepage }]);
+
+      const refused = yield* noteit
+        .AddRelatesTo({ ...onHomepage, related: { projectId: website, taskId: homepage } }, me)
+        .pipe(Effect.flip);
+      expect(refused._tag).toBe("RelatedToItself");
+      const page = yield* noteit.TaskActivityLog(onHomepage, me);
+      expect(page.entries.slice(1)).toMatchObject([
+        { outcome: { _tag: "Applied", event: { _tag: "RelatesToAdded" } } },
+        { outcome: { _tag: "Rejected", command: "AddRelatesTo" } },
+      ]);
+
+      const intruder = yield* noteit
+        .AddRelatesTo(
+          { ...onHomepage, related: { projectId: shop, taskId: checkout } },
+          as("benInClaudeCode"),
+        )
+        .pipe(Effect.flip);
+      expect(intruder).toMatchObject({ _tag: "NoAccess", spaceId: ana, yourUserId: ben });
     }).pipe(Effect.scoped, Effect.provide(World)),
   );
 
