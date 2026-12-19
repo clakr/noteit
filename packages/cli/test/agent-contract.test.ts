@@ -6,6 +6,7 @@ import { expect, it } from "@effect/vitest";
 import { AgentApi, AgentCalls } from "@noteit/domain/agent-api.api";
 import { type Actor, CurrentActor } from "@noteit/domain/current-actor.context";
 import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
+import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder.middleware";
 import { Session } from "@noteit/domain/session.middleware";
 import { AgentMcp } from "@noteit/server/agent-mcp";
 import { McpProtocol, McpTest } from "effect/ai";
@@ -19,7 +20,8 @@ const actor: Actor = { userId: "u-ana" as Actor["userId"], client: { id: "c-1", 
 const at = { spaceId: actor.userId, projectId: "p-website" };
 
 /** One fresh in-memory noteit per run, with every call made as `actor`. */
-const World = Noteit.layer(NoteitHandlers).pipe(
+const World = RejectionRecorderLive.pipe(
+  Layer.provideMerge(Noteit.layer(NoteitHandlers)),
   Layer.provideMerge(
     Layer.succeed(Session, (effect) => Effect.provideService(effect, CurrentActor, actor)),
   ),
@@ -31,30 +33,45 @@ const queries: ReadonlyArray<string> = [
   "ListProjects",
   "ProjectOutline",
   "UntriagedTasks",
+  "TaskActivityLog",
 ];
 
-/** The scenario, as [call, input] pairs. The last one is rejected. */
+const session = { harness: "<harness>", sessionId: "<session id>" };
+
+/** The scenario, as [call, arguments] pairs. The last one is rejected. */
 const scenario = [
-  ["WhoAmI", {}],
-  ["CreateProject", { ...at, name: "Website" }],
-  ["CreateTask", { ...at, taskId: "t-1", title: "Homepage" }],
-  ["ProjectOutline", at],
-  ["UntriagedTasks", at],
-  ["SetTaskPriority", { ...at, taskId: "t-1", level: "high" }],
+  ["WhoAmI", { input: {} }],
+  ["CreateProject", { input: { ...at, name: "Website" } }],
+  [
+    "CreateTask",
+    {
+      input: { ...at, taskId: "t-1", title: "Homepage", reason: "<reason>", session },
+      commandId: "c-create-task",
+      consistency: "strong",
+    },
+  ],
+  ["ProjectOutline", { input: at }],
+  ["UntriagedTasks", { input: at }],
+  ["TaskActivityLog", { input: { ...at, taskId: "t-1" }, take: 1 }],
+  ["SetTaskPriority", { input: { ...at, taskId: "t-1", level: "high" } }],
 ] as const;
+
+/** Wire JSON with each commit time replaced, since the two runs happen at different times. */
+const withoutTimes = (json: string): unknown =>
+  JSON.parse(json, (key, value) => (key === "at" ? "<at>" : value));
 
 const viaMcp = Effect.gen(function* () {
   const mcp = yield* McpTest.makeClient(AgentMcp, { protocols: [McpProtocol.v2026_07_28] });
   const names = (yield* mcp.listTools({})).tools.map((tool) => tool.name);
   const out: Array<unknown> = [];
-  for (const [call, input] of scenario) {
+  for (const [call, args] of scenario) {
     const operation = queries.includes(call) ? "ask" : "send";
     const result = yield* mcp.callTool({
       name: DomainAi.toolName({ api: "AgentApi", name: call, operation }),
-      arguments: { input },
+      arguments: args,
     });
     const [content] = result.content as ReadonlyArray<{ readonly text: string }>;
-    out.push(JSON.parse(content!.text));
+    out.push(withoutTimes(content!.text));
   }
   return { names, out };
 }).pipe(Effect.scoped, Effect.provide(World));
@@ -62,10 +79,10 @@ const viaMcp = Effect.gen(function* () {
 const viaCli = Effect.gen(function* () {
   const run = Command.runWith(apiCommand, { version: "0.0.0" });
   const out: Array<unknown> = [];
-  const push = (text: string) => void out.push(JSON.parse(text));
+  const push = (text: string) => void out.push(withoutTimes(text));
   const capture = Effect.provideService(Console.Console, { ...console, log: push, error: push });
-  for (const [call, input] of scenario) {
-    yield* run([kebab(call), "--json", JSON.stringify({ input })]).pipe(capture, Effect.ignore);
+  for (const [call, args] of scenario) {
+    yield* run([kebab(call), "--json", JSON.stringify(args)]).pipe(capture, Effect.ignore);
   }
   const names = apiCommand.subcommands.flatMap(({ commands }) => commands.map((c) => c.name));
   return { names, out };
@@ -90,6 +107,29 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
     );
     expect(cli.names.toSorted()).toEqual(AgentCalls.map(kebab).toSorted());
     expect(cli.out).toEqual(mcp.out);
+    expect(mcp.out.at(-2)).toEqual({
+      entries: [
+        {
+          at: "<at>",
+          commandId: "c-create-task",
+          actor,
+          reason: "<reason>",
+          session,
+          outcome: {
+            _tag: "Applied",
+            event: {
+              _tag: "TaskCreated",
+              taskId: "t-1",
+              title: "Homepage",
+              description: "",
+              sectionId: null,
+              parentId: null,
+            },
+          },
+        },
+      ],
+      cursor: null,
+    });
     expect(mcp.out.at(-1)).toEqual({
       _tag: "LevelNotInScale",
       level: "high",

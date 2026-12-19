@@ -1,4 +1,6 @@
 import * as Domain from "@alchemy.run/domain";
+import { Provenance } from "../activity/provenance.ts";
+import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import * as Schema from "effect/Schema";
 import { Actor } from "../current-actor.context.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
@@ -6,7 +8,6 @@ import { NoSuchProject } from "../project/no-such-project.rejection.ts";
 import { NoSuchSection } from "../project/no-such-section.rejection.ts";
 import { InProject } from "../project/project.id.ts";
 import { SectionId } from "../project/section.id.ts";
-import { Session } from "../session.middleware.ts";
 import { toolDescription } from "../tool-description.ts";
 import { NoSuchParentTask } from "./no-such-parent-task.rejection.ts";
 import { NoSuchTask } from "./no-such-task.rejection.ts";
@@ -19,6 +20,7 @@ export class TaskMoved extends Domain.Event("TaskMoved", {
   sectionId: Schema.NullOr(SectionId),
   parentId: Schema.NullOr(TaskId),
   actor: Actor,
+  ...Provenance,
 }) {}
 
 export class TaskUnderItself extends Domain.Rejection(
@@ -33,9 +35,10 @@ export class TaskUnderItself extends Domain.Rejection(
 export class MoveTask extends Domain.Command(
   "MoveTask",
   {
-    middleware: [Session],
+    middleware: WriteMiddleware,
     input: {
       ...InProject,
+      ...Provenance,
       taskId: TaskId,
       sectionId: Schema.optionalKey(Schema.NullOr(SectionId)),
       parentId: Schema.optionalKey(Schema.NullOr(TaskId)),

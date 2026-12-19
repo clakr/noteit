@@ -1,7 +1,7 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { CurrentActor } from "../current-actor.context.ts";
+import { attribution } from "../activity/provenance.ts";
 import { CompleteTask, TaskCompleted } from "../task/complete-task.command.ts";
 import { CreateTask, TaskAlreadyExists, TaskCreated } from "../task/create-task.command.ts";
 import { EditTask, TaskDescriptionEdited, TaskRetitled } from "../task/edit-task.command.ts";
@@ -147,12 +147,12 @@ export class Project extends Domain.Aggregate("Project", {
       yield* checkProjectAccess(cmd.spaceId);
       if (project._tag !== "Unborn")
         return yield* new ProjectAlreadyExists({ projectId: cmd.projectId });
-      return [new ProjectCreated({ name: cmd.name, actor: yield* CurrentActor })];
+      return [new ProjectCreated({ name: cmd.name, ...(yield* attribution(cmd)) })];
     }),
     RenameProject: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);
       if (project.name === cmd.name) return [];
-      return [new ProjectRenamed({ name: cmd.name, actor: yield* CurrentActor })];
+      return [new ProjectRenamed({ name: cmd.name, ...(yield* attribution(cmd)) })];
     }),
     CreateSection: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);
@@ -162,7 +162,7 @@ export class Project extends Domain.Aggregate("Project", {
         new SectionCreated({
           sectionId: cmd.sectionId,
           name: cmd.name,
-          actor: yield* CurrentActor,
+          ...(yield* attribution(cmd)),
         }),
       ];
     }),
@@ -175,7 +175,7 @@ export class Project extends Domain.Aggregate("Project", {
         new SectionRenamed({
           sectionId: cmd.sectionId,
           name: cmd.name,
-          actor: yield* CurrentActor,
+          ...(yield* attribution(cmd)),
         }),
       ];
     }),
@@ -184,7 +184,7 @@ export class Project extends Domain.Aggregate("Project", {
       const current = project.sections.map((s) => s.sectionId);
       if (!sameMembers(cmd.sectionIds, current))
         return yield* new SectionOrderMismatch({ sectionIds: current });
-      return [new SectionsReordered({ sectionIds: cmd.sectionIds, actor: yield* CurrentActor })];
+      return [new SectionsReordered({ sectionIds: cmd.sectionIds, ...(yield* attribution(cmd)) })];
     }),
     CreateTask: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);
@@ -197,18 +197,18 @@ export class Project extends Domain.Aggregate("Project", {
           description: cmd.description ?? "",
           sectionId: yield* sectionIn(project, cmd.sectionId ?? null),
           parentId: yield* parentIn(project, cmd.parentId ?? null),
-          actor: yield* CurrentActor,
+          ...(yield* attribution(cmd)),
         }),
       ];
     }),
     EditTask: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);
       const task = yield* changeableTask(project, cmd.taskId);
-      const actor = yield* CurrentActor;
+      const by = yield* attribution(cmd);
       return [
         ...(cmd.title === undefined || cmd.title === task.title
           ? []
-          : [new TaskRetitled({ taskId: cmd.taskId, title: cmd.title, actor })]),
+          : [new TaskRetitled({ taskId: cmd.taskId, title: cmd.title, ...by })]),
         ...(cmd.description === undefined || cmd.description === task.description
           ? []
           : [
@@ -216,7 +216,7 @@ export class Project extends Domain.Aggregate("Project", {
                 taskId: cmd.taskId,
                 description: cmd.description,
                 previousDescription: task.description,
-                actor,
+                ...by,
               }),
             ]),
       ];
@@ -236,7 +236,7 @@ export class Project extends Domain.Aggregate("Project", {
         return yield* new TaskUnderItself({ taskId: cmd.taskId, parentId });
       if (sectionId === task.sectionId && parentId === task.parentId) return [];
       return [
-        new TaskMoved({ taskId: cmd.taskId, sectionId, parentId, actor: yield* CurrentActor }),
+        new TaskMoved({ taskId: cmd.taskId, sectionId, parentId, ...(yield* attribution(cmd)) }),
       ];
     }),
     StartTask: Effect.fn(function* (state, cmd) {
@@ -244,26 +244,26 @@ export class Project extends Domain.Aggregate("Project", {
       const task = yield* changeableTask(project, cmd.taskId);
       if (task.status !== "open")
         return yield* new TaskNotOpen({ taskId: cmd.taskId, status: task.status });
-      return [new TaskStarted({ taskId: cmd.taskId, actor: yield* CurrentActor })];
+      return [new TaskStarted({ taskId: cmd.taskId, ...(yield* attribution(cmd)) })];
     }),
     StopTask: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);
       const task = yield* changeableTask(project, cmd.taskId);
       if (task.status !== "in progress")
         return yield* new TaskNotInProgress({ taskId: cmd.taskId, status: task.status });
-      return [new TaskStopped({ taskId: cmd.taskId, actor: yield* CurrentActor })];
+      return [new TaskStopped({ taskId: cmd.taskId, ...(yield* attribution(cmd)) })];
     }),
     CompleteTask: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);
       yield* changeableTask(project, cmd.taskId);
-      return [new TaskCompleted({ taskId: cmd.taskId, actor: yield* CurrentActor })];
+      return [new TaskCompleted({ taskId: cmd.taskId, ...(yield* attribution(cmd)) })];
     }),
     ReopenTask: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);
       const task = yield* taskIn(project, cmd.taskId);
       if (task.status !== "completed")
         return yield* new TaskNotCompleted({ taskId: cmd.taskId, status: task.status });
-      return [new TaskReopened({ taskId: cmd.taskId, actor: yield* CurrentActor })];
+      return [new TaskReopened({ taskId: cmd.taskId, ...(yield* attribution(cmd)) })];
     }),
     SetTaskPriority: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);
@@ -272,7 +272,7 @@ export class Project extends Domain.Aggregate("Project", {
         return yield* new LevelNotInScale({ level: cmd.level, scale: DefaultScale });
       if (task.level === cmd.level) return [];
       return [
-        new TaskPrioritySet({ taskId: cmd.taskId, level: cmd.level, actor: yield* CurrentActor }),
+        new TaskPrioritySet({ taskId: cmd.taskId, level: cmd.level, ...(yield* attribution(cmd)) }),
       ];
     }),
   },

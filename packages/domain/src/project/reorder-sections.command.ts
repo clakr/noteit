@@ -1,7 +1,8 @@
 import * as Domain from "@alchemy.run/domain";
+import { Provenance } from "../activity/provenance.ts";
+import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import * as Schema from "effect/Schema";
 import { Actor } from "../current-actor.context.ts";
-import { Session } from "../session.middleware.ts";
 import { toolDescription } from "../tool-description.ts";
 import { NoAccess } from "./no-access.rejection.ts";
 import { NoSuchProject } from "./no-such-project.rejection.ts";
@@ -11,6 +12,7 @@ import { SectionId } from "./section.id.ts";
 export class SectionsReordered extends Domain.Event("SectionsReordered", {
   sectionIds: Schema.Array(SectionId),
   actor: Actor,
+  ...Provenance,
 }) {}
 
 export class SectionOrderMismatch extends Domain.Rejection(
@@ -25,8 +27,8 @@ export class SectionOrderMismatch extends Domain.Rejection(
 export class ReorderSections extends Domain.Command(
   "ReorderSections",
   {
-    middleware: [Session],
-    input: { ...InProject, sectionIds: Schema.Array(SectionId) },
+    middleware: WriteMiddleware,
+    input: { ...InProject, sectionIds: Schema.Array(SectionId), ...Provenance },
     events: [SectionsReordered],
     rejects: [NoAccess, NoSuchProject, SectionOrderMismatch],
   },

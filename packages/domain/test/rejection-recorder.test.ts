@@ -1,0 +1,89 @@
+import { describe, expect, it } from "@effect/vitest";
+import * as Domain from "@alchemy.run/domain";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import { AgentApi } from "../src/agent-api.api.ts";
+import { CurrentActor } from "../src/current-actor.context.ts";
+import { Noteit, NoteitHandlers } from "../src/noteit.model.ts";
+import { RejectionRecorderLive } from "../src/rejection-recorder.middleware.ts";
+import { Session } from "../src/session.middleware.ts";
+import { TaskId } from "../src/task/task.id.ts";
+import { ana, anaInClaudeCode, anaInOpenCode, ben, benInClaudeCode, website } from "./fixtures.ts";
+
+/** Which fixture actor a call is made as, by the header naming it. */
+const actors = { anaInClaudeCode, anaInOpenCode, benInClaudeCode };
+const ActorName = "x-test-actor";
+const as = (name: keyof typeof actors) => ({ headers: { [ActorName]: name } });
+
+const NoteitInMemory = Noteit.layer(NoteitHandlers).pipe(Layer.provide(Domain.InMemory));
+const World = Layer.mergeAll(
+  Layer.succeed(Session, (effect, { headers }) =>
+    Effect.provideService(
+      effect,
+      CurrentActor,
+      actors[headers[ActorName] as keyof typeof actors] ?? anaInClaudeCode,
+    ),
+  ),
+  RejectionRecorderLive,
+).pipe(Layer.provideMerge(NoteitInMemory));
+
+const homepage = TaskId.make("t-homepage");
+const onHomepage = { spaceId: ana, projectId: website, taskId: homepage };
+
+describe("RejectionRecorder", () => {
+  it.live("logs a rejected write with its actor, beside the writes that went through", () =>
+    Effect.gen(function* () {
+      const noteit = yield* AgentApi.clientInProcess.pipe(
+        Effect.provideService(Domain.DefaultConsistency, "strong"),
+      );
+      yield* noteit.CreateProject(
+        { spaceId: ana, projectId: website, name: "Website" },
+        as("anaInClaudeCode"),
+      );
+      yield* noteit.CreateTask({ ...onHomepage, title: "Homepage" }, as("anaInClaudeCode"));
+      yield* noteit.StartTask(onHomepage, as("anaInClaudeCode"));
+      const rejected = yield* noteit
+        .StartTask(
+          { ...onHomepage, reason: "Picking it up" },
+          { ...as("anaInOpenCode"), commandId: "c-start-again" },
+        )
+        .pipe(Effect.flip);
+      expect(rejected._tag).toBe("TaskNotOpen");
+
+      const page = yield* noteit.TaskActivityLog(onHomepage, as("anaInClaudeCode"));
+      expect(page.cursor).toBeNull();
+      expect(page.entries).toMatchObject([
+        { actor: anaInClaudeCode, outcome: { _tag: "Applied", event: { _tag: "TaskCreated" } } },
+        { actor: anaInClaudeCode, outcome: { _tag: "Applied", event: { _tag: "TaskStarted" } } },
+        {
+          commandId: "c-start-again",
+          actor: anaInOpenCode,
+          reason: "Picking it up",
+          outcome: {
+            _tag: "Rejected",
+            command: "StartTask",
+            rejection: { _tag: "TaskNotOpen", taskId: homepage, status: "in progress" },
+          },
+        },
+      ]);
+    }).pipe(Effect.scoped, Effect.provide(World)),
+  );
+
+  it.live("keeps another user's rejected attempt out of the task's log", () =>
+    Effect.gen(function* () {
+      const noteit = yield* AgentApi.clientInProcess.pipe(
+        Effect.provideService(Domain.DefaultConsistency, "strong"),
+      );
+      yield* noteit.CreateProject(
+        { spaceId: ana, projectId: website, name: "Website" },
+        as("anaInClaudeCode"),
+      );
+      yield* noteit.CreateTask({ ...onHomepage, title: "Homepage" }, as("anaInClaudeCode"));
+      const refused = yield* noteit.StartTask(onHomepage, as("benInClaudeCode")).pipe(Effect.flip);
+      expect(refused).toMatchObject({ _tag: "NoAccess", spaceId: ana, yourUserId: ben });
+
+      const page = yield* noteit.TaskActivityLog(onHomepage, as("anaInClaudeCode"));
+      expect(page.entries).toMatchObject([{ outcome: { _tag: "Applied" } }]);
+    }).pipe(Effect.scoped, Effect.provide(World)),
+  );
+});

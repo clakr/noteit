@@ -20,6 +20,7 @@ export const AgentCalls = [
   "ReopenTask",
   "SetTaskPriority",
   "UntriagedTasks",
+  "TaskActivityLog",
 ] as const;
 
 export class AgentApi extends Domain.Api(
@@ -43,7 +44,7 @@ export class AgentApi extends Domain.Api(
     ],
     views: [],
     streams: [],
-    queries: ["WhoAmI", "ListProjects", "ProjectOutline", "UntriagedTasks"],
+    queries: ["WhoAmI", "ListProjects", "ProjectOutline", "UntriagedTasks", "TaskActivityLog"],
   },
   {
     description:
