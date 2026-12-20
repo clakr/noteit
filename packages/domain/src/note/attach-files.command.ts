@@ -18,7 +18,6 @@ import { NoteId } from "./note.id.ts";
 import { UnsupportedFileType } from "./unsupported-file-type.rejection.ts";
 import { UploadTooLarge } from "./upload-too-large.rejection.ts";
 
-/** Files attached to a note, each as storage had it when it was attached. */
 export class FilesAttached extends Domain.Event("FilesAttached", {
   taskId: TaskId,
   noteId: NoteId,

@@ -19,10 +19,8 @@ import { UploadTooLarge } from "./upload-too-large.rejection.ts";
 
 export const UploadUrlResult = Schema.Struct({
   attachmentId: AttachmentId,
-  /** Where to PUT the file. */
   url: Schema.String,
   method: Schema.Literal("PUT"),
-  /** The headers the PUT must send, exactly as given. */
   headers: Schema.Struct({ "content-type": Schema.String, "content-length": Schema.String }),
   expiresAt: Schema.DateTimeUtc,
 });

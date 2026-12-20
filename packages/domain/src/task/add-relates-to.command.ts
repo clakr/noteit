@@ -13,11 +13,9 @@ import { TaskIsCompleted } from "./task-is-completed.rejection.ts";
 import { TaskRef } from "./task-ref.ts";
 import { TaskId } from "./task.id.ts";
 
-/** Recorded on each of the two tasks a relatesTo links, naming the other one. */
 export class RelatesToAdded extends Domain.Event("RelatesToAdded", {
   taskId: TaskId,
   related: TaskRef,
-  /** Set on the related task's side when it was already completed. */
   ...LateNote,
   actor: Actor,
   ...Provenance,

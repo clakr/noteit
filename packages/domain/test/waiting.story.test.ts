@@ -79,7 +79,6 @@ const peopleCreated = [
   new PersonCreated({ personId: dan, name: "Dan Ito", actor }),
 ] as const;
 
-/** Ana's website with a homepage task, and Carla and Dan in her directory. */
 const homepageWithPeople = [
   Story.given(anasPeople, ...peopleCreated),
   Story.given(anasWebsite, websiteCreated, created(homepage)),

@@ -48,7 +48,6 @@ const created = (taskId: TaskId) =>
     actor,
   });
 
-/** Ana's website with a homepage task, written to with no files uploaded. */
 const homepageTask = [
   Story.given(anasWebsite, websiteCreated, created(homepage)),
   Story.provide(CurrentActor, actor),

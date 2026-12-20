@@ -14,24 +14,13 @@ import { Session } from "./session.middleware.ts";
 import { TaskId } from "./task/task.id.ts";
 import { UserId } from "./user/user.id.ts";
 
-/**
- * Records each write the model rejects in the activity log of the actor's
- * space. A rejected command records nothing itself, so its rejection is
- * recorded here, around it. Needs the current actor, so it comes after
- * Session. A write sent with strong consistency is answered once its task's
- * log shows the rejection, as an applied one is once the log shows its events.
- * If the rejection can't be recorded, the sender still gets the rejection and
- * the failure goes to the Worker's logs.
- */
 export class RejectionRecorder extends RpcMiddleware.Service<
   RejectionRecorder,
   { requires: CurrentActor }
 >()("noteit/RejectionRecorder") {}
 
-/** The middleware of every write an agent sends. */
 export const WriteMiddleware = [Session, RejectionRecorder] as const;
 
-/** What a write's payload says about where it was aimed and why. */
 const WritePayload = Schema.Struct({
   commandId: Schema.optional(Schema.String),
   consistency: Schema.optional(Consistency),
@@ -43,14 +32,8 @@ const WritePayload = Schema.Struct({
   }),
 });
 
-/** Failures of a write that aren't the model refusing it. */
 const NotARejection = Schema.Union([Domain.CommandIdReused, Domain.ConsistencyTimeout]);
 
-/**
- * A rejection as its sender receives it on the wire. An RPC's error schema
- * is typed as any schema, but a command's rejections are plain data that
- * need no services to encode.
- */
 const encodeRejection = (errors: Schema.Top, rejection: unknown) =>
   Schema.encodeUnknownEffect(Schema.toCodecJson(errors as Schema.Codec<unknown, unknown>))(
     rejection,
@@ -87,14 +70,12 @@ export const RejectionRecorderLive = Layer.effect(
                   }),
                 );
                 const log = rejectedWriteLog(actor.userId, target);
-                // The rejection is recorded either way: a slow log never stands in for it.
                 if (consistency === "strong" && log !== undefined) {
                   yield* activity
                     .get(log, { atLeast: receipt })
                     .pipe(Effect.catchTag("ConsistencyTimeout", () => Effect.void));
                 }
               }).pipe(
-                // The sender acts on the rejection, so a failed recording never hides it.
                 Effect.catchCause((cause) =>
                   Effect.logWarning("Could not record a rejected write", cause),
                 ),

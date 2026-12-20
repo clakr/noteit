@@ -23,7 +23,6 @@ import {
   website,
 } from "./fixtures.ts";
 
-/** Which fixture actor a call is made as, by the header naming it. */
 const actors = { anaInClaudeCode, anaInOpenCode, benInClaudeCode };
 const ActorName = "x-test-actor";
 const as = (name: keyof typeof actors) => ({ headers: { [ActorName]: name } });

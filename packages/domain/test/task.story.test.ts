@@ -78,7 +78,6 @@ const untriaged = (
   parentId: placement.parentId ?? null,
 });
 
-/** A website project with two sections and a homepage task. */
 const website_ = [websiteCreated, designCreated, buildCreated, created(homepage)] as const;
 
 describe("CreateTask", () => {

@@ -1,7 +1,6 @@
 import * as Schema from "effect/Schema";
 import { TaskId } from "./task.id.ts";
 
-/** The input field that lets a start or a completion past open blockers. */
 export const ForceInput = {
   force: Schema.optionalKey(
     Schema.Boolean.annotate({
@@ -11,7 +10,6 @@ export const ForceInput = {
   ),
 };
 
-/** The event field that records a forced override: the open blockers the write went past. */
 export const OverrodeBlockers = {
   overrodeBlockers: Schema.optionalKey(Schema.Array(TaskId)),
 };

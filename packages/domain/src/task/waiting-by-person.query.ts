@@ -33,7 +33,6 @@ export const PersonWaits = Schema.Struct({
   tasks: Schema.Array(WaitingTask),
 });
 
-/** Soonest follow-up first, and tasks with no follow-up date last; otherwise as found. */
 const byFollowUp = (a: WaitingTask, b: WaitingTask): number =>
   a.followUpOn === b.followUpOn
     ? 0

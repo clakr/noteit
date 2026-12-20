@@ -14,7 +14,6 @@ import { NoSuchTask } from "./no-such-task.rejection.ts";
 import { TaskIsCompleted } from "./task-is-completed.rejection.ts";
 import { TaskId } from "./task.id.ts";
 
-/** Where a task sits after a move. */
 export class TaskMoved extends Domain.Event("TaskMoved", {
   taskId: TaskId,
   sectionId: Schema.NullOr(SectionId),

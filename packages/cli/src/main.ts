@@ -22,7 +22,6 @@ import { type Http, login, LoginFailed, refresh } from "./oauth-client.ts";
 const http: Http = (request) => fetch(request);
 const now = Clock.currentTimeMillis;
 
-/** How long before the access token expires the CLI refreshes it. */
 const RefreshMargin = Duration.minutes(1);
 
 const openBrowser = (url: string) =>
@@ -53,7 +52,6 @@ const signedIn = readCredentials.pipe(
   ),
 );
 
-/** The saved credentials, refreshed first when the access token is about to expire. */
 const freshCredentials = Effect.gen(function* () {
   const credentials = yield* signedIn;
   if (credentials.expiresAt - Duration.toMillis(RefreshMargin) > (yield* now)) return credentials;
@@ -82,7 +80,6 @@ const logoutCommand = Command.make("logout", {}, () =>
   removeCredentials.pipe(Effect.andThen(Console.log("Signed out."))),
 ).pipe(Command.withDescription("Forget this machine's sign-in."));
 
-/** HTTP to the server, as the signed-in CLI: its OAuth access token on every request. */
 const SignedInHttpClient = Layer.effect(
   HttpClient.HttpClient,
   Effect.gen(function* () {

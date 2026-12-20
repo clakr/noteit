@@ -31,7 +31,6 @@ const server = () => {
   return http;
 };
 
-/** The user, in a browser: approves the consent page, signs in as `account`, and lands on the loopback. */
 const userSignsIn = (http: Http, account: string) => {
   let landed: (params: URLSearchParams) => void = () => {};
   const callback = new Promise<URLSearchParams>((resolve) => (landed = resolve));

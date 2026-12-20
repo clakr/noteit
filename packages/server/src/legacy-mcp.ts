@@ -12,15 +12,10 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 
-/** The legacy protocol revision noteit serves, for clients that don't speak 2026-07-28. */
 export const LegacyProtocolVersion = "2025-11-25";
 
-/**
- * Who a legacy tool call comes from, as far as Effect's MCP server is told.
- * Stateless legacy serving answers each request with a fresh server, so a
- * `tools/call` never sees the `initialize` that named the client. The request
- * log records the real client info from that `initialize`.
- */
+// Stateless legacy serving answers each request with a fresh server, so a
+// `tools/call` never sees the `initialize` that named the client.
 const UnknownClient = { name: "unknown", version: "unknown" };
 const LegacyClientId = 0;
 
@@ -41,7 +36,6 @@ const legacyClient = McpSchema.McpServerClient.of({
   getClient: Effect.die("Stateless legacy MCP serving has no channel back to the client"),
 });
 
-/** An encoded result as the MCP SDK's type for it, checked by the SDK's own schema. */
 const asSpec =
   <A>(schema: StandardSchemaV1Sync<unknown, A>, what: string) =>
   (encoded: unknown) => {
@@ -59,23 +53,10 @@ const toProtocolError = (error: McpSchema.McpErrorBase | Schema.SchemaError) =>
 export interface LegacyMcpOptions {
   readonly name: string;
   readonly version: string;
-  /** What the `initialize` reply tells the agent about using the server. */
   readonly instructions: string;
-  /** The endpoint's path, such as `/mcp`. Other paths get 404. */
   readonly path: string;
 }
 
-/**
- * MCP for clients on the legacy 2025-11-25 protocol, served by the Agents
- * SDK's `createMcpHandler` (stateless: no session survives a request).
- *
- * It holds no tools of its own. `tools/list` and `tools/call` go to an Effect
- * `McpServer` filled by the same registration Layer the 2026-07-28 endpoint
- * uses (`DomainAi.toMcp`, which registers `DomainAi.toToolkit`'s tools), so
- * both protocols list the same tools and answer each call with the same
- * result, typed rejections included. Each call carries the HTTP request's
- * headers, so the Api's middleware sees the same actor as on 2026-07-28.
- */
 export class LegacyMcp extends Context.Service<
   LegacyMcp,
   { readonly fetch: (request: Request) => Effect.Effect<Response> }

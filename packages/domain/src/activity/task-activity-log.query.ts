@@ -18,9 +18,7 @@ import {
   type TaskLog,
 } from "./task-activity.view.ts";
 
-/** Entries per page when the caller doesn't say how many. */
 export const DefaultActivityPageSize = 50;
-/** The most entries a caller may ask for in one page. */
 export const MaxActivityPageSize = 200;
 
 export class NoSuchCursor extends Domain.Rejection(
@@ -32,7 +30,6 @@ export class NoSuchCursor extends Domain.Rejection(
   },
 ) {}
 
-/** A page's cursor: how many entries of the log come before the next page. */
 const Cursor = Schema.FiniteFromString.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0));
 
 export class TaskActivityLog extends Domain.Query(
@@ -55,10 +52,6 @@ export class TaskActivityLog extends Domain.Query(
   },
 ) {}
 
-/**
- * The page of a task's activity log that starts after `from` entries, with
- * the cursor `TaskActivityLog` takes as `after` for the next one.
- */
 export const activityPage = (log: Option.Option<TaskLog>, from: number, take: number) => {
   const entries = Option.match(log, { onNone: () => [], onSome: (l) => l.entries });
   const to = from + take;

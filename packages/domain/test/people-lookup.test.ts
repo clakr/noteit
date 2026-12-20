@@ -15,7 +15,6 @@ import { Session } from "../src/session.middleware.ts";
 import { TaskId } from "../src/task/task.id.ts";
 import { ana, anaInClaudeCode, ben, benInClaudeCode, website } from "./fixtures.ts";
 
-/** Which fixture actor a call is made as, by the header naming it. */
 const actors = { anaInClaudeCode, benInClaudeCode };
 const ActorName = "x-test-actor";
 const as = (name: keyof typeof actors) => ({ headers: { [ActorName]: name } });

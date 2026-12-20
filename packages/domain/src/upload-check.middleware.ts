@@ -12,21 +12,12 @@ import { Session } from "./session.middleware.ts";
 import { UploadedFiles } from "./uploaded-files.context.ts";
 import { UserId } from "./user/user.id.ts";
 
-/**
- * Looks up the files a write attaches among the pending uploads and provides
- * what it found as {@link UploadedFiles}, for the project's `decide` to check.
- * When `decide` refuses a file for its size or type, the upload is discarded
- * at once, so it never waits for storage to expire it.
- */
 export class UploadCheck extends RpcMiddleware.Service<UploadCheck, { provides: UploadedFiles }>()(
   "noteit/UploadCheck",
 ) {}
 
-/** The middleware of every write an agent sends that attaches files. */
 export const AttachWriteMiddleware = [Session, UploadCheck, RejectionRecorder] as const;
 
-/** What a write's payload says about the files it attaches. */
-/** A refusal that means the uploaded file can never be attached. */
 const Unattachable = Schema.Union([UploadTooLarge, UnsupportedFileType]);
 
 const AttachPayload = Schema.Struct({
@@ -63,12 +54,13 @@ export const UploadCheckLive = Layer.effect(
       return yield* Effect.provideService(effect, UploadedFiles, found.flat()).pipe(
         Effect.tapError((error) =>
           Schema.is(Unattachable)(error)
-            ? storage.discard(pendingKey(input.spaceId, input.projectId, error.attachmentId)).pipe(
-                // Best effort: storage expires a pending upload anyway.
-                Effect.catchCause((cause) =>
-                  Effect.logWarning("Could not discard a refused upload", cause),
-                ),
-              )
+            ? storage
+                .discard(pendingKey(input.spaceId, input.projectId, error.attachmentId))
+                .pipe(
+                  Effect.catchCause((cause) =>
+                    Effect.logWarning("Could not discard a refused upload", cause),
+                  ),
+                )
             : Effect.void,
         ),
       );

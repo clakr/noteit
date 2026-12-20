@@ -58,7 +58,6 @@ const protocols = {
 
 type Call = readonly [call: string, operation: "send" | "ask", args: Record<string, unknown>];
 
-/** The calls each protocol makes, as `anaInAgent` unless said otherwise. */
 const scenario: ReadonlyArray<Call> = [
   ["WhoAmI", "ask", { input: {} }],
   ["CreateProject", "send", { input: { ...at, name: "Website" } }],
@@ -78,13 +77,8 @@ const scenario: ReadonlyArray<Call> = [
 const isEmpty = (value: unknown) => Predicate.isObject(value) && Object.keys(value).length === 0;
 const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
-/**
- * A result as the two protocols can be compared: text content parsed as the
- * JSON it holds, each commit time replaced,
- * since the two runs happen at different times, and without the server info
- * 2026-07-28 puts in every result's `_meta` (2025-11-25 sends it once, in
- * the `initialize` reply).
- */
+// 2026-07-28 puts the server info in every result's `_meta`; 2025-11-25 sends it once, in
+// the `initialize` reply.
 const comparable = (result: unknown): unknown =>
   JSON.parse(JSON.stringify(result), (key, value) =>
     key === "at"
@@ -96,10 +90,6 @@ const comparable = (result: unknown): unknown =>
           : value,
   );
 
-/**
- * An MCP SDK client on `protocol`, talking to the endpoint in process. Every
- * request carries `actor` in {@link ActorHeader}, as the OAuth layer would set it.
- */
 const connect = (protocol: VersionNegotiationMode, actor: Actor | null) =>
   Effect.gen(function* () {
     const endpoint = yield* AgentMcpEndpoint;
@@ -133,7 +123,6 @@ const callAll = (client: Client, calls: ReadonlyArray<Call>) =>
     ).pipe(Effect.map(comparable)),
   );
 
-/** One fresh in-memory noteit per protocol, so both runs start from nothing. */
 const inFreshWorld = <A, E>(
   effect: Effect.Effect<A, E, Layer.Success<typeof World> | Scope.Scope>,
 ) => effect.pipe(Effect.scoped, Effect.provide(World));

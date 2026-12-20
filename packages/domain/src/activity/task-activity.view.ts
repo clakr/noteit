@@ -9,7 +9,6 @@ import { Provenance, provenanceOf } from "./provenance.ts";
 import type { WriteTarget } from "./record-rejected-write.command.ts";
 import { RejectedWrites } from "./rejected-writes.aggregate.ts";
 
-/** The key of one task's activity log: its space, its project and its own id. */
 export const TaskActivityKey = Schema.NonEmptyString.pipe(Schema.brand("TaskActivityKey"));
 export type TaskActivityKey = typeof TaskActivityKey.Type;
 
@@ -20,33 +19,21 @@ export const taskActivityKey = (
 ): TaskActivityKey =>
   TaskActivityKey.make([spaceId, projectId, taskId].map(encodeURIComponent).join("/"));
 
-/**
- * The log a rejected write recorded in a space belongs in: its task's, when
- * it was aimed at a task in that same space. A write rejected in another
- * user's space stays in its actor's own space.
- */
 export const rejectedWriteLog = (space: UserId, target: WriteTarget): TaskActivityKey | undefined =>
   target.projectId !== null && target.taskId !== null && target.spaceId === space
     ? taskActivityKey(target.spaceId, target.projectId, target.taskId)
     : undefined;
 
-/**
- * How the task whose log an entry is in relates to the other task of a
- * blocks or followUpOf change, which both tasks' logs show.
- */
 export const TaskLink = Schema.Struct({
   relation: Schema.Literals(["blocked by", "blocks", "follow-up of", "followed up by"]),
   taskId: TaskId,
 });
 export type TaskLink = typeof TaskLink.Type;
 
-/** What came of a write: the event it recorded, or the rejection its sender received. */
 export const ActivityOutcome = Schema.Union([
   Schema.TaggedStruct("Applied", {
     event: Schema.JsonObject,
-    /** For a blocks or followUpOf change: this task's side of the link. */
     link: Schema.optionalKey(TaskLink),
-    /** Set in the log of the completed task a late note reached. */
     late: Schema.optionalKey(Schema.Literal(true)),
   }),
   Schema.TaggedStruct("Rejected", {
@@ -55,10 +42,8 @@ export const ActivityOutcome = Schema.Union([
   }),
 ]);
 
-/** One entry of an activity log. */
 export const ActivityEntry = Schema.Struct({
   at: Schema.DateTimeUtc,
-  /** The id of the command that made the write: always there for an applied one. */
   commandId: Schema.NullOr(Schema.String),
   actor: Actor,
   ...Provenance,
@@ -73,7 +58,6 @@ const appended = (log: TaskLog, entry: ActivityEntry): TaskLog => ({
   entries: [...log.entries, entry],
 });
 
-/** A project event as the log shows it: without the actor and provenance, which the entry holds. */
 const changeOf = ({
   actor: _actor,
   reason: _reason,
@@ -84,11 +68,6 @@ const changeOf = ({
 
 type ProjectEvent = Domain.Aggregate.EventOf<typeof Project>;
 
-/**
- * Both sides of the link a blocks or followUpOf change is about: `onTask`
- * as the task the event names as taskId sees it, and `onLinked` as the task
- * at the other end (`onTask.taskId`) sees it.
- */
 const linkSides = (
   event: ProjectEvent,
 ): { readonly onTask: TaskLink; readonly onLinked: TaskLink } | undefined => {
@@ -110,11 +89,6 @@ const linkSides = (
   }
 };
 
-/**
- * Whether a late note landed in this log. A blocks or followUpOf change is
- * late for the task at its other end, the only one of the two that may be
- * completed; every other late change is late for the task it names.
- */
 const isLateFor = (event: ProjectEvent, side: "task" | "linkedTask"): boolean =>
   "late" in event &&
   event.late === true &&
@@ -143,13 +117,6 @@ const applied = (
   });
 };
 
-/**
- * Every write to each task, applied or rejected, oldest first: an
- * append-only log read through TaskActivityLog, never served itself. A
- * blocks or followUpOf change is in both its tasks' logs. Its
- * props are a thunk: the Api's rejection recorder, which every project
- * command lists, reads it.
- */
 export class TaskActivity extends Domain.View("TaskActivity", () => ({
   from: [Project, RejectedWrites],
   key: TaskActivityKey,

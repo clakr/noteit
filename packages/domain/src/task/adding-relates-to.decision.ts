@@ -8,11 +8,6 @@ import { linkedProject, linkedProjects } from "./relates-to-link.ts";
 import { lateOn } from "./late-note.ts";
 import { sameTask } from "./task-ref.ts";
 
-/**
- * Links two tasks with relatesTo on both of their projects at once (ADR
- * 0005), so each task lists the other and neither link exists without the
- * other.
- */
 export class AddingRelatesTo extends Domain.Decision(AddRelatesTo, {
   reads: { projects: Project },
   keyOf: linkedProjects,

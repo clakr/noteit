@@ -58,7 +58,6 @@ const created = (taskId: TaskId) =>
     actor,
   });
 
-/** Ana's website with a homepage task, and Carla and Dan in her directory. */
 const homepageWithPeople = [
   Story.given(
     anasPeople,

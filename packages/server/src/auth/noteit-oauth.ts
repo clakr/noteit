@@ -16,11 +16,8 @@ import type { LoginProvider } from "./login-provider.ts";
 
 export interface NoteitOAuthOptions {
   readonly loginProviders: ReadonlyArray<LoginProvider>;
-  /** The user a login identity belongs to, created on its first sign-in (open signup). */
   readonly signIn: (loginIdentity: LoginIdentityId) => Promise<UserId>;
-  /** Serves `/mcp` and `/mcp/rpc` once the request's token is valid, with the actor in {@link ActorHeader}. */
   readonly api: (request: Request) => Promise<Response>;
-  /** Whether a sign-in or registration request from this key (the client's IP) may go ahead. */
   readonly rateLimit: (key: string) => Promise<boolean>;
 }
 
@@ -28,7 +25,6 @@ export interface NoteitOAuthEnv {
   readonly OAUTH_KV: KVNamespace;
 }
 
-/** The one protected resource: MCP at `/mcp`, and the CLI's RPC at `/mcp/rpc` under it. */
 const ResourcePath = "/mcp";
 const RateLimitedPaths = new Set(["/register", "/authorize", "/callback", "/token"]);
 const CodeVerifierBytes = 32;
@@ -62,7 +58,6 @@ const redirect = (location: string, headers = new Headers()) => {
   return new Response(null, { status: HttpStatus.Found, headers });
 };
 
-/** A failed authorization request: back to the client when that's safe, else a page. */
 const authorizationFailed = (error: unknown) => {
   if (error instanceof AuthorizationError) {
     return error.redirectTo === undefined
@@ -72,12 +67,6 @@ const authorizationFailed = (error: unknown) => {
   throw error;
 };
 
-/**
- * noteit's OAuth: one Worker that is both the authorization server and the
- * resource, with tokens in `OAUTH_KV`. Users sign in through a login provider,
- * and every agent client (the CLI included) registers its own OAuth client.
- * The resource is `<origin>/mcp`, so one token reaches MCP and the CLI's `/mcp/rpc`.
- */
 export const makeNoteitOAuth = (options: NoteitOAuthOptions) => {
   const providers = new Map(options.loginProviders.map((provider) => [provider.id, provider]));
 

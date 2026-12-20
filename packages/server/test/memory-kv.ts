@@ -3,7 +3,6 @@ interface Entry {
   readonly metadata: unknown;
 }
 
-/** Just enough of a KV namespace for the OAuth provider, in memory. Expiry is ignored. */
 export const MemoryKV = () => {
   const entries = new Map<string, Entry>();
   const kv = {

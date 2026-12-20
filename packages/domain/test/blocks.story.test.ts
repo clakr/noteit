@@ -52,7 +52,6 @@ const created = (taskId: TaskId) =>
     actor,
   });
 
-/** Ana's website with design, build and launch tasks, all open. */
 const threeTasks = [
   Story.given(anasWebsite, websiteCreated, created(design), created(build), created(launch)),
   Story.provide(CurrentActor, actor),

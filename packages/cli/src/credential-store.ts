@@ -11,7 +11,6 @@ const OwnerOnlyFileMode = 0o600;
 
 const CredentialsJson = Schema.fromJsonString(Credentials);
 
-/** `$XDG_CONFIG_HOME/noteit/credentials.json`, or `~/.config/noteit/credentials.json`. */
 export const credentialsPath = () =>
   join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "noteit", "credentials.json");
 
@@ -23,7 +22,6 @@ export const readCredentials: Effect.Effect<Option.Option<Credentials>> = Effect
   ),
 );
 
-/** Saved readable by this user only: it holds a refresh token. */
 export const writeCredentials = (credentials: Credentials) =>
   Effect.promise(async () => {
     const path = credentialsPath();

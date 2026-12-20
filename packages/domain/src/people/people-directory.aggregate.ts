@@ -7,7 +7,6 @@ import { CreatePerson, PersonAlreadyExists, PersonCreated } from "./create-perso
 import { checkPeopleAccess } from "./people-access.ts";
 import { Person } from "./person.ts";
 
-/** One user's people, keyed by the id of their space (ADR 0001, ADR 0004). */
 export class PeopleDirectory extends Domain.Aggregate("PeopleDirectory", {
   id: UserId,
   state: Schema.Struct({ people: Schema.Array(Person) }),

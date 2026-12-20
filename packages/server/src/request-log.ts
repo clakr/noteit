@@ -27,13 +27,6 @@ const Message = Schema.Struct({
 const Body = Schema.fromJsonString(Schema.Union([Message, Schema.Array(Message)]));
 const decodeBody = Schema.decodeUnknownOption(Body);
 
-/**
- * Log what a client says about itself on any HTTP request: the path, the
- * `MCP-Protocol-Version` and `Mcp-Method` headers, the JSON-RPC method of
- * each message, the `protocolVersion` an `initialize` asks for, the version a
- * 2026-07-28 request claims in its `_meta`, the client's name and version
- * (from `initialize` or that `_meta`), the user agent, and the response status.
- */
 export const logRequest = Effect.fn("logRequest")(function* (request: {
   readonly method: string;
   readonly path: string;

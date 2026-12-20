@@ -32,7 +32,6 @@ export const bensWebsite = Project.ref(projectKey(ben, website));
 
 export const websiteCreated = new ProjectCreated({ name: "Website", actor: anaInClaudeCode });
 
-/** Stories over the whole model, in memory, where the story answers each attachment file removal. */
 export const storyOptions = {
   layer: NoteitHandlers.pipe(Layer.provide(memoryUploadStorage())),
   stub: [AttachmentFiles],

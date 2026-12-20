@@ -12,7 +12,6 @@ const decodeUser = Schema.decodeUnknownOption(GitHubUser);
 
 const failed = (reason: string): LoginFailed => ({ _tag: "LoginFailed", reason });
 
-/** Sign in with a GitHub OAuth App. It asks for no scopes: only the public profile. */
 export const GitHubLoginProvider = (app: {
   readonly clientId: string;
   readonly clientSecret: Redacted.Redacted<string>;

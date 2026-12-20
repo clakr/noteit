@@ -31,7 +31,7 @@ const NoteitLive = Layer.mergeAll(PeopleLookupLive, RejectionRecorderLive, Uploa
 
 export const OAuthKV = Cloudflare.KV.Namespace("OAuthKV");
 
-/** Sign-in and registration: 30 requests a minute per IP. Cloudflare takes the period in seconds. */
+// Cloudflare takes the period in seconds.
 const SignInRateLimit = {
   namespaceId: 3001,
   simple: { limit: 30, period: 60 },
@@ -89,7 +89,6 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
               return reply.userId;
             }).pipe(Effect.scoped, Effect.orDie, Effect.provide(modelServices)),
           );
-        // A limiter that fails lets the request through: it guards against abuse, not access.
         const rateLimit = (key: string) =>
           runInRequest(
             signInLimit.limit({ key }).pipe(

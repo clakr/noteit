@@ -6,7 +6,6 @@ import { linkedProject, linkedProjects } from "./relates-to-link.ts";
 import { NotRelatedTo, RelatesToRemoved, RemoveRelatesTo } from "./remove-relates-to.command.ts";
 import { sameTask } from "./task-ref.ts";
 
-/** Removes a relatesTo link from both of its tasks' projects at once (ADR 0005). */
 export class RemovingRelatesTo extends Domain.Decision(RemoveRelatesTo, {
   reads: { projects: Project },
   keyOf: linkedProjects,

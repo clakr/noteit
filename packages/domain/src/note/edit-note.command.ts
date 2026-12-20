@@ -13,7 +13,6 @@ import { toolDescription } from "../tool-description.ts";
 import { NoSuchNote } from "./no-such-note.rejection.ts";
 import { NoteId } from "./note.id.ts";
 
-/** A note's new body, with the one it replaced kept. */
 export class NoteEdited extends Domain.Event("NoteEdited", {
   taskId: TaskId,
   noteId: NoteId,

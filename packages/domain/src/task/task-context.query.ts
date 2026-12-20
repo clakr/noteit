@@ -27,7 +27,6 @@ import { TaskId } from "./task.id.ts";
 import { NoSuchTask } from "./no-such-task.rejection.ts";
 import { Wait } from "./wait.ts";
 
-/** A task in the tree around the one asked about. */
 export const TaskSummary = Schema.Struct({
   taskId: TaskId,
   title: Schema.NonEmptyString,
@@ -37,7 +36,6 @@ export const TaskSummary = Schema.Struct({
   parentId: Schema.NullOr(TaskId),
 });
 
-/** The task at the other end of a relation, with its status. */
 export const RelatedTask = Schema.Struct({
   taskId: TaskId,
   title: Schema.NonEmptyString,
@@ -59,12 +57,9 @@ export const TaskContextResult = Schema.Struct({
     sectionId: Schema.NullOr(SectionId),
     parentId: Schema.NullOr(TaskId),
     requestedBy: Schema.Array(PersonId),
-    /** Whether any task blocking it is still open. */
     blocked: Schema.Boolean,
   }),
-  /** From the top-level task down to the parent. */
   ancestors: Schema.Array(TaskSummary),
-  /** Every subtask at any depth, in the order they were created. */
   subtree: Schema.Array(TaskSummary),
   relations: Schema.Struct({
     blockedBy: Schema.Array(RelatedTask),
@@ -119,7 +114,6 @@ const summaryOf = (task: Task) => ({
 
 const relatedOf = (task: Task) => ({ taskId: task.taskId, title: task.title, status: task.status });
 
-/** The task's ancestors, from the top-level task down to its parent. */
 const ancestorsOf = (project: Active, task: Task): ReadonlyArray<Task> => {
   const path: Array<Task> = [];
   const seen = new Set<TaskId>([task.taskId]);
@@ -133,7 +127,6 @@ const ancestorsOf = (project: Active, task: Task): ReadonlyArray<Task> => {
   return path;
 };
 
-/** Every subtask of the task at any depth, in the order they were created. */
 const subtreeOf = (project: Active, task: Task): ReadonlyArray<Task> => {
   const inside = new Set<TaskId>([task.taskId]);
   for (let grew = true; grew;) {

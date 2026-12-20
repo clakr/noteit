@@ -15,12 +15,10 @@ import { toolDescription } from "../tool-description.ts";
 import { NoteId } from "./note.id.ts";
 import { NoteAlreadyExists } from "./note-already-exists.rejection.ts";
 
-/** An open FYI note, addressed to `to`. */
 export class FyiAdded extends Domain.Event("FyiAdded", {
   taskId: TaskId,
   noteId: NoteId,
   body: Schema.NonEmptyString,
-  /** Each person once, in the order given. */
   to: Schema.Array(PersonId),
   ...LateNote,
   actor: Actor,

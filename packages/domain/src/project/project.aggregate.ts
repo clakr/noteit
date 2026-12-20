@@ -93,17 +93,11 @@ export const Task = Schema.Struct({
   level: PriorityLevel,
   sectionId: Schema.NullOr(SectionId),
   parentId: Schema.NullOr(TaskId),
-  /** The people the task is for or who asked for it, by id in the space's people directory. */
   requestedBy: Schema.Array(PersonId),
-  /** What the task is waiting on, oldest first. */
   waitingOn: Schema.Array(Wait),
-  /** The tasks in this project that block it, oldest first, open or not. */
   blockedBy: Schema.Array(TaskId),
-  /** The tasks in this project it is a follow-up of, oldest first. */
   followUpOf: Schema.Array(FollowUp),
-  /** The tasks it relates to, in this project or another of the space's, oldest first. */
   relatesTo: Schema.Array(TaskRef),
-  /** Its notes, oldest first. */
   notes: Schema.Array(Note),
 });
 export type Task = typeof Task.Type;
@@ -113,7 +107,6 @@ export const ProjectState = Schema.Union([
   Schema.TaggedStruct("Active", {
     name: Schema.NonEmptyString,
     sections: Schema.Array(Section),
-    /** In the order they were created. */
     tasks: Schema.Array(Task),
   }),
 ]);
@@ -138,7 +131,6 @@ export const taskIn = Effect.fnUntraced(function* (project: Active, taskId: Task
   return task;
 });
 
-/** A task that may still change: one that isn't completed. */
 export const changeableTask = Effect.fnUntraced(function* (project: Active, taskId: TaskId) {
   const task = yield* taskIn(project, taskId);
   if (task.status === "completed") return yield* new TaskIsCompleted({ taskId });
@@ -157,7 +149,6 @@ const parentIn = Effect.fnUntraced(function* (project: Active, parentId: TaskId 
   return parentId;
 });
 
-/** Whether `taskId` is `candidate` or one of its ancestors. */
 const isSelfOrAncestor = (project: Active, taskId: TaskId, candidate: TaskId): boolean => {
   const seen = new Set<TaskId>();
   for (let at: TaskId | null = candidate; at !== null && !seen.has(at);) {
@@ -168,10 +159,6 @@ const isSelfOrAncestor = (project: Active, taskId: TaskId, candidate: TaskId): b
   return false;
 };
 
-/**
- * The task a relation from `cmd.taskId` points at, which must be another task
- * in the same project.
- */
 const otherTaskIn = Effect.fnUntraced(function* (
   project: Active,
   cmd: { readonly projectId: ProjectId; readonly taskId: TaskId },
@@ -184,11 +171,6 @@ const otherTaskIn = Effect.fnUntraced(function* (
   return other;
 });
 
-/**
- * A path from `from` to `to` through the tasks each one is blocked by, with
- * both ends, if there is one. Completed blockers count: a cycle is wrong
- * whatever the tasks' status.
- */
 const blockingPath = (
   project: Active,
   from: TaskId,
@@ -208,17 +190,12 @@ const blockingPath = (
   return walk(from);
 };
 
-/** The tasks blocking `task` that aren't completed yet. */
 export const openBlockers = (project: Active, task: Task): ReadonlyArray<Task> =>
   task.blockedBy.flatMap((id) => {
     const blocker = findTask(project, id);
     return blocker !== undefined && blocker.status !== "completed" ? [blocker] : [];
   });
 
-/**
- * Whether a start or a completion of `task` may go ahead past its blockers:
- * the event field recording the override when it was forced past any.
- */
 const pastBlockers = Effect.fnUntraced(function* (
   project: Active,
   task: Task,
@@ -233,10 +210,6 @@ const pastBlockers = Effect.fnUntraced(function* (
   return { overrodeBlockers: open };
 });
 
-/**
- * Each person a write refers to, once and in order, if every one is in the
- * actor's directory as the read side has it.
- */
 const knownPeople = Effect.fnUntraced(function* (people: ReadonlyArray<PersonId>) {
   const known = yield* KnownPeople;
   const unknown = people.find((personId) => !known.includes(personId));
@@ -250,7 +223,6 @@ const noteIn = Effect.fnUntraced(function* (task: Task, noteId: NoteId) {
   return note;
 });
 
-/** The note an attachment id is used by anywhere in the project, with its record. */
 const attachmentUse = (project: Active, attachmentId: AttachmentId) => {
   for (const task of project.tasks)
     for (const note of task.notes) {
@@ -260,11 +232,6 @@ const attachmentUse = (project: Active, attachmentId: AttachmentId) => {
   return undefined;
 };
 
-/**
- * The files to attach to note `noteId`, each as storage has it, leaving out
- * those already attached to it. Each must have been uploaded, be small enough
- * and of a type an attachment may have, and not be used by another note.
- */
 const uploadsToAttach = Effect.fnUntraced(function* (
   project: Active,
   noteId: NoteId,
@@ -338,7 +305,6 @@ export class Project extends Domain.Aggregate("Project", {
     DeleteAttachment,
     ResolveFyi,
   ],
-  /** Recorded on both projects a relatesTo links, by a decision that reads them both. */
   events: [RelatesToAdded, RelatesToRemoved],
   keyOf: (cmd) => projectKey(cmd.spaceId, cmd.projectId),
   decide: {
