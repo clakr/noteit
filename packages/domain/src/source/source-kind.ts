@@ -22,3 +22,5 @@ export const SourceKind = Schema.Union([
 export type SourceKind = typeof SourceKind.Type;
 
 export const sameKind = Schema.toEquivalence(SourceKind);
+
+export const hasReads = (kind: SourceKind): boolean => kind._tag === "whatsapp";

@@ -25,8 +25,10 @@ import { UntriagedTasks, UntriagedTasksLive } from "./task/untriaged-tasks.query
 import { WaitingByPerson, WaitingByPersonLive } from "./task/waiting-by-person.query.ts";
 import { CreatingSource } from "./source/creating-source.decision.ts";
 import { LinkingSourceToProject } from "./source/linking-source-to-project.decision.ts";
+import { GetProjectReads, GetProjectReadsLive } from "./source/get-project-reads.query.ts";
 import { GetSource, GetSourceLive } from "./source/get-source.query.ts";
 import { ListSources, ListSourcesLive } from "./source/list-sources.query.ts";
+import { ProjectReads } from "./source/project-reads.view.ts";
 import { Source } from "./source/source.aggregate.ts";
 import { SourceKindHistory } from "./source/source-kind-history.view.ts";
 import { SourceList } from "./source/source-list.view.ts";
@@ -36,7 +38,7 @@ import { WhoAmI, WhoAmILive } from "./user/who-am-i.query.ts";
 export class Noteit extends Domain.Model("Noteit", {
   aggregates: [Project, PeopleDirectory, Source, LoginIdentity, RejectedWrites],
   decisions: [AddingRelatesTo, RemovingRelatesTo, CreatingSource, LinkingSourceToProject],
-  views: [ProjectList, PeopleList, SourceList, SourceKindHistory, TaskActivity],
+  views: [ProjectList, PeopleList, SourceList, SourceKindHistory, ProjectReads, TaskActivity],
   policies: [AttachmentFiling],
   queries: [
     Guide,
@@ -56,6 +58,7 @@ export class Noteit extends Domain.Model("Noteit", {
     TaskContext,
     ListSources,
     GetSource,
+    GetProjectReads,
   ],
 }) {}
 
@@ -77,5 +80,6 @@ export const NoteitHandlers = Layer.mergeAll(
   TaskContextLive,
   ListSourcesLive,
   GetSourceLive,
+  GetProjectReadsLive,
   AttachmentFilingLive,
 );

@@ -51,9 +51,12 @@ const queries: ReadonlyArray<string> = [
   "TaskContext",
   "ListSources",
   "GetSource",
+  "GetProjectReads",
 ];
 
 const session = { harness: "<harness>", sessionId: "<session id>" };
+
+const read = { ...at, from: "2027-06-01T09:00:00Z", to: "2027-06-03T17:45:00Z" };
 
 const scenario = [
   ["WhoAmI", { input: {} }],
@@ -145,6 +148,28 @@ const scenario = [
   ],
   ["ListSources", { input: { spaceId: actor.userId } }],
   ["GetSource", { input: { spaceId: actor.userId, sourceId: "s-1" } }],
+  ["LogRead", { input: { ...read, sourceId: "s-1" } }],
+  [
+    "CreateSource",
+    {
+      input: {
+        spaceId: actor.userId,
+        sourceId: "s-2",
+        name: "Client chat",
+        kind: { _tag: "whatsapp" },
+        projectIds: ["p-website"],
+      },
+    },
+  ],
+  [
+    "LogRead",
+    {
+      input: { ...read, sourceId: "s-2", reason: "<reason>" },
+      commandId: "c-log-read",
+      consistency: "strong",
+    },
+  ],
+  ["GetProjectReads", { input: at }],
   ["ReadyTasks", { input: at }],
   ["BlockedTasks", { input: at }],
   ["SetTaskPriority", { input: { ...at, taskId: "t-1", level: "high" } }],
@@ -327,6 +352,38 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
           kind: { _tag: "meeting", date: "2027-06-01" },
           actor,
           reason: "<reason>",
+        },
+      ],
+    });
+    expect(mcp.out.at(24)).toEqual({
+      _tag: "SourceKindHasNoReads",
+      sourceId: "s-1",
+      kind: { _tag: "meeting", date: "2027-06-01" },
+    });
+    expect(mcp.out.at(27)).toEqual({
+      sources: [
+        {
+          sourceId: "s-1",
+          name: "Team chat",
+          kind: { _tag: "meeting", date: "2027-06-01" },
+          cursor: null,
+          reads: [],
+        },
+        {
+          sourceId: "s-2",
+          name: "Client chat",
+          kind: { _tag: "whatsapp" },
+          cursor: "2027-06-03T17:45:00.000Z",
+          reads: [
+            {
+              from: "2027-06-01T09:00:00.000Z",
+              to: "2027-06-03T17:45:00.000Z",
+              at: "<at>",
+              commandId: "c-log-read",
+              actor,
+              reason: "<reason>",
+            },
+          ],
         },
       ],
     });

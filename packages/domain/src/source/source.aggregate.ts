@@ -1,4 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { attribution } from "../activity/provenance.ts";
@@ -10,10 +11,16 @@ import { ChangeSourceKind, SourceKindChanged } from "./change-source-kind.comman
 import { SourceCreated } from "./create-source.command.ts";
 import { LinkSourceToPerson, SourceLinkedToPerson } from "./link-source-to-person.command.ts";
 import { SourceLinkedToProject } from "./link-source-to-project.command.ts";
+import {
+  LogRead,
+  ReadEndsBeforeItStarts,
+  ReadLogged,
+  SourceKindHasNoReads,
+} from "./log-read.command.ts";
 import { NoSuchSource } from "./no-such-source.rejection.ts";
 import { type SourceId, SourceKey, sourceKey } from "./source.id.ts";
 import { checkSourceAccess } from "./source-access.ts";
-import { sameKind, SourceKind } from "./source-kind.ts";
+import { hasReads, sameKind, SourceKind } from "./source-kind.ts";
 import {
   SourceNotLinkedToPerson,
   SourceUnlinkedFromPerson,
@@ -54,7 +61,13 @@ export class Source extends Domain.Aggregate("Source", {
   id: SourceKey,
   state: SourceState,
   initial: { _tag: "Unborn" },
-  commands: [UnlinkSourceFromProject, LinkSourceToPerson, UnlinkSourceFromPerson, ChangeSourceKind],
+  commands: [
+    UnlinkSourceFromProject,
+    LinkSourceToPerson,
+    UnlinkSourceFromPerson,
+    ChangeSourceKind,
+    LogRead,
+  ],
   events: [SourceCreated, SourceLinkedToProject],
   keyOf: (cmd) => sourceKey(cmd.spaceId, cmd.sourceId),
   decide: {
@@ -99,6 +112,27 @@ export class Source extends Domain.Aggregate("Source", {
         }),
       ];
     }),
+    LogRead: Effect.fn(function* (state, cmd) {
+      const source = yield* activeSource(state, cmd);
+      if (!source.projectIds.includes(cmd.projectId))
+        return yield* new SourceNotLinkedToProject({
+          sourceId: cmd.sourceId,
+          projectId: cmd.projectId,
+          projectIds: source.projectIds,
+        });
+      if (!hasReads(source.kind))
+        return yield* new SourceKindHasNoReads({ sourceId: cmd.sourceId, kind: source.kind });
+      if (DateTime.isGreaterThan(cmd.from, cmd.to))
+        return yield* new ReadEndsBeforeItStarts({ from: cmd.from, to: cmd.to });
+      return [
+        new ReadLogged({
+          projectId: cmd.projectId,
+          from: cmd.from,
+          to: cmd.to,
+          ...(yield* attribution(cmd)),
+        }),
+      ];
+    }),
   },
   evolve: {
     SourceCreated: (_, e) => ({
@@ -123,5 +157,6 @@ export class Source extends Domain.Aggregate("Source", {
         personIds: source.personIds.filter((id) => id !== e.personId),
       }))(s),
     SourceKindChanged: (s, e) => withActive((source) => ({ ...source, kind: e.kind }))(s),
+    ReadLogged: (s) => s,
   },
 }) {}
