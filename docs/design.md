@@ -22,8 +22,10 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 
 **Writes (agents first).** There is one Alchemy `Domain.Api`, served three ways:
 - **remote MCP**, for chat apps and all harnesses
-- a **CLI** with an **Agent Skill** (`SKILL.md`), for coding agents in any harness
+- a **CLI**, for coding agents in any harness
 - **HTTP/OpenAPI**
+
+**Guide.** How to use noteit (every call, how arguments nest under `input`, ids and retries, consistency, uploads, rejections) is answered by a read-only `Guide` query on the same Api, so it is an MCP tool, `noteit api guide` and an HTTP route from one source in the domain package. Both MCP paths tell an agent on connect to call it first. A test fails if a call isn't mentioned in it.
 
 **Auth.**
 - OAuth, with a separate client for each agent, so that the actor is known on every write. A grant covers all of the signed-in user's projects.
@@ -129,7 +131,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
   - **Ids:** every create command carries the id of what it creates (project, section, task, note, person and so on), chosen by the client, and `decide` never makes ids. A retry must resend the same `commandId` and the same id. Ids can't be derived from `commandId`, because an aggregate's `keyOf` sees only the command's input; and `commandId` receipts are kept per aggregate instance, so the same `commandId` with a different id isn't caught as a retry.
 - **Cloudflare:** Workers, Durable Objects, R2 for attachments ([ADR 0006](adr/0006-attachments-uploaded-to-r2-through-presigned-urls.md); upload URLs are signed with a hand-made R2 token scoped to the attachments bucket) and the Todoist archive, and KV for OAuth. Deployed to the owner's Cloudflare account on `workers.dev`.
 - **MCP:** `DomainAi.toMcp` as it ships: every write is marked destructive, and tool arguments are nested under `input`. One endpoint, `/mcp`, serves both protocols: 2026-07-28 requests go to `toMcp`, and legacy 2025-11-25 clients (Claude.ai) go to the Agents SDK's `createMcpHandler`, which answers from the same tools, so names, arguments, replies and rejections match ([ADR 0007](adr/0007-legacy-mcp-clients-served-through-the-agents-sdk.md)).
-- **Agent Skill:** `SKILL.md` lives in this repo, and other repos install it from `clakr/noteit`.
+- **Guide and Agent Skill:** the guide's text lives in `packages/domain/src/guide/`, and the `Guide` query answers it. `skills/noteit/SKILL.md` lives in this repo, and other repos install it from `clakr/noteit`; it only says how to connect over MCP or the CLI, and to call `Guide`.
 - **Layout:** `packages/domain`, `packages/server`, `packages/web`, and `alchemy.run.ts` at the root.
 
 ## Leaving Todoist
