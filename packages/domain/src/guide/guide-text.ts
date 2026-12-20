@@ -49,7 +49,7 @@ Every write (each call except \`Guide\`, \`WhoAmI\` and the queries) takes these
 - \`reason\`: optional. Why you're making the write, when it isn't obvious from the change itself.
 - \`session\`: optional. Your session reference, \`{ "harness": "<harness name>", "sessionId": "<session id>" }\`. It says who made the write; \`source\` says where it came from.
 
-\`source\` is optional only on \`CreateSource\`, \`LinkSourceToProject\`, \`UnlinkSourceFromProject\`, \`LinkSourceToPerson\`, \`UnlinkSourceFromPerson\` and \`ChangeSourceKind\`, so you can create your first source. A write without a source is refused, and so is one citing a source that isn't in your space (\`NoSuchSource\`). You can cite a source as soon as \`CreateSource\` answers.
+\`source\` is optional only on \`CreateSource\`, \`LinkSourceToProject\`, \`UnlinkSourceFromProject\`, \`LinkSourceToPerson\`, \`UnlinkSourceFromPerson\` and \`ChangeSourceKind\`, so you can create your first source. A write without a source is refused, and so is one citing a source that isn't in your space (\`NoSuchSource\`), even when the write would change nothing. You can cite a source as soon as \`CreateSource\` answers.
 
 Cite the source the instruction came from:
 

@@ -64,7 +64,7 @@ export const provenanceOf = <C extends RecordedCitation>(
   ...(write.session === undefined ? {} : { session: write.session }),
 });
 
-const checkCitation = Effect.fnUntraced(function* (citation: Citation | undefined) {
+export const checkCitation = Effect.fnUntraced(function* (citation: Citation | undefined) {
   if (citation === undefined) return;
   const cited = yield* CitedSource;
   if (cited === null || cited.sourceId !== citation.sourceId)

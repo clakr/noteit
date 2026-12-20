@@ -1,7 +1,8 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { attribution } from "../activity/provenance.ts";
+import { attribution, checkCitation } from "../activity/provenance.ts";
+import type { Citation } from "../source/citation.ts";
 import { AddFyi, FyiAdded } from "../note/add-fyi.command.ts";
 import { AddNote, NoteAdded } from "../note/add-note.command.ts";
 import { AttachFiles, FilesAttached } from "../note/attach-files.command.ts";
@@ -114,10 +115,11 @@ export type Active = Extract<ProjectState, { _tag: "Active" }>;
 
 export const activeProject = Effect.fnUntraced(function* (
   project: ProjectState,
-  cmd: { readonly spaceId: UserId; readonly projectId: ProjectId },
+  cmd: { readonly spaceId: UserId; readonly projectId: ProjectId; readonly source?: Citation },
 ) {
   yield* checkProjectAccess(cmd.spaceId);
   if (project._tag !== "Active") return yield* new NoSuchProject({ projectId: cmd.projectId });
+  yield* checkCitation(cmd.source);
   return project;
 });
 

@@ -2,7 +2,8 @@ import * as Domain from "@alchemy.run/domain";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { attribution } from "../activity/provenance.ts";
+import { attribution, checkCitation } from "../activity/provenance.ts";
+import type { Citation } from "./citation.ts";
 import { knownPeople } from "../people/known-people.ts";
 import { PersonId } from "../people/person.id.ts";
 import { ProjectId } from "../project/project.id.ts";
@@ -41,10 +42,11 @@ export type SourceState = typeof SourceState.Type;
 
 export const activeSource = Effect.fnUntraced(function* (
   source: SourceState,
-  cmd: { readonly spaceId: UserId; readonly sourceId: SourceId },
+  cmd: { readonly spaceId: UserId; readonly sourceId: SourceId; readonly source?: Citation },
 ) {
   yield* checkSourceAccess(cmd.spaceId);
   if (source._tag !== "Active") return yield* new NoSuchSource({ sourceId: cmd.sourceId });
+  yield* checkCitation(cmd.source);
   return source;
 });
 

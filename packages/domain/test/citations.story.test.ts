@@ -10,12 +10,14 @@ import { CreatePerson } from "../src/people/create-person.command.ts";
 import { PeopleDirectory } from "../src/people/people-directory.aggregate.ts";
 import { PersonId } from "../src/people/person.id.ts";
 import { NoAccess } from "../src/project/no-access.rejection.ts";
+import { RenameProject } from "../src/project/rename-project.command.ts";
 import { ChangeSourceKind, SourceKindChanged } from "../src/source/change-source-kind.command.ts";
 import { Citation } from "../src/source/citation.ts";
 import { CitedSource } from "../src/source/cited-source.context.ts";
 import { CreateSource, SourceCreated } from "../src/source/create-source.command.ts";
 import { GetProjectReads } from "../src/source/get-project-reads.query.ts";
 import { GetSource } from "../src/source/get-source.query.ts";
+import { LinkSourceToProject } from "../src/source/link-source-to-project.command.ts";
 import { LogRead, ReadLogged } from "../src/source/log-read.command.ts";
 import { NoSuchSource } from "../src/source/no-such-source.rejection.ts";
 import { ReadEndsBeforeItStarts } from "../src/source/read-ends-before-it-starts.rejection.ts";
@@ -252,6 +254,44 @@ describe("citing a source", () => {
       Story.then(anasChat),
     );
   });
+
+  it.effect("checks the citation even when the write would change nothing", () =>
+    story(
+      Story.given(anasWebsite, websiteCreated),
+      Story.given(anasChat, chatCreated),
+      Story.provide(CurrentActor, actor),
+      Story.provide(CitedSource, null),
+      Story.when(
+        new RenameProject({
+          spaceId: ana,
+          projectId: website,
+          name: "Website",
+          source: { sourceId: call },
+        }),
+      ),
+      Story.rejected(new NoSuchSource({ sourceId: call })),
+      Story.when(
+        new ChangeSourceKind({
+          spaceId: ana,
+          sourceId: chat,
+          kind: whatsapp,
+          source: { sourceId: call },
+        }),
+      ),
+      Story.rejected(new NoSuchSource({ sourceId: call })),
+      Story.when(
+        new LinkSourceToProject({
+          spaceId: ana,
+          sourceId: chat,
+          projectId: website,
+          source: { sourceId: call },
+        }),
+      ),
+      Story.rejected(new NoSuchSource({ sourceId: call })),
+      Story.then(anasWebsite),
+      Story.then(anasChat),
+    ),
+  );
 
   it.effect("lets a source be created, linked and reclassified without citing one", () =>
     story(
