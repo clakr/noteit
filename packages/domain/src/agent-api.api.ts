@@ -3,6 +3,7 @@ import { Noteit } from "./noteit.model.ts";
 
 /** Everything agents can call. MCP and the CLI both serve exactly these. */
 export const AgentCalls = [
+  "Guide",
   "WhoAmI",
   "ListProjects",
   "ProjectOutline",
@@ -86,6 +87,7 @@ export class AgentApi extends Domain.Api(
     views: [],
     streams: [],
     queries: [
+      "Guide",
       "WhoAmI",
       "ListProjects",
       "ProjectOutline",
@@ -105,7 +107,7 @@ export class AgentApi extends Domain.Api(
   {
     description:
       'noteit for agents: your projects, sections, tasks, notes and people. Arguments go under "input". ' +
-      "Start with WhoAmI to learn your userId, which is the spaceId every other call takes. " +
+      "Call Guide first: it explains every call. Then call WhoAmI to learn your userId, which is the spaceId every other call takes. " +
       "Before working on a task, read TaskContext to catch up on it in one call.",
   },
 ) {}

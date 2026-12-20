@@ -5,6 +5,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { AgentApi, AgentCalls } from "@noteit/domain/agent-api.api";
 import { type Actor, CurrentActor } from "@noteit/domain/current-actor.context";
+import { GuideText } from "@noteit/domain/guide/guide-text";
 import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
 import { noAttachmentFiles } from "@noteit/domain/note/attachment-files.external";
 import { memoryUploadStorage } from "@noteit/domain/note/upload-storage";
@@ -34,6 +35,7 @@ const World = Layer.mergeAll(PeopleLookupLive, RejectionRecorderLive, UploadChec
 );
 
 const queries: ReadonlyArray<string> = [
+  "Guide",
   "WhoAmI",
   "ListProjects",
   "ProjectOutline",
@@ -113,6 +115,7 @@ const scenario = [
     },
   ],
   ["TaskContext", { input: { ...at, taskId: "t-1" } }],
+  ["Guide", { input: {} }],
   ["ReadyTasks", { input: at }],
   ["BlockedTasks", { input: at }],
   ["SetTaskPriority", { input: { ...at, taskId: "t-1", level: "high" } }],
@@ -277,6 +280,7 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
       openFyis: [{ noteId: "n-2" }],
       activity: { cursor: null },
     });
+    expect(mcp.out.at(19)).toEqual({ guide: GuideText });
     expect(mcp.out.at(-1)).toEqual({
       _tag: "LevelNotInScale",
       level: "high",
