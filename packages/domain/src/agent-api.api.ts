@@ -46,6 +46,14 @@ export const AgentCalls = [
   "TaskNotes",
   "OpenFyis",
   "TaskContext",
+  "CreateSource",
+  "LinkSourceToProject",
+  "UnlinkSourceFromProject",
+  "LinkSourceToPerson",
+  "UnlinkSourceFromPerson",
+  "ChangeSourceKind",
+  "ListSources",
+  "GetSource",
 ] as const;
 
 export class AgentApi extends Domain.Api(
@@ -82,6 +90,12 @@ export class AgentApi extends Domain.Api(
       "AttachFiles",
       "DeleteAttachment",
       "ResolveFyi",
+      "CreateSource",
+      "LinkSourceToProject",
+      "UnlinkSourceFromProject",
+      "LinkSourceToPerson",
+      "UnlinkSourceFromPerson",
+      "ChangeSourceKind",
     ],
     views: [],
     streams: [],
@@ -101,11 +115,13 @@ export class AgentApi extends Domain.Api(
       "TaskNotes",
       "OpenFyis",
       "TaskContext",
+      "ListSources",
+      "GetSource",
     ],
   },
   {
     description:
-      'noteit for agents: your projects, sections, tasks, notes and people. Arguments go under "input". ' +
+      'noteit for agents: your projects, sections, tasks, notes, people and sources. Arguments go under "input". ' +
       "Call Guide first: it explains every call. Then call WhoAmI to learn your userId, which is the spaceId every other call takes. " +
       "Before working on a task, read TaskContext to catch up on it in one call.",
   },

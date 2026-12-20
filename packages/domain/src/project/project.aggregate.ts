@@ -2,7 +2,6 @@ import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { attribution } from "../activity/provenance.ts";
-import { KnownPeople } from "../known-people.context.ts";
 import { AddFyi, FyiAdded } from "../note/add-fyi.command.ts";
 import { AddNote, NoteAdded } from "../note/add-note.command.ts";
 import { AttachFiles, FilesAttached } from "../note/attach-files.command.ts";
@@ -22,7 +21,7 @@ import { NoteAlreadyExists } from "../note/note-already-exists.rejection.ts";
 import { FyiResolved, NotAnFyi, ResolveFyi } from "../note/resolve-fyi.command.ts";
 import { checkUpload } from "../note/upload-rules.ts";
 import { UploadedFiles } from "../uploaded-files.context.ts";
-import { NoSuchPerson } from "../people/no-such-person.rejection.ts";
+import { knownPeople } from "../people/known-people.ts";
 import { PersonId } from "../people/person.id.ts";
 import { AddBlocker, BlockerAdded, BlocksCycle } from "../task/add-blocker.command.ts";
 import { AddFollowUpOf, FollowUpOfAdded } from "../task/add-follow-up-of.command.ts";
@@ -208,13 +207,6 @@ const pastBlockers = Effect.fnUntraced(function* (
   if (write.reason === undefined)
     return yield* new ForceNeedsReason({ taskId: task.taskId, openBlockers: open });
   return { overrodeBlockers: open };
-});
-
-const knownPeople = Effect.fnUntraced(function* (people: ReadonlyArray<PersonId>) {
-  const known = yield* KnownPeople;
-  const unknown = people.find((personId) => !known.includes(personId));
-  if (unknown !== undefined) return yield* new NoSuchPerson({ personId: unknown });
-  return [...new Set(people)];
 });
 
 const noteIn = Effect.fnUntraced(function* (task: Task, noteId: NoteId) {

@@ -49,6 +49,8 @@ const queries: ReadonlyArray<string> = [
   "TaskNotes",
   "OpenFyis",
   "TaskContext",
+  "ListSources",
+  "GetSource",
 ];
 
 const session = { harness: "<harness>", sessionId: "<session id>" };
@@ -114,6 +116,35 @@ const scenario = [
   ],
   ["TaskContext", { input: { ...at, taskId: "t-1" } }],
   ["Guide", { input: {} }],
+  [
+    "CreateSource",
+    {
+      input: {
+        spaceId: actor.userId,
+        sourceId: "s-1",
+        name: "Team chat",
+        kind: { _tag: "whatsapp" },
+        projectIds: ["p-website"],
+        personIds: ["pe-1"],
+      },
+      commandId: "c-create-source",
+    },
+  ],
+  [
+    "ChangeSourceKind",
+    {
+      input: {
+        spaceId: actor.userId,
+        sourceId: "s-1",
+        kind: { _tag: "meeting", date: "2027-06-01" },
+        reason: "<reason>",
+      },
+      commandId: "c-change-source-kind",
+      consistency: "strong",
+    },
+  ],
+  ["ListSources", { input: { spaceId: actor.userId } }],
+  ["GetSource", { input: { spaceId: actor.userId, sourceId: "s-1" } }],
   ["ReadyTasks", { input: at }],
   ["BlockedTasks", { input: at }],
   ["SetTaskPriority", { input: { ...at, taskId: "t-1", level: "high" } }],
@@ -278,6 +309,27 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
       activity: { cursor: null },
     });
     expect(mcp.out.at(19)).toEqual({ guide: GuideText });
+    const teamChat = {
+      sourceId: "s-1",
+      name: "Team chat",
+      kind: { _tag: "meeting", date: "2027-06-01" },
+      projectIds: ["p-website"],
+      personIds: ["pe-1"],
+    };
+    expect(mcp.out.at(22)).toEqual({ sources: [teamChat] });
+    expect(mcp.out.at(23)).toEqual({
+      ...teamChat,
+      kindHistory: [
+        { at: "<at>", commandId: "c-create-source", kind: { _tag: "whatsapp" }, actor },
+        {
+          at: "<at>",
+          commandId: "c-change-source-kind",
+          kind: { _tag: "meeting", date: "2027-06-01" },
+          actor,
+          reason: "<reason>",
+        },
+      ],
+    });
     expect(mcp.out.at(-1)).toEqual({
       _tag: "LevelNotInScale",
       level: "high",
