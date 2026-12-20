@@ -5,7 +5,7 @@ The chief of staff's memory. These pages are a historical record: every claim is
 ## Decisions and history
 - [Design grilling session (2026-12-17)](grilling-session-2026-12-17.md): corrections and preferences from the owner that shaped the design.
 - [Switchover MVP spec grilling (2026-12-17)](spec-grilling-2026-12-17.md): answers to the spec's open questions, app-wide people, in progress, sign-in without Access, and removing private names.
-- [Test data, the wipe and real data (2026-12-19)](data-wipe-2026-12-19.md): no compatibility code for stored state until real data exists; build the MVP first, then wipe on the move to the custom domain.
+- [Test data, the wipe and real data (2026-12-19)](data-wipe-2026-12-19.md): test data was wiped on 2026-12-20 and real data started; stored-state changes now need decode defaults, and the custom domain is added in place, never with destroy.
 - [Deploying #8 and the R2 upload keys (2026-12-19)](deploy-2026-12-19.md): the first deploy since #3, why the R2 keys are a hand-made token in `.env`, backfill behaviour on deploy, and the deployed upload check.
 - [Dry run of the switchover flow (2026-12-20)](switchover-dry-run-2026-12-20.md): #9's `TaskContext` deployed; a task created, given a Todoist-link note and evidence, completed and read back in one call; installing the Agent Skill with `npx skills`.
 - [The callable guide, checked live (2026-12-20)](guide-2026-12-20.md): #29's `Guide` query over the CLI and both MCP protocols, and the server instructions that tell agents to call it first.
