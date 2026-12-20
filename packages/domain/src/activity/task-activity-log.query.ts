@@ -11,7 +11,12 @@ import { Session } from "../session.middleware.ts";
 import { NoSuchTask } from "../task/no-such-task.rejection.ts";
 import { TaskId } from "../task/task.id.ts";
 import { toolDescription } from "../tool-description.ts";
-import { ActivityEntry, TaskActivity, taskActivityKey } from "./task-activity.view.ts";
+import {
+  ActivityEntry,
+  TaskActivity,
+  taskActivityKey,
+  type TaskLog,
+} from "./task-activity.view.ts";
 
 /** Entries per page when the caller doesn't say how many. */
 export const DefaultActivityPageSize = 50;
@@ -50,6 +55,19 @@ export class TaskActivityLog extends Domain.Query(
   },
 ) {}
 
+/**
+ * The page of a task's activity log that starts after `from` entries, with
+ * the cursor `TaskActivityLog` takes as `after` for the next one.
+ */
+export const activityPage = (log: Option.Option<TaskLog>, from: number, take: number) => {
+  const entries = Option.match(log, { onNone: () => [], onSome: (l) => l.entries });
+  const to = from + take;
+  return {
+    entries: entries.slice(from, to),
+    cursor: to < entries.length ? String(to) : null,
+  };
+};
+
 export const TaskActivityLogLive = TaskActivityLog.toLayer(
   Effect.gen(function* () {
     const projects = yield* Project;
@@ -59,20 +77,14 @@ export const TaskActivityLogLive = TaskActivityLog.toLayer(
       const project = yield* projects.get(projectKey(spaceId, projectId));
       if (project._tag !== "Active") return yield* new NoSuchProject({ projectId });
       if (findTask(project, taskId) === undefined) return yield* new NoSuchTask({ taskId });
-      const position =
+      const log = yield* logs.get(taskActivityKey(spaceId, projectId, taskId)).pipe(Effect.orDie);
+      const from =
         after === undefined
-          ? undefined
+          ? 0
           : yield* Schema.decodeUnknownEffect(Cursor)(after).pipe(
               Effect.mapError(() => new NoSuchCursor({ after })),
             );
-      const log = yield* logs.get(taskActivityKey(spaceId, projectId, taskId)).pipe(Effect.orDie);
-      const entries = Option.match(log, { onNone: () => [], onSome: (l) => l.entries });
-      const from = position ?? 0;
-      const to = from + take;
-      return {
-        entries: entries.slice(from, to),
-        cursor: to < entries.length ? String(to) : null,
-      };
+      return activityPage(log, from, take);
     });
   }),
   { take: { default: DefaultActivityPageSize, max: MaxActivityPageSize } },

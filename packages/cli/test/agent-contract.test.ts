@@ -47,6 +47,7 @@ const queries: ReadonlyArray<string> = [
   "UploadUrl",
   "TaskNotes",
   "OpenFyis",
+  "TaskContext",
 ];
 
 const session = { harness: "<harness>", sessionId: "<session id>" };
@@ -80,23 +81,38 @@ const scenario = [
         on: { _tag: "Person", personId: "pe-1" },
         followUpOn: "2027-06-01",
       },
+      commandId: "c-add-waiting-on",
     },
   ],
   ["WaitingByPerson", { input: { spaceId: actor.userId } }],
   ["UploadUrl", { input: { ...at, attachmentId: "a-1", contentType: "image/png", size: 1024 } }],
-  ["AddNote", { input: { ...at, taskId: "t-1", noteId: "n-1", body: "Shipped the **hero**" } }],
+  [
+    "AddNote",
+    {
+      input: { ...at, taskId: "t-1", noteId: "n-1", body: "Shipped the **hero**" },
+      commandId: "c-add-note",
+    },
+  ],
   [
     "AddFyi",
-    { input: { ...at, taskId: "t-1", noteId: "n-2", body: "Copy is final", to: ["pe-1"] } },
+    {
+      input: { ...at, taskId: "t-1", noteId: "n-2", body: "Copy is final", to: ["pe-1"] },
+      commandId: "c-add-fyi",
+    },
   ],
   ["TaskNotes", { input: { ...at, taskId: "t-1" } }],
   ["OpenFyis", { input: { spaceId: actor.userId, personId: "pe-1" } }],
   ["CreateTask", { input: { ...at, taskId: "t-2", title: "Launch" } }],
-  ["AddBlocker", { input: { ...at, taskId: "t-2", blockerId: "t-1" } }],
+  ["AddBlocker", { input: { ...at, taskId: "t-2", blockerId: "t-1" }, commandId: "c-add-blocker" }],
   [
     "AddRelatesTo",
-    { input: { ...at, taskId: "t-2", related: { projectId: "p-website", taskId: "t-1" } } },
+    {
+      input: { ...at, taskId: "t-2", related: { projectId: "p-website", taskId: "t-1" } },
+      commandId: "c-add-relates-to",
+      consistency: "strong",
+    },
   ],
+  ["TaskContext", { input: { ...at, taskId: "t-1" } }],
   ["ReadyTasks", { input: at }],
   ["BlockedTasks", { input: at }],
   ["SetTaskPriority", { input: { ...at, taskId: "t-1", level: "high" } }],
@@ -243,6 +259,23 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
         },
       ],
       cursor: null,
+    });
+    expect(mcp.out.at(18)).toMatchObject({
+      project: { projectId: "p-website", name: "Website" },
+      task: { taskId: "t-1", title: "Homepage", status: "open", requestedBy: [], blocked: false },
+      ancestors: [],
+      subtree: [],
+      relations: {
+        blockedBy: [],
+        blocks: [{ taskId: "t-2", title: "Launch", status: "open" }],
+        followUpOf: [],
+        followedUpBy: [],
+        relatesTo: [{ projectId: "p-website", taskId: "t-2", title: "Launch", status: "open" }],
+        waitingOn: [{ on: { _tag: "Person", personId: "pe-1" }, followUpOn: "2027-06-01" }],
+      },
+      notes: [{ noteId: "n-1" }, { noteId: "n-2" }],
+      openFyis: [{ noteId: "n-2" }],
+      activity: { cursor: null },
     });
     expect(mcp.out.at(-1)).toEqual({
       _tag: "LevelNotInScale",

@@ -24,4 +24,4 @@ Research done by a subagent on 2026-12-17.
   - **Needs:** a **Connectors Directory listing** and approved storage hosts.
   - **Limits:** 10 files per call. ([docs](https://claude.com/docs/connectors/building/files.md))
 - **Common workarounds:** base64 arguments (small files only), and presigned upload URLs.
-- On 2026-12-17 the owner chose presigned R2 upload URLs, because they work in every harness. That replaces the old Todoist web-UI screenshot upload that `delegate-tasks` used ([delegate-tasks](delegate-tasks.md)).
+- On 2026-12-17 the owner chose presigned R2 upload URLs, because they work in every harness. That replaces uploading screenshots through the Todoist web UI.

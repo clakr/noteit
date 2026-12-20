@@ -19,6 +19,7 @@ import { AddingRelatesTo } from "./task/adding-relates-to.decision.ts";
 import { RemovingRelatesTo } from "./task/removing-relates-to.decision.ts";
 import { BlockedTasks, BlockedTasksLive } from "./task/blocked-tasks.query.ts";
 import { ReadyTasks, ReadyTasksLive } from "./task/ready-tasks.query.ts";
+import { TaskContext, TaskContextLive } from "./task/task-context.query.ts";
 import { UntriagedTasks, UntriagedTasksLive } from "./task/untriaged-tasks.query.ts";
 import { WaitingByPerson, WaitingByPersonLive } from "./task/waiting-by-person.query.ts";
 import { LoginIdentity } from "./user/login-identity.aggregate.ts";
@@ -43,6 +44,7 @@ export class Noteit extends Domain.Model("Noteit", {
     UploadUrl,
     TaskNotes,
     OpenFyis,
+    TaskContext,
   ],
 }) {}
 
@@ -60,5 +62,6 @@ export const NoteitHandlers = Layer.mergeAll(
   UploadUrlLive,
   TaskNotesLive,
   OpenFyisLive,
+  TaskContextLive,
   AttachmentFilingLive,
 );

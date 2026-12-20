@@ -39,4 +39,4 @@ Research done by a subagent on 2026-12-17. This records what the sources said on
 
 ## Alchemy AI
 - `@alchemy.run/ai`: an `AI.Process` is prose that mentions tools, models, and Domain commands and views. Sessions run on Durable Objects. The harness layer is `Pi.HarnessLive` or `OpenCode.HarnessLive`. ([docs](https://alchemy.run/ai/what-is-alchemy-ai))
-- This hadn't been considered for noteit as of 2026-12-17. It might be relevant to [delegation](delegate-tasks.md) stage (b).
+- This hadn't been considered for noteit as of 2026-12-17. It might be relevant to delegation stage (b) in the [design](../design.md).

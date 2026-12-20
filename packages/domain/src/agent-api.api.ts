@@ -45,6 +45,7 @@ export const AgentCalls = [
   "ResolveFyi",
   "TaskNotes",
   "OpenFyis",
+  "TaskContext",
 ] as const;
 
 export class AgentApi extends Domain.Api(
@@ -98,11 +99,13 @@ export class AgentApi extends Domain.Api(
       "UploadUrl",
       "TaskNotes",
       "OpenFyis",
+      "TaskContext",
     ],
   },
   {
     description:
       'noteit for agents: your projects, sections, tasks, notes and people. Arguments go under "input". ' +
-      "Start with WhoAmI to learn your userId, which is the spaceId every other call takes.",
+      "Start with WhoAmI to learn your userId, which is the spaceId every other call takes. " +
+      "Before working on a task, read TaskContext to catch up on it in one call.",
   },
 ) {}

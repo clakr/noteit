@@ -1,6 +1,6 @@
 ---
 name: noteit
-description: Track work in noteit, an agent-first task tracker, through its MCP server or the `noteit` CLI. Use to create, list, rename and organise projects and sections, to create, edit, move, start, stop, complete, reopen and prioritise tasks and subtasks, to keep a people directory, record who a task is requested by and what it is waiting on, list waiting tasks by person, link tasks with blocks, followUpOf and relatesTo, ask for ready and blocked tasks, write notes with file attachments (screenshots, PDFs) uploaded through presigned URLs, track FYIs to people until they are resolved, and to read a task's activity log. Explains that every call's arguments nest under `input`, and how to say why a write is made.
+description: Track work in noteit, an agent-first task tracker, through its MCP server or the `noteit` CLI. Use to create, list, rename and organise projects and sections, to create, edit, move, start, stop, complete, reopen and prioritise tasks and subtasks, to keep a people directory, record who a task is requested by and what it is waiting on, list waiting tasks by person, link tasks with blocks, followUpOf and relatesTo, ask for ready and blocked tasks, write notes with file attachments (screenshots, PDFs) uploaded through presigned URLs, track FYIs to people until they are resolved, read a task's activity log, and catch up on a task with everything about it (tree, relations, notes, open FYIs, activity) in one read with `TaskContext`. Explains that every call's arguments nest under `input`, and how to say why a write is made.
 ---
 
 # noteit
@@ -29,6 +29,7 @@ The CLI prints the reply as JSON on stdout. A rejection is printed as JSON on st
 1. Call `WhoAmI`. Its `userId` is your space's id: pass it as `spaceId` to every other call. You can only use your own space.
 2. Call `ListProjects` to find the project a request belongs to, or `CreateProject` to start one.
 3. Call `ProjectOutline` to see the project's sections and tasks, with their ids.
+4. Before working on a task, call `TaskContext` on it to catch up in one read: see "Catch up on a task".
 
 ## Ids and retries
 
@@ -98,6 +99,23 @@ noteit api add-fyi --json '{"input":{"spaceId":"<your userId>","projectId":"<pro
 noteit api resolve-fyi --space-id <your userId> --project-id <project id> --task-id <task id> --note-id <note id> --reason "Told them on a call"
 ```
 
+## Catch up on a task
+
+`TaskContext` gives everything about one task in a single read. Call it before you start working on a task, and again after a break.
+
+```sh
+noteit api task-context --json '{"input":{"spaceId":"<your userId>","projectId":"<project id>","taskId":"<task id>"}}'
+```
+
+It answers `{ project, task, ancestors, subtree, relations, notes, openFyis, activity }`:
+
+- `project` is `{ projectId, name }`.
+- `task` is `{ taskId, title, description, status, priority, sectionId, parentId, requestedBy, blocked }`. `blocked` is `true` while any task blocking it is still open.
+- `ancestors` run from the top-level task down to its parent; `subtree` lists every subtask at any depth, flat, with `parentId`, in creation order. Each is `{ taskId, title, status, priority, sectionId, parentId }`.
+- `relations` is `{ blockedBy, blocks, followUpOf, followedUpBy, relatesTo, waitingOn }`. Each related task comes with its `title` and `status`, so you can tell an open blocker from a completed one; follow-ups also have their `kind`, and `relatesTo` entries their `projectId`. `waitingOn` lists `{ on, followUpOn }`.
+- `notes` are all its notes, as `TaskNotes` gives them; `openFyis` are the ones that are FYIs still open.
+- `activity` is the first page of `TaskActivityLog` (50 entries, oldest first) as `{ entries, cursor }`. If `cursor` isn't `null`, pass it as `after` to `TaskActivityLog` for the rest.
+
 ## Activity log
 
 Every write is recorded with its actor (you, as your agent client) in an append-only activity log, rejected writes included. Read a task's log with `TaskActivityLog` before working on the task. It is separate from the task's description and doesn't hold notes.
@@ -148,6 +166,7 @@ Every write is recorded with its actor (you, as your agent client) in an append-
 | `AddFyi` | Write an FYI note (`body`) for the people in `to`, open until resolved. |
 | `ResolveFyi` | Resolve an FYI. Resolving one already resolved changes nothing. |
 | `TaskNotes` | A task's notes, oldest first, as `{ notes }`, each `{ noteId, body, late, attachments, fyi }`; each attachment is `{ attachmentId, fileName, contentType, size, deleted }`; `fyi` is `null` for a plain note, else `{ to, status }` with status `open` or `resolved`. |
+| `TaskContext` | Everything about one task in one read, as `{ project, task, ancestors, subtree, relations, notes, openFyis, activity }`: see "Catch up on a task". |
 | `OpenFyis` | A person's open FYIs across your projects, as `{ personId, name, fyis }`, each `{ projectId, taskId, taskTitle, taskStatus, noteId, body, to, late }`. |
 
 ## Rejections
