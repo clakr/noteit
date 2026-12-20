@@ -17,7 +17,6 @@ import { TaskId } from "./task.id.ts";
 export class BlockerAdded extends Domain.Event("BlockerAdded", {
   taskId: TaskId,
   blockerId: TaskId,
-  /** Set when the blocker was already completed. */
   ...LateNote,
   actor: Actor,
   ...Provenance,

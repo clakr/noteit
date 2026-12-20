@@ -63,11 +63,6 @@ const actor = anaInClaudeCode;
 const created = (taskId: TaskId, parentId: TaskId | null = null) =>
   new TaskCreated({ taskId, title: taskId, description: "", sectionId: null, parentId, actor });
 
-/**
- * Ana's website: launch > homepage > hero > hero copy, a footer under launch,
- * and around the homepage a blocker, a follow-up, a task it blocks, a task in
- * her shop it relates to, a wait, people it is for, and notes.
- */
 const websiteEvents = [
   websiteCreated,
   created(launch),

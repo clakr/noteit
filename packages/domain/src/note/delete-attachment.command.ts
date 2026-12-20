@@ -14,7 +14,6 @@ import { AttachmentId } from "./attachment.id.ts";
 import { NoSuchNote } from "./no-such-note.rejection.ts";
 import { NoteId } from "./note.id.ts";
 
-/** An attachment whose file is removed. Its record stays on the note. */
 export class AttachmentDeleted extends Domain.Event("AttachmentDeleted", {
   taskId: TaskId,
   noteId: NoteId,

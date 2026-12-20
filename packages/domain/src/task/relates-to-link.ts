@@ -7,7 +7,6 @@ import type { UserId } from "../user/user.id.ts";
 import type { TaskRef } from "./task-ref.ts";
 import type { TaskId } from "./task.id.ts";
 
-/** What a relatesTo command names: the task it is sent for, and the related one. */
 export interface RelatesToInput {
   readonly spaceId: UserId;
   readonly projectId: ProjectId;
@@ -15,10 +14,6 @@ export interface RelatesToInput {
   readonly related: TaskRef;
 }
 
-/**
- * The one or two projects a relatesTo links: the task's own and the related
- * task's, once each when they are the same.
- */
 export const linkedProjects = (cmd: RelatesToInput) => ({
   projects: [
     ...new Set([
@@ -28,7 +23,6 @@ export const linkedProjects = (cmd: RelatesToInput) => ({
   ],
 });
 
-/** One of the projects a relatesTo decision read, active and open to the actor. */
 export const linkedProject = Effect.fnUntraced(function* (
   projects: ReadonlyArray<Read<typeof Project>>,
   spaceId: UserId,

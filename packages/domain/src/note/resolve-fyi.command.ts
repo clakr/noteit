@@ -12,7 +12,6 @@ import { toolDescription } from "../tool-description.ts";
 import { NoSuchNote } from "./no-such-note.rejection.ts";
 import { NoteId } from "./note.id.ts";
 
-/** An FYI whose people have been told. */
 export class FyiResolved extends Domain.Event("FyiResolved", {
   taskId: TaskId,
   noteId: NoteId,

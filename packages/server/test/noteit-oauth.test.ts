@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ActorHeader } from "../src/actor-header.ts";
-import type { LoginProvider } from "../src/auth/login-provider.ts";
+import { type LoginProvider, LoginProviderId } from "../src/auth/login-provider.ts";
 import { makeNoteitOAuth } from "../src/auth/noteit-oauth.ts";
 import { UserId } from "@noteit/domain/user/user.id";
 import { MemoryKV } from "./memory-kv.ts";
@@ -9,9 +9,8 @@ const origin = "http://localhost:8787";
 const resource = `${origin}/mcp`;
 const redirectUri = "http://127.0.0.1:53682/callback";
 
-/** A login provider that signs in whichever account the code names. */
 const FakeProvider: LoginProvider = {
-  id: "fake",
+  id: LoginProviderId.make("fake"),
   name: "Fake",
   authorizeUrl: ({ state, redirectUri }) =>
     `https://login.example/authorize?state=${encodeURIComponent(state)}&redirect_uri=${encodeURIComponent(redirectUri)}`,
@@ -47,7 +46,6 @@ const setup = (options: { readonly rateLimit?: (key: string) => Promise<boolean>
 
 type Send = ReturnType<typeof setup>["send"];
 
-/** A browser: keeps the cookies each response sets, and sends them back. */
 const browser = (send: Send) => {
   const cookies = new Map<string, string>();
   return async (path: string, init: RequestInit = {}) => {
@@ -108,7 +106,6 @@ const startAuthorization = async (send: Send, clientId: string) => {
   return { visit, handle, codeVerifier };
 };
 
-/** Register a client, sign in through the fake provider as an account, and get an access token. */
 const signIn = async (send: Send, clientName: string, account: string) => {
   const clientId = await register(send, clientName);
   const { visit, handle, codeVerifier } = await startAuthorization(send, clientId);

@@ -1,7 +1,6 @@
 import * as Domain from "@alchemy.run/domain";
 import { Noteit } from "./noteit.model.ts";
 
-/** For the server's sign-in flow only: never served over MCP, the CLI or HTTP. */
 export class SignInApi extends Domain.Api(
   "SignInApi",
   {

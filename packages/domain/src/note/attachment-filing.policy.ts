@@ -7,13 +7,6 @@ import { AttachmentFiles } from "./attachment-files.external.ts";
 import { AttachmentDeleted } from "./delete-attachment.command.ts";
 import { attachmentKey, pendingKey } from "./upload-storage.ts";
 
-/**
- * Keeps attachments' files in step with their notes: an attached file moves
- * from its pending upload to its own key, and a deleted attachment's file is
- * removed, from both keys, wherever it is. One policy handles both, so a
- * project's events reach it in order and a removal never overtakes its move.
- * Moving and removing again are harmless, so a redelivery is too.
- */
 export class AttachmentFiling extends Domain.Policy("AttachmentFiling", {
   from: Project,
   on: [FilesAttached, AttachmentDeleted],

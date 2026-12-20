@@ -1,6 +1,6 @@
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import type { LoginFailed, LoginProvider } from "./login-provider.ts";
+import { type LoginFailed, type LoginProvider, LoginProviderId } from "./login-provider.ts";
 
 const TokenGranted = Schema.Struct({ access_token: Schema.String });
 const TokenRefused = Schema.Struct({ error: Schema.String });
@@ -12,12 +12,11 @@ const decodeUser = Schema.decodeUnknownOption(GitHubUser);
 
 const failed = (reason: string): LoginFailed => ({ _tag: "LoginFailed", reason });
 
-/** Sign in with a GitHub OAuth App. It asks for no scopes: only the public profile. */
 export const GitHubLoginProvider = (app: {
   readonly clientId: string;
   readonly clientSecret: Redacted.Redacted<string>;
 }): LoginProvider => ({
-  id: "github",
+  id: LoginProviderId.make("github"),
   name: "GitHub",
   authorizeUrl: ({ state, redirectUri, codeChallenge }) => {
     const url = new URL("https://github.com/login/oauth/authorize");

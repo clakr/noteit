@@ -58,7 +58,6 @@ const toCheckout = { projectId: shop, taskId: checkout };
 const toHomepage = { projectId: website, taskId: homepage };
 const toFooter = { projectId: website, taskId: footer };
 
-/** Ana's website with homepage and footer, and her shop with checkout. */
 const twoProjects = [
   Story.given(anasWebsite, websiteCreated, created(homepage), created(footer)),
   Story.given(anasShop, new ProjectCreated({ name: "Shop", actor }), created(checkout)),

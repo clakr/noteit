@@ -12,7 +12,7 @@ import { MaxUploadBytes } from "../src/note/upload-rules.ts";
 import { memoryUploadStorageOf, UploadStorage } from "../src/note/upload-storage.ts";
 import { UploadCheckLive } from "../src/upload-check.middleware.ts";
 import { PeopleLookupLive } from "../src/people-lookup.middleware.ts";
-import { RejectionRecorderLive } from "../src/rejection-recorder.middleware.ts";
+import { RejectionRecorderLive } from "../src/rejection-recorder.ts";
 import { Session } from "../src/session.middleware.ts";
 import { TaskId } from "../src/task/task.id.ts";
 import { ana, anaInClaudeCode, website } from "./fixtures.ts";
@@ -38,6 +38,28 @@ const World = Layer.mergeAll(
 ).pipe(
   Layer.provideMerge(Noteit.layer(NoteitHandlers).pipe(Layer.provide(Domain.InMemory))),
   Layer.provideMerge(Layer.mergeAll(Storage, noAttachmentFiles)),
+);
+
+const StuckStorage = Layer.succeed(UploadStorage, {
+  ...memoryUploadStorageOf(
+    new Map([
+      [
+        "pending/u-ana/p-website/a-huge",
+        { size: MaxUploadBytes + 1, contentType: "application/pdf" },
+      ],
+    ]),
+  ),
+  discard: () => Effect.die("storage is down"),
+});
+
+const WorldWithStuckStorage = Layer.mergeAll(
+  Layer.succeed(Session, (effect) => Effect.provideService(effect, CurrentActor, anaInClaudeCode)),
+  PeopleLookupLive,
+  RejectionRecorderLive,
+  UploadCheckLive,
+).pipe(
+  Layer.provideMerge(Noteit.layer(NoteitHandlers).pipe(Layer.provide(Domain.InMemory))),
+  Layer.provideMerge(Layer.mergeAll(StuckStorage, noAttachmentFiles)),
 );
 
 const homepage = TaskId.make("t-homepage");
@@ -102,5 +124,24 @@ describe("UploadCheck", () => {
         "pending/u-ana/p-website/a-later",
       ]);
     }).pipe(Effect.scoped, Effect.provide(World)),
+  );
+
+  it.live("still answers with the refusal when the upload can't be discarded", () =>
+    Effect.gen(function* () {
+      const noteit = yield* AgentApi.clientInProcess.pipe(
+        Effect.provideService(Domain.DefaultConsistency, "strong"),
+      );
+      yield* noteit.CreateProject({ spaceId: ana, projectId: website, name: "Website" });
+      yield* noteit.CreateTask({ ...onHomepage, title: "Homepage" });
+      const refused = yield* noteit
+        .AddNote({
+          ...onHomepage,
+          noteId: evidence,
+          body: "Evidence",
+          attachments: [{ attachmentId: huge, fileName: "huge.pdf" }],
+        })
+        .pipe(Effect.flip);
+      expect(refused).toMatchObject({ _tag: "UploadTooLarge", attachmentId: huge });
+    }).pipe(Effect.scoped, Effect.provide(WorldWithStuckStorage)),
   );
 });

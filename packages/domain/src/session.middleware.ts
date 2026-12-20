@@ -11,7 +11,6 @@ export class Unauthorized extends Schema.TaggedError<Unauthorized>()(
   },
 ) {}
 
-/** Turns the signed-in OAuth client into the current actor. */
 export class Session extends RpcMiddleware.Service<Session, { provides: CurrentActor }>()(
   "noteit/Session",
   {

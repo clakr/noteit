@@ -62,7 +62,6 @@ const beforeKey = "u-ana/p-website/a-before";
 const afterKey = "u-ana/p-website/a-after";
 const pending = (key: string) => `pending/${key}`;
 
-/** The steps asserting that an attached file moved out of its pending upload. */
 const moved = (key: string) =>
   [
     Story.call(AttachmentFiles.move, { from: pending(key), to: key }),
@@ -76,7 +75,6 @@ const evidenceAdded = new NoteAdded({
   actor,
 });
 
-/** Ana's website with a homepage task that has an evidence note, and two files uploaded. */
 const evidenceNote = [
   Story.given(
     anasWebsite,

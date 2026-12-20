@@ -18,7 +18,6 @@ export class TaskRetitled extends Domain.Event("TaskRetitled", {
   ...Provenance,
 }) {}
 
-/** A new description, with the one it replaced kept. */
 export class TaskDescriptionEdited extends Domain.Event("TaskDescriptionEdited", {
   taskId: TaskId,
   description: Schema.String,

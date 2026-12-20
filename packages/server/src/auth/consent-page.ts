@@ -26,7 +26,6 @@ ${body}
 </body>
 </html>`;
 
-/** Ask the user whether this client may act for them, then which login provider to sign in with. */
 export const consentPage = (options: {
   readonly description: ConsentDescription;
   readonly handle: string;

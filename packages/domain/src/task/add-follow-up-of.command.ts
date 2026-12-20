@@ -18,7 +18,6 @@ export class FollowUpOfAdded extends Domain.Event("FollowUpOfAdded", {
   taskId: TaskId,
   of: TaskId,
   kind: FollowUpKind,
-  /** Set when the task it follows up was already completed. */
   ...LateNote,
   actor: Actor,
   ...Provenance,

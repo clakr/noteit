@@ -5,13 +5,11 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import { LoginFailed, type Loopback } from "./oauth-client.ts";
 
-/** Port 0 asks the OS for any free port. */
 const AnyFreePort = 0;
 
 const page = `<!doctype html><meta charset="utf-8"><title>noteit</title>
 <p>You can close this tab and go back to the terminal.</p>`;
 
-/** A one-shot server on 127.0.0.1, on a port the OS picks, for the end of the browser sign-in. */
 export const NodeLoopback = Effect.gen(function* () {
   const landed = yield* Deferred.make<URLSearchParams, LoginFailed>();
   const server = yield* Effect.acquireRelease(

@@ -54,9 +54,6 @@ const created = (taskId: TaskId) =>
     actor,
   });
 
-/**
- * Design blocks build, and build and copy block launch. Copy waits on Carla.
- */
 const launchPlan = [
   Story.given(
     PeopleDirectory.ref(ana),

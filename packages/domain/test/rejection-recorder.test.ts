@@ -10,7 +10,7 @@ import { noAttachmentFiles } from "../src/note/attachment-files.external.ts";
 import { memoryUploadStorage } from "../src/note/upload-storage.ts";
 import { UploadCheckLive } from "../src/upload-check.middleware.ts";
 import { PeopleLookupLive } from "../src/people-lookup.middleware.ts";
-import { RejectionRecorderLive } from "../src/rejection-recorder.middleware.ts";
+import { RejectionRecorderLive } from "../src/rejection-recorder.ts";
 import { Session } from "../src/session.middleware.ts";
 import { TaskId } from "../src/task/task.id.ts";
 import {
@@ -23,7 +23,6 @@ import {
   website,
 } from "./fixtures.ts";
 
-/** Which fixture actor a call is made as, by the header naming it. */
 const actors = { anaInClaudeCode, anaInOpenCode, benInClaudeCode };
 const ActorName = "x-test-actor";
 const as = (name: keyof typeof actors) => ({ headers: { [ActorName]: name } });

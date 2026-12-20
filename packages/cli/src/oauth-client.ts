@@ -6,7 +6,6 @@ export class LoginFailed extends Schema.TaggedError<LoginFailed>()("LoginFailed"
   message: Schema.String,
 }) {}
 
-/** What the CLI keeps after signing in: its own OAuth client, and that client's tokens. */
 export const Credentials = Schema.Struct({
   url: Schema.String,
   clientId: Schema.String,
@@ -16,13 +15,10 @@ export const Credentials = Schema.Struct({
 });
 export type Credentials = typeof Credentials.Type;
 
-/** Sends a request: `fetch` in the CLI, the Worker's handler in tests. */
 export type Http = (request: Request) => Promise<Response>;
 
-/** Where the browser comes back to after sign-in: a server on this machine's loopback address. */
 export interface Loopback {
   readonly redirectUri: string;
-  /** The query string the browser came back with. */
   readonly callback: Effect.Effect<URLSearchParams, LoginFailed>;
 }
 
@@ -72,9 +68,7 @@ const form = (url: string, fields: Record<string, string>) =>
     body: new URLSearchParams(fields),
   });
 
-/** The access token's lifetime when the token response doesn't say (`expires_in`). */
 const DefaultTokenLifetime = Duration.hours(1);
-/** Entropy for the PKCE code verifier and the `state` value. */
 const RandomValueBytes = 32;
 
 const base64Url = (bytes: Uint8Array) =>
@@ -107,10 +101,6 @@ const toCredentials = (
     ),
 });
 
-/**
- * Sign the CLI in with the same OAuth flow every agent uses: register its own
- * client, send the user to the browser to sign in, and take the tokens.
- */
 export const login = Effect.fn("login")(function* (options: {
   readonly url: string;
   readonly http: Http;
@@ -177,7 +167,6 @@ export const login = Effect.fn("login")(function* (options: {
   return toCredentials(url, clientId, tokens, yield* options.now);
 });
 
-/** New tokens for signed-in credentials, from their refresh token. */
 export const refresh = Effect.fn("refresh")(function* (options: {
   readonly credentials: Credentials;
   readonly http: Http;

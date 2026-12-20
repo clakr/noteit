@@ -2,7 +2,6 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { CurrentActor } from "../current-actor.context.ts";
 
-/** The agent harness and session that made a write. */
 export const SessionReference = Schema.Struct({
   harness: Schema.NonEmptyString,
   sessionId: Schema.NonEmptyString,
@@ -11,11 +10,6 @@ export const SessionReference = Schema.Struct({
 });
 export type SessionReference = typeof SessionReference.Type;
 
-/**
- * What an agent may say about any write, beside the write itself. Every
- * write command takes these fields, and the events and activity log entries
- * it leads to carry them.
- */
 export const Provenance = {
   reason: Schema.optionalKey(
     Schema.NonEmptyString.annotate({
@@ -37,14 +31,12 @@ export interface Provenance {
   readonly session?: SessionReference;
 }
 
-/** The provenance fields a write was sent with, leaving out the ones it wasn't. */
 export const provenanceOf = (write: Provenance): Provenance => ({
   ...(write.reason === undefined ? {} : { reason: write.reason }),
   ...(write.source === undefined ? {} : { source: write.source }),
   ...(write.session === undefined ? {} : { session: write.session }),
 });
 
-/** Who made a write, and what they said about it: the fields every event records. */
 export const attribution = Effect.fnUntraced(function* (write: Provenance) {
   return { actor: yield* CurrentActor, ...provenanceOf(write) };
 });

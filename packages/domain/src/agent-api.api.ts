@@ -1,7 +1,6 @@
 import * as Domain from "@alchemy.run/domain";
 import { Noteit } from "./noteit.model.ts";
 
-/** Everything agents can call. MCP and the CLI both serve exactly these. */
 export const AgentCalls = [
   "Guide",
   "WhoAmI",

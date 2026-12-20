@@ -6,7 +6,6 @@ import { ProjectId, projectIdOf, spaceOf } from "./project.id.ts";
 
 export const ProjectSummary = Schema.Struct({ projectId: ProjectId, name: Schema.NonEmptyString });
 
-/** The projects in each space, oldest first. Read through ListProjects, never served itself. */
 export class ProjectList extends Domain.View("ProjectList", {
   from: [Project],
   key: UserId,

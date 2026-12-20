@@ -8,7 +8,6 @@ export const AgentClient = Schema.Struct({
 });
 export type AgentClient = typeof AgentClient.Type;
 
-/** Who makes a write: a user, or one of that user's agent clients. */
 export const Actor = Schema.Struct({
   userId: UserId,
   client: Schema.NullOr(AgentClient),

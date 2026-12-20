@@ -3,7 +3,7 @@ import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare";
 import { AgentApi } from "@noteit/domain/agent-api.api";
 import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
 import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";
-import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder.middleware";
+import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder";
 import { UploadCheckLive } from "@noteit/domain/upload-check.middleware";
 import { SignInApi } from "@noteit/domain/sign-in-api.api";
 import type { LoginIdentityId } from "@noteit/domain/user/login-identity.id";
@@ -21,6 +21,7 @@ import { GitHubLoginProvider } from "./auth/github-login-provider.ts";
 import { R2AttachmentFiles, R2UploadStorage } from "./r2-attachments.ts";
 import { logRequest } from "./request-log.ts";
 import { SessionLive } from "./session.ts";
+import { admittedOrFailOpen, SignInRateLimit } from "./sign-in-rate-limit.ts";
 
 const NoteitLive = Layer.mergeAll(PeopleLookupLive, RejectionRecorderLive, UploadCheckLive).pipe(
   Layer.provideMerge(Noteit.layer(NoteitHandlers)),
@@ -30,12 +31,6 @@ const NoteitLive = Layer.mergeAll(PeopleLookupLive, RejectionRecorderLive, Uploa
 );
 
 export const OAuthKV = Cloudflare.KV.Namespace("OAuthKV");
-
-/** Sign-in and registration: 30 requests a minute per IP. Cloudflare takes the period in seconds. */
-const SignInRateLimit = {
-  namespaceId: 3001,
-  simple: { limit: 30, period: 60 },
-} as const;
 
 export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
   "NoteitWorker",
@@ -89,14 +84,8 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
               return reply.userId;
             }).pipe(Effect.scoped, Effect.orDie, Effect.provide(modelServices)),
           );
-        // A limiter that fails lets the request through: it guards against abuse, not access.
         const rateLimit = (key: string) =>
-          runInRequest(
-            signInLimit.limit({ key }).pipe(
-              Effect.map(({ success }) => success),
-              Effect.orElseSucceed(() => true),
-            ),
-          );
+          runInRequest(admittedOrFailOpen(signInLimit.limit({ key })));
 
         // Loaded per request, not at the top: the stack module runs in Node, where
         // the provider's `cloudflare:workers` import doesn't resolve.

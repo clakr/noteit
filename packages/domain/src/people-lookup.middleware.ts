@@ -8,17 +8,11 @@ import { PeopleList } from "./people/people-list.view.ts";
 import { RejectionRecorder } from "./rejection-recorder.middleware.ts";
 import { Session } from "./session.middleware.ts";
 
-/**
- * Reads the current actor's own people directory from the read side and
- * provides it as {@link KnownPeople}, for writes that refer to people.
- * Needs the current actor, so it comes after Session.
- */
 export class PeopleLookup extends RpcMiddleware.Service<
   PeopleLookup,
   { provides: KnownPeople; requires: CurrentActor }
 >()("noteit/PeopleLookup") {}
 
-/** The middleware of every write an agent sends that refers to people. */
 export const PeopleWriteMiddleware = [Session, PeopleLookup, RejectionRecorder] as const;
 
 export const PeopleLookupLive = Layer.effect(

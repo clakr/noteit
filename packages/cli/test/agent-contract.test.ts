@@ -11,7 +11,7 @@ import { noAttachmentFiles } from "@noteit/domain/note/attachment-files.external
 import { memoryUploadStorage } from "@noteit/domain/note/upload-storage";
 import { UploadCheckLive } from "@noteit/domain/upload-check.middleware";
 import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";
-import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder.middleware";
+import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder";
 import { Session } from "@noteit/domain/session.middleware";
 import { AgentMcp } from "@noteit/server/agent-mcp";
 import { McpProtocol, McpTest } from "effect/ai";
@@ -24,7 +24,6 @@ import { apiCommand } from "../src/api-command.ts";
 const actor: Actor = { userId: "u-ana" as Actor["userId"], client: { id: "c-1", name: "Agent" } };
 const at = { spaceId: actor.userId, projectId: "p-website" };
 
-/** One fresh in-memory noteit per run, with every call made as `actor`. */
 const World = Layer.mergeAll(PeopleLookupLive, RejectionRecorderLive, UploadCheckLive).pipe(
   Layer.provideMerge(Noteit.layer(NoteitHandlers)),
   Layer.provideMerge(Layer.mergeAll(memoryUploadStorage(), noAttachmentFiles)),
@@ -54,7 +53,6 @@ const queries: ReadonlyArray<string> = [
 
 const session = { harness: "<harness>", sessionId: "<session id>" };
 
-/** The scenario, as [call, arguments] pairs. The last one is rejected. */
 const scenario = [
   ["WhoAmI", { input: {} }],
   ["CreateProject", { input: { ...at, name: "Website" } }],
@@ -121,7 +119,6 @@ const scenario = [
   ["SetTaskPriority", { input: { ...at, taskId: "t-1", level: "high" } }],
 ] as const;
 
-/** Wire JSON with each commit time replaced, since the two runs happen at different times. */
 const withoutTimes = (json: string): unknown =>
   JSON.parse(json, (key, value) =>
     key === "at" ? "<at>" : key === "expiresAt" ? "<expiresAt>" : value,
