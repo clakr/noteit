@@ -1,6 +1,6 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
-import { Provenance } from "../activity/provenance.ts";
+import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { Actor } from "../current-actor.context.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
@@ -15,7 +15,7 @@ export class BlockerRemoved extends Domain.Event("BlockerRemoved", {
   taskId: TaskId,
   blockerId: TaskId,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class NotBlockedBy extends Domain.Rejection(
@@ -33,7 +33,14 @@ export class RemoveBlocker extends Domain.Command(
     middleware: WriteMiddleware,
     input: { ...InProject, taskId: TaskId, blockerId: TaskId, ...Provenance },
     events: [BlockerRemoved],
-    rejects: [NoAccess, NoSuchProject, NoSuchTask, TaskIsCompleted, NotBlockedBy],
+    rejects: [
+      NoAccess,
+      NoSuchProject,
+      NoSuchTask,
+      TaskIsCompleted,
+      NotBlockedBy,
+      ...CitationRejections,
+    ],
   },
   {
     description: toolDescription(
@@ -44,6 +51,7 @@ export class RemoveBlocker extends Domain.Command(
         projectId: "<project id>",
         taskId: "<blocked task id>",
         blockerId: "<blocking task id>",
+        source: { sourceId: "<source id>" },
       },
     ),
   },

@@ -1,5 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
-import { Provenance } from "../activity/provenance.ts";
+import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import { Actor } from "../current-actor.context.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
@@ -18,7 +18,7 @@ export class TaskStarted extends Domain.Event("TaskStarted", {
   taskId: TaskId,
   ...OverrodeBlockers,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class TaskNotOpen extends Domain.Rejection(
@@ -44,6 +44,7 @@ export class StartTask extends Domain.Command(
       TaskNotOpen,
       TaskIsBlocked,
       ForceNeedsReason,
+      ...CitationRejections,
     ],
   },
   {
@@ -55,6 +56,7 @@ export class StartTask extends Domain.Command(
         taskId: "<task id>",
         force: "<true to go past open blockers, optional>",
         reason: "<why, needed with force>",
+        source: { sourceId: "<source id>" },
       },
     ),
   },

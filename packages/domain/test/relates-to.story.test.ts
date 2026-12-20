@@ -32,6 +32,8 @@ import {
   storyOptions,
   website,
   websiteCreated,
+  cites,
+  citing,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
@@ -46,6 +48,7 @@ const actor = anaInClaudeCode;
 
 const created = (taskId: TaskId) =>
   new TaskCreated({
+    ...cites,
     taskId,
     title: taskId,
     description: "",
@@ -60,17 +63,24 @@ const toFooter = { projectId: website, taskId: footer };
 
 const twoProjects = [
   Story.given(anasWebsite, websiteCreated, created(homepage), created(footer)),
-  Story.given(anasShop, new ProjectCreated({ name: "Shop", actor }), created(checkout)),
+  Story.given(anasShop, new ProjectCreated({ ...cites, name: "Shop", actor }), created(checkout)),
   Story.provide(CurrentActor, actor),
+  citing,
 ] as const;
 
 describe("AddRelatesTo", () => {
   it.effect("links two tasks across projects, on both sides", () =>
     story(
       ...twoProjects,
-      Story.when(new AddRelatesTo({ ...onHomepage, related: toCheckout })),
-      Story.then(anasWebsite, new RelatesToAdded({ taskId: homepage, related: toCheckout, actor })),
-      Story.then(anasShop, new RelatesToAdded({ taskId: checkout, related: toHomepage, actor })),
+      Story.when(new AddRelatesTo({ ...cites, ...onHomepage, related: toCheckout })),
+      Story.then(
+        anasWebsite,
+        new RelatesToAdded({ ...cites, taskId: homepage, related: toCheckout, actor }),
+      ),
+      Story.then(
+        anasShop,
+        new RelatesToAdded({ ...cites, taskId: checkout, related: toHomepage, actor }),
+      ),
       Story.query(ProjectOutline, at, (outline) => {
         expect(outline.tasks.map(({ id, relatesTo }) => ({ id, relatesTo }))).toEqual([
           { id: homepage, relatesTo: [toCheckout] },
@@ -86,11 +96,11 @@ describe("AddRelatesTo", () => {
   it.effect("links two tasks in the same project", () =>
     story(
       ...twoProjects,
-      Story.when(new AddRelatesTo({ ...onHomepage, related: toFooter })),
+      Story.when(new AddRelatesTo({ ...cites, ...onHomepage, related: toFooter })),
       Story.then(
         anasWebsite,
-        new RelatesToAdded({ taskId: homepage, related: toFooter, actor }),
-        new RelatesToAdded({ taskId: footer, related: toHomepage, actor }),
+        new RelatesToAdded({ ...cites, taskId: homepage, related: toFooter, actor }),
+        new RelatesToAdded({ ...cites, taskId: footer, related: toHomepage, actor }),
       ),
     ),
   );
@@ -100,13 +110,22 @@ describe("AddRelatesTo", () => {
       ...twoProjects,
       Story.given(
         anasWebsite,
-        new RelatesToAdded({ taskId: homepage, related: toCheckout, actor }),
+        new RelatesToAdded({ ...cites, taskId: homepage, related: toCheckout, actor }),
       ),
-      Story.given(anasShop, new RelatesToAdded({ taskId: checkout, related: toHomepage, actor })),
-      Story.when(new AddRelatesTo({ ...onHomepage, related: toCheckout })),
+      Story.given(
+        anasShop,
+        new RelatesToAdded({ ...cites, taskId: checkout, related: toHomepage, actor }),
+      ),
+      Story.when(new AddRelatesTo({ ...cites, ...onHomepage, related: toCheckout })),
       Story.then(anasWebsite),
       Story.when(
-        new AddRelatesTo({ spaceId: ana, projectId: shop, taskId: checkout, related: toHomepage }),
+        new AddRelatesTo({
+          ...cites,
+          spaceId: ana,
+          projectId: shop,
+          taskId: checkout,
+          related: toHomepage,
+        }),
       ),
       Story.then(anasShop),
     ),
@@ -117,23 +136,29 @@ describe("AddRelatesTo", () => {
       ...twoProjects,
       Story.given(
         anasWebsite,
-        new RelatesToAdded({ taskId: homepage, related: toCheckout, actor }),
+        new RelatesToAdded({ ...cites, taskId: homepage, related: toCheckout, actor }),
       ),
-      Story.given(anasShop, new RelatesToAdded({ taskId: checkout, related: toHomepage, actor })),
-      Story.when(new StartTask(onHomepage)),
-      Story.then(anasWebsite, new TaskStarted({ taskId: homepage, actor })),
+      Story.given(
+        anasShop,
+        new RelatesToAdded({ ...cites, taskId: checkout, related: toHomepage, actor }),
+      ),
+      Story.when(new StartTask({ ...onHomepage, ...cites })),
+      Story.then(anasWebsite, new TaskStarted({ ...cites, taskId: homepage, actor })),
     ),
   );
 
   it.effect("accepts a completed related task as a late note, and rejects a completed task", () =>
     story(
       ...twoProjects,
-      Story.given(anasShop, new TaskCompleted({ taskId: checkout, actor })),
-      Story.when(new AddRelatesTo({ ...onHomepage, related: toCheckout })),
-      Story.then(anasWebsite, new RelatesToAdded({ taskId: homepage, related: toCheckout, actor })),
+      Story.given(anasShop, new TaskCompleted({ ...cites, taskId: checkout, actor })),
+      Story.when(new AddRelatesTo({ ...cites, ...onHomepage, related: toCheckout })),
+      Story.then(
+        anasWebsite,
+        new RelatesToAdded({ ...cites, taskId: homepage, related: toCheckout, actor }),
+      ),
       Story.then(
         anasShop,
-        new RelatesToAdded({ taskId: checkout, related: toHomepage, late: true, actor }),
+        new RelatesToAdded({ ...cites, taskId: checkout, related: toHomepage, late: true, actor }),
       ),
       Story.query(TaskActivityLog, { spaceId: ana, projectId: shop, taskId: checkout }, (page) => {
         expect(page.entries.at(-1)?.outcome).toMatchObject({ late: true });
@@ -142,7 +167,13 @@ describe("AddRelatesTo", () => {
         expect(page.entries.at(-1)?.outcome).not.toHaveProperty("late");
       }),
       Story.when(
-        new AddRelatesTo({ spaceId: ana, projectId: shop, taskId: checkout, related: toFooter }),
+        new AddRelatesTo({
+          ...cites,
+          spaceId: ana,
+          projectId: shop,
+          taskId: checkout,
+          related: toFooter,
+        }),
       ),
       Story.rejected(new TaskIsCompleted({ taskId: checkout })),
     ),
@@ -155,20 +186,34 @@ describe("AddRelatesTo", () => {
       const ghost = TaskId.make("t-ghost");
       return story(
         ...twoProjects,
-        Story.when(new AddRelatesTo({ ...onHomepage, related: toHomepage })),
+        Story.when(new AddRelatesTo({ ...cites, ...onHomepage, related: toHomepage })),
         Story.rejected(new RelatedToItself({ taskId: homepage })),
         Story.when(
-          new AddRelatesTo({ ...onHomepage, related: { projectId: blog, taskId: ghost } }),
+          new AddRelatesTo({
+            ...cites,
+            ...onHomepage,
+            related: { projectId: blog, taskId: ghost },
+          }),
         ),
         Story.rejected(new NoSuchProject({ projectId: blog })),
         Story.when(
-          new AddRelatesTo({ ...onHomepage, related: { projectId: shop, taskId: ghost } }),
+          new AddRelatesTo({
+            ...cites,
+            ...onHomepage,
+            related: { projectId: shop, taskId: ghost },
+          }),
         ),
         Story.rejected(new NoSuchTask({ taskId: ghost })),
-        Story.when(new AddRelatesTo({ ...at, taskId: ghost, related: toCheckout })),
+        Story.when(new AddRelatesTo({ ...cites, ...at, taskId: ghost, related: toCheckout })),
         Story.rejected(new NoSuchTask({ taskId: ghost })),
         Story.when(
-          new AddRelatesTo({ ...at, projectId: blog, taskId: ghost, related: toCheckout }),
+          new AddRelatesTo({
+            ...cites,
+            ...at,
+            projectId: blog,
+            taskId: ghost,
+            related: toCheckout,
+          }),
         ),
         Story.rejected(new NoSuchProject({ projectId: blog })),
         Story.then(anasWebsite),
@@ -181,7 +226,8 @@ describe("AddRelatesTo", () => {
     story(
       ...twoProjects,
       Story.provide(CurrentActor, benInClaudeCode),
-      Story.when(new AddRelatesTo({ ...onHomepage, related: toCheckout })),
+      citing,
+      Story.when(new AddRelatesTo({ ...cites, ...onHomepage, related: toCheckout })),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
     ),
   );
@@ -189,14 +235,28 @@ describe("AddRelatesTo", () => {
   it.effect("shows in both tasks' activity logs", () =>
     story(
       ...twoProjects,
-      Story.when(new AddRelatesTo({ ...onHomepage, related: toCheckout, reason: "Same copy" })),
+      Story.when(
+        new AddRelatesTo({ ...cites, ...onHomepage, related: toCheckout, reason: "Same copy" }),
+      ),
       Story.then(
         anasWebsite,
-        new RelatesToAdded({ taskId: homepage, related: toCheckout, actor, reason: "Same copy" }),
+        new RelatesToAdded({
+          ...cites,
+          taskId: homepage,
+          related: toCheckout,
+          actor,
+          reason: "Same copy",
+        }),
       ),
       Story.then(
         anasShop,
-        new RelatesToAdded({ taskId: checkout, related: toHomepage, actor, reason: "Same copy" }),
+        new RelatesToAdded({
+          ...cites,
+          taskId: checkout,
+          related: toHomepage,
+          actor,
+          reason: "Same copy",
+        }),
       ),
       Story.query(TaskActivityLog, { spaceId: ana, projectId: shop, taskId: checkout }, (page) => {
         expect(page.entries.at(-1)).toMatchObject({
@@ -216,11 +276,14 @@ describe("RemoveRelatesTo", () => {
     ...twoProjects,
     Story.given(
       anasWebsite,
-      new RelatesToAdded({ taskId: homepage, related: toCheckout, actor }),
-      new RelatesToAdded({ taskId: homepage, related: toFooter, actor }),
-      new RelatesToAdded({ taskId: footer, related: toHomepage, actor }),
+      new RelatesToAdded({ ...cites, taskId: homepage, related: toCheckout, actor }),
+      new RelatesToAdded({ ...cites, taskId: homepage, related: toFooter, actor }),
+      new RelatesToAdded({ ...cites, taskId: footer, related: toHomepage, actor }),
     ),
-    Story.given(anasShop, new RelatesToAdded({ taskId: checkout, related: toHomepage, actor })),
+    Story.given(
+      anasShop,
+      new RelatesToAdded({ ...cites, taskId: checkout, related: toHomepage, actor }),
+    ),
   ] as const;
 
   it.effect("removes a link from both sides, from either one", () =>
@@ -228,25 +291,29 @@ describe("RemoveRelatesTo", () => {
       ...linked,
       Story.when(
         new RemoveRelatesTo({
+          ...cites,
           spaceId: ana,
           projectId: shop,
           taskId: checkout,
           related: toHomepage,
         }),
       ),
-      Story.then(anasShop, new RelatesToRemoved({ taskId: checkout, related: toHomepage, actor })),
+      Story.then(
+        anasShop,
+        new RelatesToRemoved({ ...cites, taskId: checkout, related: toHomepage, actor }),
+      ),
       Story.then(
         anasWebsite,
-        new RelatesToRemoved({ taskId: homepage, related: toCheckout, actor }),
+        new RelatesToRemoved({ ...cites, taskId: homepage, related: toCheckout, actor }),
       ),
       Story.query(ProjectOutline, at, (outline) => {
         expect(outline.tasks[0]?.relatesTo).toEqual([toFooter]);
       }),
-      Story.when(new RemoveRelatesTo({ ...onHomepage, related: toFooter })),
+      Story.when(new RemoveRelatesTo({ ...cites, ...onHomepage, related: toFooter })),
       Story.then(
         anasWebsite,
-        new RelatesToRemoved({ taskId: homepage, related: toFooter, actor }),
-        new RelatesToRemoved({ taskId: footer, related: toHomepage, actor }),
+        new RelatesToRemoved({ ...cites, taskId: homepage, related: toFooter, actor }),
+        new RelatesToRemoved({ ...cites, taskId: footer, related: toHomepage, actor }),
       ),
     ),
   );
@@ -254,7 +321,7 @@ describe("RemoveRelatesTo", () => {
   it.effect("rejects a link the task doesn't have, listing the ones it has", () =>
     story(
       ...linked,
-      Story.when(new RemoveRelatesTo({ ...at, taskId: footer, related: toCheckout })),
+      Story.when(new RemoveRelatesTo({ ...cites, ...at, taskId: footer, related: toCheckout })),
       Story.rejected(
         new NotRelatedTo({ taskId: footer, related: toCheckout, relatesTo: [toHomepage] }),
       ),
@@ -264,11 +331,12 @@ describe("RemoveRelatesTo", () => {
   it.effect("rejects a completed task and another user's space", () =>
     story(
       ...linked,
-      Story.given(anasWebsite, new TaskCompleted({ taskId: homepage, actor })),
-      Story.when(new RemoveRelatesTo({ ...onHomepage, related: toCheckout })),
+      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.when(new RemoveRelatesTo({ ...cites, ...onHomepage, related: toCheckout })),
       Story.rejected(new TaskIsCompleted({ taskId: homepage })),
       Story.provide(CurrentActor, benInClaudeCode),
-      Story.when(new RemoveRelatesTo({ ...at, taskId: footer, related: toHomepage })),
+      citing,
+      Story.when(new RemoveRelatesTo({ ...cites, ...at, taskId: footer, related: toHomepage })),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
     ),
   );

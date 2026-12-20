@@ -4,12 +4,8 @@ import * as DateTime from "effect/DateTime";
 import { CurrentActor } from "../src/current-actor.context.ts";
 import { Noteit } from "../src/noteit.model.ts";
 import { SourceCreated } from "../src/source/create-source.command.ts";
-import {
-  LogRead,
-  ReadEndsBeforeItStarts,
-  ReadLogged,
-  SourceKindHasNoReads,
-} from "../src/source/log-read.command.ts";
+import { LogRead, ReadLogged, SourceKindHasNoReads } from "../src/source/log-read.command.ts";
+import { ReadEndsBeforeItStarts } from "../src/source/read-ends-before-it-starts.rejection.ts";
 import { Source } from "../src/source/source.aggregate.ts";
 import { SourceId, sourceKey } from "../src/source/source.id.ts";
 import type { SourceKind } from "../src/source/source-kind.ts";
@@ -30,6 +26,8 @@ import {
   storyOptions,
   website,
   websiteCreated,
+  cites,
+  citing,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
@@ -48,7 +46,7 @@ const chatCreated = new SourceCreated({
 });
 
 const meeting: SourceKind = { _tag: "meeting", date: "2026-12-15" };
-const shopCreated = new ProjectCreated({ name: "Shop", actor });
+const shopCreated = new ProjectCreated({ ...cites, name: "Shop", actor });
 
 const at = (iso: string) => DateTime.makeUnsafe(iso);
 const dec10 = at("2026-12-10T10:00:00Z");
@@ -60,7 +58,7 @@ const dec22 = at("2026-12-22T08:00:00Z");
 const dec25 = at("2026-12-25T12:00:00Z");
 
 const read = (from: DateTime.Utc, to: DateTime.Utc, projectId = website) =>
-  new ReadLogged({ projectId, from, to, actor });
+  new ReadLogged({ ...cites, projectId, from, to, actor });
 
 const shopChat = SourceId.make("s-shop-chat");
 const anasShopChat = Source.ref(sourceKey(ana, shopChat));
@@ -71,12 +69,27 @@ describe("LogRead", () => {
       Story.given(anasWebsite, websiteCreated),
       Story.given(anasChat, chatCreated),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.when(
-        new LogRead({ ...ofChat, projectId: website, from: dec15, to: dec20, reason: "Intake" }),
+        new LogRead({
+          ...cites,
+          ...ofChat,
+          projectId: website,
+          from: dec15,
+          to: dec20,
+          reason: "Intake",
+        }),
       ),
       Story.then(
         anasChat,
-        new ReadLogged({ projectId: website, from: dec15, to: dec20, actor, reason: "Intake" }),
+        new ReadLogged({
+          ...cites,
+          projectId: website,
+          from: dec15,
+          to: dec20,
+          actor,
+          reason: "Intake",
+        }),
       ),
     ),
   );
@@ -87,7 +100,8 @@ describe("LogRead", () => {
       Story.given(anasShop, shopCreated),
       Story.given(anasChat, chatCreated),
       Story.provide(CurrentActor, actor),
-      Story.when(new LogRead({ ...ofChat, projectId: shop, from: dec15, to: dec20 })),
+      citing,
+      Story.when(new LogRead({ ...cites, ...ofChat, projectId: shop, from: dec15, to: dec20 })),
       Story.rejected(
         new SourceNotLinkedToProject({ sourceId: chat, projectId: shop, projectIds: [website] }),
       ),
@@ -100,7 +114,8 @@ describe("LogRead", () => {
       Story.given(anasWebsite, websiteCreated),
       Story.given(anasChat, new SourceCreated({ ...chatCreated, kind: meeting })),
       Story.provide(CurrentActor, actor),
-      Story.when(new LogRead({ ...ofChat, projectId: website, from: dec15, to: dec20 })),
+      citing,
+      Story.when(new LogRead({ ...cites, ...ofChat, projectId: website, from: dec15, to: dec20 })),
       Story.rejected(new SourceKindHasNoReads({ sourceId: chat, kind: meeting })),
       Story.then(anasChat),
     ),
@@ -113,10 +128,18 @@ describe("LogRead", () => {
         Story.given(anasWebsite, websiteCreated),
         Story.given(anasChat, chatCreated),
         Story.provide(CurrentActor, actor),
-        Story.when(new LogRead({ ...ofChat, projectId: website, from: dec20, to: dec15 })),
+        citing,
+        Story.when(
+          new LogRead({ ...cites, ...ofChat, projectId: website, from: dec20, to: dec15 }),
+        ),
         Story.rejected(new ReadEndsBeforeItStarts({ from: dec20, to: dec15 })),
-        Story.when(new LogRead({ ...ofChat, projectId: website, from: dec20, to: dec20 })),
-        Story.then(anasChat, new ReadLogged({ projectId: website, from: dec20, to: dec20, actor })),
+        Story.when(
+          new LogRead({ ...cites, ...ofChat, projectId: website, from: dec20, to: dec20 }),
+        ),
+        Story.then(
+          anasChat,
+          new ReadLogged({ ...cites, projectId: website, from: dec20, to: dec20, actor }),
+        ),
       ),
   );
 
@@ -124,7 +147,8 @@ describe("LogRead", () => {
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, actor),
-      Story.when(new LogRead({ ...ofChat, projectId: website, from: dec15, to: dec20 })),
+      citing,
+      Story.when(new LogRead({ ...cites, ...ofChat, projectId: website, from: dec15, to: dec20 })),
       Story.rejected(new NoSuchSource({ sourceId: chat })),
     ),
   );
@@ -134,7 +158,8 @@ describe("LogRead", () => {
       Story.given(anasWebsite, websiteCreated),
       Story.given(anasChat, chatCreated),
       Story.provide(CurrentActor, benInClaudeCode),
-      Story.when(new LogRead({ ...ofChat, projectId: website, from: dec15, to: dec20 })),
+      citing,
+      Story.when(new LogRead({ ...cites, ...ofChat, projectId: website, from: dec15, to: dec20 })),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
       Story.then(anasChat),
     ),
@@ -147,6 +172,7 @@ describe("GetProjectReads", () => {
       Story.given(anasWebsite, websiteCreated),
       Story.given(anasChat, chatCreated),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.query(GetProjectReads, ofWebsite, (result) =>
         expectEqual(result, {
           sources: [
@@ -169,9 +195,16 @@ describe("GetProjectReads", () => {
       Story.given(
         anasChat,
         chatCreated,
-        new ReadLogged({ projectId: website, from: dec15, to: dec20, actor, reason: "Intake" }),
+        new ReadLogged({
+          projectId: website,
+          from: dec15,
+          to: dec20,
+          actor,
+          reason: "Intake",
+        }),
       ),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.query(GetProjectReads, ofWebsite, (result) => {
         expectEqual(spansOf(result), [
           {
@@ -195,6 +228,7 @@ describe("GetProjectReads", () => {
       Story.given(anasWebsite, websiteCreated),
       Story.given(anasChat, chatCreated, read(dec15, dec20), read(dec22, dec25)),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.query(GetProjectReads, ofWebsite, (result) =>
         expectEqual(spansOf(result), [
           {
@@ -207,7 +241,7 @@ describe("GetProjectReads", () => {
           },
         ]),
       ),
-      Story.when(new LogRead({ ...ofChat, projectId: website, from: dec20, to: dec22 })),
+      Story.when(new LogRead({ ...cites, ...ofChat, projectId: website, from: dec20, to: dec22 })),
       Story.then(anasChat, read(dec20, dec22)),
       Story.query(GetProjectReads, ofWebsite, (result) =>
         expectEqual(spansOf(result), [
@@ -237,6 +271,7 @@ describe("GetProjectReads", () => {
         read(dec10, dec15),
       ),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.query(GetProjectReads, ofWebsite, (result) =>
         expectEqual(spansOf(result), [
           {
@@ -259,8 +294,10 @@ describe("GetProjectReads", () => {
       Story.given(anasWebsite, websiteCreated),
       Story.given(anasChat, chatCreated, read(dec15, dec20)),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.when(
         new LogRead({
+          ...cites,
           ...ofChat,
           projectId: website,
           from: dec20,
@@ -271,6 +308,7 @@ describe("GetProjectReads", () => {
       Story.then(
         anasChat,
         new ReadLogged({
+          ...cites,
           projectId: website,
           from: dec20,
           to: dec22,
@@ -309,6 +347,7 @@ describe("GetProjectReads", () => {
         read(dec10, dec15, shop),
       ),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.query(GetProjectReads, ofWebsite, (result) =>
         expectEqual(spansOf(result), [
           {
@@ -338,6 +377,7 @@ describe("GetProjectReads", () => {
   it.effect("rejects a project that isn't in the space", () =>
     story(
       Story.provide(CurrentActor, actor),
+      citing,
       Story.query(GetProjectReads, ofWebsite),
       Story.rejected(new NoSuchProject({ projectId: website })),
     ),
@@ -348,6 +388,7 @@ describe("GetProjectReads", () => {
       Story.given(anasWebsite, websiteCreated),
       Story.given(anasChat, chatCreated, read(dec15, dec20)),
       Story.provide(CurrentActor, benInClaudeCode),
+      citing,
       Story.query(GetProjectReads, ofWebsite),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
     ),

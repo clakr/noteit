@@ -15,6 +15,9 @@ import { EditTask, TaskRetitled } from "../src/task/edit-task.command.ts";
 import { NoSuchTask } from "../src/task/no-such-task.rejection.ts";
 import { StartTask, TaskStarted } from "../src/task/start-task.command.ts";
 import { TaskId } from "../src/task/task.id.ts";
+import { SourceCreated } from "../src/source/create-source.command.ts";
+import { Source } from "../src/source/source.aggregate.ts";
+import { sourceKey } from "../src/source/source.id.ts";
 import {
   ana,
   anaInClaudeCode,
@@ -26,6 +29,10 @@ import {
   storyOptions,
   website,
   websiteCreated,
+  agentSession,
+  agentSessionKind,
+  cites,
+  citing,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
@@ -36,9 +43,17 @@ const at = { spaceId: ana, projectId: website };
 const onHomepage = { ...at, taskId: homepage };
 
 const session = { harness: "<harness>", sessionId: "<session id>" };
-const source = "<message from a person on a date>";
+const anasSession = Source.ref(sourceKey(ana, agentSession));
+const sessionCreated = new SourceCreated({
+  name: "This session",
+  kind: agentSessionKind,
+  projectIds: [],
+  personIds: [],
+  actor: anaInClaudeCode,
+});
 
 const homepageCreated = new TaskCreated({
+  ...cites,
   taskId: homepage,
   title: "Homepage",
   description: "",
@@ -54,13 +69,22 @@ describe("TaskActivityLog", () => {
   it.effect("logs each write with its actor, and the reason, source and session sent with it", () =>
     story(
       Story.given(anasWebsite, websiteCreated),
+      Story.given(anasSession, sessionCreated),
       Story.provide(CurrentActor, anaInClaudeCode),
+      citing,
       Story.when(
-        new CreateTask({ ...onHomepage, title: "Homepage", reason: "Asked for", source, session }),
+        new CreateTask({
+          ...cites,
+          ...onHomepage,
+          title: "Homepage",
+          reason: "Asked for",
+          session,
+        }),
       ),
       Story.then(
         anasWebsite,
         new TaskCreated({
+          ...cites,
           taskId: homepage,
           title: "Homepage",
           description: "",
@@ -68,18 +92,26 @@ describe("TaskActivityLog", () => {
           parentId: null,
           actor: anaInClaudeCode,
           reason: "Asked for",
-          source,
           session,
         }),
       ),
       Story.provide(CurrentActor, anaInOpenCode),
-      Story.when(new StartTask(onHomepage)),
-      Story.then(anasWebsite, new TaskStarted({ taskId: homepage, actor: anaInOpenCode })),
+      citing,
+      Story.when(new StartTask({ ...onHomepage, ...cites })),
+      Story.then(
+        anasWebsite,
+        new TaskStarted({ ...cites, taskId: homepage, actor: anaInOpenCode }),
+      ),
       Story.query(TaskActivityLog, onHomepage, [
         {
           actor: anaInClaudeCode,
           reason: "Asked for",
-          source,
+          source: {
+            _tag: "Cited",
+            sourceId: agentSession,
+            name: "This session",
+            kind: agentSessionKind,
+          },
           session,
           outcome: {
             _tag: "Applied",
@@ -105,6 +137,7 @@ describe("TaskActivityLog", () => {
     story(
       Story.given(anasWebsite, websiteCreated, homepageCreated),
       Story.provide(CurrentActor, anaInOpenCode),
+      citing,
       Story.when(
         new RecordRejectedWrite({
           spaceId: ana,
@@ -149,6 +182,7 @@ describe("TaskActivityLog", () => {
     story(
       Story.given(anasWebsite, websiteCreated, homepageCreated),
       Story.provide(CurrentActor, benInClaudeCode),
+      citing,
       Story.when(
         new RecordRejectedWrite({
           spaceId: ben,
@@ -169,6 +203,7 @@ describe("TaskActivityLog", () => {
         }),
       ),
       Story.provide(CurrentActor, anaInClaudeCode),
+      citing,
       Story.query(TaskActivityLog, onHomepage, [{ actor: anaInClaudeCode }]),
     ),
   );
@@ -177,10 +212,12 @@ describe("TaskActivityLog", () => {
     story(
       Story.given(anasWebsite, websiteCreated, homepageCreated),
       Story.provide(CurrentActor, anaInClaudeCode),
-      Story.when(new CreateTask({ ...at, taskId: footer, title: "Footer" })),
+      citing,
+      Story.when(new CreateTask({ ...cites, ...at, taskId: footer, title: "Footer" })),
       Story.then(
         anasWebsite,
         new TaskCreated({
+          ...cites,
           taskId: footer,
           title: "Footer",
           description: "",
@@ -199,13 +236,17 @@ describe("TaskActivityLog", () => {
     story(
       Story.given(anasWebsite, websiteCreated, homepageCreated),
       Story.provide(CurrentActor, anaInClaudeCode),
-      Story.when(new EditTask({ ...onHomepage, title: "Home" })),
+      citing,
+      Story.when(new EditTask({ ...cites, ...onHomepage, title: "Home" })),
       Story.then(
         anasWebsite,
-        new TaskRetitled({ taskId: homepage, title: "Home", actor: anaInClaudeCode }),
+        new TaskRetitled({ ...cites, taskId: homepage, title: "Home", actor: anaInClaudeCode }),
       ),
-      Story.when(new StartTask(onHomepage)),
-      Story.then(anasWebsite, new TaskStarted({ taskId: homepage, actor: anaInClaudeCode })),
+      Story.when(new StartTask({ ...onHomepage, ...cites })),
+      Story.then(
+        anasWebsite,
+        new TaskStarted({ ...cites, taskId: homepage, actor: anaInClaudeCode }),
+      ),
       Story.query(TaskActivityLog, onHomepage, (page) => {
         expect(page.entries).toHaveLength(3);
       }),
@@ -239,6 +280,7 @@ describe("TaskActivityLog", () => {
     story(
       Story.given(anasWebsite, websiteCreated, homepageCreated),
       Story.provide(CurrentActor, benInClaudeCode),
+      citing,
       Story.query(TaskActivityLog, onHomepage),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
     ),
@@ -248,6 +290,7 @@ describe("TaskActivityLog", () => {
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, anaInClaudeCode),
+      citing,
       Story.query(TaskActivityLog, onHomepage),
       Story.rejected(new NoSuchTask({ taskId: homepage })),
       Story.query(TaskActivityLog, { ...onHomepage, projectId: shop }),

@@ -7,13 +7,19 @@ import { KnownPeople } from "./known-people.context.ts";
 import { PeopleList } from "./people/people-list.view.ts";
 import { RejectionRecorder } from "./rejection-recorder.middleware.ts";
 import { Session } from "./session.middleware.ts";
+import { SourceLookup } from "./source-lookup.middleware.ts";
 
 export class PeopleLookup extends RpcMiddleware.Service<
   PeopleLookup,
   { provides: KnownPeople; requires: CurrentActor }
 >()("noteit/PeopleLookup") {}
 
-export const PeopleWriteMiddleware = [Session, PeopleLookup, RejectionRecorder] as const;
+export const PeopleWriteMiddleware = [
+  Session,
+  SourceLookup,
+  PeopleLookup,
+  RejectionRecorder,
+] as const;
 
 export const PeopleLookupLive = Layer.effect(
   PeopleLookup,

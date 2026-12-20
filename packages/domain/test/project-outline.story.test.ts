@@ -24,6 +24,8 @@ import {
   storyOptions,
   website,
   websiteCreated,
+  cites,
+  citing,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
@@ -39,6 +41,7 @@ const at = { spaceId: ana, projectId: website };
 
 const created = (taskId: TaskId, placement: { sectionId?: SectionId; parentId?: TaskId } = {}) =>
   new TaskCreated({
+    ...cites,
     taskId,
     title: taskId,
     description: "Not in the outline",
@@ -81,8 +84,8 @@ const outline = (
 const given = Story.given(
   anasWebsite,
   websiteCreated,
-  new SectionCreated({ sectionId: design, name: "Design", actor }),
-  new SectionCreated({ sectionId: build, name: "Build", actor }),
+  new SectionCreated({ ...cites, sectionId: design, name: "Design", actor }),
+  new SectionCreated({ ...cites, sectionId: build, name: "Build", actor }),
   created(homepage, { sectionId: build }),
   created(hero, { parentId: homepage, sectionId: design }),
   created(heroCopy, { parentId: hero }),
@@ -94,6 +97,7 @@ describe("ProjectOutline", () => {
     story(
       given,
       Story.provide(CurrentActor, actor),
+      citing,
       Story.query(
         ProjectOutline,
         at,
@@ -112,18 +116,21 @@ describe("ProjectOutline", () => {
       given,
       Story.given(
         anasWebsite,
-        new SectionsReordered({ sectionIds: [build, design], actor }),
-        new TaskPrioritySet({ taskId: homepage, level: "p1", actor }),
-        new TaskCompleted({ taskId: numeric, actor }),
+        new SectionsReordered({ ...cites, sectionIds: [build, design], actor }),
+        new TaskPrioritySet({ ...cites, taskId: homepage, level: "p1", actor }),
+        new TaskCompleted({ ...cites, taskId: numeric, actor }),
       ),
       Story.provide(CurrentActor, actor),
-      Story.when(new MoveTask({ ...at, taskId: heroCopy, sectionId: build, parentId: homepage })),
+      citing,
+      Story.when(
+        new MoveTask({ ...cites, ...at, taskId: heroCopy, sectionId: build, parentId: homepage }),
+      ),
       Story.then(
         anasWebsite,
-        new TaskMoved({ taskId: heroCopy, sectionId: build, parentId: homepage, actor }),
+        new TaskMoved({ ...cites, taskId: heroCopy, sectionId: build, parentId: homepage, actor }),
       ),
-      Story.when(new StartTask({ ...at, taskId: hero })),
-      Story.then(anasWebsite, new TaskStarted({ taskId: hero, actor })),
+      Story.when(new StartTask({ ...cites, ...at, taskId: hero })),
+      Story.then(anasWebsite, new TaskStarted({ ...cites, taskId: hero, actor })),
       Story.query(
         ProjectOutline,
         at,
@@ -147,9 +154,11 @@ describe("ProjectOutline", () => {
     story(
       given,
       Story.provide(CurrentActor, benInClaudeCode),
+      citing,
       Story.query(ProjectOutline, at),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.query(ProjectOutline, { spaceId: ana, projectId: shop }),
       Story.rejected(new NoSuchProject({ projectId: shop })),
     ),

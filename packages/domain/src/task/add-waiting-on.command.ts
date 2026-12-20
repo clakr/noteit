@@ -1,6 +1,6 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
-import { Provenance } from "../activity/provenance.ts";
+import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { Actor } from "../current-actor.context.ts";
 import { NoSuchPerson } from "../people/no-such-person.rejection.ts";
 import { PeopleWriteMiddleware } from "../people-lookup.middleware.ts";
@@ -19,7 +19,7 @@ export class WaitingOnAdded extends Domain.Event("WaitingOnAdded", {
   on: WaitTarget,
   followUpOn: Schema.NullOr(FollowUpDate),
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class AddWaitingOn extends Domain.Command(
@@ -34,7 +34,14 @@ export class AddWaitingOn extends Domain.Command(
       ...Provenance,
     },
     events: [WaitingOnAdded],
-    rejects: [NoAccess, NoSuchProject, NoSuchTask, TaskIsCompleted, NoSuchPerson],
+    rejects: [
+      NoAccess,
+      NoSuchProject,
+      NoSuchTask,
+      TaskIsCompleted,
+      NoSuchPerson,
+      ...CitationRejections,
+    ],
   },
   {
     description: toolDescription(
@@ -47,6 +54,7 @@ export class AddWaitingOn extends Domain.Command(
         taskId: "<task id>",
         on: { _tag: "Person", personId: "<person id>" },
         followUpOn: "<YYYY-MM-DD, optional>",
+        source: { sourceId: "<source id>" },
       },
     ),
   },

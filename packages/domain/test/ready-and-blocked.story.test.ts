@@ -29,6 +29,8 @@ import {
   storyOptions,
   website,
   websiteCreated,
+  cites,
+  citing,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
@@ -46,6 +48,7 @@ const actor = anaInClaudeCode;
 
 const created = (taskId: TaskId) =>
   new TaskCreated({
+    ...cites,
     taskId,
     title: taskId,
     description: "",
@@ -57,7 +60,7 @@ const created = (taskId: TaskId) =>
 const launchPlan = [
   Story.given(
     PeopleDirectory.ref(ana),
-    new PersonCreated({ personId: carla, name: "Carla Diaz", actor }),
+    new PersonCreated({ ...cites, personId: carla, name: "Carla Diaz", actor }),
   ),
   Story.given(
     anasWebsite,
@@ -66,13 +69,14 @@ const launchPlan = [
     created(build),
     created(copy),
     created(launch),
-    new BlockerAdded({ taskId: build, blockerId: design, actor }),
-    new BlockerAdded({ taskId: launch, blockerId: build, actor }),
-    new BlockerAdded({ taskId: launch, blockerId: copy, actor }),
-    new WaitingOnAdded({ taskId: copy, on: onCarla, followUpOn: null, actor }),
-    new TaskPrioritySet({ taskId: design, level: "p1", actor }),
+    new BlockerAdded({ ...cites, taskId: build, blockerId: design, actor }),
+    new BlockerAdded({ ...cites, taskId: launch, blockerId: build, actor }),
+    new BlockerAdded({ ...cites, taskId: launch, blockerId: copy, actor }),
+    new WaitingOnAdded({ ...cites, taskId: copy, on: onCarla, followUpOn: null, actor }),
+    new TaskPrioritySet({ ...cites, taskId: design, level: "p1", actor }),
   ),
   Story.provide(CurrentActor, actor),
+  citing,
   Story.provide(KnownPeople, [carla]),
 ] as const;
 
@@ -100,13 +104,13 @@ describe("ReadyTasks", () => {
   it.effect("leaves out in-progress and completed tasks", () =>
     story(
       ...launchPlan,
-      Story.when(new StartTask({ ...at, taskId: design })),
-      Story.then(anasWebsite, new TaskStarted({ taskId: design, actor })),
+      Story.when(new StartTask({ ...cites, ...at, taskId: design })),
+      Story.then(anasWebsite, new TaskStarted({ ...cites, taskId: design, actor })),
       Story.query(ReadyTasks, at, (result) => {
         expect(readyIds(result)).toEqual([]);
       }),
-      Story.when(new CompleteTask({ ...at, taskId: design })),
-      Story.then(anasWebsite, new TaskCompleted({ taskId: design, actor })),
+      Story.when(new CompleteTask({ ...cites, ...at, taskId: design })),
+      Story.then(anasWebsite, new TaskCompleted({ ...cites, taskId: design, actor })),
       Story.query(ReadyTasks, at, (result) => {
         expect(readyIds(result)).toEqual([build]);
       }),
@@ -119,6 +123,7 @@ describe("ReadyTasks", () => {
       Story.query(ReadyTasks, { ...at, projectId: shop }),
       Story.rejected(new NoSuchProject({ projectId: shop })),
       Story.provide(CurrentActor, benInClaudeCode),
+      citing,
       Story.query(ReadyTasks, at),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
     ),
@@ -163,6 +168,7 @@ describe("BlockedTasks", () => {
       Story.query(BlockedTasks, { ...at, projectId: shop }),
       Story.rejected(new NoSuchProject({ projectId: shop })),
       Story.provide(CurrentActor, benInClaudeCode),
+      citing,
       Story.query(BlockedTasks, at),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
     ),
@@ -175,35 +181,35 @@ describe("Ready and blocked as the work moves", () => {
       ...launchPlan,
       Story.query(ReadyTasks, at, (result) => expect(readyIds(result)).toEqual([design])),
 
-      Story.when(new CompleteTask({ ...at, taskId: design })),
-      Story.then(anasWebsite, new TaskCompleted({ taskId: design, actor })),
+      Story.when(new CompleteTask({ ...cites, ...at, taskId: design })),
+      Story.then(anasWebsite, new TaskCompleted({ ...cites, taskId: design, actor })),
       Story.query(ReadyTasks, at, (result) => expect(readyIds(result)).toEqual([build])),
       Story.query(BlockedTasks, at, (result) =>
         expect(blockedIds(result)).toEqual([{ taskId: launch, openBlockers: [build, copy] }]),
       ),
 
-      Story.when(new ClearWaitingOn({ ...at, taskId: copy, on: onCarla })),
-      Story.then(anasWebsite, new WaitingOnCleared({ taskId: copy, on: onCarla, actor })),
+      Story.when(new ClearWaitingOn({ ...cites, ...at, taskId: copy, on: onCarla })),
+      Story.then(anasWebsite, new WaitingOnCleared({ ...cites, taskId: copy, on: onCarla, actor })),
       Story.query(ReadyTasks, at, (result) => expect(readyIds(result)).toEqual([build, copy])),
 
-      Story.when(new CompleteTask({ ...at, taskId: build })),
-      Story.then(anasWebsite, new TaskCompleted({ taskId: build, actor })),
-      Story.when(new CompleteTask({ ...at, taskId: copy })),
-      Story.then(anasWebsite, new TaskCompleted({ taskId: copy, actor })),
+      Story.when(new CompleteTask({ ...cites, ...at, taskId: build })),
+      Story.then(anasWebsite, new TaskCompleted({ ...cites, taskId: build, actor })),
+      Story.when(new CompleteTask({ ...cites, ...at, taskId: copy })),
+      Story.then(anasWebsite, new TaskCompleted({ ...cites, taskId: copy, actor })),
       Story.query(ReadyTasks, at, (result) => expect(readyIds(result)).toEqual([launch])),
       Story.query(BlockedTasks, at, (result) => expect(blockedIds(result)).toEqual([])),
 
-      Story.when(new ReopenTask({ ...at, taskId: build })),
-      Story.then(anasWebsite, new TaskReopened({ taskId: build, actor })),
+      Story.when(new ReopenTask({ ...cites, ...at, taskId: build })),
+      Story.then(anasWebsite, new TaskReopened({ ...cites, taskId: build, actor })),
       Story.query(ReadyTasks, at, (result) => expect(readyIds(result)).toEqual([build])),
       Story.query(BlockedTasks, at, (result) =>
         expect(blockedIds(result)).toEqual([{ taskId: launch, openBlockers: [build] }]),
       ),
 
-      Story.when(new AddWaitingOn({ ...at, taskId: build, on: onCarla })),
+      Story.when(new AddWaitingOn({ ...cites, ...at, taskId: build, on: onCarla })),
       Story.then(
         anasWebsite,
-        new WaitingOnAdded({ taskId: build, on: onCarla, followUpOn: null, actor }),
+        new WaitingOnAdded({ ...cites, taskId: build, on: onCarla, followUpOn: null, actor }),
       ),
       Story.query(ReadyTasks, at, (result) => expect(readyIds(result)).toEqual([])),
     ),

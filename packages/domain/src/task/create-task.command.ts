@@ -1,5 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
-import { Provenance } from "../activity/provenance.ts";
+import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import * as Schema from "effect/Schema";
 import { Actor } from "../current-actor.context.ts";
@@ -19,7 +19,7 @@ export class TaskCreated extends Domain.Event("TaskCreated", {
   sectionId: Schema.NullOr(SectionId),
   parentId: Schema.NullOr(TaskId),
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class TaskAlreadyExists extends Domain.Rejection(
@@ -44,13 +44,21 @@ export class CreateTask extends Domain.Command(
       parentId: Schema.optionalKey(TaskId),
     },
     events: [TaskCreated],
-    rejects: [NoAccess, NoSuchProject, TaskAlreadyExists, NoSuchSection, NoSuchParentTask],
+    rejects: [
+      NoAccess,
+      NoSuchProject,
+      TaskAlreadyExists,
+      NoSuchSection,
+      NoSuchParentTask,
+      ...CitationRejections,
+    ],
   },
   {
     description: toolDescription(
       "Create an open, untriaged task in a project. description is Markdown. " +
         "Give a parentId to make it a subtask of another task in the same project, at any depth. " +
         "sectionId is optional and independent of the parent's section. " +
+        "For a task made from chat messages, source cites the chat with from and to, the first and last message it came from. " +
         "Choose a new taskId and reuse it, with the same commandId, when you retry.",
       {
         spaceId: "<your userId>",
@@ -60,6 +68,7 @@ export class CreateTask extends Domain.Command(
         description: "<Markdown, optional>",
         sectionId: "<section id, optional>",
         parentId: "<parent task id, optional>",
+        source: { sourceId: "<source id>" },
       },
     ),
   },

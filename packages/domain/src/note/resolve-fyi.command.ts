@@ -1,5 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
-import { Provenance } from "../activity/provenance.ts";
+import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { Actor } from "../current-actor.context.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
@@ -17,7 +17,7 @@ export class FyiResolved extends Domain.Event("FyiResolved", {
   noteId: NoteId,
   ...LateNote,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class NotAnFyi extends Domain.Rejection(
@@ -35,7 +35,7 @@ export class ResolveFyi extends Domain.Command(
     middleware: WriteMiddleware,
     input: { ...InProject, taskId: TaskId, noteId: NoteId, ...Provenance },
     events: [FyiResolved],
-    rejects: [NoAccess, NoSuchProject, NoSuchTask, NoSuchNote, NotAnFyi],
+    rejects: [NoAccess, NoSuchProject, NoSuchTask, NoSuchNote, NotAnFyi, ...CitationRejections],
   },
   {
     description: toolDescription(
@@ -46,6 +46,7 @@ export class ResolveFyi extends Domain.Command(
         projectId: "<project id>",
         taskId: "<task id>",
         noteId: "<note id>",
+        source: { sourceId: "<source id>" },
       },
     ),
   },

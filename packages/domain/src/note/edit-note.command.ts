@@ -1,6 +1,6 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
-import { Provenance } from "../activity/provenance.ts";
+import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { Actor } from "../current-actor.context.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
@@ -20,7 +20,7 @@ export class NoteEdited extends Domain.Event("NoteEdited", {
   previousBody: Schema.NonEmptyString,
   ...LateNote,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class EditNote extends Domain.Command(
@@ -35,7 +35,7 @@ export class EditNote extends Domain.Command(
       ...Provenance,
     },
     events: [NoteEdited],
-    rejects: [NoAccess, NoSuchProject, NoSuchTask, NoSuchNote],
+    rejects: [NoAccess, NoSuchProject, NoSuchTask, NoSuchNote, ...CitationRejections],
   },
   {
     description: toolDescription(
@@ -46,6 +46,7 @@ export class EditNote extends Domain.Command(
         taskId: "<task id>",
         noteId: "<note id>",
         body: "<new Markdown>",
+        source: { sourceId: "<source id>" },
       },
     ),
   },

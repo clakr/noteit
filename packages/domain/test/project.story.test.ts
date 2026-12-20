@@ -39,6 +39,8 @@ import {
   storyOptions,
   website,
   websiteCreated,
+  cites,
+  citing,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
@@ -51,7 +53,10 @@ describe("CreateProject", () => {
   it.effect("creates a project in the user's space, attributed to the client that sent it", () =>
     story(
       Story.provide(CurrentActor, anaInClaudeCode),
-      Story.when(new CreateProject({ spaceId: ana, projectId: website, name: "Website" })),
+      citing,
+      Story.when(
+        new CreateProject({ ...cites, spaceId: ana, projectId: website, name: "Website" }),
+      ),
       Story.then(anasWebsite, websiteCreated),
     ),
   );
@@ -59,11 +64,15 @@ describe("CreateProject", () => {
   it.effect("attributes each write to the agent client that made it", () =>
     story(
       Story.provide(CurrentActor, anaInClaudeCode),
-      Story.when(new CreateProject({ spaceId: ana, projectId: website, name: "Website" })),
+      citing,
+      Story.when(
+        new CreateProject({ ...cites, spaceId: ana, projectId: website, name: "Website" }),
+      ),
       Story.then(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, anaInOpenCode),
-      Story.when(new CreateProject({ spaceId: ana, projectId: shop, name: "Shop" })),
-      Story.then(anasShop, new ProjectCreated({ name: "Shop", actor: anaInOpenCode })),
+      citing,
+      Story.when(new CreateProject({ ...cites, spaceId: ana, projectId: shop, name: "Shop" })),
+      Story.then(anasShop, new ProjectCreated({ ...cites, name: "Shop", actor: anaInOpenCode })),
     ),
   );
 
@@ -71,7 +80,10 @@ describe("CreateProject", () => {
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, anaInOpenCode),
-      Story.when(new CreateProject({ spaceId: ana, projectId: website, name: "Another" })),
+      citing,
+      Story.when(
+        new CreateProject({ ...cites, spaceId: ana, projectId: website, name: "Another" }),
+      ),
       Story.rejected(new ProjectAlreadyExists({ projectId: website })),
       Story.then(anasWebsite),
     ),
@@ -81,8 +93,14 @@ describe("CreateProject", () => {
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, benInClaudeCode),
-      Story.when(new CreateProject({ spaceId: ben, projectId: website, name: "Ben's site" })),
-      Story.then(bensWebsite, new ProjectCreated({ name: "Ben's site", actor: benInClaudeCode })),
+      citing,
+      Story.when(
+        new CreateProject({ ...cites, spaceId: ben, projectId: website, name: "Ben's site" }),
+      ),
+      Story.then(
+        bensWebsite,
+        new ProjectCreated({ ...cites, name: "Ben's site", actor: benInClaudeCode }),
+      ),
       Story.then(anasWebsite),
     ),
   );
@@ -91,12 +109,18 @@ describe("CreateProject", () => {
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, benInClaudeCode),
+      citing,
       Story.when(
-        new CreateProject({ spaceId: ana, projectId: ProjectId.make("p-new"), name: "Planted" }),
+        new CreateProject({
+          ...cites,
+          spaceId: ana,
+          projectId: ProjectId.make("p-new"),
+          name: "Planted",
+        }),
       ),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
       Story.then(Project.ref(projectKey(ana, ProjectId.make("p-new")))),
-      Story.when(new CreateProject({ spaceId: ana, projectId: website, name: "Hijack" })),
+      Story.when(new CreateProject({ ...cites, spaceId: ana, projectId: website, name: "Hijack" })),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
       Story.then(anasWebsite),
     ),
@@ -105,13 +129,20 @@ describe("CreateProject", () => {
   it.effect("treats a retry with the same commandId and the same id as the same write", () =>
     story(
       Story.provide(CurrentActor, anaInClaudeCode),
-      Story.when(new CreateProject({ spaceId: ana, projectId: website, name: "Website" }), {
-        commandId: "c-1",
-      }),
+      citing,
+      Story.when(
+        new CreateProject({ ...cites, spaceId: ana, projectId: website, name: "Website" }),
+        {
+          commandId: "c-1",
+        },
+      ),
       Story.then(anasWebsite, websiteCreated),
-      Story.when(new CreateProject({ spaceId: ana, projectId: website, name: "Website" }), {
-        commandId: "c-1",
-      }),
+      Story.when(
+        new CreateProject({ ...cites, spaceId: ana, projectId: website, name: "Website" }),
+        {
+          commandId: "c-1",
+        },
+      ),
       Story.then(anasWebsite),
     ),
   );
@@ -122,15 +153,17 @@ describe("RenameProject", () => {
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, anaInOpenCode),
-      Story.when(new RenameProject({ spaceId: ana, projectId: website, name: "Web" })),
-      Story.then(anasWebsite, new ProjectRenamed({ name: "Web", actor: anaInOpenCode })),
+      citing,
+      Story.when(new RenameProject({ ...cites, spaceId: ana, projectId: website, name: "Web" })),
+      Story.then(anasWebsite, new ProjectRenamed({ ...cites, name: "Web", actor: anaInOpenCode })),
     ),
   );
 
   it.effect("rejects renaming a project that doesn't exist", () =>
     story(
       Story.provide(CurrentActor, anaInClaudeCode),
-      Story.when(new RenameProject({ spaceId: ana, projectId: website, name: "Web" })),
+      citing,
+      Story.when(new RenameProject({ ...cites, spaceId: ana, projectId: website, name: "Web" })),
       Story.rejected(new NoSuchProject({ projectId: website })),
       Story.then(anasWebsite),
     ),
@@ -140,7 +173,8 @@ describe("RenameProject", () => {
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, benInClaudeCode),
-      Story.when(new RenameProject({ spaceId: ana, projectId: website, name: "Mine" })),
+      citing,
+      Story.when(new RenameProject({ ...cites, spaceId: ana, projectId: website, name: "Mine" })),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
       Story.then(anasWebsite),
     ),
@@ -151,10 +185,14 @@ describe("ListProjects", () => {
   it.effect("lists only the signed-in user's projects, oldest first, with their names", () =>
     story(
       Story.given(anasWebsite, websiteCreated),
-      Story.given(anasShop, new ProjectCreated({ name: "Shop", actor: anaInOpenCode })),
-      Story.given(bensWebsite, new ProjectCreated({ name: "Ben's site", actor: benInClaudeCode })),
-      Story.given(anasWebsite, new ProjectRenamed({ name: "Web", actor: anaInOpenCode })),
+      Story.given(anasShop, new ProjectCreated({ ...cites, name: "Shop", actor: anaInOpenCode })),
+      Story.given(
+        bensWebsite,
+        new ProjectCreated({ ...cites, name: "Ben's site", actor: benInClaudeCode }),
+      ),
+      Story.given(anasWebsite, new ProjectRenamed({ ...cites, name: "Web", actor: anaInOpenCode })),
       Story.provide(CurrentActor, anaInClaudeCode),
+      citing,
       Story.query(
         ListProjects,
         { spaceId: ana },
@@ -166,6 +204,7 @@ describe("ListProjects", () => {
         },
       ),
       Story.provide(CurrentActor, benInClaudeCode),
+      citing,
       Story.query(
         ListProjects,
         { spaceId: ben },
@@ -178,6 +217,7 @@ describe("ListProjects", () => {
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, benInClaudeCode),
+      citing,
       Story.query(ListProjects, { spaceId: ben }, { projects: [] }),
     ),
   );
@@ -186,6 +226,7 @@ describe("ListProjects", () => {
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, benInClaudeCode),
+      citing,
       Story.query(ListProjects, { spaceId: ana }),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
     ),
@@ -194,11 +235,13 @@ describe("ListProjects", () => {
 
 describe("Sections", () => {
   const designCreated = new SectionCreated({
+    ...cites,
     sectionId: design,
     name: "Design",
     actor: anaInClaudeCode,
   });
   const buildCreated = new SectionCreated({
+    ...cites,
     sectionId: build,
     name: "Build",
     actor: anaInClaudeCode,
@@ -208,8 +251,15 @@ describe("Sections", () => {
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, anaInClaudeCode),
+      citing,
       Story.when(
-        new CreateSection({ spaceId: ana, projectId: website, sectionId: design, name: "Design" }),
+        new CreateSection({
+          ...cites,
+          spaceId: ana,
+          projectId: website,
+          sectionId: design,
+          name: "Design",
+        }),
       ),
       Story.then(anasWebsite, designCreated),
     ),
@@ -218,8 +268,15 @@ describe("Sections", () => {
   it.effect("rejects a section in a project that doesn't exist", () =>
     story(
       Story.provide(CurrentActor, anaInClaudeCode),
+      citing,
       Story.when(
-        new CreateSection({ spaceId: ana, projectId: website, sectionId: design, name: "Design" }),
+        new CreateSection({
+          ...cites,
+          spaceId: ana,
+          projectId: website,
+          sectionId: design,
+          name: "Design",
+        }),
       ),
       Story.rejected(new NoSuchProject({ projectId: website })),
       Story.then(anasWebsite),
@@ -230,8 +287,15 @@ describe("Sections", () => {
     story(
       Story.given(anasWebsite, websiteCreated, designCreated),
       Story.provide(CurrentActor, anaInClaudeCode),
+      citing,
       Story.when(
-        new CreateSection({ spaceId: ana, projectId: website, sectionId: design, name: "Again" }),
+        new CreateSection({
+          ...cites,
+          spaceId: ana,
+          projectId: website,
+          sectionId: design,
+          name: "Again",
+        }),
       ),
       Story.rejected(new SectionAlreadyExists({ sectionId: design })),
       Story.then(anasWebsite),
@@ -242,13 +306,26 @@ describe("Sections", () => {
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, anaInClaudeCode),
+      citing,
       Story.when(
-        new CreateSection({ spaceId: ana, projectId: website, sectionId: design, name: "Design" }),
+        new CreateSection({
+          ...cites,
+          spaceId: ana,
+          projectId: website,
+          sectionId: design,
+          name: "Design",
+        }),
         { commandId: "c-1" },
       ),
       Story.then(anasWebsite, designCreated),
       Story.when(
-        new CreateSection({ spaceId: ana, projectId: website, sectionId: design, name: "Design" }),
+        new CreateSection({
+          ...cites,
+          spaceId: ana,
+          projectId: website,
+          sectionId: design,
+          name: "Design",
+        }),
         { commandId: "c-1" },
       ),
       Story.then(anasWebsite),
@@ -259,8 +336,15 @@ describe("Sections", () => {
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, benInClaudeCode),
+      citing,
       Story.when(
-        new CreateSection({ spaceId: ana, projectId: website, sectionId: design, name: "Mine" }),
+        new CreateSection({
+          ...cites,
+          spaceId: ana,
+          projectId: website,
+          sectionId: design,
+          name: "Mine",
+        }),
       ),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
       Story.then(anasWebsite),
@@ -271,15 +355,28 @@ describe("Sections", () => {
     story(
       Story.given(anasWebsite, websiteCreated, designCreated),
       Story.provide(CurrentActor, anaInClaudeCode),
+      citing,
       Story.when(
-        new RenameSection({ spaceId: ana, projectId: website, sectionId: design, name: "UX" }),
+        new RenameSection({
+          ...cites,
+          spaceId: ana,
+          projectId: website,
+          sectionId: design,
+          name: "UX",
+        }),
       ),
       Story.then(
         anasWebsite,
-        new SectionRenamed({ sectionId: design, name: "UX", actor: anaInClaudeCode }),
+        new SectionRenamed({ ...cites, sectionId: design, name: "UX", actor: anaInClaudeCode }),
       ),
       Story.when(
-        new RenameSection({ spaceId: ana, projectId: website, sectionId: build, name: "Dev" }),
+        new RenameSection({
+          ...cites,
+          spaceId: ana,
+          projectId: website,
+          sectionId: build,
+          name: "Dev",
+        }),
       ),
       Story.rejected(new NoSuchSection({ sectionId: build })),
       Story.then(anasWebsite),
@@ -290,17 +387,26 @@ describe("Sections", () => {
     story(
       Story.given(anasWebsite, websiteCreated, designCreated, buildCreated),
       Story.provide(CurrentActor, anaInClaudeCode),
+      citing,
       Story.when(
-        new ReorderSections({ spaceId: ana, projectId: website, sectionIds: [build, design] }),
+        new ReorderSections({
+          ...cites,
+          spaceId: ana,
+          projectId: website,
+          sectionIds: [build, design],
+        }),
       ),
       Story.then(
         anasWebsite,
-        new SectionsReordered({ sectionIds: [build, design], actor: anaInClaudeCode }),
+        new SectionsReordered({ ...cites, sectionIds: [build, design], actor: anaInClaudeCode }),
       ),
-      Story.when(new ReorderSections({ spaceId: ana, projectId: website, sectionIds: [design] })),
+      Story.when(
+        new ReorderSections({ ...cites, spaceId: ana, projectId: website, sectionIds: [design] }),
+      ),
       Story.rejected(new SectionOrderMismatch({ sectionIds: [build, design] })),
       Story.when(
         new ReorderSections({
+          ...cites,
           spaceId: ana,
           projectId: website,
           sectionIds: [design, design],
@@ -309,6 +415,7 @@ describe("Sections", () => {
       Story.rejected(new SectionOrderMismatch({ sectionIds: [build, design] })),
       Story.when(
         new ReorderSections({
+          ...cites,
           spaceId: ana,
           projectId: website,
           sectionIds: [design, launch],

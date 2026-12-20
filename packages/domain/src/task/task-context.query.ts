@@ -1,8 +1,12 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { activityPage, DefaultActivityPageSize } from "../activity/task-activity-log.query.ts";
-import { ActivityEntry, TaskActivity, taskActivityKey } from "../activity/task-activity.view.ts";
+import {
+  activityPage,
+  DefaultActivityPageSize,
+  ShownActivityEntry,
+} from "../activity/task-activity-log.query.ts";
+import { TaskActivity, taskActivityKey } from "../activity/task-activity.view.ts";
 import { Note } from "../note/note.ts";
 import { PersonId } from "../people/person.id.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
@@ -19,6 +23,7 @@ import { InProject, ProjectId, projectKey } from "../project/project.id.ts";
 import { checkProjectAccess } from "../project/project-access.ts";
 import { SectionId } from "../project/section.id.ts";
 import { Session } from "../session.middleware.ts";
+import { SourceList } from "../source/source-list.view.ts";
 import { toolDescription } from "../tool-description.ts";
 import { FollowUpKind } from "./follow-up.ts";
 import { PriorityLevel } from "./priority-level.ts";
@@ -72,7 +77,7 @@ export const TaskContextResult = Schema.Struct({
   notes: Schema.Array(Note),
   openFyis: Schema.Array(Note),
   activity: Schema.Struct({
-    entries: Schema.Array(ActivityEntry),
+    entries: Schema.Array(ShownActivityEntry),
     cursor: Schema.NullOr(Schema.String),
   }),
 });
@@ -83,7 +88,7 @@ export class TaskContext extends Domain.Query(
   {
     input: { ...InProject, taskId: TaskId },
     success: TaskContextResult,
-    waitsFor: [TaskActivity],
+    waitsFor: [TaskActivity, SourceList],
     middleware: [Session],
     rejects: [NoAccess, NoSuchProject, NoSuchTask],
   },
@@ -144,6 +149,7 @@ export const TaskContextLive = TaskContext.toLayer(
   Effect.gen(function* () {
     const projects = yield* Project;
     const logs = yield* TaskActivity;
+    const lists = yield* SourceList;
     return Effect.fn(function* ({ spaceId, projectId, taskId }) {
       yield* checkProjectAccess(spaceId);
       const project = yield* projects.get(projectKey(spaceId, projectId));
@@ -162,7 +168,8 @@ export const TaskContextLive = TaskContext.toLayer(
       }
 
       const log = yield* logs.get(taskActivityKey(spaceId, projectId, taskId)).pipe(Effect.orDie);
-      const activity = activityPage(log, 0, DefaultActivityPageSize);
+      const sources = yield* lists.get(spaceId).pipe(Effect.orDie);
+      const activity = activityPage(log, sources, 0, DefaultActivityPageSize);
 
       return {
         project: { projectId, name: project.name },

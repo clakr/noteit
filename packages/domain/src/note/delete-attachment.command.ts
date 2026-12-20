@@ -1,6 +1,6 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
-import { Provenance } from "../activity/provenance.ts";
+import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { Actor } from "../current-actor.context.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
@@ -20,7 +20,7 @@ export class AttachmentDeleted extends Domain.Event("AttachmentDeleted", {
   attachmentId: AttachmentId,
   ...LateNote,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class NoSuchAttachment extends Domain.Rejection(
@@ -44,7 +44,14 @@ export class DeleteAttachment extends Domain.Command(
       ...Provenance,
     },
     events: [AttachmentDeleted],
-    rejects: [NoAccess, NoSuchProject, NoSuchTask, NoSuchNote, NoSuchAttachment],
+    rejects: [
+      NoAccess,
+      NoSuchProject,
+      NoSuchTask,
+      NoSuchNote,
+      NoSuchAttachment,
+      ...CitationRejections,
+    ],
   },
   {
     description: toolDescription(
@@ -55,6 +62,7 @@ export class DeleteAttachment extends Domain.Command(
         taskId: "<task id>",
         noteId: "<note id>",
         attachmentId: "<attachment id>",
+        source: { sourceId: "<source id>" },
       },
     ),
   },

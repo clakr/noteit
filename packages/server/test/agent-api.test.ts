@@ -10,6 +10,8 @@ import { UploadCheckLive } from "@noteit/domain/upload-check.middleware";
 import { ProjectId } from "@noteit/domain/project/project.id";
 import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";
 import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder";
+import { SourceLookupLive } from "@noteit/domain/source-lookup";
+import { SourceId } from "@noteit/domain/source/source.id";
 import { UserId } from "@noteit/domain/user/user.id";
 import * as Effect from "effect/Effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
@@ -26,6 +28,7 @@ const World = Layer.mergeAll(
   SessionLive,
   PeopleLookupLive,
   RejectionRecorderLive,
+  SourceLookupLive,
   UploadCheckLive,
 ).pipe(Layer.provideMerge(NoteitInMemory));
 
@@ -37,6 +40,9 @@ const anaInClaudeCode: Actor = {
 };
 const benInOpenCode: Actor = { userId: ben, client: { id: "c-opencode", name: "OpenCode" } };
 const as = (actor: Actor) => ({ headers: { [ActorHeader]: encodeActor(actor) } });
+const session = SourceId.make("s-session");
+const cites = { source: { sourceId: session } };
+const sessionKind = { _tag: "session", harness: "<harness>", sessionId: "<session id>" } as const;
 
 describe("AgentApi behind the session middleware", () => {
   it.live("tells an agent who it is signed in as", () =>
@@ -58,7 +64,12 @@ describe("AgentApi behind the session middleware", () => {
     Effect.gen(function* () {
       const noteit = yield* AgentApi.clientInProcess;
       const refused = yield* noteit
-        .CreateProject({ spaceId: ana, projectId: ProjectId.make("p-1"), name: "Website" })
+        .CreateProject({
+          ...cites,
+          spaceId: ana,
+          projectId: ProjectId.make("p-1"),
+          name: "Website",
+        })
         .pipe(Effect.flip);
       expect(refused._tag).toBe("Unauthorized");
       expect((yield* noteit.WhoAmI({}).pipe(Effect.flip))._tag).toBe("Unauthorized");
@@ -69,19 +80,27 @@ describe("AgentApi behind the session middleware", () => {
     Effect.gen(function* () {
       const noteit = yield* AgentApi.clientInProcess;
       const website = ProjectId.make("p-website");
+      for (const [spaceId, actor] of [
+        [ana, anaInClaudeCode],
+        [ben, benInOpenCode],
+      ] as const)
+        yield* noteit.CreateSource(
+          { spaceId, sourceId: session, name: "This session", kind: sessionKind },
+          as(actor),
+        );
       yield* noteit.CreateProject(
-        { spaceId: ana, projectId: website, name: "Website" },
+        { ...cites, spaceId: ana, projectId: website, name: "Website" },
         as(anaInClaudeCode),
       );
       const refused = yield* noteit
         .CreateProject(
-          { spaceId: ana, projectId: ProjectId.make("p-planted"), name: "Planted" },
+          { ...cites, spaceId: ana, projectId: ProjectId.make("p-planted"), name: "Planted" },
           as(benInOpenCode),
         )
         .pipe(Effect.flip);
       expect(refused).toMatchObject({ _tag: "NoAccess", spaceId: ana, yourUserId: ben });
       const own = yield* noteit.CreateProject(
-        { spaceId: ben, projectId: website, name: "Ben's website" },
+        { ...cites, spaceId: ben, projectId: website, name: "Ben's website" },
         as(benInOpenCode),
       );
       expect(own.stream).toBe(`Project/${ben}/${website}`);

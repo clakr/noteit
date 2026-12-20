@@ -11,9 +11,19 @@ import { UploadCheckLive } from "../src/upload-check.middleware.ts";
 import { PersonId } from "../src/people/person.id.ts";
 import { PeopleLookupLive } from "../src/people-lookup.middleware.ts";
 import { RejectionRecorderLive } from "../src/rejection-recorder.ts";
+import { SourceLookupLive } from "../src/source-lookup.ts";
 import { Session } from "../src/session.middleware.ts";
 import { TaskId } from "../src/task/task.id.ts";
-import { ana, anaInClaudeCode, ben, benInClaudeCode, website } from "./fixtures.ts";
+import {
+  agentSession,
+  agentSessionKind,
+  ana,
+  anaInClaudeCode,
+  ben,
+  benInClaudeCode,
+  cites,
+  website,
+} from "./fixtures.ts";
 
 const actors = { anaInClaudeCode, benInClaudeCode };
 const ActorName = "x-test-actor";
@@ -29,6 +39,7 @@ const World = Layer.mergeAll(
   ),
   PeopleLookupLive,
   RejectionRecorderLive,
+  SourceLookupLive,
   UploadCheckLive,
 ).pipe(
   Layer.provideMerge(Noteit.layer(NoteitHandlers).pipe(Layer.provide(Domain.InMemory))),
@@ -46,32 +57,46 @@ describe("PeopleLookup", () => {
       const noteit = yield* AgentApi.clientInProcess.pipe(
         Effect.provideService(Domain.DefaultConsistency, "strong"),
       );
+      yield* noteit.CreateSource(
+        { spaceId: ana, sourceId: agentSession, name: "This session", kind: agentSessionKind },
+        as("anaInClaudeCode"),
+      );
+      yield* noteit.CreateSource(
+        { spaceId: ben, sourceId: agentSession, name: "This session", kind: agentSessionKind },
+        as("benInClaudeCode"),
+      );
       yield* noteit.CreateProject(
-        { spaceId: ana, projectId: website, name: "Website" },
+        { ...cites, spaceId: ana, projectId: website, name: "Website" },
         as("anaInClaudeCode"),
       );
-      yield* noteit.CreateTask({ ...onHomepage, title: "Homepage" }, as("anaInClaudeCode"));
-      yield* noteit.CreatePerson(
-        { spaceId: ana, personId: carla, name: "Carla Diaz" },
+      yield* noteit.CreateTask(
+        { ...cites, ...onHomepage, title: "Homepage" },
         as("anaInClaudeCode"),
       );
       yield* noteit.CreatePerson(
-        { spaceId: ben, personId: eve, name: "Eve" },
+        { ...cites, spaceId: ana, personId: carla, name: "Carla Diaz" },
+        as("anaInClaudeCode"),
+      );
+      yield* noteit.CreatePerson(
+        { ...cites, spaceId: ben, personId: eve, name: "Eve" },
         as("benInClaudeCode"),
       );
 
-      yield* noteit.SetRequestedBy({ ...onHomepage, requestedBy: [carla] }, as("anaInClaudeCode"));
+      yield* noteit.SetRequestedBy(
+        { ...cites, ...onHomepage, requestedBy: [carla] },
+        as("anaInClaudeCode"),
+      );
       yield* noteit.AddWaitingOn(
-        { ...onHomepage, on: { _tag: "Person", personId: carla } },
+        { ...cites, ...onHomepage, on: { _tag: "Person", personId: carla } },
         as("anaInClaudeCode"),
       );
       const bensPerson = yield* noteit
-        .SetRequestedBy({ ...onHomepage, requestedBy: [eve] }, as("anaInClaudeCode"))
+        .SetRequestedBy({ ...cites, ...onHomepage, requestedBy: [eve] }, as("anaInClaudeCode"))
         .pipe(Effect.flip);
       expect(bensPerson).toMatchObject({ _tag: "NoSuchPerson", personId: eve });
       const nobody = yield* noteit
         .AddWaitingOn(
-          { ...onHomepage, on: { _tag: "Person", personId: PersonId.make("pe-nobody") } },
+          { ...cites, ...onHomepage, on: { _tag: "Person", personId: PersonId.make("pe-nobody") } },
           as("anaInClaudeCode"),
         )
         .pipe(Effect.flip);
@@ -101,8 +126,19 @@ describe("PeopleLookup", () => {
       const noteit = yield* AgentApi.clientInProcess.pipe(
         Effect.provideService(Domain.DefaultConsistency, "strong"),
       );
+      yield* noteit.CreateSource(
+        { spaceId: ana, sourceId: agentSession, name: "This session", kind: agentSessionKind },
+        as("anaInClaudeCode"),
+      );
+      yield* noteit.CreateSource(
+        { spaceId: ben, sourceId: agentSession, name: "This session", kind: agentSessionKind },
+        as("benInClaudeCode"),
+      );
       const refused = yield* noteit
-        .CreatePerson({ spaceId: ana, personId: carla, name: "Carla Diaz" }, as("benInClaudeCode"))
+        .CreatePerson(
+          { ...cites, spaceId: ana, personId: carla, name: "Carla Diaz" },
+          as("benInClaudeCode"),
+        )
         .pipe(Effect.flip);
       expect(refused).toMatchObject({ _tag: "NoAccess", spaceId: ana, yourUserId: ben });
       expect(yield* noteit.ListPeople({ spaceId: ana }, as("anaInClaudeCode"))).toEqual({

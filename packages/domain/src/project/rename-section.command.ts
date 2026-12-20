@@ -1,5 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
-import { Provenance } from "../activity/provenance.ts";
+import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import * as Schema from "effect/Schema";
 import { Actor } from "../current-actor.context.ts";
@@ -14,7 +14,7 @@ export class SectionRenamed extends Domain.Event("SectionRenamed", {
   sectionId: SectionId,
   name: Schema.NonEmptyString,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class RenameSection extends Domain.Command(
@@ -23,7 +23,7 @@ export class RenameSection extends Domain.Command(
     middleware: WriteMiddleware,
     input: { ...InProject, sectionId: SectionId, name: Schema.NonEmptyString, ...Provenance },
     events: [SectionRenamed],
-    rejects: [NoAccess, NoSuchProject, NoSuchSection],
+    rejects: [NoAccess, NoSuchProject, NoSuchSection, ...CitationRejections],
   },
   {
     description: toolDescription("Rename a section.", {
@@ -31,6 +31,7 @@ export class RenameSection extends Domain.Command(
       projectId: "<project id>",
       sectionId: "<section id>",
       name: "<new name>",
+      source: { sourceId: "<source id>" },
     }),
   },
 ) {}

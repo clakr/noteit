@@ -37,6 +37,8 @@ import {
   storyOptions,
   website,
   websiteCreated,
+  cites,
+  citing,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
@@ -69,6 +71,7 @@ const moved = (key: string) =>
   ] as const;
 
 const evidenceAdded = new NoteAdded({
+  ...cites,
   taskId: homepage,
   noteId: evidence,
   body: "Evidence",
@@ -80,6 +83,7 @@ const evidenceNote = [
     anasWebsite,
     websiteCreated,
     new TaskCreated({
+      ...cites,
       taskId: homepage,
       title: "Homepage",
       description: "",
@@ -90,6 +94,7 @@ const evidenceNote = [
     evidenceAdded,
   ),
   Story.provide(CurrentActor, actor),
+  citing,
   Story.provide(UploadedFiles, [beforePng, afterPdf]),
 ] as const;
 
@@ -171,6 +176,7 @@ describe("UploadUrl", () => {
       Story.given(
         anasWebsite,
         new FilesAttached({
+          ...cites,
           taskId: homepage,
           noteId: evidence,
           attachments: [beforeAttached],
@@ -188,6 +194,7 @@ describe("UploadUrl", () => {
       }),
       Story.rejected(new NoSuchProject({ projectId: shop })),
       Story.provide(CurrentActor, benInClaudeCode),
+      citing,
       Story.query(UploadUrl, { ...at, attachmentId: after, contentType: "image/png", size: 10 }),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
     ),
@@ -198,10 +205,13 @@ describe("AttachFiles", () => {
   it.effect("attaches uploaded files to a note, as storage has them", () =>
     story(
       ...evidenceNote,
-      Story.when(new AttachFiles({ ...onEvidence, attachments: [beforeFile, afterFile] })),
+      Story.when(
+        new AttachFiles({ ...cites, ...onEvidence, attachments: [beforeFile, afterFile] }),
+      ),
       Story.then(
         anasWebsite,
         new FilesAttached({
+          ...cites,
           taskId: homepage,
           noteId: evidence,
           attachments: [beforeAttached, afterAttached],
@@ -225,20 +235,26 @@ describe("AttachFiles", () => {
       Story.given(
         anasWebsite,
         new FilesAttached({
+          ...cites,
           taskId: homepage,
           noteId: evidence,
           attachments: [beforeAttached],
           actor,
         }),
       ),
-      Story.when(new AttachFiles({ ...onEvidence, attachments: [beforeFile] })),
+      Story.when(new AttachFiles({ ...cites, ...onEvidence, attachments: [beforeFile] })),
       Story.then(anasWebsite),
       Story.when(
-        new AttachFiles({ ...onEvidence, attachments: [beforeFile, afterFile, afterFile] }),
+        new AttachFiles({
+          ...cites,
+          ...onEvidence,
+          attachments: [beforeFile, afterFile, afterFile],
+        }),
       ),
       Story.then(
         anasWebsite,
         new FilesAttached({
+          ...cites,
           taskId: homepage,
           noteId: evidence,
           attachments: [afterAttached],
@@ -252,11 +268,12 @@ describe("AttachFiles", () => {
   it.effect("flags files attached on a completed task as a late note", () =>
     story(
       ...evidenceNote,
-      Story.given(anasWebsite, new TaskCompleted({ taskId: homepage, actor })),
-      Story.when(new AttachFiles({ ...onEvidence, attachments: [beforeFile] })),
+      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.when(new AttachFiles({ ...cites, ...onEvidence, attachments: [beforeFile] })),
       Story.then(
         anasWebsite,
         new FilesAttached({
+          ...cites,
           taskId: homepage,
           noteId: evidence,
           attachments: [beforeAttached],
@@ -272,7 +289,9 @@ describe("AttachFiles", () => {
     story(
       ...evidenceNote,
       Story.provide(UploadedFiles, [afterPdf]),
-      Story.when(new AttachFiles({ ...onEvidence, attachments: [afterFile, beforeFile] })),
+      Story.when(
+        new AttachFiles({ ...cites, ...onEvidence, attachments: [afterFile, beforeFile] }),
+      ),
       Story.rejected(new NoSuchUpload({ attachmentId: before })),
       Story.then(anasWebsite),
     ),
@@ -282,7 +301,7 @@ describe("AttachFiles", () => {
     story(
       ...evidenceNote,
       Story.provide(UploadedFiles, [{ ...beforePng, size: MaxUploadBytes + 1 }]),
-      Story.when(new AttachFiles({ ...onEvidence, attachments: [beforeFile] })),
+      Story.when(new AttachFiles({ ...cites, ...onEvidence, attachments: [beforeFile] })),
       Story.rejected(
         new UploadTooLarge({
           attachmentId: before,
@@ -291,7 +310,7 @@ describe("AttachFiles", () => {
         }),
       ),
       Story.provide(UploadedFiles, [{ ...beforePng, contentType: "text/html" }]),
-      Story.when(new AttachFiles({ ...onEvidence, attachments: [beforeFile] })),
+      Story.when(new AttachFiles({ ...cites, ...onEvidence, attachments: [beforeFile] })),
       Story.rejected(
         new UnsupportedFileType({
           attachmentId: before,
@@ -308,22 +327,29 @@ describe("AttachFiles", () => {
       ...evidenceNote,
       Story.given(
         anasWebsite,
-        new NoteAdded({ taskId: homepage, noteId: other, body: "Other", actor }),
+        new NoteAdded({ ...cites, taskId: homepage, noteId: other, body: "Other", actor }),
         new FilesAttached({
+          ...cites,
           taskId: homepage,
           noteId: other,
           attachments: [beforeAttached],
           actor,
         }),
       ),
-      Story.when(new AttachFiles({ ...onEvidence, attachments: [beforeFile] })),
+      Story.when(new AttachFiles({ ...cites, ...onEvidence, attachments: [beforeFile] })),
       Story.rejected(new AttachmentAlreadyExists({ attachmentId: before })),
       Story.when(
-        new AttachFiles({ ...onHomepage, noteId: NoteId.make("n-gone"), attachments: [afterFile] }),
+        new AttachFiles({
+          ...cites,
+          ...onHomepage,
+          noteId: NoteId.make("n-gone"),
+          attachments: [afterFile],
+        }),
       ),
       Story.rejected(new NoSuchNote({ taskId: homepage, noteId: NoteId.make("n-gone") })),
       Story.provide(CurrentActor, benInClaudeCode),
-      Story.when(new AttachFiles({ ...onEvidence, attachments: [afterFile] })),
+      citing,
+      Story.when(new AttachFiles({ ...cites, ...onEvidence, attachments: [afterFile] })),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
       Story.then(anasWebsite),
     ),
@@ -336,6 +362,7 @@ describe("AddNote with attachments", () => {
       ...evidenceNote,
       Story.when(
         new AddNote({
+          ...cites,
           ...onHomepage,
           noteId: other,
           body: "Before and after",
@@ -344,8 +371,15 @@ describe("AddNote with attachments", () => {
       ),
       Story.then(
         anasWebsite,
-        new NoteAdded({ taskId: homepage, noteId: other, body: "Before and after", actor }),
+        new NoteAdded({
+          ...cites,
+          taskId: homepage,
+          noteId: other,
+          body: "Before and after",
+          actor,
+        }),
         new FilesAttached({
+          ...cites,
           taskId: homepage,
           noteId: other,
           attachments: [beforeAttached, afterAttached],
@@ -362,7 +396,13 @@ describe("AddNote with attachments", () => {
       ...evidenceNote,
       Story.provide(UploadedFiles, []),
       Story.when(
-        new AddNote({ ...onHomepage, noteId: other, body: "Before", attachments: [beforeFile] }),
+        new AddNote({
+          ...cites,
+          ...onHomepage,
+          noteId: other,
+          body: "Before",
+          attachments: [beforeFile],
+        }),
       ),
       Story.rejected(new NoSuchUpload({ attachmentId: before })),
       Story.then(anasWebsite),
@@ -374,6 +414,7 @@ describe("DeleteAttachment", () => {
   const withBoth = Story.given(
     anasWebsite,
     new FilesAttached({
+      ...cites,
       taskId: homepage,
       noteId: evidence,
       attachments: [beforeAttached, afterAttached],
@@ -386,11 +427,17 @@ describe("DeleteAttachment", () => {
       ...evidenceNote,
       withBoth,
       Story.when(
-        new DeleteAttachment({ ...onEvidence, attachmentId: before, reason: "Wrong shot" }),
+        new DeleteAttachment({
+          ...cites,
+          ...onEvidence,
+          attachmentId: before,
+          reason: "Wrong shot",
+        }),
       ),
       Story.then(
         anasWebsite,
         new AttachmentDeleted({
+          ...cites,
           taskId: homepage,
           noteId: evidence,
           attachmentId: before,
@@ -418,10 +465,11 @@ describe("DeleteAttachment", () => {
   it.effect("removes a file attached and deleted at once, after moving it, from both keys", () =>
     story(
       ...evidenceNote,
-      Story.when(new AttachFiles({ ...onEvidence, attachments: [beforeFile] })),
+      Story.when(new AttachFiles({ ...cites, ...onEvidence, attachments: [beforeFile] })),
       Story.then(
         anasWebsite,
         new FilesAttached({
+          ...cites,
           taskId: homepage,
           noteId: evidence,
           attachments: [beforeAttached],
@@ -429,10 +477,16 @@ describe("DeleteAttachment", () => {
         }),
       ),
       Story.call(AttachmentFiles.move, { from: pending(beforeKey), to: beforeKey }),
-      Story.when(new DeleteAttachment({ ...onEvidence, attachmentId: before })),
+      Story.when(new DeleteAttachment({ ...cites, ...onEvidence, attachmentId: before })),
       Story.then(
         anasWebsite,
-        new AttachmentDeleted({ taskId: homepage, noteId: evidence, attachmentId: before, actor }),
+        new AttachmentDeleted({
+          ...cites,
+          taskId: homepage,
+          noteId: evidence,
+          attachmentId: before,
+          actor,
+        }),
       ),
       Story.succeed(AttachmentFiles.move, undefined),
       Story.call(AttachmentFiles.remove, { keys: [beforeKey, pending(beforeKey)] }),
@@ -449,15 +503,16 @@ describe("DeleteAttachment", () => {
         Story.given(
           anasWebsite,
           new AttachmentDeleted({
+            ...cites,
             taskId: homepage,
             noteId: evidence,
             attachmentId: before,
             actor,
           }),
         ),
-        Story.when(new DeleteAttachment({ ...onEvidence, attachmentId: before })),
+        Story.when(new DeleteAttachment({ ...cites, ...onEvidence, attachmentId: before })),
         Story.then(anasWebsite),
-        Story.when(new AttachFiles({ ...onEvidence, attachments: [beforeFile] })),
+        Story.when(new AttachFiles({ ...cites, ...onEvidence, attachments: [beforeFile] })),
         Story.rejected(new AttachmentAlreadyExists({ attachmentId: before })),
       ),
   );
@@ -466,11 +521,12 @@ describe("DeleteAttachment", () => {
     story(
       ...evidenceNote,
       withBoth,
-      Story.given(anasWebsite, new TaskCompleted({ taskId: homepage, actor })),
-      Story.when(new DeleteAttachment({ ...onEvidence, attachmentId: after })),
+      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.when(new DeleteAttachment({ ...cites, ...onEvidence, attachmentId: after })),
       Story.then(
         anasWebsite,
         new AttachmentDeleted({
+          ...cites,
           taskId: homepage,
           noteId: evidence,
           attachmentId: after,
@@ -489,20 +545,24 @@ describe("DeleteAttachment", () => {
       Story.given(
         anasWebsite,
         new FilesAttached({
+          ...cites,
           taskId: homepage,
           noteId: evidence,
           attachments: [afterAttached],
           actor,
         }),
       ),
-      Story.when(new DeleteAttachment({ ...onEvidence, attachmentId: before })),
+      Story.when(new DeleteAttachment({ ...cites, ...onEvidence, attachmentId: before })),
       Story.rejected(
         new NoSuchAttachment({ noteId: evidence, attachmentId: before, attachments: [after] }),
       ),
-      Story.when(new DeleteAttachment({ ...onHomepage, noteId: other, attachmentId: after })),
+      Story.when(
+        new DeleteAttachment({ ...cites, ...onHomepage, noteId: other, attachmentId: after }),
+      ),
       Story.rejected(new NoSuchNote({ taskId: homepage, noteId: other })),
       Story.provide(CurrentActor, benInClaudeCode),
-      Story.when(new DeleteAttachment({ ...onEvidence, attachmentId: after })),
+      citing,
+      Story.when(new DeleteAttachment({ ...cites, ...onEvidence, attachmentId: after })),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
       Story.then(anasWebsite),
     ),

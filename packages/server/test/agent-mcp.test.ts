@@ -18,6 +18,7 @@ import { noAttachmentFiles } from "@noteit/domain/note/attachment-files.external
 import { memoryUploadStorage } from "@noteit/domain/note/upload-storage";
 import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";
 import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder";
+import { SourceLookupLive } from "@noteit/domain/source-lookup";
 import { UploadCheckLive } from "@noteit/domain/upload-check.middleware";
 import { UserId } from "@noteit/domain/user/user.id";
 import * as Effect from "effect/Effect";
@@ -35,6 +36,7 @@ const World = Layer.mergeAll(
   SessionLive,
   PeopleLookupLive,
   RejectionRecorderLive,
+  SourceLookupLive,
   UploadCheckLive,
 ).pipe(
   Layer.provideMerge(Noteit.layer(NoteitHandlers)),
@@ -50,6 +52,7 @@ const ben = UserId.make("u-ben");
 const anaInAgent: Actor = { userId: ana, client: { id: "c-agent", name: "Agent" } };
 const benInAgent: Actor = { userId: ben, client: { id: "c-other", name: "Other agent" } };
 const at = { spaceId: ana, projectId: "p-website" };
+const source = { sourceId: "s-session" };
 
 const protocols = {
   legacy: "legacy",
@@ -60,18 +63,30 @@ type Call = readonly [call: string, operation: "send" | "ask", args: Record<stri
 
 const scenario: ReadonlyArray<Call> = [
   ["WhoAmI", "ask", { input: {} }],
-  ["CreateProject", "send", { input: { ...at, name: "Website" } }],
+  [
+    "CreateSource",
+    "send",
+    {
+      input: {
+        spaceId: ana,
+        sourceId: source.sourceId,
+        name: "This session",
+        kind: { _tag: "session", harness: "<harness>", sessionId: "<session id>" },
+      },
+    },
+  ],
+  ["CreateProject", "send", { input: { ...at, name: "Website", source } }],
   [
     "CreateTask",
     "send",
     {
-      input: { ...at, taskId: "t-1", title: "Homepage" },
+      input: { ...at, taskId: "t-1", title: "Homepage", source },
       commandId: "c-create-task",
       consistency: "strong",
     },
   ],
   ["ProjectOutline", "ask", { input: at }],
-  ["SetTaskPriority", "send", { input: { ...at, taskId: "t-1", level: "high" } }],
+  ["SetTaskPriority", "send", { input: { ...at, taskId: "t-1", level: "high", source } }],
 ];
 
 const isEmpty = (value: unknown) => Predicate.isObject(value) && Object.keys(value).length === 0;
@@ -261,7 +276,7 @@ describe("the MCP endpoint", () => {
                 [
                   "CreateProject",
                   "send",
-                  { input: { ...at, projectId: "p-planted", name: "Planted" } },
+                  { input: { ...at, projectId: "p-planted", name: "Planted", source } },
                 ],
               ]);
               const anonymous = yield* callAll(yield* connect(protocol, null), [
@@ -275,16 +290,16 @@ describe("the MCP endpoint", () => {
         expect(legacy).toEqual(modern);
         const reply = (text: unknown) => ({ content: [{ type: "text", text }] });
         expect(legacy[0]).toMatchObject({ isError: false, ...reply(anaInAgent) });
-        expect(legacy[3]).toMatchObject(reply({ tasks: [{ id: "t-1", title: "Homepage" }] }));
-        expect(legacy[4]).toMatchObject({
+        expect(legacy[4]).toMatchObject(reply({ tasks: [{ id: "t-1", title: "Homepage" }] }));
+        expect(legacy[5]).toMatchObject({
           isError: true,
           ...reply({ _tag: "LevelNotInScale", level: "high" }),
         });
-        expect(legacy[5]).toMatchObject({
+        expect(legacy[6]).toMatchObject({
           isError: true,
           ...reply({ _tag: "NoAccess", spaceId: ana, yourUserId: ben }),
         });
-        expect(legacy[6]).toMatchObject({ isError: true, ...reply({ _tag: "Unauthorized" }) });
+        expect(legacy[7]).toMatchObject({ isError: true, ...reply({ _tag: "Unauthorized" }) });
       }),
   );
 });

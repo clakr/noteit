@@ -38,6 +38,8 @@ import {
   storyOptions,
   website,
   websiteCreated,
+  cites,
+  citing,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
@@ -66,6 +68,7 @@ const onLegal = { _tag: "Text", text: "Legal sign-off" } as const;
 
 const created = (taskId: TaskId, parentId: TaskId | null = null) =>
   new TaskCreated({
+    ...cites,
     taskId,
     title: taskId,
     description: "",
@@ -75,14 +78,15 @@ const created = (taskId: TaskId, parentId: TaskId | null = null) =>
   });
 
 const peopleCreated = [
-  new PersonCreated({ personId: carla, name: "Carla Diaz", actor }),
-  new PersonCreated({ personId: dan, name: "Dan Ito", actor }),
+  new PersonCreated({ ...cites, personId: carla, name: "Carla Diaz", actor }),
+  new PersonCreated({ ...cites, personId: dan, name: "Dan Ito", actor }),
 ] as const;
 
 const homepageWithPeople = [
   Story.given(anasPeople, ...peopleCreated),
   Story.given(anasWebsite, websiteCreated, created(homepage)),
   Story.provide(CurrentActor, actor),
+  citing,
   Story.provide(KnownPeople, [carla, dan]),
 ] as const;
 
@@ -90,10 +94,10 @@ describe("SetRequestedBy", () => {
   it.effect("records the people a task is for", () =>
     story(
       ...homepageWithPeople,
-      Story.when(new SetRequestedBy({ ...onHomepage, requestedBy: [carla, dan] })),
+      Story.when(new SetRequestedBy({ ...cites, ...onHomepage, requestedBy: [carla, dan] })),
       Story.then(
         anasWebsite,
-        new RequestedBySet({ taskId: homepage, requestedBy: [carla, dan], actor }),
+        new RequestedBySet({ ...cites, taskId: homepage, requestedBy: [carla, dan], actor }),
       ),
       Story.query(ProjectOutline, at, (outline) => {
         expect(outline.tasks[0]?.requestedBy).toEqual([carla, dan]);
@@ -104,15 +108,18 @@ describe("SetRequestedBy", () => {
   it.effect("replaces the list, records each person once, and clears it with an empty one", () =>
     story(
       ...homepageWithPeople,
-      Story.when(new SetRequestedBy({ ...onHomepage, requestedBy: [carla, carla] })),
+      Story.when(new SetRequestedBy({ ...cites, ...onHomepage, requestedBy: [carla, carla] })),
       Story.then(
         anasWebsite,
-        new RequestedBySet({ taskId: homepage, requestedBy: [carla], actor }),
+        new RequestedBySet({ ...cites, taskId: homepage, requestedBy: [carla], actor }),
       ),
-      Story.when(new SetRequestedBy({ ...onHomepage, requestedBy: [carla] })),
+      Story.when(new SetRequestedBy({ ...cites, ...onHomepage, requestedBy: [carla] })),
       Story.then(anasWebsite),
-      Story.when(new SetRequestedBy({ ...onHomepage, requestedBy: [] })),
-      Story.then(anasWebsite, new RequestedBySet({ taskId: homepage, requestedBy: [], actor })),
+      Story.when(new SetRequestedBy({ ...cites, ...onHomepage, requestedBy: [] })),
+      Story.then(
+        anasWebsite,
+        new RequestedBySet({ ...cites, taskId: homepage, requestedBy: [], actor }),
+      ),
     ),
   );
 
@@ -121,9 +128,9 @@ describe("SetRequestedBy", () => {
       ...homepageWithPeople,
       Story.given(
         bensPeople,
-        new PersonCreated({ personId: eve, name: "Eve", actor: benInClaudeCode }),
+        new PersonCreated({ ...cites, personId: eve, name: "Eve", actor: benInClaudeCode }),
       ),
-      Story.when(new SetRequestedBy({ ...onHomepage, requestedBy: [carla, eve] })),
+      Story.when(new SetRequestedBy({ ...cites, ...onHomepage, requestedBy: [carla, eve] })),
       Story.rejected(new NoSuchPerson({ personId: eve })),
       Story.then(anasWebsite),
     ),
@@ -132,14 +139,15 @@ describe("SetRequestedBy", () => {
   it.effect("rejects a completed task, a missing task and another user's space", () =>
     story(
       ...homepageWithPeople,
-      Story.given(anasWebsite, new TaskCompleted({ taskId: homepage, actor })),
-      Story.when(new SetRequestedBy({ ...onHomepage, requestedBy: [carla] })),
+      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.when(new SetRequestedBy({ ...cites, ...onHomepage, requestedBy: [carla] })),
       Story.rejected(new TaskIsCompleted({ taskId: homepage })),
-      Story.when(new SetRequestedBy({ ...at, taskId: footer, requestedBy: [carla] })),
+      Story.when(new SetRequestedBy({ ...cites, ...at, taskId: footer, requestedBy: [carla] })),
       Story.rejected(new NoSuchTask({ taskId: footer })),
       Story.provide(CurrentActor, benInClaudeCode),
+      citing,
       Story.provide(KnownPeople, []),
-      Story.when(new SetRequestedBy({ ...onHomepage, requestedBy: [] })),
+      Story.when(new SetRequestedBy({ ...cites, ...onHomepage, requestedBy: [] })),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
     ),
   );
@@ -151,6 +159,7 @@ describe("AddWaitingOn", () => {
       ...homepageWithPeople,
       Story.when(
         new AddWaitingOn({
+          ...cites,
           ...onHomepage,
           on: onCarla,
           followUpOn: june1,
@@ -160,6 +169,7 @@ describe("AddWaitingOn", () => {
       Story.then(
         anasWebsite,
         new WaitingOnAdded({
+          ...cites,
           taskId: homepage,
           on: onCarla,
           followUpOn: june1,
@@ -176,15 +186,15 @@ describe("AddWaitingOn", () => {
   it.effect("marks a task waiting on something described in text, with no follow-up date", () =>
     story(
       ...homepageWithPeople,
-      Story.when(new AddWaitingOn({ ...onHomepage, on: onLegal })),
+      Story.when(new AddWaitingOn({ ...cites, ...onHomepage, on: onLegal })),
       Story.then(
         anasWebsite,
-        new WaitingOnAdded({ taskId: homepage, on: onLegal, followUpOn: null, actor }),
+        new WaitingOnAdded({ ...cites, taskId: homepage, on: onLegal, followUpOn: null, actor }),
       ),
-      Story.when(new AddWaitingOn({ ...onHomepage, on: onCarla })),
+      Story.when(new AddWaitingOn({ ...cites, ...onHomepage, on: onCarla })),
       Story.then(
         anasWebsite,
-        new WaitingOnAdded({ taskId: homepage, on: onCarla, followUpOn: null, actor }),
+        new WaitingOnAdded({ ...cites, taskId: homepage, on: onCarla, followUpOn: null, actor }),
       ),
       Story.query(ProjectOutline, at, (outline) => {
         expect(outline.tasks[0]?.waitingOn).toEqual([
@@ -202,14 +212,14 @@ describe("AddWaitingOn", () => {
         ...homepageWithPeople,
         Story.given(
           anasWebsite,
-          new WaitingOnAdded({ taskId: homepage, on: onCarla, followUpOn: june1, actor }),
+          new WaitingOnAdded({ ...cites, taskId: homepage, on: onCarla, followUpOn: june1, actor }),
         ),
-        Story.when(new AddWaitingOn({ ...onHomepage, on: onCarla, followUpOn: june1 })),
+        Story.when(new AddWaitingOn({ ...cites, ...onHomepage, on: onCarla, followUpOn: june1 })),
         Story.then(anasWebsite),
-        Story.when(new AddWaitingOn({ ...onHomepage, on: onCarla, followUpOn: june8 })),
+        Story.when(new AddWaitingOn({ ...cites, ...onHomepage, on: onCarla, followUpOn: june8 })),
         Story.then(
           anasWebsite,
-          new WaitingOnAdded({ taskId: homepage, on: onCarla, followUpOn: june8, actor }),
+          new WaitingOnAdded({ ...cites, taskId: homepage, on: onCarla, followUpOn: june8, actor }),
         ),
         Story.query(ProjectOutline, at, (outline) => {
           expect(outline.tasks[0]?.waitingOn).toEqual([{ on: onCarla, followUpOn: june8 }]);
@@ -220,7 +230,7 @@ describe("AddWaitingOn", () => {
   it.effect("rejects a person who isn't in the user's own directory", () =>
     story(
       ...homepageWithPeople,
-      Story.when(new AddWaitingOn({ ...onHomepage, on: onEve })),
+      Story.when(new AddWaitingOn({ ...cites, ...onHomepage, on: onEve })),
       Story.rejected(new NoSuchPerson({ personId: eve })),
       Story.then(anasWebsite),
     ),
@@ -229,14 +239,15 @@ describe("AddWaitingOn", () => {
   it.effect("rejects a completed task, a missing project and another user's space", () =>
     story(
       ...homepageWithPeople,
-      Story.given(anasWebsite, new TaskCompleted({ taskId: homepage, actor })),
-      Story.when(new AddWaitingOn({ ...onHomepage, on: onLegal })),
+      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.when(new AddWaitingOn({ ...cites, ...onHomepage, on: onLegal })),
       Story.rejected(new TaskIsCompleted({ taskId: homepage })),
-      Story.when(new AddWaitingOn({ ...onHomepage, projectId: shop, on: onLegal })),
+      Story.when(new AddWaitingOn({ ...cites, ...onHomepage, projectId: shop, on: onLegal })),
       Story.rejected(new NoSuchProject({ projectId: shop })),
       Story.provide(CurrentActor, benInClaudeCode),
+      citing,
       Story.provide(KnownPeople, []),
-      Story.when(new AddWaitingOn({ ...onHomepage, on: onLegal })),
+      Story.when(new AddWaitingOn({ ...cites, ...onHomepage, on: onLegal })),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
     ),
   );
@@ -245,10 +256,12 @@ describe("AddWaitingOn", () => {
     story(
       ...homepageWithPeople,
       Story.given(anasWebsite, created(hero, homepage)),
-      Story.when(new AddWaitingOn({ ...at, taskId: hero, on: onCarla, followUpOn: june1 })),
+      Story.when(
+        new AddWaitingOn({ ...cites, ...at, taskId: hero, on: onCarla, followUpOn: june1 }),
+      ),
       Story.then(
         anasWebsite,
-        new WaitingOnAdded({ taskId: hero, on: onCarla, followUpOn: june1, actor }),
+        new WaitingOnAdded({ ...cites, taskId: hero, on: onCarla, followUpOn: june1, actor }),
       ),
       Story.query(ProjectOutline, at, (outline) => {
         expect(outline.tasks.map(({ id, parentId }) => ({ id, parentId }))).toEqual([
@@ -275,25 +288,32 @@ describe("AddWaitingOn", () => {
     story(
       ...homepageWithPeople,
       Story.provide(CurrentActor, anaInOpenCode),
-      Story.when(new AddWaitingOn({ ...onHomepage, on: onCarla, followUpOn: june1 })),
+      citing,
+      Story.when(new AddWaitingOn({ ...cites, ...onHomepage, on: onCarla, followUpOn: june1 })),
       Story.then(
         anasWebsite,
         new WaitingOnAdded({
+          ...cites,
           taskId: homepage,
           on: onCarla,
           followUpOn: june1,
           actor: anaInOpenCode,
         }),
       ),
-      Story.when(new SetRequestedBy({ ...onHomepage, requestedBy: [dan] })),
+      Story.when(new SetRequestedBy({ ...cites, ...onHomepage, requestedBy: [dan] })),
       Story.then(
         anasWebsite,
-        new RequestedBySet({ taskId: homepage, requestedBy: [dan], actor: anaInOpenCode }),
+        new RequestedBySet({
+          ...cites,
+          taskId: homepage,
+          requestedBy: [dan],
+          actor: anaInOpenCode,
+        }),
       ),
-      Story.when(new ClearWaitingOn({ ...onHomepage, on: onCarla })),
+      Story.when(new ClearWaitingOn({ ...cites, ...onHomepage, on: onCarla })),
       Story.then(
         anasWebsite,
-        new WaitingOnCleared({ taskId: homepage, on: onCarla, actor: anaInOpenCode }),
+        new WaitingOnCleared({ ...cites, taskId: homepage, on: onCarla, actor: anaInOpenCode }),
       ),
       Story.query(TaskActivityLog, onHomepage, (page) => {
         expect(page.entries.map((entry) => entry.outcome)).toEqual([
@@ -322,16 +342,22 @@ describe("ClearWaitingOn", () => {
       ...homepageWithPeople,
       Story.given(
         anasWebsite,
-        new WaitingOnAdded({ taskId: homepage, on: onCarla, followUpOn: june1, actor }),
-        new WaitingOnAdded({ taskId: homepage, on: onLegal, followUpOn: null, actor }),
+        new WaitingOnAdded({ ...cites, taskId: homepage, on: onCarla, followUpOn: june1, actor }),
+        new WaitingOnAdded({ ...cites, taskId: homepage, on: onLegal, followUpOn: null, actor }),
       ),
-      Story.when(new ClearWaitingOn({ ...onHomepage, on: onLegal })),
-      Story.then(anasWebsite, new WaitingOnCleared({ taskId: homepage, on: onLegal, actor })),
+      Story.when(new ClearWaitingOn({ ...cites, ...onHomepage, on: onLegal })),
+      Story.then(
+        anasWebsite,
+        new WaitingOnCleared({ ...cites, taskId: homepage, on: onLegal, actor }),
+      ),
       Story.query(ProjectOutline, at, (outline) => {
         expect(outline.tasks[0]?.waitingOn).toEqual([{ on: onCarla, followUpOn: june1 }]);
       }),
-      Story.when(new ClearWaitingOn({ ...onHomepage, on: onCarla })),
-      Story.then(anasWebsite, new WaitingOnCleared({ taskId: homepage, on: onCarla, actor })),
+      Story.when(new ClearWaitingOn({ ...cites, ...onHomepage, on: onCarla })),
+      Story.then(
+        anasWebsite,
+        new WaitingOnCleared({ ...cites, taskId: homepage, on: onCarla, actor }),
+      ),
       Story.query(ProjectOutline, at, (outline) => {
         expect(outline.tasks[0]?.waitingOn).toEqual([]);
       }),
@@ -343,9 +369,9 @@ describe("ClearWaitingOn", () => {
       ...homepageWithPeople,
       Story.given(
         anasWebsite,
-        new WaitingOnAdded({ taskId: homepage, on: onCarla, followUpOn: june1, actor }),
+        new WaitingOnAdded({ ...cites, taskId: homepage, on: onCarla, followUpOn: june1, actor }),
       ),
-      Story.when(new ClearWaitingOn({ ...onHomepage, on: onDan })),
+      Story.when(new ClearWaitingOn({ ...cites, ...onHomepage, on: onDan })),
       Story.rejected(
         new NotWaitingOn({
           taskId: homepage,
@@ -353,7 +379,9 @@ describe("ClearWaitingOn", () => {
           waitingOn: [{ on: onCarla, followUpOn: june1 }],
         }),
       ),
-      Story.when(new ClearWaitingOn({ ...onHomepage, on: { _tag: "Text", text: "Legal" } })),
+      Story.when(
+        new ClearWaitingOn({ ...cites, ...onHomepage, on: { _tag: "Text", text: "Legal" } }),
+      ),
       Story.rejected(
         new NotWaitingOn({
           taskId: homepage,
@@ -369,13 +397,14 @@ describe("ClearWaitingOn", () => {
       ...homepageWithPeople,
       Story.given(
         anasWebsite,
-        new WaitingOnAdded({ taskId: homepage, on: onCarla, followUpOn: null, actor }),
-        new TaskCompleted({ taskId: homepage, actor }),
+        new WaitingOnAdded({ ...cites, taskId: homepage, on: onCarla, followUpOn: null, actor }),
+        new TaskCompleted({ ...cites, taskId: homepage, actor }),
       ),
-      Story.when(new ClearWaitingOn({ ...onHomepage, on: onCarla })),
+      Story.when(new ClearWaitingOn({ ...cites, ...onHomepage, on: onCarla })),
       Story.rejected(new TaskIsCompleted({ taskId: homepage })),
       Story.provide(CurrentActor, benInClaudeCode),
-      Story.when(new ClearWaitingOn({ ...onHomepage, on: onCarla })),
+      citing,
+      Story.when(new ClearWaitingOn({ ...cites, ...onHomepage, on: onCarla })),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
     ),
   );
@@ -387,16 +416,16 @@ describe("WaitingByPerson", () => {
     Story.given(anasWebsite, created(footer), created(hero, homepage)),
     Story.given(
       anasShop,
-      new ProjectCreated({ name: "Shop", actor }),
+      new ProjectCreated({ ...cites, name: "Shop", actor }),
       created(checkout),
-      new WaitingOnAdded({ taskId: checkout, on: onCarla, followUpOn: june1, actor }),
+      new WaitingOnAdded({ ...cites, taskId: checkout, on: onCarla, followUpOn: june1, actor }),
     ),
     Story.given(
       anasWebsite,
-      new WaitingOnAdded({ taskId: homepage, on: onCarla, followUpOn: null, actor }),
-      new WaitingOnAdded({ taskId: footer, on: onCarla, followUpOn: june8, actor }),
-      new WaitingOnAdded({ taskId: footer, on: onDan, followUpOn: june1, actor }),
-      new WaitingOnAdded({ taskId: hero, on: onLegal, followUpOn: june1, actor }),
+      new WaitingOnAdded({ ...cites, taskId: homepage, on: onCarla, followUpOn: null, actor }),
+      new WaitingOnAdded({ ...cites, taskId: footer, on: onCarla, followUpOn: june8, actor }),
+      new WaitingOnAdded({ ...cites, taskId: footer, on: onDan, followUpOn: june1, actor }),
+      new WaitingOnAdded({ ...cites, taskId: hero, on: onLegal, followUpOn: june1, actor }),
     ),
   ] as const;
 
@@ -443,10 +472,10 @@ describe("WaitingByPerson", () => {
   it.effect("drops a task once its wait clears or it is completed", () =>
     story(
       ...twoProjectsWaiting,
-      Story.when(new ClearWaitingOn({ ...at, taskId: footer, on: onDan })),
-      Story.then(anasWebsite, new WaitingOnCleared({ taskId: footer, on: onDan, actor })),
-      Story.when(new CompleteTask({ ...at, taskId: homepage })),
-      Story.then(anasWebsite, new TaskCompleted({ taskId: homepage, actor })),
+      Story.when(new ClearWaitingOn({ ...cites, ...at, taskId: footer, on: onDan })),
+      Story.then(anasWebsite, new WaitingOnCleared({ ...cites, taskId: footer, on: onDan, actor })),
+      Story.when(new CompleteTask({ ...cites, ...at, taskId: homepage })),
+      Story.then(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
       Story.query(WaitingByPerson, { spaceId: ana }, (result) => {
         expect(result).toEqual({
           people: [
@@ -471,11 +500,12 @@ describe("WaitingByPerson", () => {
         ...twoProjectsWaiting,
         Story.given(
           bensPeople,
-          new PersonCreated({ personId: eve, name: "Eve", actor: benInClaudeCode }),
+          new PersonCreated({ ...cites, personId: eve, name: "Eve", actor: benInClaudeCode }),
         ),
         Story.query(WaitingByPerson, { spaceId: ana, personId: eve }),
         Story.rejected(new NoSuchPerson({ personId: eve })),
         Story.provide(CurrentActor, benInClaudeCode),
+        citing,
         Story.query(WaitingByPerson, { spaceId: ana }),
         Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
         Story.query(WaitingByPerson, { spaceId: ben }, (result) => {

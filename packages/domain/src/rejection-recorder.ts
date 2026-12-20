@@ -3,7 +3,7 @@ import { Consistency } from "@alchemy.run/domain/Command";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { Provenance, provenanceOf } from "./activity/provenance.ts";
+import { OptionalProvenance, provenanceOf } from "./activity/provenance.ts";
 import { RecordRejectedWrite } from "./activity/record-rejected-write.command.ts";
 import { RejectedWrites } from "./activity/rejected-writes.aggregate.ts";
 import { rejectedWriteLog, TaskActivity } from "./activity/task-activity.view.ts";
@@ -21,7 +21,7 @@ const WritePayload = Schema.Struct({
     spaceId: UserId,
     projectId: Schema.optionalKey(ProjectId),
     taskId: Schema.optionalKey(TaskId),
-    ...Provenance,
+    ...OptionalProvenance,
   }),
 });
 

@@ -4,6 +4,7 @@ import { AgentApi } from "@noteit/domain/agent-api.api";
 import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
 import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";
 import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder";
+import { SourceLookupLive } from "@noteit/domain/source-lookup";
 import { UploadCheckLive } from "@noteit/domain/upload-check.middleware";
 import { SignInApi } from "@noteit/domain/sign-in-api.api";
 import type { LoginIdentityId } from "@noteit/domain/user/login-identity.id";
@@ -23,7 +24,12 @@ import { logRequest } from "./request-log.ts";
 import { SessionLive } from "./session.ts";
 import { admittedOrFailOpen, SignInRateLimit } from "./sign-in-rate-limit.ts";
 
-const NoteitLive = Layer.mergeAll(PeopleLookupLive, RejectionRecorderLive, UploadCheckLive).pipe(
+const NoteitLive = Layer.mergeAll(
+  PeopleLookupLive,
+  RejectionRecorderLive,
+  SourceLookupLive,
+  UploadCheckLive,
+).pipe(
   Layer.provideMerge(Noteit.layer(NoteitHandlers)),
   Layer.provide(DomainCloudflare.layerDurableObjects()),
   Layer.provide(Layer.mergeAll(R2UploadStorage, R2AttachmentFiles)),

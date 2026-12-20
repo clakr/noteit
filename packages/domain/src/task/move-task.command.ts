@@ -1,5 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
-import { Provenance } from "../activity/provenance.ts";
+import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import * as Schema from "effect/Schema";
 import { Actor } from "../current-actor.context.ts";
@@ -19,7 +19,7 @@ export class TaskMoved extends Domain.Event("TaskMoved", {
   sectionId: Schema.NullOr(SectionId),
   parentId: Schema.NullOr(TaskId),
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class TaskUnderItself extends Domain.Rejection(
@@ -51,6 +51,7 @@ export class MoveTask extends Domain.Command(
       NoSuchSection,
       NoSuchParentTask,
       TaskUnderItself,
+      ...CitationRejections,
     ],
   },
   {
@@ -63,6 +64,7 @@ export class MoveTask extends Domain.Command(
         taskId: "<task id>",
         sectionId: "<section id or null, optional>",
         parentId: "<parent task id or null, optional>",
+        source: { sourceId: "<source id>" },
       },
     ),
   },

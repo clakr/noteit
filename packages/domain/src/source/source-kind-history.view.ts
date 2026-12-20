@@ -1,6 +1,6 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
-import { Provenance, provenanceOf } from "../activity/provenance.ts";
+import { type Provenance, provenanceOf, RecordedProvenance } from "../activity/provenance.ts";
 import { Actor } from "../current-actor.context.ts";
 import { Source } from "./source.aggregate.ts";
 import { SourceKey } from "./source.id.ts";
@@ -11,7 +11,7 @@ export const KindHistoryEntry = Schema.Struct({
   commandId: Schema.String,
   kind: SourceKind,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 });
 export type KindHistoryEntry = typeof KindHistoryEntry.Type;
 

@@ -1,6 +1,10 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
-import { Provenance } from "../activity/provenance.ts";
+import {
+  CitationRejections,
+  OptionalProvenance,
+  RecordedProvenance,
+} from "../activity/provenance.ts";
 import { Actor } from "../current-actor.context.ts";
 import { NoSuchPerson } from "../people/no-such-person.rejection.ts";
 import { PersonId } from "../people/person.id.ts";
@@ -18,7 +22,7 @@ export class SourceCreated extends Domain.Event("SourceCreated", {
   projectIds: Schema.Array(ProjectId),
   personIds: Schema.Array(PersonId),
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class SourceAlreadyExists extends Domain.Rejection(
@@ -40,10 +44,10 @@ export class CreateSource extends Domain.Command(
       kind: SourceKind,
       projectIds: Schema.optionalKey(Schema.Array(ProjectId)),
       personIds: Schema.optionalKey(Schema.Array(PersonId)),
-      ...Provenance,
+      ...OptionalProvenance,
     },
     events: [SourceCreated],
-    rejects: [NoAccess, SourceAlreadyExists, NoSuchProject, NoSuchPerson],
+    rejects: [NoAccess, SourceAlreadyExists, NoSuchProject, NoSuchPerson, ...CitationRejections],
   },
   {
     description: toolDescription(

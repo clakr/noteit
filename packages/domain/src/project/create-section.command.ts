@@ -1,5 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
-import { Provenance } from "../activity/provenance.ts";
+import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import * as Schema from "effect/Schema";
 import { Actor } from "../current-actor.context.ts";
@@ -13,7 +13,7 @@ export class SectionCreated extends Domain.Event("SectionCreated", {
   sectionId: SectionId,
   name: Schema.NonEmptyString,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class SectionAlreadyExists extends Domain.Rejection(
@@ -30,7 +30,7 @@ export class CreateSection extends Domain.Command(
     middleware: WriteMiddleware,
     input: { ...InProject, sectionId: SectionId, name: Schema.NonEmptyString, ...Provenance },
     events: [SectionCreated],
-    rejects: [NoAccess, NoSuchProject, SectionAlreadyExists],
+    rejects: [NoAccess, NoSuchProject, SectionAlreadyExists, ...CitationRejections],
   },
   {
     description: toolDescription(
@@ -42,6 +42,7 @@ export class CreateSection extends Domain.Command(
         projectId: "<project id>",
         sectionId: "<new id>",
         name: "<name>",
+        source: { sourceId: "<source id>" },
       },
     ),
   },
