@@ -12,6 +12,7 @@ import {
 import { AgentCalls } from "@noteit/domain/agent-api.api";
 import { HttpStatus } from "@noteit/domain/http-status";
 import type { Actor } from "@noteit/domain/current-actor.context";
+import { GuideText } from "@noteit/domain/guide/guide-text";
 import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
 import { noAttachmentFiles } from "@noteit/domain/note/attachment-files.external";
 import { memoryUploadStorage } from "@noteit/domain/note/upload-storage";
@@ -26,7 +27,7 @@ import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import { ActorHeader, encodeActor } from "../src/actor-header.ts";
-import { AgentMcpEndpoint, McpPath } from "../src/agent-mcp.ts";
+import { AgentMcpEndpoint, McpInstructions, McpPath } from "../src/agent-mcp.ts";
 import { LegacyProtocolVersion } from "../src/legacy-mcp.ts";
 import { SessionLive } from "../src/session.ts";
 
@@ -206,6 +207,32 @@ describe("the MCP endpoint", () => {
         required: ["input"],
       });
     }),
+  );
+
+  it.live(
+    "tells the agent to call Guide first, and answers Guide, the same on both protocols",
+    () =>
+      Effect.gen(function* () {
+        const greet = (protocol: VersionNegotiationMode) =>
+          inFreshWorld(
+            Effect.gen(function* () {
+              const client = yield* connect(protocol, anaInAgent);
+              const [guide] = yield* callAll(client, [["Guide", "ask", { input: {} }]]);
+              return { instructions: client.getInstructions(), guide };
+            }),
+          );
+        const legacy = yield* greet(protocols.legacy);
+        const modern = yield* greet(protocols.modern);
+        expect(legacy).toEqual(modern);
+        expect(legacy.instructions).toBe(McpInstructions);
+        expect(McpInstructions).toContain(
+          DomainAi.toolName({ api: "AgentApi", name: "Guide", operation: "ask" }),
+        );
+        expect(legacy.guide).toMatchObject({
+          isError: false,
+          content: [{ type: "text", text: { guide: GuideText } }],
+        });
+      }),
   );
 
   it.live("refuses a call to an unknown tool with the same error on both protocols", () =>
