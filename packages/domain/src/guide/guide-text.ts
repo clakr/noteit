@@ -7,7 +7,7 @@ export const GuideText = `# Using noteit
 
 This is noteit's guide for agents, as the \`Guide\` call answers it over MCP, the CLI and HTTP.
 
-noteit holds a user's projects and people. A project has sections (for categorising, never for status) and tasks. A task can have a parent task, at any depth, and sits in at most one section of its project; a subtask's section is independent of its parent's. People (such as clients and collaborators) live in the user's people directory, apart from projects, and tasks refer to them by id. The words used here are defined in noteit's \`GLOSSARY.md\`.
+noteit holds a user's projects, people and sources. A project has sections (for categorising, never for status) and tasks. A task can have a parent task, at any depth, and sits in at most one section of its project; a subtask's section is independent of its parent's. People (such as clients and collaborators) live in the user's people directory, apart from projects, and tasks refer to them by id. Sources, where writes come from (such as one WhatsApp chat or one meeting), also belong to the user's space. The words used here are defined in noteit's \`GLOSSARY.md\`.
 
 ## Arguments nest under \`input\`
 
@@ -36,9 +36,9 @@ The CLI prints the reply as JSON on stdout. A rejection is printed as JSON on st
 
 ## Ids and retries
 
-You choose the id of everything you create: \`projectId\`, \`sectionId\`, \`taskId\`, \`personId\`, \`noteId\`, \`attachmentId\`. Use a fresh unique value, such as a UUID. To find ids later, call \`ProjectOutline\`, or \`ListPeople\` and \`FindPeople\` for people.
+You choose the id of everything you create: \`projectId\`, \`sectionId\`, \`taskId\`, \`personId\`, \`sourceId\`, \`noteId\`, \`attachmentId\`. Use a fresh unique value, such as a UUID. To find ids later, call \`ProjectOutline\`, \`ListPeople\` and \`FindPeople\` for people, or \`ListSources\` for sources.
 
-To retry a create safely, resend the same \`commandId\` (the \`--command-id\` flag, or \`commandId\` next to \`input\` over MCP) and the same id. The retry is then the same write, never a duplicate. A new \`commandId\` with an id that already exists is rejected (\`ProjectAlreadyExists\`, \`SectionAlreadyExists\`, \`TaskAlreadyExists\`, \`PersonAlreadyExists\`, \`NoteAlreadyExists\`).
+To retry a create safely, resend the same \`commandId\` (the \`--command-id\` flag, or \`commandId\` next to \`input\` over MCP) and the same id. The retry is then the same write, never a duplicate. A new \`commandId\` with an id that already exists is rejected (\`ProjectAlreadyExists\`, \`SectionAlreadyExists\`, \`TaskAlreadyExists\`, \`PersonAlreadyExists\`, \`SourceAlreadyExists\`, \`NoteAlreadyExists\`).
 
 ## Say why: reason, source and session
 
@@ -63,6 +63,35 @@ noteit api start-task --space-id <your userId> --project-id <project id> --task-
 
 \`\`\`sh
 noteit api add-waiting-on --json '{"input":{"spaceId":"<your userId>","projectId":"<project id>","taskId":"<task id>","on":{"_tag":"Person","personId":"<person id>"},"followUpOn":"2027-06-01"}}'
+\`\`\`
+
+## Sources
+
+A source is where writes come from: one WhatsApp chat, one meeting, one harness session or one thing the owner relayed. It lives in your space, not in one project, because one chat can feed several projects. It has a \`sourceId\` you choose, a \`name\`, a \`kind\`, and links to your projects (\`projectIds\`) and people (\`personIds\`).
+
+\`kind\` is one of these, and each needs its own fields:
+
+| Kind | One source is… | Fields |
+|---|---|---|
+| \`whatsapp\` | one group or chat | none |
+| \`meeting\` | one meeting | \`date\`, the day of the meeting, \`YYYY-MM-DD\` |
+| \`session\` | one harness session, when the owner told you what to do | \`harness\`, \`sessionId\` |
+| \`agent\` | one harness session, when you decided on your own | \`harness\`, \`sessionId\` |
+| \`relayed\` | one thing the owner relayed from outside noteit, such as a phone call | \`date\`, the day the owner relayed it, \`YYYY-MM-DD\` |
+
+Send it as \`{ "_tag": "<kind>", ...fields }\`, such as \`{ "_tag": "meeting", "date": "2027-06-01" }\`.
+
+- Before creating a source, call \`ListSources\` and reuse the source if it is there. Otherwise \`CreateSource\`, with optional starting \`projectIds\` and \`personIds\`.
+- You create your own \`session\` and \`agent\` sources, one of each per harness session, with your harness and session id. Create one before your first write in that session that cites it.
+- Writes can't cite a source by \`sourceId\` yet. Until they can, keep saying where a write came from in the free-text \`source\` above.
+- \`LinkSourceToProject\`, \`UnlinkSourceFromProject\`, \`LinkSourceToPerson\` and \`UnlinkSourceFromPerson\` change its links. Linking one already linked changes nothing. A person must be in your directory: create them with \`"consistency": "strong"\` first.
+- \`ChangeSourceKind\` reclassifies a source, with all of the new kind's fields. The change is logged, and \`GetSource\` lists every kind the source has had in \`kindHistory\`.
+
+\`\`\`sh
+noteit api list-sources --space-id <your userId>
+noteit api create-source --json '{"input":{"spaceId":"<your userId>","sourceId":"<new id>","name":"<harness name> session <session id>","kind":{"_tag":"session","harness":"<harness name>","sessionId":"<session id>"},"projectIds":["<project id>"]}}'
+noteit api change-source-kind --json '{"input":{"spaceId":"<your userId>","sourceId":"<source id>","kind":{"_tag":"meeting","date":"2027-06-01"},"reason":"<why>"}}'
+noteit api get-source --space-id <your userId> --source-id <source id>
 \`\`\`
 
 ## Relations and what can move
@@ -172,6 +201,12 @@ Every write is recorded with its actor (you, as your agent client) in an append-
 | \`TaskNotes\` | A task's notes, oldest first, as \`{ notes }\`, each \`{ noteId, body, late, attachments, fyi }\`; each attachment is \`{ attachmentId, fileName, contentType, size, deleted }\`; \`fyi\` is \`null\` for a plain note, else \`{ to, status }\` with status \`open\` or \`resolved\`. |
 | \`TaskContext\` | Everything about one task in one read, as \`{ project, task, ancestors, subtree, relations, notes, openFyis, activity }\`: see "Catch up on a task". |
 | \`OpenFyis\` | A person's open FYIs across your projects, as \`{ personId, name, fyis }\`, each \`{ projectId, taskId, taskTitle, taskStatus, noteId, body, to, late }\`. |
+| \`CreateSource\` | Add a source to your space, with a \`sourceId\` you choose, a \`name\`, a \`kind\`, and optional \`projectIds\` and \`personIds\`: see "Sources". |
+| \`LinkSourceToProject\`, \`UnlinkSourceFromProject\` | Link a source to one of your projects (\`projectId\`), or unlink it. |
+| \`LinkSourceToPerson\`, \`UnlinkSourceFromPerson\` | Link a source to a person in your directory (\`personId\`), or unlink them. |
+| \`ChangeSourceKind\` | Reclassify a source as another \`kind\`, with all of its fields. Sending the kind it already has changes nothing. |
+| \`ListSources\` | Your sources, oldest first, as \`{ sources }\`, each \`{ sourceId, name, kind, projectIds, personIds }\`. |
+| \`GetSource\` | One source as \`{ sourceId, name, kind, projectIds, personIds, kindHistory }\`. \`kindHistory\` lists every kind it has had, oldest first, each \`{ at, commandId, kind, actor, reason?, source?, session? }\`; the last is its kind now. |
 
 ## Rejections
 
@@ -194,6 +229,9 @@ A rejected call changes nothing (it is only recorded in the activity log) and an
 | \`LevelNotInScale\` | Use one of the levels in its \`scale\`. |
 | \`NoSuchPerson\` | The person isn't in your people directory. Find them with \`FindPeople\`, or create them with \`CreatePerson\` (strong consistency) first. |
 | \`PersonAlreadyExists\` | Pick another \`personId\`, or resend the original \`commandId\` if this was a retry. |
+| \`NoSuchSource\` | Check \`sourceId\` with \`ListSources\`, or create the source with \`CreateSource\`. |
+| \`SourceAlreadyExists\` | Reuse that source, pick another \`sourceId\`, or resend the original \`commandId\` if this was a retry. |
+| \`SourceNotLinkedToProject\`, \`SourceNotLinkedToPerson\` | The source isn't linked to that. The rejection lists what it is linked to (\`projectIds\` or \`personIds\`). |
 | \`NotWaitingOn\` | The task isn't waiting on that. Its \`waitingOn\` lists what it is waiting on; send one of those as \`on\`. |
 | \`TaskIsBlocked\` | Complete the tasks in \`openBlockers\` first, or, if the user says it can't wait, send it again with \`force: true\` and a \`reason\`. |
 | \`ForceNeedsReason\` | A forced write needs a \`reason\`. Send it again with one. |
