@@ -7,6 +7,7 @@ import { Provenance, provenanceOf } from "./activity/provenance.ts";
 import { RecordRejectedWrite } from "./activity/record-rejected-write.command.ts";
 import { RejectedWrites } from "./activity/rejected-writes.aggregate.ts";
 import { rejectedWriteLog, TaskActivity } from "./activity/task-activity.view.ts";
+import { AgentApi } from "./agent-api.api.ts";
 import { CurrentActor } from "./current-actor.context.ts";
 import { ProjectId } from "./project/project.id.ts";
 import { RejectionRecorder } from "./rejection-recorder.middleware.ts";
@@ -26,10 +27,10 @@ const WritePayload = Schema.Struct({
 
 const NotARejection = Schema.Union([Domain.CommandIdReused, Domain.ConsistencyTimeout]);
 
-const encodeRejection = (errors: Schema.Top, rejection: unknown) =>
-  Schema.encodeUnknownEffect(Schema.toCodecJson(errors as Schema.Codec<unknown, unknown>))(
-    rejection,
-  ).pipe(Effect.flatMap(Schema.decodeUnknownEffect(Schema.JsonObject)));
+const encodeRejection = (rejection: unknown) =>
+  Schema.encodeUnknownEffect(Schema.toCodecJson(AgentApi.rejections))(rejection).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Schema.JsonObject)),
+  );
 
 export const RejectionRecorderLive = Layer.effect(
   RejectionRecorder,
@@ -44,7 +45,7 @@ export const RejectionRecorderLive = Layer.effect(
             : Effect.gen(function* () {
                 const { commandId, consistency, input } =
                   yield* Schema.decodeUnknownEffect(WritePayload)(payload);
-                const rejection = yield* encodeRejection(rpc.errorSchema, error);
+                const rejection = yield* encodeRejection(error);
                 const actor = yield* CurrentActor;
                 const target = {
                   spaceId: input.spaceId,
