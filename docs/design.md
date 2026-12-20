@@ -117,7 +117,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 ### Agents
 - **Agent state**: a key/value store per project, with every write logged. It replaces the "WhatsApp intake cursor" comment.
 - **Delegation** comes in two stages:
-  - (a) A playbook that works for any project, shipped as an MCP prompt or skill. It generalises `delegate-tasks`.
+  - (a) A playbook that works for any project, shipped as an MCP prompt or skill.
   - (b) A Delegation model that tracks agent runs: scoped → approved → in progress → needs you → done.
 
 ## Architecture
@@ -135,10 +135,9 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 ## Leaving Todoist
 
 - noteit has no Todoist integration.
-- While moving over, `delegate-tasks` (in the client's storefront repo) creates the matching noteit task **when work starts**, and puts the Todoist link and id in a note on it. There is no dedicated field, since it would only serve the move. It puts notes and evidence into noteit, and completes the task in both places.
+- While moving over, agents create the matching noteit task **when work starts**, and put the Todoist link and id in a note on it. There is no dedicated field, since it would only serve the move. They put notes and evidence into noteit, and complete the task in both places.
 - New tasks are created only in noteit, as soon as v1 can create tasks, complete them and take evidence. The Waiting and Future sections are moved by hand.
 - Before the Todoist account is deleted, an agent archives everything (JSON plus attachments) to R2, and noteit's Todoist links are rewritten to point at the archive.
-- Final, separate step, done whenever the owner chooses: remove the Todoist-specific instructions in the client's storefront repo (`docs/agents/issue-tracker.md`, `delegate-tasks`, and the evidence rules in AGENTS.md).
 
 ## Delivery
 
@@ -154,6 +153,6 @@ Later, after the four specs: **shared projects**, where several users work on on
 
 - The web framework (React + TanStack) is tentative.
 - When to move to delegation stage (b).
-- Subtasks of delegated Todoist tasks: decide when the case comes up.
+- Subtasks of Todoist tasks moved over: decide when the case comes up.
 - More kinds of note, and recurring tasks.
 - noteit as the issue tracker for its own development (and maybe other repos) later on. For now, issues live in GitHub Issues.

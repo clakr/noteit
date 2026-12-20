@@ -6,7 +6,7 @@ On 2026-12-17 the owner answered the open questions in the Switchover MVP spec (
 - **People:** they aren't scoped to a project. One person can be involved in several projects. So people go in one app-wide directory, a second aggregate next to the per-project one ([ADR 0001](../adr/0001-one-aggregate-per-project.md)). A project refers to a person by id, and that is checked against the read side, not in the same transaction.
 - **In progress:** the owner wants a status that shows a task is in progress, because it helps with long-running tasks. A task's status is `open`, `in progress` or `completed`, set by start and stop commands. Starting a blocked task is rejected unless forced. A task can be completed straight from `open`.
 - **Sign-in:** no Cloudflare Access, because its settings apply to the whole account and not to one project (see [cloudflare-mcp](cloudflare-mcp.md)). Login providers must be easy to add. GitHub is the only one for now. Sign-in is limited to an allowlist of (provider, user id) pairs.
-- **Link back to Todoist:** no dedicated field, since it would serve only the migration. `delegate-tasks` puts the link in a note, and [ADR 0003](../adr/0003-no-todoist-integration.md) stays as it is.
+- **Link back to Todoist:** no dedicated field, since it would serve only the migration. Agents put the link in a note, and [ADR 0003](../adr/0003-no-todoist-integration.md) stays as it is.
 
 ## The agent's recommendations the owner accepted
 - **Scope:**

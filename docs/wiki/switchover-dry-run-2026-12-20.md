@@ -1,10 +1,10 @@
-# Dry run of the delegate-tasks flow (2026-12-20)
+# Dry run of the switchover flow (2026-12-20)
 
-Issue #9 added the `TaskContext` query (commit 9aaef4a) and asked for a dry run of the `delegate-tasks` flow ([delegate-tasks.md](delegate-tasks.md)) against the deployed Worker, to show the Switchover MVP is ready for the move off Todoist. The PR branch was deployed with `pnpm run deploy` on the same URL. Only the Worker changed: no view changed, so no backfill ran, and the deploy took 11.5 seconds.
+Issue #9 added the `TaskContext` query (commit 9aaef4a) and asked for a dry run of the switchover flow ([design](../design.md#leaving-todoist)) against the deployed Worker, to show the Switchover MVP is ready for the move off Todoist. The PR branch was deployed with `pnpm run deploy` on the same URL. Only the Worker changed: no view changed, so no backfill ran, and the deploy took 11.5 seconds.
 
 ## The run
 
-A script drove the `noteit` CLI (`noteit api …`, the CLI's existing OAuth credentials) as `delegate-tasks` would, in a throwaway project named "Delegate dry run (delete me)". Every write carried a `session` reference, and the project, task and completion also a `reason`. Todoist wasn't touched: the link and id in the note are placeholders.
+A script drove the `noteit` CLI (`noteit api …`, the CLI's existing OAuth credentials) as an agent would while moving off Todoist, in a throwaway project named "Delegate dry run (delete me)". Every write carried a `session` reference, and the project, task and completion also a `reason`. Todoist wasn't touched: the link and id in the note are placeholders.
 
 | Step | Call | Result |
 | --- | --- | --- |
@@ -26,7 +26,3 @@ The standard installer, [`npx skills`](https://github.com/vercel-labs/skills), w
 
 - `npx skills add clakr/noteit -a opencode -y` found one skill, `noteit`, and copied it to `.agents/skills/noteit`. This installs `main`, so it was the skill from before #9, without `TaskContext`.
 - `npx skills add https://github.com/clakr/noteit/tree/issue-9-task-context/skills/noteit -a opencode -y` installed the PR branch's skill, with `TaskContext`. Once the PR is merged, `npx skills add clakr/noteit` installs that version.
-
-## Open
-
-- Nothing was checked in a real `delegate-tasks` run in the client's storefront repo. That repo's skill still has to be changed to make these calls, and that is the next step of the move.
