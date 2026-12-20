@@ -17,7 +17,7 @@ import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
 import { noAttachmentFiles } from "@noteit/domain/note/attachment-files.external";
 import { memoryUploadStorage } from "@noteit/domain/note/upload-storage";
 import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";
-import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder.middleware";
+import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder";
 import { UploadCheckLive } from "@noteit/domain/upload-check.middleware";
 import { UserId } from "@noteit/domain/user/user.id";
 import * as Effect from "effect/Effect";

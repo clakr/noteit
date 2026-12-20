@@ -3,7 +3,7 @@ import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare";
 import { AgentApi } from "@noteit/domain/agent-api.api";
 import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
 import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";
-import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder.middleware";
+import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder";
 import { UploadCheckLive } from "@noteit/domain/upload-check.middleware";
 import { SignInApi } from "@noteit/domain/sign-in-api.api";
 import type { LoginIdentityId } from "@noteit/domain/user/login-identity.id";

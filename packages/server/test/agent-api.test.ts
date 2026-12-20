@@ -9,7 +9,7 @@ import { memoryUploadStorage } from "@noteit/domain/note/upload-storage";
 import { UploadCheckLive } from "@noteit/domain/upload-check.middleware";
 import { ProjectId } from "@noteit/domain/project/project.id";
 import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";
-import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder.middleware";
+import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder";
 import { UserId } from "@noteit/domain/user/user.id";
 import * as Effect from "effect/Effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";

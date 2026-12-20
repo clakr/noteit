@@ -10,7 +10,7 @@ import { memoryUploadStorage } from "../src/note/upload-storage.ts";
 import { UploadCheckLive } from "../src/upload-check.middleware.ts";
 import { PersonId } from "../src/people/person.id.ts";
 import { PeopleLookupLive } from "../src/people-lookup.middleware.ts";
-import { RejectionRecorderLive } from "../src/rejection-recorder.middleware.ts";
+import { RejectionRecorderLive } from "../src/rejection-recorder.ts";
 import { Session } from "../src/session.middleware.ts";
 import { TaskId } from "../src/task/task.id.ts";
 import { ana, anaInClaudeCode, ben, benInClaudeCode, website } from "./fixtures.ts";

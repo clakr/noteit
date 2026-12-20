@@ -1,18 +1,6 @@
-import * as Domain from "@alchemy.run/domain";
-import { Consistency } from "@alchemy.run/domain/Command";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
-import * as Schema from "effect/Schema";
-import { Provenance, provenanceOf } from "./activity/provenance.ts";
-import { RecordRejectedWrite } from "./activity/record-rejected-write.command.ts";
-import { RejectedWrites } from "./activity/rejected-writes.aggregate.ts";
-import { rejectedWriteLog, TaskActivity } from "./activity/task-activity.view.ts";
-import { CurrentActor } from "./current-actor.context.ts";
-import { ProjectId } from "./project/project.id.ts";
+import type { CurrentActor } from "./current-actor.context.ts";
 import { Session } from "./session.middleware.ts";
-import { TaskId } from "./task/task.id.ts";
-import { UserId } from "./user/user.id.ts";
 
 export class RejectionRecorder extends RpcMiddleware.Service<
   RejectionRecorder,
@@ -20,67 +8,3 @@ export class RejectionRecorder extends RpcMiddleware.Service<
 >()("noteit/RejectionRecorder") {}
 
 export const WriteMiddleware = [Session, RejectionRecorder] as const;
-
-const WritePayload = Schema.Struct({
-  commandId: Schema.optional(Schema.String),
-  consistency: Schema.optional(Consistency),
-  input: Schema.Struct({
-    spaceId: UserId,
-    projectId: Schema.optionalKey(ProjectId),
-    taskId: Schema.optionalKey(TaskId),
-    ...Provenance,
-  }),
-});
-
-const NotARejection = Schema.Union([Domain.CommandIdReused, Domain.ConsistencyTimeout]);
-
-const encodeRejection = (errors: Schema.Top, rejection: unknown) =>
-  Schema.encodeUnknownEffect(Schema.toCodecJson(errors as Schema.Codec<unknown, unknown>))(
-    rejection,
-  ).pipe(Effect.flatMap(Schema.decodeUnknownEffect(Schema.JsonObject)));
-
-export const RejectionRecorderLive = Layer.effect(
-  RejectionRecorder,
-  Effect.gen(function* () {
-    const rejectedWrites = yield* RejectedWrites;
-    const activity = yield* TaskActivity;
-    return (effect, { rpc, payload }) =>
-      effect.pipe(
-        Effect.tapError((error) =>
-          Schema.is(NotARejection)(error)
-            ? Effect.void
-            : Effect.gen(function* () {
-                const { commandId, consistency, input } =
-                  yield* Schema.decodeUnknownEffect(WritePayload)(payload);
-                const rejection = yield* encodeRejection(rpc.errorSchema, error);
-                const actor = yield* CurrentActor;
-                const target = {
-                  spaceId: input.spaceId,
-                  projectId: input.projectId ?? null,
-                  taskId: input.taskId ?? null,
-                };
-                const receipt = yield* rejectedWrites.send(
-                  new RecordRejectedWrite({
-                    spaceId: actor.userId,
-                    commandId: commandId ?? null,
-                    command: rpc._tag,
-                    target,
-                    rejection,
-                    ...provenanceOf(input),
-                  }),
-                );
-                const log = rejectedWriteLog(actor.userId, target);
-                if (consistency === "strong" && log !== undefined) {
-                  yield* activity
-                    .get(log, { atLeast: receipt })
-                    .pipe(Effect.catchTag("ConsistencyTimeout", () => Effect.void));
-                }
-              }).pipe(
-                Effect.catchCause((cause) =>
-                  Effect.logWarning("Could not record a rejected write", cause),
-                ),
-              ),
-        ),
-      );
-  }),
-);

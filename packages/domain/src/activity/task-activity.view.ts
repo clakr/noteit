@@ -117,7 +117,7 @@ const applied = (
   });
 };
 
-export class TaskActivity extends Domain.View("TaskActivity", () => ({
+export class TaskActivity extends Domain.View("TaskActivity", {
   from: [Project, RejectedWrites],
   key: TaskActivityKey,
   keyOf: {
@@ -152,4 +152,4 @@ export class TaskActivity extends Domain.View("TaskActivity", () => ({
         outcome: { _tag: "Rejected", command: event.command, rejection: event.rejection },
       }),
   },
-})) {}
+}) {}

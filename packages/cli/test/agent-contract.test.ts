@@ -11,7 +11,7 @@ import { noAttachmentFiles } from "@noteit/domain/note/attachment-files.external
 import { memoryUploadStorage } from "@noteit/domain/note/upload-storage";
 import { UploadCheckLive } from "@noteit/domain/upload-check.middleware";
 import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";
-import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder.middleware";
+import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder";
 import { Session } from "@noteit/domain/session.middleware";
 import { AgentMcp } from "@noteit/server/agent-mcp";
 import { McpProtocol, McpTest } from "effect/ai";
