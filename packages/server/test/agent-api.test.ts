@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Domain from "@alchemy.run/domain";
 import { AgentApi } from "@noteit/domain/agent-api.api";
 import type { Actor } from "@noteit/domain/current-actor.context";
+import { GuideText } from "@noteit/domain/guide/guide-text";
 import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
 import { noAttachmentFiles } from "@noteit/domain/note/attachment-files.external";
 import { memoryUploadStorage } from "@noteit/domain/note/upload-storage";
@@ -42,6 +43,14 @@ describe("AgentApi behind the session middleware", () => {
     Effect.gen(function* () {
       const noteit = yield* AgentApi.clientInProcess;
       expect(yield* noteit.WhoAmI({}, as(anaInClaudeCode))).toEqual(anaInClaudeCode);
+    }).pipe(Effect.scoped, Effect.provide(World)),
+  );
+
+  it.live("gives a signed-in agent the guide, and no one else", () =>
+    Effect.gen(function* () {
+      const noteit = yield* AgentApi.clientInProcess;
+      expect(yield* noteit.Guide({}, as(anaInClaudeCode))).toEqual({ guide: GuideText });
+      expect((yield* noteit.Guide({}).pipe(Effect.flip))._tag).toBe("Unauthorized");
     }).pipe(Effect.scoped, Effect.provide(World)),
   );
 

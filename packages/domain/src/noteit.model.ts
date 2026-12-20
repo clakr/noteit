@@ -5,6 +5,7 @@ import { TaskActivity } from "./activity/task-activity.view.ts";
 import { TaskActivityLog, TaskActivityLogLive } from "./activity/task-activity-log.query.ts";
 import { AttachmentFiling, AttachmentFilingLive } from "./note/attachment-filing.policy.ts";
 import { OpenFyis, OpenFyisLive } from "./note/open-fyis.query.ts";
+import { Guide, GuideLive } from "./guide/guide.query.ts";
 import { TaskNotes, TaskNotesLive } from "./note/task-notes.query.ts";
 import { UploadUrl, UploadUrlLive } from "./note/upload-url.query.ts";
 import { FindPeople, FindPeopleLive } from "./people/find-people.query.ts";
@@ -31,6 +32,7 @@ export class Noteit extends Domain.Model("Noteit", {
   views: [ProjectList, PeopleList, TaskActivity],
   policies: [AttachmentFiling],
   queries: [
+    Guide,
     WhoAmI,
     ListProjects,
     ProjectOutline,
@@ -49,6 +51,7 @@ export class Noteit extends Domain.Model("Noteit", {
 }) {}
 
 export const NoteitHandlers = Layer.mergeAll(
+  GuideLive,
   WhoAmILive,
   ListProjectsLive,
   ProjectOutlineLive,

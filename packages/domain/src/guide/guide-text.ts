@@ -1,0 +1,213 @@
+/**
+ * noteit's guide for agents, in Markdown: every call, how arguments nest
+ * under `input`, ids and retries, consistency and uploads. The `Guide` query
+ * answers it, and it is the only copy.
+ */
+export const GuideText = `# Using noteit
+
+This is noteit's guide for agents, as the \`Guide\` call answers it over MCP, the CLI and HTTP.
+
+noteit holds a user's projects and people. A project has sections (for categorising, never for status) and tasks. A task can have a parent task, at any depth, and sits in at most one section of its project; a subtask's section is independent of its parent's. People (such as clients and collaborators) live in the user's people directory, apart from projects, and tasks refer to them by id. The words used here are defined in noteit's \`GLOSSARY.md\`.
+
+## Arguments nest under \`input\`
+
+Every call takes its arguments inside an \`input\` object, never at the top level.
+
+- **MCP:** call the tool with \`{ "input": { ... } }\`. Tools are named \`AgentApi_<Call>_send\` for commands and \`AgentApi_<Call>_ask\` for queries, such as \`AgentApi_CreateTask_send\` and \`AgentApi_ListProjects_ask\`.
+- **CLI:** each call is a kebab-case subcommand of \`noteit api\`. Give the arguments as flags (\`--space-id\`, \`--task-id\`) or as one JSON object, nested under \`input\` the same way: \`--json '{"input":{ ... }}'\`.
+- A call with no arguments still needs the empty \`input\`. With the CLI, \`guide\` and \`who-am-i\` only work as \`noteit api guide --json '{"input":{}}'\` and \`noteit api who-am-i --json '{"input":{}}'\`.
+
+\`\`\`sh
+noteit login --url <server url>                 # once per machine; opens the browser
+noteit api guide --json '{"input":{}}' | jq -r .guide
+noteit api who-am-i --json '{"input":{}}'
+noteit api create-task --json '{"input":{"spaceId":"<your userId>","projectId":"<project id>","taskId":"<new id>","title":"Write the homepage copy"}}'
+noteit api create-task --space-id <your userId> --project-id <project id> --task-id <new id> --title "Write the homepage copy"
+\`\`\`
+
+The CLI prints the reply as JSON on stdout. A rejection is printed as JSON on stderr, and the command exits with code 1.
+
+## Start here
+
+1. Call \`WhoAmI\`. Its \`userId\` is your space's id: pass it as \`spaceId\` to every other call. You can only use your own space.
+2. Call \`ListProjects\` to find the project a request belongs to, or \`CreateProject\` to start one.
+3. Call \`ProjectOutline\` to see the project's sections and tasks, with their ids.
+4. Before working on a task, call \`TaskContext\` on it to catch up in one read: see "Catch up on a task".
+
+## Ids and retries
+
+You choose the id of everything you create: \`projectId\`, \`sectionId\`, \`taskId\`, \`personId\`, \`noteId\`, \`attachmentId\`. Use a fresh unique value, such as a UUID. To find ids later, call \`ProjectOutline\`, or \`ListPeople\` and \`FindPeople\` for people.
+
+To retry a create safely, resend the same \`commandId\` (the \`--command-id\` flag, or \`commandId\` next to \`input\` over MCP) and the same id. The retry is then the same write, never a duplicate. A new \`commandId\` with an id that already exists is rejected (\`ProjectAlreadyExists\`, \`SectionAlreadyExists\`, \`TaskAlreadyExists\`, \`PersonAlreadyExists\`, \`NoteAlreadyExists\`).
+
+## Say why: reason, source and session
+
+Every write (each call except \`Guide\`, \`WhoAmI\` and the queries) also takes three optional fields in \`input\`, which land in the activity log with the write:
+
+- \`reason\`: why you're making the write, when it isn't obvious from the change itself.
+- \`source\`: where the instruction came from, such as a message from a person on a date.
+- \`session\`: your session reference, \`{ "harness": "<harness name>", "sessionId": "<session id>" }\`.
+
+\`\`\`sh
+noteit api start-task --space-id <your userId> --project-id <project id> --task-id <task id> \\
+  --reason "Unblocked by the design review" --session '{"harness":"<harness name>","sessionId":"<session id>"}'
+\`\`\`
+
+## People and waiting
+
+- Before adding a person, call \`FindPeople\` with part of their name, and reuse the person if they are there. Otherwise \`CreatePerson\`.
+- \`SetRequestedBy\` and \`AddWaitingOn\` only take people from your own directory. A person you have just created may not be known for a moment: send \`CreatePerson\` with \`"consistency": "strong"\` next to \`input\` (\`--consistency strong\`) before you refer to them.
+- \`on\` names what a task waits on: \`{ "_tag": "Person", "personId": "<person id>" }\` or \`{ "_tag": "Text", "text": "<what it waits on>" }\`. With the CLI, pass it as JSON: \`--on '{"_tag":"Text","text":"Legal sign-off"}'\`.
+- \`followUpOn\` is an optional day, \`YYYY-MM-DD\`, to chase the wait. It is shown in \`WaitingByPerson\` and \`ProjectOutline\`; nothing reminds anyone.
+- Waiting never moves a task: a waiting subtask stays under its parent. Clear the wait with \`ClearWaitingOn\` when it is over, sending \`on\` exactly as \`ProjectOutline\` lists it.
+
+\`\`\`sh
+noteit api add-waiting-on --json '{"input":{"spaceId":"<your userId>","projectId":"<project id>","taskId":"<task id>","on":{"_tag":"Person","personId":"<person id>"},"followUpOn":"2027-06-01"}}'
+\`\`\`
+
+## Relations and what can move
+
+- \`AddBlocker\` records that \`blockerId\` blocks \`taskId\`, both in the same project. While a blocker is open (not completed), \`StartTask\` and \`CompleteTask\` on the blocked task are rejected with \`TaskIsBlocked\`, which lists its \`openBlockers\`. Completing the blocker unblocks it; nothing else needs doing.
+- To go past open blockers anyway, send the start or completion with \`"force": true\` and a \`reason\`. Without a reason it is rejected (\`ForceNeedsReason\`). The logged event lists the blockers it overrode in \`overrodeBlockers\`. Only force when the user says the blocker doesn't matter.
+- A \`blocks\` that would make a cycle is rejected (\`BlocksCycle\`, with the \`cycle\`).
+- \`AddFollowUpOf\` records that \`taskId\` exists because of another task in the same project (\`of\`), with a \`kind\`: \`split\`, \`side effect\` or \`replaces\`.
+- \`AddRelatesTo\` links two tasks for context only, even across projects. Name the other task as \`related: { "projectId": ..., "taskId": ... }\`. Both tasks list the link, and either side can remove it.
+- \`blocks\` and \`followUpOf\` can't cross projects (\`TaskNotInProject\`): use \`relatesTo\` for a task in another project.
+- Add and remove a relation from the task it belongs to (the blocked task, the follow-up, either side of \`relatesTo\`); that task must not be completed, but the task at the other end may be. Adding one that reaches a completed task is a late note (\`late: true\`).
+- \`ReadyTasks\` lists what can move now: open tasks (not in progress) with no open blocker and nothing they wait on. Use it to pick work. \`BlockedTasks\` lists what is stuck, with each task's open blockers.
+
+\`\`\`sh
+noteit api add-blocker --space-id <your userId> --project-id <project id> --task-id <blocked task id> --blocker-id <blocking task id>
+noteit api complete-task --space-id <your userId> --project-id <project id> --task-id <task id> --force --reason "<why it can't wait>"
+noteit api add-relates-to --json '{"input":{"spaceId":"<your userId>","projectId":"<project id>","taskId":"<task id>","related":{"projectId":"<other project id>","taskId":"<other task id>"}}}'
+noteit api ready-tasks --space-id <your userId> --project-id <project id>
+\`\`\`
+
+## Notes, attachments and FYIs
+
+- A note is Markdown on a task, kept apart from its description and from the activity log. Write one with \`AddNote\`; \`EditNote\` replaces its body and the log keeps the previous one. Read a task's notes with \`TaskNotes\`.
+- To attach a file (an image or a PDF, at most 25 MB):
+  1. Call \`UploadUrl\` with a new \`attachmentId\`, the file's \`contentType\` (\`image/png\`, \`image/jpeg\`, \`image/gif\`, \`image/webp\` or \`application/pdf\`) and its \`size\` in bytes.
+  2. PUT the file's bytes to the \`url\` it answers, with exactly the \`headers\` it gives, before \`expiresAt\` (15 minutes). With curl: \`curl -X PUT -H "content-type: image/png" --data-binary @shot.png "<url>"\`. curl sets \`content-length\` itself; the file must be exactly \`size\` bytes.
+  3. Attach it under the same \`attachmentId\`: in \`attachments\` of \`AddNote\`, or with \`AttachFiles\` on an existing note. Several files can go on one note. An expired URL can't be used: ask for a new one. Attach soon after uploading: an upload not attached within a day is deleted, and so is one an attach refuses for its size or type.
+- \`DeleteAttachment\` removes the file. The note keeps the attachment, with \`deleted: true\`. Its \`attachmentId\` can't be used again.
+- An FYI is a note for one or more people in your directory (\`AddFyi\`, with \`to\`), open until you resolve it with \`ResolveFyi\` once they've been told. Say how in \`reason\`, such as \`"Told them on a call"\`. \`OpenFyis\` lists a person's open FYIs across your projects: use it before you talk to them.
+- A completed task still takes notes, note edits, attachments, FYI resolutions and incoming relations. Each is a **late note**: its event has \`late: true\`, as does its entry in that task's activity log, and a note written after completion shows \`late: true\` in \`TaskNotes\` and \`OpenFyis\`.
+
+\`\`\`sh
+noteit api upload-url --space-id <your userId> --project-id <project id> --attachment-id <new id> --content-type image/png --size 48213
+curl -X PUT -H "content-type: image/png" --data-binary @shot.png "<url from upload-url>"
+noteit api add-note --json '{"input":{"spaceId":"<your userId>","projectId":"<project id>","taskId":"<task id>","noteId":"<new id>","body":"Hero copy updated on the live site","attachments":[{"attachmentId":"<same id>","fileName":"shot.png"}]}}'
+noteit api add-fyi --json '{"input":{"spaceId":"<your userId>","projectId":"<project id>","taskId":"<task id>","noteId":"<new id>","body":"The hero copy is final","to":["<person id>"]}}'
+noteit api resolve-fyi --space-id <your userId> --project-id <project id> --task-id <task id> --note-id <note id> --reason "Told them on a call"
+\`\`\`
+
+## Catch up on a task
+
+\`TaskContext\` gives everything about one task in a single read. Call it before you start working on a task, and again after a break.
+
+\`\`\`sh
+noteit api task-context --json '{"input":{"spaceId":"<your userId>","projectId":"<project id>","taskId":"<task id>"}}'
+\`\`\`
+
+It answers \`{ project, task, ancestors, subtree, relations, notes, openFyis, activity }\`:
+
+- \`project\` is \`{ projectId, name }\`.
+- \`task\` is \`{ taskId, title, description, status, priority, sectionId, parentId, requestedBy, blocked }\`. \`blocked\` is \`true\` while any task blocking it is still open.
+- \`ancestors\` run from the top-level task down to its parent; \`subtree\` lists every subtask at any depth, flat, with \`parentId\`, in creation order. Each is \`{ taskId, title, status, priority, sectionId, parentId }\`.
+- \`relations\` is \`{ blockedBy, blocks, followUpOf, followedUpBy, relatesTo, waitingOn }\`. Each related task comes with its \`title\` and \`status\`, so you can tell an open blocker from a completed one; follow-ups also have their \`kind\`, and \`relatesTo\` entries their \`projectId\`. \`waitingOn\` lists \`{ on, followUpOn }\`.
+- \`notes\` are all its notes, as \`TaskNotes\` gives them; \`openFyis\` are the ones that are FYIs still open.
+- \`activity\` is the first page of \`TaskActivityLog\` (50 entries, oldest first) as \`{ entries, cursor }\`. If \`cursor\` isn't \`null\`, pass it as \`after\` to \`TaskActivityLog\` for the rest.
+
+## Activity log
+
+Every write is recorded with its actor (you, as your agent client) in an append-only activity log, rejected writes included. Read a task's log with \`TaskActivityLog\` before working on the task. It is separate from the task's description and doesn't hold notes.
+
+- It answers \`{ entries, cursor }\`, oldest first. Each entry is \`{ at, commandId, actor, reason?, source?, session?, outcome }\`. \`outcome\` is \`{ "_tag": "Applied", event }\` with the event the write recorded (such as \`{ "_tag": "TaskStarted", "taskId": ... }\`), or \`{ "_tag": "Rejected", command, rejection }\` with the call that was refused and the rejection it got.
+- A late note's \`Applied\` outcome also has \`late: true\` in the log of the completed task it reached. For a \`blocks\` or \`followUpOf\` added with a completed task at the other end, that is the other task's log.
+- A \`blocks\` or \`followUpOf\` change shows in the logs of both its tasks. Its \`Applied\` outcome then also has \`link: { relation, taskId }\`, saying how this task relates to the other one: \`blocked by\` or \`blocks\`, \`follow-up of\` or \`followed up by\`. A \`relatesTo\` change shows in both logs as its own event, naming the other task in \`related\`. A rejected write is logged only on the task it was sent for.
+- Pages hold 50 entries. Pass \`take\` (at most 200) next to \`input\` for another size. If \`cursor\` isn't \`null\`, pass it as \`after\` for the next page: \`{ "input": { ... }, "after": "<cursor>" }\`, or \`--after <cursor>\` with the CLI.
+- The log can trail a write by a moment. To read your own write at once, send the write with \`"consistency": "strong"\` next to \`input\` (\`--consistency strong\`); its reply then waits until the log has it, whether the write went through or was rejected.
+- A write you make in another user's space is refused, and is logged in your own space, not in theirs.
+
+## Calls
+
+| Call | What it does |
+|---|---|
+| \`Guide\` | This guide, as \`{ guide }\` (Markdown). |
+| \`WhoAmI\` | Your \`userId\` and your agent client. |
+| \`ListProjects\` | Your projects, oldest first, as \`{ projects }\`. |
+| \`ProjectOutline\` | A project's structure as \`{ project, sections, tasks }\`: \`project\` is \`{ id, name }\`; \`sections\` are \`{ id, name }\` in order; \`tasks\` are flat, in creation order and including completed ones, each \`{ id, title, status, priority, sectionId, parentId, requestedBy, waitingOn, blockedBy, followUpOf, relatesTo }\`. A subtask names its parent in \`parentId\`. \`requestedBy\` lists person ids; \`waitingOn\` lists \`{ on, followUpOn }\`; \`blockedBy\` lists the ids of the tasks blocking it, completed ones too; \`followUpOf\` lists \`{ taskId, kind }\`; \`relatesTo\` lists \`{ projectId, taskId }\`. Descriptions aren't included. |
+| \`CreateProject\`, \`RenameProject\` | Create or rename a project. |
+| \`CreateSection\`, \`RenameSection\` | Create a section at the end of the project's sections, or rename one. |
+| \`ReorderSections\` | Put the sections in a new order. \`sectionIds\` lists every section exactly once. |
+| \`CreateTask\` | Create an open, untriaged task. \`description\` (Markdown), \`sectionId\` and \`parentId\` are optional; the parent must be in the same project. |
+| \`EditTask\` | Change the \`title\`, the \`description\`, or both. The previous description is kept. |
+| \`MoveTask\` | Change the task's \`sectionId\` or \`parentId\` within its project. Leave out what stays the same; \`null\` removes the section or the parent. |
+| \`StartTask\`, \`StopTask\` | Move a task from \`open\` to \`in progress\`, and back. Starting a blocked task needs \`force\` and a \`reason\`. |
+| \`CompleteTask\` | Complete a task that is \`open\` or \`in progress\`. Completing a blocked task needs \`force\` and a \`reason\`. |
+| \`ReopenTask\` | Move a completed task back to \`open\`. A completed task can't be changed until it is reopened. |
+| \`SetTaskPriority\` | Set the level to \`p1\`, \`p2\` or \`p3\` (most to least important). New tasks are \`untriaged\`. |
+| \`UntriagedTasks\` | The project's untriaged tasks that aren't completed, as \`{ tasks }\`. |
+| \`TaskActivityLog\` | A task's activity log, a page at a time: see "Activity log". |
+| \`CreatePerson\` | Add a person to your people directory, with a \`personId\` you choose and a \`name\`. |
+| \`ListPeople\` | Your people, oldest first, as \`{ people }\`, each \`{ personId, name }\`. |
+| \`FindPeople\` | Your people whose name contains \`name\`, ignoring case, as \`{ people }\`. |
+| \`SetRequestedBy\` | Set the people a task is for or who asked for it. \`requestedBy\` replaces the whole list; \`[]\` clears it. |
+| \`AddWaitingOn\` | Mark a task as waiting on a person or on text (\`on\`), with an optional \`followUpOn\`. A task can wait on several; adding one it already has changes its \`followUpOn\`. |
+| \`ClearWaitingOn\` | Remove one wait (\`on\`) from a task. |
+| \`WaitingByPerson\` | Each person's waiting tasks that aren't completed, across your projects, as \`{ people }\`, each \`{ personId, name, tasks }\`; each task is \`{ projectId, taskId, title, status, parentId, followUpOn }\`, soonest \`followUpOn\` first and those without one last. Pass \`personId\` for one person. Waits on text aren't listed here. |
+| \`AddBlocker\`, \`RemoveBlocker\` | Record or remove that \`blockerId\` blocks \`taskId\`, in the same project. Adding one already there changes nothing. |
+| \`AddFollowUpOf\`, \`RemoveFollowUpOf\` | Record or remove that \`taskId\` is a follow-up of \`of\`, in the same project, with a \`kind\` (\`split\`, \`side effect\`, \`replaces\`). Adding one already there with another \`kind\` changes its \`kind\`. |
+| \`AddRelatesTo\`, \`RemoveRelatesTo\` | Link or unlink \`taskId\` and \`related\` (\`{ projectId, taskId }\`), in any of your projects, on both tasks. |
+| \`ReadyTasks\` | The project's ready tasks as \`{ tasks }\`, each \`{ taskId, title, priority, sectionId, parentId }\`, in creation order. |
+| \`BlockedTasks\` | The project's blocked tasks that aren't completed as \`{ tasks }\`, each \`{ taskId, title, status, sectionId, parentId, openBlockers }\`; each blocker is \`{ taskId, title, status }\`. |
+| \`UploadUrl\` | A presigned URL to PUT one file for \`attachmentId\`, as \`{ attachmentId, url, method, headers, expiresAt }\`: see "Notes, attachments and FYIs". |
+| \`AddNote\` | Write a Markdown note (\`body\`) on a task, with a \`noteId\` you choose and optional \`attachments\`, each \`{ attachmentId, fileName }\`. |
+| \`EditNote\` | Replace a note's \`body\`. The previous body is kept in the activity log. |
+| \`AttachFiles\` | Attach uploaded files (\`attachments\`) to an existing note. Files already on it are left as they are. |
+| \`DeleteAttachment\` | Remove an attachment's file; the note keeps the attachment, marked \`deleted\`. |
+| \`AddFyi\` | Write an FYI note (\`body\`) for the people in \`to\`, open until resolved. |
+| \`ResolveFyi\` | Resolve an FYI. Resolving one already resolved changes nothing. |
+| \`TaskNotes\` | A task's notes, oldest first, as \`{ notes }\`, each \`{ noteId, body, late, attachments, fyi }\`; each attachment is \`{ attachmentId, fileName, contentType, size, deleted }\`; \`fyi\` is \`null\` for a plain note, else \`{ to, status }\` with status \`open\` or \`resolved\`. |
+| \`TaskContext\` | Everything about one task in one read, as \`{ project, task, ancestors, subtree, relations, notes, openFyis, activity }\`: see "Catch up on a task". |
+| \`OpenFyis\` | A person's open FYIs across your projects, as \`{ personId, name, fyis }\`, each \`{ projectId, taskId, taskTitle, taskStatus, noteId, body, to, late }\`. |
+
+## Rejections
+
+A rejected call changes nothing (it is only recorded in the activity log) and answers with a typed rejection: a \`_tag\` plus the fields you need to fix the call. Fix it and send it again.
+
+| Rejection | What to do |
+|---|---|
+| \`NoAccess\` | \`spaceId\` isn't yours. Use your \`userId\` from \`WhoAmI\`. |
+| \`NoSuchProject\` | Check \`projectId\` with \`ListProjects\`, or create the project. |
+| \`NoSuchSection\` | Use a section of the same project, or create it. |
+| \`NoSuchTask\` | Check \`projectId\` and \`taskId\`. |
+| \`NoSuchParentTask\` | The parent must be a task in the same project. Pick another, or leave \`parentId\` out. |
+| \`ProjectAlreadyExists\`, \`SectionAlreadyExists\`, \`TaskAlreadyExists\` | Pick another id, or resend the original \`commandId\` if this was a retry. |
+| \`SectionOrderMismatch\` | List every section exactly once. Its \`sectionIds\` holds the current order. |
+| \`TaskUnderItself\` | A task can't be moved under itself or one of its subtasks. |
+| \`TaskIsCompleted\` | Reopen the task with \`ReopenTask\` first. |
+| \`TaskNotOpen\` | Only an open task can be started; this one is already in progress. |
+| \`TaskNotInProgress\` | Only an in-progress task can be stopped. |
+| \`TaskNotCompleted\` | Only a completed task can be reopened. |
+| \`LevelNotInScale\` | Use one of the levels in its \`scale\`. |
+| \`NoSuchPerson\` | The person isn't in your people directory. Find them with \`FindPeople\`, or create them with \`CreatePerson\` (strong consistency) first. |
+| \`PersonAlreadyExists\` | Pick another \`personId\`, or resend the original \`commandId\` if this was a retry. |
+| \`NotWaitingOn\` | The task isn't waiting on that. Its \`waitingOn\` lists what it is waiting on; send one of those as \`on\`. |
+| \`TaskIsBlocked\` | Complete the tasks in \`openBlockers\` first, or, if the user says it can't wait, send it again with \`force: true\` and a \`reason\`. |
+| \`ForceNeedsReason\` | A forced write needs a \`reason\`. Send it again with one. |
+| \`TaskNotInProject\` | \`blocks\` and \`followUpOf\` only link tasks in the same project. Check the id, or use \`AddRelatesTo\` for a task in another project. |
+| \`RelatedToItself\` | Name two different tasks. |
+| \`BlocksCycle\` | The blocker already waits on this task through \`blocks\`; \`cycle\` lists the chain. Remove one of its blocks first, or leave this one out. |
+| \`NotBlockedBy\`, \`NotFollowUpOf\`, \`NotRelatedTo\` | The task doesn't have that relation. The rejection lists the ones it has: send one of those. |
+| \`NoSuchNote\`, \`NoteAlreadyExists\` | Check \`noteId\` with \`TaskNotes\`, or pick another id for a new note (resend the original \`commandId\` if this was a retry). |
+| \`NotAnFyi\` | Only an FYI can be resolved; this is a plain note. |
+| \`NoSuchUpload\` | Nothing was uploaded under that \`attachmentId\`. Ask for a URL with \`UploadUrl\`, PUT the file before it expires, then attach it. |
+| \`UploadTooLarge\` | The file is over 25 MB (\`maxSize\`, in bytes). Shrink or split it. |
+| \`UnsupportedFileType\` | Only the types in \`allowedTypes\` can be attached. Convert the file, such as a screenshot to PNG. |
+| \`AttachmentAlreadyExists\` | That \`attachmentId\` is already used in the project, or was deleted. Upload the file again under a new id. |
+| \`NoSuchAttachment\` | The note has no such attachment; \`attachments\` lists the ones it has. |
+| \`NoSuchCursor\` | Pass a \`cursor\` from an earlier page of the same log as \`after\`, or leave \`after\` out. |
+| \`Unauthorized\` | Not signed in. With the CLI, run \`noteit login --url <server url>\`. |
+`;

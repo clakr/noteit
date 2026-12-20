@@ -59,6 +59,8 @@ const toProtocolError = (error: McpSchema.McpErrorBase | Schema.SchemaError) =>
 export interface LegacyMcpOptions {
   readonly name: string;
   readonly version: string;
+  /** What the `initialize` reply tells the agent about using the server. */
+  readonly instructions: string;
   /** The endpoint's path, such as `/mcp`. Other paths get 404. */
   readonly path: string;
 }
@@ -108,7 +110,7 @@ export class LegacyMcp extends Context.Service<
               () => {
                 const server = new Server(
                   { name: options.name, version: options.version },
-                  { capabilities: { tools: {} } },
+                  { capabilities: { tools: {} }, instructions: options.instructions },
                 );
                 server.setRequestHandler("tools/list", () => run(listTools));
                 server.setRequestHandler("tools/call", ({ params }) => run(callTool(params)));

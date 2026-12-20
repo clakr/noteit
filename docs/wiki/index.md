@@ -8,6 +8,7 @@ The chief of staff's memory. These pages are a historical record: every claim is
 - [Test data, the wipe and real data (2026-12-19)](data-wipe-2026-12-19.md): no compatibility code for stored state until real data exists; build the MVP first, then wipe on the move to the custom domain.
 - [Deploying #8 and the R2 upload keys (2026-12-19)](deploy-2026-12-19.md): the first deploy since #3, why the R2 keys are a hand-made token in `.env`, backfill behaviour on deploy, and the deployed upload check.
 - [Dry run of the switchover flow (2026-12-20)](switchover-dry-run-2026-12-20.md): #9's `TaskContext` deployed; a task created, given a Todoist-link note and evidence, completed and read back in one call; installing the Agent Skill with `npx skills`.
+- [The callable guide, checked live (2026-12-20)](guide-2026-12-20.md): #29's `Guide` query over the CLI and both MCP protocols, and the server instructions that tell agents to call it first.
 
 ## Research
 - [Alchemy v2 and Alchemy Domain](alchemy-v2.md): version, building blocks, one Api served as MCP, CLI and HTTP, and its gaps.

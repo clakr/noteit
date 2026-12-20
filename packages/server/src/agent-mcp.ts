@@ -13,7 +13,14 @@ import { LegacyMcp } from "./legacy-mcp.ts";
 /** The Agent Api's tools, one per call agents can make, for an MCP transport to serve. */
 export const AgentMcp = DomainAi.toMcp(AgentApi, { expose: AgentCalls });
 
-const ServerInfo = { name: "noteit", version: "0.0.0" };
+const GuideTool = DomainAi.toolName({ api: "AgentApi", name: "Guide", operation: "ask" });
+
+/** What both MCP paths tell an agent on connect. */
+export const McpInstructions =
+  `noteit tracks your projects, tasks, notes and people. Call ${GuideTool} with {"input":{}} first: ` +
+  "it explains every tool, how arguments nest under input, ids and retries, consistency and file uploads.";
+
+const ServerInfo = { name: "noteit", version: "0.0.0", instructions: McpInstructions };
 export const McpPath = "/mcp";
 
 /** `AgentMcp` over Effect's request-scoped transport, which speaks only MCP 2026-07-28. */
