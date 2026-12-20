@@ -94,6 +94,23 @@ noteit api change-source-kind --json '{"input":{"spaceId":"<your userId>","sourc
 noteit api get-source --space-id <your userId> --source-id <source id>
 \`\`\`
 
+### Reads and the intake loop
+
+A read is one pass over a \`whatsapp\` source for one project, \`{ from, to }\`, both ISO-8601 UTC date-times such as \`2027-06-01T09:00:00Z\`. \`to\` is the time of the last message you actually saw, never the time you read, so a read never claims more than you saw. Only \`whatsapp\` sources take reads; the other kinds happen once, so there is nothing to resume.
+
+Reads and cursors are per source and per project. A project's **cursor** on a source is the furthest point it has read with no gaps: after reads of 12/15–12/20 and 12/22–12/25 it stays at 12/20 until a read covers 12/20–12/22. Two projects that read the same chat each keep their own reads, and a project never sees another project's.
+
+To do intake on a chat for a project:
+
+1. Call \`GetProjectReads\` for the project, and take the \`cursor\` of the chat's source. It is \`null\` before the project's first read of that source: ask the owner where to start.
+2. Read the chat from the cursor, and make the project's tasks from what you find.
+3. Log the read with \`LogRead\`: \`from\` is the cursor, \`to\` the last message you saw. Log it even when you found nothing for the project, with \`to\` as far as you read: an empty read still moves the cursor, and shows the chat was checked.
+
+\`\`\`sh
+noteit api get-project-reads --space-id <your userId> --project-id <project id>
+noteit api log-read --json '{"input":{"spaceId":"<your userId>","sourceId":"<source id>","projectId":"<project id>","from":"2027-06-01T09:00:00Z","to":"2027-06-03T17:45:00Z"}}'
+\`\`\`
+
 ## Relations and what can move
 
 - \`AddBlocker\` records that \`blockerId\` blocks \`taskId\`, both in the same project. While a blocker is open (not completed), \`StartTask\` and \`CompleteTask\` on the blocked task are rejected with \`TaskIsBlocked\`, which lists its \`openBlockers\`. Completing the blocker unblocks it; nothing else needs doing.
@@ -207,6 +224,8 @@ Every write is recorded with its actor (you, as your agent client) in an append-
 | \`ChangeSourceKind\` | Reclassify a source as another \`kind\`, with all of its fields. Sending the kind it already has changes nothing. |
 | \`ListSources\` | Your sources, oldest first, as \`{ sources }\`, each \`{ sourceId, name, kind, projectIds, personIds }\`. |
 | \`GetSource\` | One source as \`{ sourceId, name, kind, projectIds, personIds, kindHistory }\`. \`kindHistory\` lists every kind it has had, oldest first, each \`{ at, commandId, kind, actor, reason?, source?, session? }\`; the last is its kind now. |
+| \`LogRead\` | Log a read of a \`whatsapp\` source (\`sourceId\`) for a project it is linked to (\`projectId\`), \`{ from, to }\`: see "Reads and the intake loop". |
+| \`GetProjectReads\` | Each source linked to a project, oldest first, as \`{ sources }\`, each \`{ sourceId, name, kind, cursor, reads }\`. \`cursor\` is where the project's next read starts, or \`null\` before its first; \`reads\` are only this project's, ordered by \`from\`, each \`{ from, to, at, commandId, actor, reason?, source?, session? }\`. |
 
 ## Rejections
 
@@ -231,7 +250,9 @@ A rejected call changes nothing (it is only recorded in the activity log) and an
 | \`PersonAlreadyExists\` | Pick another \`personId\`, or resend the original \`commandId\` if this was a retry. |
 | \`NoSuchSource\` | Check \`sourceId\` with \`ListSources\`, or create the source with \`CreateSource\`. |
 | \`SourceAlreadyExists\` | Reuse that source, pick another \`sourceId\`, or resend the original \`commandId\` if this was a retry. |
-| \`SourceNotLinkedToProject\`, \`SourceNotLinkedToPerson\` | The source isn't linked to that. The rejection lists what it is linked to (\`projectIds\` or \`personIds\`). |
+| \`SourceNotLinkedToProject\`, \`SourceNotLinkedToPerson\` | The source isn't linked to that. The rejection lists what it is linked to (\`projectIds\` or \`personIds\`). A read can only be logged for a project the source is linked to: link it first with \`LinkSourceToProject\`. |
+| \`SourceKindHasNoReads\` | Only \`whatsapp\` sources take reads. Its \`kind\` is the source's kind now: a source of another kind happens once, so there is nothing to resume and no read to log. |
+| \`ReadEndsBeforeItStarts\` | \`to\` is before \`from\`. Send the start of the read as \`from\` and the last message you saw as \`to\`; they may be equal. |
 | \`NotWaitingOn\` | The task isn't waiting on that. Its \`waitingOn\` lists what it is waiting on; send one of those as \`on\`. |
 | \`TaskIsBlocked\` | Complete the tasks in \`openBlockers\` first, or, if the user says it can't wait, send it again with \`force: true\` and a \`reason\`. |
 | \`ForceNeedsReason\` | A forced write needs a \`reason\`. Send it again with one. |

@@ -54,6 +54,8 @@ export const AgentCalls = [
   "ChangeSourceKind",
   "ListSources",
   "GetSource",
+  "LogRead",
+  "GetProjectReads",
 ] as const;
 
 export class AgentApi extends Domain.Api(
@@ -96,6 +98,7 @@ export class AgentApi extends Domain.Api(
       "LinkSourceToPerson",
       "UnlinkSourceFromPerson",
       "ChangeSourceKind",
+      "LogRead",
     ],
     views: [],
     streams: [],
@@ -117,6 +120,7 @@ export class AgentApi extends Domain.Api(
       "TaskContext",
       "ListSources",
       "GetSource",
+      "GetProjectReads",
     ],
   },
   {
