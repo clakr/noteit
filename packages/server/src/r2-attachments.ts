@@ -2,10 +2,8 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as SigV4 from "@distilled.cloud/aws4signer";
 import { AttachmentFiles } from "@noteit/domain/note/attachment-files.external";
 import { PendingPrefix, UploadStorage } from "@noteit/domain/note/upload-storage";
-import { RuntimeContext } from "alchemy/RuntimeContext";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Config from "effect/Config";
 
 const PendingUploadLifetimeSeconds = 24 * 60 * 60;
@@ -21,14 +19,6 @@ export const Attachments = Cloudflare.R2.Bucket("Attachments", {
     },
   ],
 });
-
-const inRuntime = <A, E>(effect: Effect.Effect<A, E, RuntimeContext>): Effect.Effect<A, E> =>
-  Effect.flatMap(Effect.serviceOption(RuntimeContext), (runtime) =>
-    Option.match(runtime, {
-      onNone: () => Effect.die("Attachment storage was used outside a Worker invocation"),
-      onSome: (context) => Effect.provideService(effect, RuntimeContext, context),
-    }),
-  );
 
 export const R2UploadStorage = Layer.effect(
   UploadStorage,
@@ -61,7 +51,7 @@ export const R2UploadStorage = Layer.effect(
           return signed.url;
         }).pipe(Effect.orDie),
       head: (key) =>
-        inRuntime(bucket.head(key)).pipe(
+        bucket.head(key).pipe(
           Effect.map((object) =>
             object === null
               ? null
@@ -69,7 +59,7 @@ export const R2UploadStorage = Layer.effect(
           ),
           Effect.orDie,
         ),
-      discard: (key) => inRuntime(bucket.delete(key)).pipe(Effect.orDie),
+      discard: (key) => bucket.delete(key).pipe(Effect.orDie),
     });
   }),
 );

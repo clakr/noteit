@@ -81,6 +81,9 @@ importers:
       '@alchemy.run/domain':
         specifier: 2.0.0-beta.88
         version: 2.0.0-beta.88(@alchemy.run/cloudflare@2.0.0-beta.88(@cloudflare/workers-types@5.20261216.1)(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@26.6.12)(alchemy@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(effect@4.2.1)(vite@8.4.4(@types/node@26.6.12)(yaml@2.9.1))(ws@8.23.3))(effect@4.2.1)(typescript@7.0.2)(vite@8.4.4(@types/node@26.6.12)(yaml@2.9.1)))(@distilled.cloud/cloudflare@1.0.0-rc.23(effect@4.2.1))(alchemy@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(effect@4.2.1)(vite@8.4.4(@types/node@26.6.12)(yaml@2.9.1))(ws@8.23.3))(effect@4.2.1)
+      alchemy:
+        specifier: 2.0.0-beta.88
+        version: 2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0)))(effect@4.2.1)(vite@8.4.4(@types/node@26.6.12)(yaml@2.9.1))(ws@8.23.3)
       effect:
         specifier: 4.2.1
         version: 4.2.1

@@ -1,3 +1,4 @@
+import type { RuntimeContext } from "alchemy/RuntimeContext";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
@@ -12,9 +13,10 @@ import { Session } from "./session.middleware.ts";
 import { UploadedFiles } from "./uploaded-files.context.ts";
 import { UserId } from "./user/user.id.ts";
 
-export class UploadCheck extends RpcMiddleware.Service<UploadCheck, { provides: UploadedFiles }>()(
-  "noteit/UploadCheck",
-) {}
+export class UploadCheck extends RpcMiddleware.Service<
+  UploadCheck,
+  { provides: UploadedFiles; requires: RuntimeContext }
+>()("noteit/UploadCheck") {}
 
 export const AttachWriteMiddleware = [Session, UploadCheck, RejectionRecorder] as const;
 
