@@ -11,12 +11,8 @@ import { ChangeSourceKind, SourceKindChanged } from "./change-source-kind.comman
 import { SourceCreated } from "./create-source.command.ts";
 import { LinkSourceToPerson, SourceLinkedToPerson } from "./link-source-to-person.command.ts";
 import { SourceLinkedToProject } from "./link-source-to-project.command.ts";
-import {
-  LogRead,
-  ReadEndsBeforeItStarts,
-  ReadLogged,
-  SourceKindHasNoReads,
-} from "./log-read.command.ts";
+import { LogRead, ReadLogged, SourceKindHasNoReads } from "./log-read.command.ts";
+import { ReadEndsBeforeItStarts } from "./read-ends-before-it-starts.rejection.ts";
 import { NoSuchSource } from "./no-such-source.rejection.ts";
 import { type SourceId, SourceKey, sourceKey } from "./source.id.ts";
 import { checkSourceAccess } from "./source-access.ts";

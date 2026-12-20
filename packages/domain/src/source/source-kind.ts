@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { SessionReference } from "../activity/provenance.ts";
+import { SessionReference } from "../activity/session-reference.ts";
 import { CalendarDay } from "../calendar-day.ts";
 
 export const SourceKind = Schema.Union([

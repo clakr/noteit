@@ -12,6 +12,7 @@ import { memoryUploadStorage } from "@noteit/domain/note/upload-storage";
 import { UploadCheckLive } from "@noteit/domain/upload-check.middleware";
 import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";
 import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder";
+import { SourceLookupLive } from "@noteit/domain/source-lookup";
 import { Session } from "@noteit/domain/session.middleware";
 import { AgentMcp } from "@noteit/server/agent-mcp";
 import { McpProtocol, McpTest } from "effect/ai";
@@ -24,7 +25,12 @@ import { apiCommand } from "../src/api-command.ts";
 const actor: Actor = { userId: "u-ana" as Actor["userId"], client: { id: "c-1", name: "Agent" } };
 const at = { spaceId: actor.userId, projectId: "p-website" };
 
-const World = Layer.mergeAll(PeopleLookupLive, RejectionRecorderLive, UploadCheckLive).pipe(
+const World = Layer.mergeAll(
+  PeopleLookupLive,
+  RejectionRecorderLive,
+  SourceLookupLive,
+  UploadCheckLive,
+).pipe(
   Layer.provideMerge(Noteit.layer(NoteitHandlers)),
   Layer.provideMerge(Layer.mergeAll(memoryUploadStorage(), noAttachmentFiles)),
   Layer.provideMerge(
@@ -58,13 +64,33 @@ const session = { harness: "<harness>", sessionId: "<session id>" };
 
 const read = { ...at, from: "2027-06-01T09:00:00Z", to: "2027-06-03T17:45:00Z" };
 
+const sessionKind = { _tag: "session", harness: "<harness>", sessionId: "<session id>" };
+const source = { sourceId: "s-session" };
+const citedSession = {
+  _tag: "Cited",
+  sourceId: "s-session",
+  name: "This session",
+  kind: sessionKind,
+};
+
 const scenario = [
   ["WhoAmI", { input: {} }],
-  ["CreateProject", { input: { ...at, name: "Website" } }],
+  [
+    "CreateSource",
+    {
+      input: {
+        spaceId: actor.userId,
+        sourceId: source.sourceId,
+        name: "This session",
+        kind: sessionKind,
+      },
+    },
+  ],
+  ["CreateProject", { input: { ...at, name: "Website", source } }],
   [
     "CreateTask",
     {
-      input: { ...at, taskId: "t-1", title: "Homepage", reason: "<reason>", session },
+      input: { source, ...at, taskId: "t-1", title: "Homepage", reason: "<reason>", session },
       commandId: "c-create-task",
       consistency: "strong",
     },
@@ -74,13 +100,17 @@ const scenario = [
   ["TaskActivityLog", { input: { ...at, taskId: "t-1" }, take: 1 }],
   [
     "CreatePerson",
-    { input: { spaceId: actor.userId, personId: "pe-1", name: "Carla" }, consistency: "strong" },
+    {
+      input: { source, spaceId: actor.userId, personId: "pe-1", name: "Carla" },
+      consistency: "strong",
+    },
   ],
   ["FindPeople", { input: { spaceId: actor.userId, name: "carl" } }],
   [
     "AddWaitingOn",
     {
       input: {
+        source,
         ...at,
         taskId: "t-1",
         on: { _tag: "Person", personId: "pe-1" },
@@ -94,25 +124,28 @@ const scenario = [
   [
     "AddNote",
     {
-      input: { ...at, taskId: "t-1", noteId: "n-1", body: "Shipped the **hero**" },
+      input: { source, ...at, taskId: "t-1", noteId: "n-1", body: "Shipped the **hero**" },
       commandId: "c-add-note",
     },
   ],
   [
     "AddFyi",
     {
-      input: { ...at, taskId: "t-1", noteId: "n-2", body: "Copy is final", to: ["pe-1"] },
+      input: { source, ...at, taskId: "t-1", noteId: "n-2", body: "Copy is final", to: ["pe-1"] },
       commandId: "c-add-fyi",
     },
   ],
   ["TaskNotes", { input: { ...at, taskId: "t-1" } }],
   ["OpenFyis", { input: { spaceId: actor.userId, personId: "pe-1" } }],
-  ["CreateTask", { input: { ...at, taskId: "t-2", title: "Launch" } }],
-  ["AddBlocker", { input: { ...at, taskId: "t-2", blockerId: "t-1" }, commandId: "c-add-blocker" }],
+  ["CreateTask", { input: { source, ...at, taskId: "t-2", title: "Launch" } }],
+  [
+    "AddBlocker",
+    { input: { source, ...at, taskId: "t-2", blockerId: "t-1" }, commandId: "c-add-blocker" },
+  ],
   [
     "AddRelatesTo",
     {
-      input: { ...at, taskId: "t-2", related: { projectId: "p-website", taskId: "t-1" } },
+      input: { source, ...at, taskId: "t-2", related: { projectId: "p-website", taskId: "t-1" } },
       commandId: "c-add-relates-to",
       consistency: "strong",
     },
@@ -137,6 +170,7 @@ const scenario = [
     "ChangeSourceKind",
     {
       input: {
+        source,
         spaceId: actor.userId,
         sourceId: "s-1",
         kind: { _tag: "meeting", date: "2027-06-01" },
@@ -148,7 +182,7 @@ const scenario = [
   ],
   ["ListSources", { input: { spaceId: actor.userId } }],
   ["GetSource", { input: { spaceId: actor.userId, sourceId: "s-1" } }],
-  ["LogRead", { input: { ...read, sourceId: "s-1" } }],
+  ["LogRead", { input: { source, ...read, sourceId: "s-1" } }],
   [
     "CreateSource",
     {
@@ -164,7 +198,7 @@ const scenario = [
   [
     "LogRead",
     {
-      input: { ...read, sourceId: "s-2", reason: "<reason>" },
+      input: { source, ...read, sourceId: "s-2", reason: "<reason>" },
       commandId: "c-log-read",
       consistency: "strong",
     },
@@ -172,7 +206,7 @@ const scenario = [
   ["GetProjectReads", { input: at }],
   ["ReadyTasks", { input: at }],
   ["BlockedTasks", { input: at }],
-  ["SetTaskPriority", { input: { ...at, taskId: "t-1", level: "high" } }],
+  ["SetTaskPriority", { input: { source, ...at, taskId: "t-1", level: "high" } }],
 ] as const;
 
 const withoutTimes = (json: string): unknown =>
@@ -240,7 +274,7 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
         },
       ],
     });
-    expect(mcp.out.at(9)).toEqual({
+    expect(mcp.out.at(10)).toEqual({
       people: [
         {
           personId: "pe-1",
@@ -258,14 +292,14 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
         },
       ],
     });
-    expect(mcp.out.at(10)).toEqual({
+    expect(mcp.out.at(11)).toEqual({
       attachmentId: "a-1",
       url: "memory://pending/u-ana/p-website/a-1?type=image%2Fpng&size=1024&expires=900",
       method: "PUT",
       headers: { "content-type": "image/png", "content-length": "1024" },
       expiresAt: "<expiresAt>",
     });
-    expect(mcp.out.at(13)).toEqual({
+    expect(mcp.out.at(14)).toEqual({
       notes: [
         { noteId: "n-1", body: "Shipped the **hero**", late: false, attachments: [], fyi: null },
         {
@@ -277,7 +311,7 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
         },
       ],
     });
-    expect(mcp.out.at(14)).toEqual({
+    expect(mcp.out.at(15)).toEqual({
       personId: "pe-1",
       name: "Carla",
       fyis: [
@@ -293,13 +327,14 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
         },
       ],
     });
-    expect(mcp.out.at(5)).toEqual({
+    expect(mcp.out.at(6)).toEqual({
       entries: [
         {
           at: "<at>",
           commandId: "c-create-task",
           actor,
           reason: "<reason>",
+          source: citedSession,
           session,
           outcome: {
             _tag: "Applied",
@@ -316,7 +351,7 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
       ],
       cursor: null,
     });
-    expect(mcp.out.at(18)).toMatchObject({
+    expect(mcp.out.at(19)).toMatchObject({
       project: { projectId: "p-website", name: "Website" },
       task: { taskId: "t-1", title: "Homepage", status: "open", requestedBy: [], blocked: false },
       ancestors: [],
@@ -333,7 +368,7 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
       openFyis: [{ noteId: "n-2" }],
       activity: { cursor: null },
     });
-    expect(mcp.out.at(19)).toEqual({ guide: GuideText });
+    expect(mcp.out.at(20)).toEqual({ guide: GuideText });
     const teamChat = {
       sourceId: "s-1",
       name: "Team chat",
@@ -341,8 +376,19 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
       projectIds: ["p-website"],
       personIds: ["pe-1"],
     };
-    expect(mcp.out.at(22)).toEqual({ sources: [teamChat] });
     expect(mcp.out.at(23)).toEqual({
+      sources: [
+        {
+          sourceId: "s-session",
+          name: "This session",
+          kind: sessionKind,
+          projectIds: [],
+          personIds: [],
+        },
+        teamChat,
+      ],
+    });
+    expect(mcp.out.at(24)).toEqual({
       ...teamChat,
       kindHistory: [
         { at: "<at>", commandId: "c-create-source", kind: { _tag: "whatsapp" }, actor },
@@ -352,15 +398,16 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
           kind: { _tag: "meeting", date: "2027-06-01" },
           actor,
           reason: "<reason>",
+          source: citedSession,
         },
       ],
     });
-    expect(mcp.out.at(24)).toEqual({
+    expect(mcp.out.at(25)).toEqual({
       _tag: "SourceKindHasNoReads",
       sourceId: "s-1",
       kind: { _tag: "meeting", date: "2027-06-01" },
     });
-    expect(mcp.out.at(27)).toEqual({
+    expect(mcp.out.at(28)).toEqual({
       sources: [
         {
           sourceId: "s-1",
@@ -382,6 +429,7 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
               commandId: "c-log-read",
               actor,
               reason: "<reason>",
+              source: citedSession,
             },
           ],
         },

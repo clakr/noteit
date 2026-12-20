@@ -1,5 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
-import { Provenance } from "../activity/provenance.ts";
+import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import * as Schema from "effect/Schema";
 import { Actor } from "../current-actor.context.ts";
@@ -15,7 +15,7 @@ export class TaskRetitled extends Domain.Event("TaskRetitled", {
   taskId: TaskId,
   title: Schema.NonEmptyString,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class TaskDescriptionEdited extends Domain.Event("TaskDescriptionEdited", {
@@ -23,7 +23,7 @@ export class TaskDescriptionEdited extends Domain.Event("TaskDescriptionEdited",
   description: Schema.String,
   previousDescription: Schema.String,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class EditTask extends Domain.Command(
@@ -38,7 +38,7 @@ export class EditTask extends Domain.Command(
       description: Schema.optionalKey(Schema.String),
     },
     events: [TaskRetitled, TaskDescriptionEdited],
-    rejects: [NoAccess, NoSuchProject, NoSuchTask, TaskIsCompleted],
+    rejects: [NoAccess, NoSuchProject, NoSuchTask, TaskIsCompleted, ...CitationRejections],
   },
   {
     description: toolDescription(
@@ -50,6 +50,7 @@ export class EditTask extends Domain.Command(
         taskId: "<task id>",
         title: "<new title, optional>",
         description: "<new Markdown, optional>",
+        source: { sourceId: "<source id>" },
       },
     ),
   },

@@ -1,6 +1,6 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
-import { Provenance } from "../activity/provenance.ts";
+import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { Actor } from "../current-actor.context.ts";
 import { NoSuchPerson } from "../people/no-such-person.rejection.ts";
 import { PersonId } from "../people/person.id.ts";
@@ -17,7 +17,7 @@ export class RequestedBySet extends Domain.Event("RequestedBySet", {
   taskId: TaskId,
   requestedBy: Schema.Array(PersonId),
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class SetRequestedBy extends Domain.Command(
@@ -26,7 +26,14 @@ export class SetRequestedBy extends Domain.Command(
     middleware: PeopleWriteMiddleware,
     input: { ...InProject, taskId: TaskId, requestedBy: Schema.Array(PersonId), ...Provenance },
     events: [RequestedBySet],
-    rejects: [NoAccess, NoSuchProject, NoSuchTask, TaskIsCompleted, NoSuchPerson],
+    rejects: [
+      NoAccess,
+      NoSuchProject,
+      NoSuchTask,
+      TaskIsCompleted,
+      NoSuchPerson,
+      ...CitationRejections,
+    ],
   },
   {
     description: toolDescription(
@@ -37,6 +44,7 @@ export class SetRequestedBy extends Domain.Command(
         projectId: "<project id>",
         taskId: "<task id>",
         requestedBy: ["<person id>"],
+        source: { sourceId: "<source id>" },
       },
     ),
   },

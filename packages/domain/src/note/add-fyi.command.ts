@@ -1,6 +1,6 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
-import { Provenance } from "../activity/provenance.ts";
+import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { Actor } from "../current-actor.context.ts";
 import { PeopleWriteMiddleware } from "../people-lookup.middleware.ts";
 import { NoSuchPerson } from "../people/no-such-person.rejection.ts";
@@ -22,7 +22,7 @@ export class FyiAdded extends Domain.Event("FyiAdded", {
   to: Schema.Array(PersonId),
   ...LateNote,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class AddFyi extends Domain.Command(
@@ -38,7 +38,14 @@ export class AddFyi extends Domain.Command(
       ...Provenance,
     },
     events: [FyiAdded],
-    rejects: [NoAccess, NoSuchProject, NoSuchTask, NoteAlreadyExists, NoSuchPerson],
+    rejects: [
+      NoAccess,
+      NoSuchProject,
+      NoSuchTask,
+      NoteAlreadyExists,
+      NoSuchPerson,
+      ...CitationRejections,
+    ],
   },
   {
     description: toolDescription(
@@ -51,6 +58,7 @@ export class AddFyi extends Domain.Command(
         noteId: "<new id>",
         body: "<Markdown>",
         to: ["<person id>"],
+        source: { sourceId: "<source id>" },
       },
     ),
   },

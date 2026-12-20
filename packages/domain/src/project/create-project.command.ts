@@ -1,5 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
-import { Provenance } from "../activity/provenance.ts";
+import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import * as Schema from "effect/Schema";
 import { Actor } from "../current-actor.context.ts";
@@ -10,7 +10,7 @@ import { InProject, ProjectId } from "./project.id.ts";
 export class ProjectCreated extends Domain.Event("ProjectCreated", {
   name: Schema.NonEmptyString,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class ProjectAlreadyExists extends Domain.Rejection(
@@ -28,13 +28,18 @@ export class CreateProject extends Domain.Command(
     middleware: WriteMiddleware,
     input: { ...InProject, name: Schema.NonEmptyString, ...Provenance },
     events: [ProjectCreated],
-    rejects: [NoAccess, ProjectAlreadyExists],
+    rejects: [NoAccess, ProjectAlreadyExists, ...CitationRejections],
   },
   {
     description: toolDescription(
       "Create a project, an area of work that holds tasks. " +
         "Choose a new projectId and reuse it, with the same commandId, when you retry.",
-      { spaceId: "<your userId>", projectId: "<new id>", name: "<name>" },
+      {
+        spaceId: "<your userId>",
+        projectId: "<new id>",
+        name: "<name>",
+        source: { sourceId: "<source id>" },
+      },
     ),
   },
 ) {}

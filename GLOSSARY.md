@@ -200,6 +200,10 @@ _Avoid_: Dump, summary
 Where writes come from, such as one WhatsApp chat, one meeting or one phone call the user relayed. It belongs to the user's space, has a kind, links to projects and people, and every write cites one.
 _Avoid_: Origin, channel, free-text source, quoted comment
 
+**Citation**:
+A write's link to the source it came from. A citation of a source with reads can name the range of messages the write came from.
+_Avoid_: Quote, free-text source
+
 **Source kind**:
 What sort of thing a source is, from a fixed list: `whatsapp`, `meeting`, `session`, `agent` or `relayed`. The kind decides what one source covers and whether it has reads.
 _Avoid_: Source type, channel

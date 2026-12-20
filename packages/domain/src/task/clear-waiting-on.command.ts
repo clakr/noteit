@@ -1,6 +1,6 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
-import { Provenance } from "../activity/provenance.ts";
+import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { Actor } from "../current-actor.context.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
@@ -16,7 +16,7 @@ export class WaitingOnCleared extends Domain.Event("WaitingOnCleared", {
   taskId: TaskId,
   on: WaitTarget,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class NotWaitingOn extends Domain.Rejection(
@@ -34,7 +34,14 @@ export class ClearWaitingOn extends Domain.Command(
     middleware: WriteMiddleware,
     input: { ...InProject, taskId: TaskId, on: WaitTarget, ...Provenance },
     events: [WaitingOnCleared],
-    rejects: [NoAccess, NoSuchProject, NoSuchTask, TaskIsCompleted, NotWaitingOn],
+    rejects: [
+      NoAccess,
+      NoSuchProject,
+      NoSuchTask,
+      TaskIsCompleted,
+      NotWaitingOn,
+      ...CitationRejections,
+    ],
   },
   {
     description: toolDescription(
@@ -44,6 +51,7 @@ export class ClearWaitingOn extends Domain.Command(
         projectId: "<project id>",
         taskId: "<task id>",
         on: { _tag: "Text", text: "<what it waits on>" },
+        source: { sourceId: "<source id>" },
       },
     ),
   },

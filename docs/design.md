@@ -117,8 +117,11 @@ See [ADR 0008](adr/0008-typed-sources-with-reads-and-cursors.md).
 - A read is `{ from, to }` in timestamps, where `to` is the last message the agent actually saw. Every read is logged, including one that finds nothing.
 - Reads and cursors are per source and per project. Two projects that read the same chat each have their own, and neither sees the other's reads.
 - A project's cursor on a source is the furthest point read with no gaps. After a read of 12/15–12/20, the next intake resumes at 12/20.
-- Every write cites a source by id; a write without one is rejected. A task cites only the range of the messages it came from, not the whole read, and reads don't list their tasks.
-- Older writes with a free-text `source` decode as a `relayed` source that keeps the text.
+- Every write cites a source by id, as `source: { sourceId, from?, to? }`. A write without one is rejected, and so is one citing a missing source or another user's. Only the commands that manage sources may leave it out, so an agent can create its first source.
+- A task cites only the range of the messages it came from, not the whole read, and reads don't list their tasks. Only a source with reads takes a range, with both ends or neither, and `from` can't be after `to`.
+- The source doesn't need to be linked to the write's project.
+- Everything that shows a citation shows the source's name and kind now, so a `ChangeSourceKind` shows on older writes.
+- Older writes with a free-text `source` decode as a relayed citation that keeps the text. Older writes with no source decode as they are. Neither is rewritten.
 - Messages aren't quoted in noteit. To find context, an agent re-reads the cited range in the chat.
 
 ### Activity log

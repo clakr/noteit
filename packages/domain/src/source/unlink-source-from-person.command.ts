@@ -1,18 +1,21 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
-import { Provenance } from "../activity/provenance.ts";
+import {
+  CitationRejections,
+  OptionalProvenance,
+  RecordedProvenance,
+} from "../activity/provenance.ts";
 import { Actor } from "../current-actor.context.ts";
 import { PersonId } from "../people/person.id.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
 import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import { toolDescription } from "../tool-description.ts";
-import { NoSuchSource } from "./no-such-source.rejection.ts";
 import { OfSource, SourceId } from "./source.id.ts";
 
 export class SourceUnlinkedFromPerson extends Domain.Event("SourceUnlinkedFromPerson", {
   personId: PersonId,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class SourceNotLinkedToPerson extends Domain.Rejection(
@@ -28,9 +31,9 @@ export class UnlinkSourceFromPerson extends Domain.Command(
   "UnlinkSourceFromPerson",
   {
     middleware: WriteMiddleware,
-    input: { ...OfSource, personId: PersonId, ...Provenance },
+    input: { ...OfSource, personId: PersonId, ...OptionalProvenance },
     events: [SourceUnlinkedFromPerson],
-    rejects: [NoAccess, NoSuchSource, SourceNotLinkedToPerson],
+    rejects: [NoAccess, SourceNotLinkedToPerson, ...CitationRejections],
   },
   {
     description: toolDescription("Unlink a source from a person it is linked to.", {

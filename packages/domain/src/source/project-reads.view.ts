@@ -1,9 +1,9 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
-import { Provenance, provenanceOf } from "../activity/provenance.ts";
+import { provenanceOf, RecordedProvenance } from "../activity/provenance.ts";
 import { Actor } from "../current-actor.context.ts";
 import { ProjectKey, projectKey } from "../project/project.id.ts";
-import { ReadSpan } from "./log-read.command.ts";
+import { ReadSpan } from "./read-span.ts";
 import { Source } from "./source.aggregate.ts";
 import { SourceId, sourceIdOf, spaceOfSource } from "./source.id.ts";
 
@@ -12,7 +12,7 @@ export const LoggedRead = Schema.Struct({
   at: Schema.DateTimeUtc,
   commandId: Schema.String,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 });
 export type LoggedRead = typeof LoggedRead.Type;
 

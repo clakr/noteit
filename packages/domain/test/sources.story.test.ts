@@ -51,6 +51,8 @@ import {
   storyOptions,
   website,
   websiteCreated,
+  cites,
+  citing,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
@@ -66,6 +68,7 @@ describe("CreateSource", () => {
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.provide(KnownPeople, [carla]),
       Story.when(
         new CreateSource({
@@ -103,6 +106,7 @@ describe("CreateSource", () => {
         }),
       ),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.provide(KnownPeople, []),
       Story.when(
         new CreateSource({
@@ -120,6 +124,7 @@ describe("CreateSource", () => {
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.provide(KnownPeople, []),
       Story.when(
         new CreateSource({
@@ -138,6 +143,7 @@ describe("CreateSource", () => {
   it.effect("rejects a person who isn't in the directory", () =>
     story(
       Story.provide(CurrentActor, actor),
+      citing,
       Story.provide(KnownPeople, []),
       Story.when(
         new CreateSource({
@@ -156,6 +162,7 @@ describe("CreateSource", () => {
   it.effect("keeps one user out of another user's space", () =>
     story(
       Story.provide(CurrentActor, benInClaudeCode),
+      citing,
       Story.provide(KnownPeople, []),
       Story.when(
         new CreateSource({
@@ -180,7 +187,7 @@ const chatCreated = new SourceCreated({
   actor,
 });
 const anasShop = Project.ref(projectKey(ana, shop));
-const shopCreated = new ProjectCreated({ name: "Shop", actor });
+const shopCreated = new ProjectCreated({ ...cites, name: "Shop", actor });
 const dan = PersonId.make("pe-dan");
 const ofChat = { spaceId: ana, sourceId: chat };
 
@@ -190,6 +197,7 @@ describe("linking a source to projects", () => {
       Story.given(anasWebsite, websiteCreated),
       Story.given(anasChat, chatCreated),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.when(new LinkSourceToProject({ ...ofChat, projectId: website, reason: "Same team" })),
       Story.when(new LinkSourceToProject({ ...ofChat, projectId: website })),
       Story.when(new UnlinkSourceFromProject({ ...ofChat, projectId: website })),
@@ -205,6 +213,7 @@ describe("linking a source to projects", () => {
     story(
       Story.given(anasChat, chatCreated),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.when(new LinkSourceToProject({ ...ofChat, projectId: website })),
       Story.rejected(new NoSuchProject({ projectId: website })),
     ),
@@ -219,6 +228,7 @@ describe("linking a source to projects", () => {
         new SourceCreated({ ...chatCreated, projectIds: [website], personIds: [] }),
       ),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.when(new UnlinkSourceFromProject({ ...ofChat, projectId: shop })),
       Story.rejected(
         new SourceNotLinkedToProject({ sourceId: chat, projectId: shop, projectIds: [website] }),
@@ -230,6 +240,7 @@ describe("linking a source to projects", () => {
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.when(new LinkSourceToProject({ ...ofChat, projectId: website })),
       Story.rejected(new NoSuchSource({ sourceId: chat })),
       Story.when(new UnlinkSourceFromProject({ ...ofChat, projectId: website })),
@@ -242,6 +253,7 @@ describe("linking a source to projects", () => {
       Story.given(anasWebsite, websiteCreated),
       Story.given(anasChat, chatCreated),
       Story.provide(CurrentActor, benInClaudeCode),
+      citing,
       Story.when(new LinkSourceToProject({ ...ofChat, projectId: website })),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
       Story.when(new UnlinkSourceFromProject({ ...ofChat, projectId: website })),
@@ -256,6 +268,7 @@ describe("linking a source to people", () => {
     story(
       Story.given(anasChat, chatCreated),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.provide(KnownPeople, [carla]),
       Story.when(new LinkSourceToPerson({ ...ofChat, personId: carla })),
       Story.when(new LinkSourceToPerson({ ...ofChat, personId: carla })),
@@ -272,6 +285,7 @@ describe("linking a source to people", () => {
     story(
       Story.given(anasChat, chatCreated),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.provide(KnownPeople, [carla]),
       Story.when(new LinkSourceToPerson({ ...ofChat, personId: dan })),
       Story.rejected(new NoSuchPerson({ personId: dan })),
@@ -282,6 +296,7 @@ describe("linking a source to people", () => {
     story(
       Story.given(anasChat, new SourceCreated({ ...chatCreated, personIds: [carla] })),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.provide(KnownPeople, [carla, dan]),
       Story.when(new UnlinkSourceFromPerson({ ...ofChat, personId: dan })),
       Story.rejected(
@@ -294,6 +309,7 @@ describe("linking a source to people", () => {
     story(
       Story.given(anasChat, chatCreated),
       Story.provide(CurrentActor, benInClaudeCode),
+      citing,
       Story.provide(KnownPeople, []),
       Story.when(new LinkSourceToPerson({ ...ofChat, personId: carla })),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
@@ -318,6 +334,7 @@ describe("ChangeSourceKind", () => {
     story(
       Story.given(anasChat, relayedCall),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.when(new ChangeSourceKind({ ...ofChat, kind: meeting, reason: "It was a meeting" })),
       Story.then(
         anasChat,
@@ -335,6 +352,7 @@ describe("ChangeSourceKind", () => {
     story(
       Story.given(anasChat, relayedCall),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.when(
         new ChangeSourceKind({ ...ofChat, kind: { _tag: "relayed", date: "2027-06-01" } }),
       ),
@@ -345,6 +363,7 @@ describe("ChangeSourceKind", () => {
   it.effect("rejects a source that isn't in the space", () =>
     story(
       Story.provide(CurrentActor, actor),
+      citing,
       Story.when(new ChangeSourceKind({ ...ofChat, kind: meeting })),
       Story.rejected(new NoSuchSource({ sourceId: chat })),
     ),
@@ -354,6 +373,7 @@ describe("ChangeSourceKind", () => {
     story(
       Story.given(anasChat, relayedCall),
       Story.provide(CurrentActor, benInClaudeCode),
+      citing,
       Story.when(new ChangeSourceKind({ ...ofChat, kind: meeting })),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
       Story.then(anasChat),
@@ -380,6 +400,7 @@ describe("ListSources", () => {
         new SourceKindChanged({ kind: meeting, previousKind: relayedCall.kind, actor }),
       ),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.query(ListSources, { spaceId: ana }, (result) =>
         expectEqual(result.sources, [
           {
@@ -405,6 +426,7 @@ describe("ListSources", () => {
     story(
       Story.given(anasChat, chatCreated),
       Story.provide(CurrentActor, benInClaudeCode),
+      citing,
       Story.query(ListSources, { spaceId: ana }),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
       Story.query(ListSources, { spaceId: ben }, (result) => expectEqual(result.sources, [])),
@@ -427,6 +449,7 @@ describe("GetSource", () => {
         }),
       ),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.query(GetSource, ofCall, (result) => {
         const { kindHistory, ...current } = result;
         expectEqual(current, {
@@ -450,6 +473,7 @@ describe("GetSource", () => {
   it.effect("rejects a source that isn't in the space", () =>
     story(
       Story.provide(CurrentActor, actor),
+      citing,
       Story.query(GetSource, ofCall),
       Story.rejected(new NoSuchSource({ sourceId: call })),
     ),
@@ -459,6 +483,7 @@ describe("GetSource", () => {
     story(
       Story.given(anasCall, relayedCall),
       Story.provide(CurrentActor, benInClaudeCode),
+      citing,
       Story.query(GetSource, ofCall),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
     ),

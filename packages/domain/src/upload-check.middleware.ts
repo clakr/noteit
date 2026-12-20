@@ -10,6 +10,7 @@ import { UploadTooLarge } from "./note/upload-too-large.rejection.ts";
 import { ProjectId } from "./project/project.id.ts";
 import { RejectionRecorder } from "./rejection-recorder.middleware.ts";
 import { Session } from "./session.middleware.ts";
+import { SourceLookup } from "./source-lookup.middleware.ts";
 import { UploadedFiles } from "./uploaded-files.context.ts";
 import { UserId } from "./user/user.id.ts";
 
@@ -18,7 +19,12 @@ export class UploadCheck extends RpcMiddleware.Service<
   { provides: UploadedFiles; requires: RuntimeContext }
 >()("noteit/UploadCheck") {}
 
-export const AttachWriteMiddleware = [Session, UploadCheck, RejectionRecorder] as const;
+export const AttachWriteMiddleware = [
+  Session,
+  SourceLookup,
+  UploadCheck,
+  RejectionRecorder,
+] as const;
 
 const Unattachable = Schema.Union([UploadTooLarge, UnsupportedFileType]);
 

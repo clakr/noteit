@@ -1,5 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
-import { Provenance } from "../activity/provenance.ts";
+import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import { Actor } from "../current-actor.context.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
@@ -13,7 +13,7 @@ import { TaskId } from "./task.id.ts";
 export class TaskReopened extends Domain.Event("TaskReopened", {
   taskId: TaskId,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class TaskNotCompleted extends Domain.Rejection(
@@ -31,7 +31,7 @@ export class ReopenTask extends Domain.Command(
     middleware: WriteMiddleware,
     input: { ...InProject, taskId: TaskId, ...Provenance },
     events: [TaskReopened],
-    rejects: [NoAccess, NoSuchProject, NoSuchTask, TaskNotCompleted],
+    rejects: [NoAccess, NoSuchProject, NoSuchTask, TaskNotCompleted, ...CitationRejections],
   },
   {
     description: toolDescription(
@@ -40,6 +40,7 @@ export class ReopenTask extends Domain.Command(
         spaceId: "<your userId>",
         projectId: "<project id>",
         taskId: "<task id>",
+        source: { sourceId: "<source id>" },
       },
     ),
   },

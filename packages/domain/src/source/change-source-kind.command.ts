@@ -1,10 +1,13 @@
 import * as Domain from "@alchemy.run/domain";
-import { Provenance } from "../activity/provenance.ts";
+import {
+  CitationRejections,
+  OptionalProvenance,
+  RecordedProvenance,
+} from "../activity/provenance.ts";
 import { Actor } from "../current-actor.context.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
 import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import { toolDescription } from "../tool-description.ts";
-import { NoSuchSource } from "./no-such-source.rejection.ts";
 import { OfSource } from "./source.id.ts";
 import { SourceKind } from "./source-kind.ts";
 
@@ -12,16 +15,16 @@ export class SourceKindChanged extends Domain.Event("SourceKindChanged", {
   kind: SourceKind,
   previousKind: SourceKind,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class ChangeSourceKind extends Domain.Command(
   "ChangeSourceKind",
   {
     middleware: WriteMiddleware,
-    input: { ...OfSource, kind: SourceKind, ...Provenance },
+    input: { ...OfSource, kind: SourceKind, ...OptionalProvenance },
     events: [SourceKindChanged],
-    rejects: [NoAccess, NoSuchSource],
+    rejects: [NoAccess, ...CitationRejections],
   },
   {
     description: toolDescription(

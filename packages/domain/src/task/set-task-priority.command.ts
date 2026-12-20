@@ -1,5 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
-import { Provenance } from "../activity/provenance.ts";
+import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import * as Schema from "effect/Schema";
 import { Actor } from "../current-actor.context.ts";
@@ -16,7 +16,7 @@ export class TaskPrioritySet extends Domain.Event("TaskPrioritySet", {
   taskId: TaskId,
   level: ScaleLevel,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class LevelNotInScale extends Domain.Rejection(
@@ -34,12 +34,25 @@ export class SetTaskPriority extends Domain.Command(
     middleware: WriteMiddleware,
     input: { ...InProject, taskId: TaskId, level: Schema.NonEmptyString, ...Provenance },
     events: [TaskPrioritySet],
-    rejects: [NoAccess, NoSuchProject, NoSuchTask, TaskIsCompleted, LevelNotInScale],
+    rejects: [
+      NoAccess,
+      NoSuchProject,
+      NoSuchTask,
+      TaskIsCompleted,
+      LevelNotInScale,
+      ...CitationRejections,
+    ],
   },
   {
     description: toolDescription(
       "Set a task's priority level: p1, p2 or p3, from most to least important. New tasks are untriaged until a level is set.",
-      { spaceId: "<your userId>", projectId: "<project id>", taskId: "<task id>", level: "p1" },
+      {
+        spaceId: "<your userId>",
+        projectId: "<project id>",
+        taskId: "<task id>",
+        level: "p1",
+        source: { sourceId: "<source id>" },
+      },
     ),
   },
 ) {}

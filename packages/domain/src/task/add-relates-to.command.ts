@@ -1,5 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
-import { Provenance } from "../activity/provenance.ts";
+import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { Actor } from "../current-actor.context.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
@@ -18,7 +18,7 @@ export class RelatesToAdded extends Domain.Event("RelatesToAdded", {
   related: TaskRef,
   ...LateNote,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class AddRelatesTo extends Domain.Command(
@@ -27,7 +27,14 @@ export class AddRelatesTo extends Domain.Command(
     middleware: WriteMiddleware,
     input: { ...InProject, taskId: TaskId, related: TaskRef, ...Provenance },
     events: [RelatesToAdded],
-    rejects: [NoAccess, NoSuchProject, NoSuchTask, TaskIsCompleted, RelatedToItself],
+    rejects: [
+      NoAccess,
+      NoSuchProject,
+      NoSuchTask,
+      TaskIsCompleted,
+      RelatedToItself,
+      ...CitationRejections,
+    ],
   },
   {
     description: toolDescription(
@@ -38,6 +45,7 @@ export class AddRelatesTo extends Domain.Command(
         projectId: "<project id>",
         taskId: "<task id>",
         related: { projectId: "<project id>", taskId: "<task id>" },
+        source: { sourceId: "<source id>" },
       },
     ),
   },

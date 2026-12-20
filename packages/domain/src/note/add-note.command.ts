@@ -1,6 +1,6 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
-import { Provenance } from "../activity/provenance.ts";
+import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { Actor } from "../current-actor.context.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
@@ -25,7 +25,7 @@ export class NoteAdded extends Domain.Event("NoteAdded", {
   body: Schema.NonEmptyString,
   ...LateNote,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class AddNote extends Domain.Command(
@@ -50,6 +50,7 @@ export class AddNote extends Domain.Command(
       UploadTooLarge,
       UnsupportedFileType,
       AttachmentAlreadyExists,
+      ...CitationRejections,
     ],
   },
   {
@@ -63,6 +64,7 @@ export class AddNote extends Domain.Command(
         noteId: "<new id>",
         body: "<Markdown>",
         attachments: [{ attachmentId: "<uploaded attachment id>", fileName: "<name>" }],
+        source: { sourceId: "<source id>" },
       },
     ),
   },

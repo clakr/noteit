@@ -2,7 +2,8 @@ import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { UserId } from "../user/user.id.ts";
-import { attribution } from "./provenance.ts";
+import { CurrentActor } from "../current-actor.context.ts";
+import { provenanceOf } from "./provenance.ts";
 import { RecordRejectedWrite, WriteRejected } from "./record-rejected-write.command.ts";
 
 export class RejectedWrites extends Domain.Aggregate("RejectedWrites", {
@@ -19,7 +20,8 @@ export class RejectedWrites extends Domain.Aggregate("RejectedWrites", {
           command: cmd.command,
           target: cmd.target,
           rejection: cmd.rejection,
-          ...(yield* attribution(cmd)),
+          actor: yield* CurrentActor,
+          ...provenanceOf(cmd),
         }),
       ];
     }),

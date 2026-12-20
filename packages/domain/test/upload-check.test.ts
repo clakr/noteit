@@ -13,9 +13,17 @@ import { memoryUploadStorageOf, UploadStorage } from "../src/note/upload-storage
 import { UploadCheckLive } from "../src/upload-check.middleware.ts";
 import { PeopleLookupLive } from "../src/people-lookup.middleware.ts";
 import { RejectionRecorderLive } from "../src/rejection-recorder.ts";
+import { SourceLookupLive } from "../src/source-lookup.ts";
 import { Session } from "../src/session.middleware.ts";
 import { TaskId } from "../src/task/task.id.ts";
-import { ana, anaInClaudeCode, website } from "./fixtures.ts";
+import {
+  agentSession,
+  agentSessionKind,
+  ana,
+  anaInClaudeCode,
+  cites,
+  website,
+} from "./fixtures.ts";
 
 const shot = AttachmentId.make("a-shot");
 const huge = AttachmentId.make("a-huge");
@@ -34,6 +42,7 @@ const World = Layer.mergeAll(
   Layer.succeed(Session, (effect) => Effect.provideService(effect, CurrentActor, anaInClaudeCode)),
   PeopleLookupLive,
   RejectionRecorderLive,
+  SourceLookupLive,
   UploadCheckLive,
 ).pipe(
   Layer.provideMerge(Noteit.layer(NoteitHandlers).pipe(Layer.provide(Domain.InMemory))),
@@ -56,6 +65,7 @@ const WorldWithStuckStorage = Layer.mergeAll(
   Layer.succeed(Session, (effect) => Effect.provideService(effect, CurrentActor, anaInClaudeCode)),
   PeopleLookupLive,
   RejectionRecorderLive,
+  SourceLookupLive,
   UploadCheckLive,
 ).pipe(
   Layer.provideMerge(Noteit.layer(NoteitHandlers).pipe(Layer.provide(Domain.InMemory))),
@@ -72,9 +82,16 @@ describe("UploadCheck", () => {
       const noteit = yield* AgentApi.clientInProcess.pipe(
         Effect.provideService(Domain.DefaultConsistency, "strong"),
       );
-      yield* noteit.CreateProject({ spaceId: ana, projectId: website, name: "Website" });
-      yield* noteit.CreateTask({ ...onHomepage, title: "Homepage" });
+      yield* noteit.CreateSource({
+        spaceId: ana,
+        sourceId: agentSession,
+        name: "This session",
+        kind: agentSessionKind,
+      });
+      yield* noteit.CreateProject({ ...cites, spaceId: ana, projectId: website, name: "Website" });
+      yield* noteit.CreateTask({ ...cites, ...onHomepage, title: "Homepage" });
       yield* noteit.AddNote({
+        ...cites,
         ...onHomepage,
         noteId: evidence,
         body: "Evidence",
@@ -94,6 +111,7 @@ describe("UploadCheck", () => {
       const attach = (attachmentId: AttachmentId) =>
         noteit
           .AttachFiles({
+            ...cites,
             ...onHomepage,
             noteId: evidence,
             attachments: [{ attachmentId, fileName: "f" }],
@@ -131,10 +149,17 @@ describe("UploadCheck", () => {
       const noteit = yield* AgentApi.clientInProcess.pipe(
         Effect.provideService(Domain.DefaultConsistency, "strong"),
       );
-      yield* noteit.CreateProject({ spaceId: ana, projectId: website, name: "Website" });
-      yield* noteit.CreateTask({ ...onHomepage, title: "Homepage" });
+      yield* noteit.CreateSource({
+        spaceId: ana,
+        sourceId: agentSession,
+        name: "This session",
+        kind: agentSessionKind,
+      });
+      yield* noteit.CreateProject({ ...cites, spaceId: ana, projectId: website, name: "Website" });
+      yield* noteit.CreateTask({ ...cites, ...onHomepage, title: "Homepage" });
       const refused = yield* noteit
         .AddNote({
+          ...cites,
           ...onHomepage,
           noteId: evidence,
           body: "Evidence",

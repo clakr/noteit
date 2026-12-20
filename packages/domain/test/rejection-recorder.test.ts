@@ -11,6 +11,7 @@ import { memoryUploadStorage } from "../src/note/upload-storage.ts";
 import { UploadCheckLive } from "../src/upload-check.middleware.ts";
 import { PeopleLookupLive } from "../src/people-lookup.middleware.ts";
 import { RejectionRecorderLive } from "../src/rejection-recorder.ts";
+import { SourceLookupLive } from "../src/source-lookup.ts";
 import { Session } from "../src/session.middleware.ts";
 import { TaskId } from "../src/task/task.id.ts";
 import {
@@ -19,6 +20,9 @@ import {
   anaInOpenCode,
   ben,
   benInClaudeCode,
+  cites,
+  agentSession,
+  agentSessionKind,
   shop,
   website,
 } from "./fixtures.ts";
@@ -42,6 +46,7 @@ const World = Layer.mergeAll(
   ),
   PeopleLookupLive,
   RejectionRecorderLive,
+  SourceLookupLive,
   UploadCheckLive,
 ).pipe(Layer.provideMerge(NoteitInMemory));
 
@@ -56,6 +61,7 @@ const WorldWithoutRecording = Layer.mergeAll(
   Layer.succeed(Session, (effect) => Effect.provideService(effect, CurrentActor, anaInClaudeCode)),
   PeopleLookupLive,
   RejectionRecorderLive.pipe(Layer.provide(RejectedWritesDown)),
+  SourceLookupLive,
   UploadCheckLive,
 ).pipe(Layer.provideMerge(NoteitInMemory));
 
@@ -68,15 +74,22 @@ describe("RejectionRecorder", () => {
       const noteit = yield* AgentApi.clientInProcess.pipe(
         Effect.provideService(Domain.DefaultConsistency, "strong"),
       );
-      yield* noteit.CreateProject(
-        { spaceId: ana, projectId: website, name: "Website" },
+      yield* noteit.CreateSource(
+        { spaceId: ana, sourceId: agentSession, name: "This session", kind: agentSessionKind },
         as("anaInClaudeCode"),
       );
-      yield* noteit.CreateTask({ ...onHomepage, title: "Homepage" }, as("anaInClaudeCode"));
-      yield* noteit.StartTask(onHomepage, as("anaInClaudeCode"));
+      yield* noteit.CreateProject(
+        { ...cites, spaceId: ana, projectId: website, name: "Website" },
+        as("anaInClaudeCode"),
+      );
+      yield* noteit.CreateTask(
+        { ...cites, ...onHomepage, title: "Homepage" },
+        as("anaInClaudeCode"),
+      );
+      yield* noteit.StartTask({ ...onHomepage, ...cites }, as("anaInClaudeCode"));
       const rejected = yield* noteit
         .StartTask(
-          { ...onHomepage, reason: "Picking it up" },
+          { ...cites, ...onHomepage, reason: "Picking it up" },
           { ...as("anaInOpenCode"), commandId: "c-start-again" },
         )
         .pipe(Effect.flip);
@@ -106,12 +119,21 @@ describe("RejectionRecorder", () => {
       const noteit = yield* AgentApi.clientInProcess.pipe(
         Effect.provideService(Domain.DefaultConsistency, "strong"),
       );
-      yield* noteit.CreateProject(
-        { spaceId: ana, projectId: website, name: "Website" },
+      yield* noteit.CreateSource(
+        { spaceId: ana, sourceId: agentSession, name: "This session", kind: agentSessionKind },
         as("anaInClaudeCode"),
       );
-      yield* noteit.CreateTask({ ...onHomepage, title: "Homepage" }, as("anaInClaudeCode"));
-      const refused = yield* noteit.StartTask(onHomepage, as("benInClaudeCode")).pipe(Effect.flip);
+      yield* noteit.CreateProject(
+        { ...cites, spaceId: ana, projectId: website, name: "Website" },
+        as("anaInClaudeCode"),
+      );
+      yield* noteit.CreateTask(
+        { ...cites, ...onHomepage, title: "Homepage" },
+        as("anaInClaudeCode"),
+      );
+      const refused = yield* noteit
+        .StartTask({ ...onHomepage, ...cites }, as("benInClaudeCode"))
+        .pipe(Effect.flip);
       expect(refused).toMatchObject({ _tag: "NoAccess", spaceId: ana, yourUserId: ben });
 
       const page = yield* noteit.TaskActivityLog(onHomepage, as("anaInClaudeCode"));
@@ -124,16 +146,23 @@ describe("RejectionRecorder", () => {
       const noteit = yield* AgentApi.clientInProcess.pipe(
         Effect.provideService(Domain.DefaultConsistency, "strong"),
       );
+      yield* noteit.CreateSource(
+        { spaceId: ana, sourceId: agentSession, name: "This session", kind: agentSessionKind },
+        as("anaInClaudeCode"),
+      );
       const me = as("anaInClaudeCode");
       const design = TaskId.make("t-design");
-      yield* noteit.CreateProject({ spaceId: ana, projectId: website, name: "Website" }, me);
-      yield* noteit.CreateTask({ ...onHomepage, title: "Homepage" }, me);
-      yield* noteit.CreateTask({ ...onHomepage, taskId: design, title: "Design" }, me);
-      yield* noteit.AddBlocker({ ...onHomepage, blockerId: design }, me);
-      const blocked = yield* noteit.StartTask(onHomepage, me).pipe(Effect.flip);
+      yield* noteit.CreateProject(
+        { ...cites, spaceId: ana, projectId: website, name: "Website" },
+        me,
+      );
+      yield* noteit.CreateTask({ ...cites, ...onHomepage, title: "Homepage" }, me);
+      yield* noteit.CreateTask({ ...cites, ...onHomepage, taskId: design, title: "Design" }, me);
+      yield* noteit.AddBlocker({ ...cites, ...onHomepage, blockerId: design }, me);
+      const blocked = yield* noteit.StartTask({ ...onHomepage, ...cites }, me).pipe(Effect.flip);
       expect(blocked._tag).toBe("TaskIsBlocked");
       yield* noteit.StartTask(
-        { ...onHomepage, force: true, reason: "Design agreed on a call" },
+        { ...cites, ...onHomepage, force: true, reason: "Design agreed on a call" },
         me,
       );
 
@@ -172,22 +201,32 @@ describe("RejectionRecorder", () => {
       const noteit = yield* AgentApi.clientInProcess.pipe(
         Effect.provideService(Domain.DefaultConsistency, "strong"),
       );
+      yield* noteit.CreateSource(
+        { spaceId: ana, sourceId: agentSession, name: "This session", kind: agentSessionKind },
+        as("anaInClaudeCode"),
+      );
       const me = as("anaInClaudeCode");
       const checkout = TaskId.make("t-checkout");
       const onCheckout = { spaceId: ana, projectId: shop, taskId: checkout };
-      yield* noteit.CreateProject({ spaceId: ana, projectId: website, name: "Website" }, me);
-      yield* noteit.CreateProject({ spaceId: ana, projectId: shop, name: "Shop" }, me);
-      yield* noteit.CreateTask({ ...onHomepage, title: "Homepage" }, me);
-      yield* noteit.CreateTask({ ...onCheckout, title: "Checkout" }, me);
+      yield* noteit.CreateProject(
+        { ...cites, spaceId: ana, projectId: website, name: "Website" },
+        me,
+      );
+      yield* noteit.CreateProject({ ...cites, spaceId: ana, projectId: shop, name: "Shop" }, me);
+      yield* noteit.CreateTask({ ...cites, ...onHomepage, title: "Homepage" }, me);
+      yield* noteit.CreateTask({ ...cites, ...onCheckout, title: "Checkout" }, me);
       yield* noteit.AddRelatesTo(
-        { ...onHomepage, related: { projectId: shop, taskId: checkout } },
+        { ...cites, ...onHomepage, related: { projectId: shop, taskId: checkout } },
         me,
       );
       const shopOutline = yield* noteit.ProjectOutline({ spaceId: ana, projectId: shop }, me);
       expect(shopOutline.tasks[0]?.relatesTo).toEqual([{ projectId: website, taskId: homepage }]);
 
       const refused = yield* noteit
-        .AddRelatesTo({ ...onHomepage, related: { projectId: website, taskId: homepage } }, me)
+        .AddRelatesTo(
+          { ...cites, ...onHomepage, related: { projectId: website, taskId: homepage } },
+          me,
+        )
         .pipe(Effect.flip);
       expect(refused._tag).toBe("RelatedToItself");
       const page = yield* noteit.TaskActivityLog(onHomepage, me);
@@ -198,7 +237,7 @@ describe("RejectionRecorder", () => {
 
       const intruder = yield* noteit
         .AddRelatesTo(
-          { ...onHomepage, related: { projectId: shop, taskId: checkout } },
+          { ...cites, ...onHomepage, related: { projectId: shop, taskId: checkout } },
           as("benInClaudeCode"),
         )
         .pipe(Effect.flip);
@@ -211,7 +250,13 @@ describe("RejectionRecorder", () => {
       const noteit = yield* AgentApi.clientInProcess.pipe(
         Effect.provideService(Domain.DefaultConsistency, "strong"),
       );
-      const refused = yield* noteit.StartTask(onHomepage, as("anaInClaudeCode")).pipe(Effect.flip);
+      yield* noteit.CreateSource(
+        { spaceId: ana, sourceId: agentSession, name: "This session", kind: agentSessionKind },
+        as("anaInClaudeCode"),
+      );
+      const refused = yield* noteit
+        .StartTask({ ...onHomepage, ...cites }, as("anaInClaudeCode"))
+        .pipe(Effect.flip);
       expect(refused._tag).toBe("NoSuchProject");
     }).pipe(Effect.scoped, Effect.provide(WorldWithoutRecording)),
   );

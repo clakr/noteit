@@ -37,6 +37,8 @@ import {
   storyOptions,
   website,
   websiteCreated,
+  cites,
+  citing,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
@@ -52,13 +54,14 @@ const checkout = TaskId.make("t-checkout");
 const at = { spaceId: ana, projectId: website };
 const actor = anaInClaudeCode;
 
-const designCreated = new SectionCreated({ sectionId: design, name: "Design", actor });
-const buildCreated = new SectionCreated({ sectionId: build, name: "Build", actor });
+const designCreated = new SectionCreated({ ...cites, sectionId: design, name: "Design", actor });
+const buildCreated = new SectionCreated({ ...cites, sectionId: build, name: "Build", actor });
 const created = (
   taskId: TaskId,
   placement: { sectionId?: SectionId; parentId?: TaskId; description?: string } = {},
 ) =>
   new TaskCreated({
+    ...cites,
     taskId,
     title: taskId,
     description: placement.description ?? "",
@@ -85,8 +88,10 @@ describe("CreateTask", () => {
     story(
       Story.given(anasWebsite, websiteCreated, designCreated),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.when(
         new CreateTask({
+          ...cites,
           ...at,
           taskId: homepage,
           title: "Homepage",
@@ -97,6 +102,7 @@ describe("CreateTask", () => {
       Story.then(
         anasWebsite,
         new TaskCreated({
+          ...cites,
           taskId: homepage,
           title: "Homepage",
           description: "Build the **homepage**.",
@@ -123,7 +129,8 @@ describe("CreateTask", () => {
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, actor),
-      Story.when(new CreateTask({ ...at, taskId: homepage, title: "t-homepage" })),
+      citing,
+      Story.when(new CreateTask({ ...cites, ...at, taskId: homepage, title: "t-homepage" })),
       Story.then(anasWebsite, created(homepage)),
     ),
   );
@@ -132,11 +139,19 @@ describe("CreateTask", () => {
     story(
       Story.given(anasWebsite, websiteCreated, designCreated, buildCreated),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.when(
-        new CreateTask({ ...at, taskId: homepage, title: "t-homepage", sectionId: build }),
+        new CreateTask({
+          ...cites,
+          ...at,
+          taskId: homepage,
+          title: "t-homepage",
+          sectionId: build,
+        }),
       ),
       Story.when(
         new CreateTask({
+          ...cites,
           ...at,
           taskId: hero,
           title: "t-hero",
@@ -144,7 +159,9 @@ describe("CreateTask", () => {
           sectionId: design,
         }),
       ),
-      Story.when(new CreateTask({ ...at, taskId: heroCopy, title: "t-hero-copy", parentId: hero })),
+      Story.when(
+        new CreateTask({ ...cites, ...at, taskId: heroCopy, title: "t-hero-copy", parentId: hero }),
+      ),
       Story.then(
         anasWebsite,
         created(homepage, { sectionId: build }),
@@ -156,10 +173,17 @@ describe("CreateTask", () => {
 
   it.effect("rejects a parent that isn't in the same project", () =>
     story(
-      Story.given(anasShop, new ProjectCreated({ name: "Shop", actor }), created(checkout)),
+      Story.given(
+        anasShop,
+        new ProjectCreated({ ...cites, name: "Shop", actor }),
+        created(checkout),
+      ),
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, actor),
-      Story.when(new CreateTask({ ...at, taskId: hero, title: "Hero", parentId: checkout })),
+      citing,
+      Story.when(
+        new CreateTask({ ...cites, ...at, taskId: hero, title: "Hero", parentId: checkout }),
+      ),
       Story.rejected(new NoSuchParentTask({ parentId: checkout })),
       Story.then(anasWebsite),
       Story.then(anasShop),
@@ -170,7 +194,10 @@ describe("CreateTask", () => {
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, actor),
-      Story.when(new CreateTask({ ...at, taskId: hero, title: "Hero", sectionId: design })),
+      citing,
+      Story.when(
+        new CreateTask({ ...cites, ...at, taskId: hero, title: "Hero", sectionId: design }),
+      ),
       Story.rejected(new NoSuchSection({ sectionId: design })),
       Story.then(anasWebsite),
     ),
@@ -179,7 +206,8 @@ describe("CreateTask", () => {
   it.effect("rejects a task in a project that doesn't exist", () =>
     story(
       Story.provide(CurrentActor, actor),
-      Story.when(new CreateTask({ ...at, taskId: hero, title: "Hero" })),
+      citing,
+      Story.when(new CreateTask({ ...cites, ...at, taskId: hero, title: "Hero" })),
       Story.rejected(new NoSuchProject({ projectId: website })),
       Story.then(anasWebsite),
     ),
@@ -189,7 +217,8 @@ describe("CreateTask", () => {
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, benInClaudeCode),
-      Story.when(new CreateTask({ ...at, taskId: hero, title: "Planted" })),
+      citing,
+      Story.when(new CreateTask({ ...cites, ...at, taskId: hero, title: "Planted" })),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
       Story.then(anasWebsite),
     ),
@@ -199,11 +228,12 @@ describe("CreateTask", () => {
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, actor),
-      Story.when(new CreateTask({ ...at, taskId: homepage, title: "t-homepage" }), {
+      citing,
+      Story.when(new CreateTask({ ...cites, ...at, taskId: homepage, title: "t-homepage" }), {
         commandId: "c-1",
       }),
       Story.then(anasWebsite, created(homepage)),
-      Story.when(new CreateTask({ ...at, taskId: homepage, title: "t-homepage" }), {
+      Story.when(new CreateTask({ ...cites, ...at, taskId: homepage, title: "t-homepage" }), {
         commandId: "c-1",
       }),
       Story.then(anasWebsite),
@@ -214,7 +244,8 @@ describe("CreateTask", () => {
     story(
       Story.given(anasWebsite, websiteCreated, created(homepage)),
       Story.provide(CurrentActor, actor),
-      Story.when(new CreateTask({ ...at, taskId: homepage, title: "Another" }), {
+      citing,
+      Story.when(new CreateTask({ ...cites, ...at, taskId: homepage, title: "Another" }), {
         commandId: "c-2",
       }),
       Story.rejected(new TaskAlreadyExists({ taskId: homepage })),
@@ -228,32 +259,38 @@ describe("MoveTask", () => {
     story(
       Story.given(anasWebsite, ...website_, created(hero, { sectionId: design })),
       Story.provide(CurrentActor, actor),
-      Story.when(new MoveTask({ ...at, taskId: hero, sectionId: build })),
+      citing,
+      Story.when(new MoveTask({ ...cites, ...at, taskId: hero, sectionId: build })),
       Story.then(
         anasWebsite,
-        new TaskMoved({ taskId: hero, sectionId: build, parentId: null, actor }),
+        new TaskMoved({ ...cites, taskId: hero, sectionId: build, parentId: null, actor }),
       ),
-      Story.when(new MoveTask({ ...at, taskId: hero, parentId: homepage })),
+      Story.when(new MoveTask({ ...cites, ...at, taskId: hero, parentId: homepage })),
       Story.then(
         anasWebsite,
-        new TaskMoved({ taskId: hero, sectionId: build, parentId: homepage, actor }),
+        new TaskMoved({ ...cites, taskId: hero, sectionId: build, parentId: homepage, actor }),
       ),
-      Story.when(new MoveTask({ ...at, taskId: hero, sectionId: null, parentId: null })),
+      Story.when(new MoveTask({ ...cites, ...at, taskId: hero, sectionId: null, parentId: null })),
       Story.then(
         anasWebsite,
-        new TaskMoved({ taskId: hero, sectionId: null, parentId: null, actor }),
+        new TaskMoved({ ...cites, taskId: hero, sectionId: null, parentId: null, actor }),
       ),
     ),
   );
 
   it.effect("rejects a parent or a section from outside the project", () =>
     story(
-      Story.given(anasShop, new ProjectCreated({ name: "Shop", actor }), created(checkout)),
+      Story.given(
+        anasShop,
+        new ProjectCreated({ ...cites, name: "Shop", actor }),
+        created(checkout),
+      ),
       Story.given(anasWebsite, websiteCreated, created(hero)),
       Story.provide(CurrentActor, actor),
-      Story.when(new MoveTask({ ...at, taskId: hero, parentId: checkout })),
+      citing,
+      Story.when(new MoveTask({ ...cites, ...at, taskId: hero, parentId: checkout })),
       Story.rejected(new NoSuchParentTask({ parentId: checkout })),
-      Story.when(new MoveTask({ ...at, taskId: hero, sectionId: design })),
+      Story.when(new MoveTask({ ...cites, ...at, taskId: hero, sectionId: design })),
       Story.rejected(new NoSuchSection({ sectionId: design })),
       Story.then(anasWebsite),
       Story.then(anasShop),
@@ -269,9 +306,10 @@ describe("MoveTask", () => {
         created(heroCopy, { parentId: hero }),
       ),
       Story.provide(CurrentActor, actor),
-      Story.when(new MoveTask({ ...at, taskId: homepage, parentId: homepage })),
+      citing,
+      Story.when(new MoveTask({ ...cites, ...at, taskId: homepage, parentId: homepage })),
       Story.rejected(new TaskUnderItself({ taskId: homepage, parentId: homepage })),
-      Story.when(new MoveTask({ ...at, taskId: homepage, parentId: heroCopy })),
+      Story.when(new MoveTask({ ...cites, ...at, taskId: homepage, parentId: heroCopy })),
       Story.rejected(new TaskUnderItself({ taskId: homepage, parentId: heroCopy })),
       Story.then(anasWebsite),
     ),
@@ -281,7 +319,8 @@ describe("MoveTask", () => {
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, actor),
-      Story.when(new MoveTask({ ...at, taskId: hero, parentId: null })),
+      citing,
+      Story.when(new MoveTask({ ...cites, ...at, taskId: hero, parentId: null })),
       Story.rejected(new NoSuchTask({ taskId: hero })),
       Story.then(anasWebsite),
     ),
@@ -293,8 +332,10 @@ describe("EditTask", () => {
     story(
       Story.given(anasWebsite, websiteCreated, created(homepage, { description: "First draft" })),
       Story.provide(CurrentActor, anaInOpenCode),
+      citing,
       Story.when(
         new EditTask({
+          ...cites,
           ...at,
           taskId: homepage,
           title: "Homepage v2",
@@ -303,18 +344,25 @@ describe("EditTask", () => {
       ),
       Story.then(
         anasWebsite,
-        new TaskRetitled({ taskId: homepage, title: "Homepage v2", actor: anaInOpenCode }),
+        new TaskRetitled({
+          ...cites,
+          taskId: homepage,
+          title: "Homepage v2",
+          actor: anaInOpenCode,
+        }),
         new TaskDescriptionEdited({
+          ...cites,
           taskId: homepage,
           description: "## Second draft",
           previousDescription: "First draft",
           actor: anaInOpenCode,
         }),
       ),
-      Story.when(new EditTask({ ...at, taskId: homepage, description: "Third draft" })),
+      Story.when(new EditTask({ ...cites, ...at, taskId: homepage, description: "Third draft" })),
       Story.then(
         anasWebsite,
         new TaskDescriptionEdited({
+          ...cites,
           taskId: homepage,
           description: "Third draft",
           previousDescription: "## Second draft",
@@ -328,7 +376,8 @@ describe("EditTask", () => {
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, actor),
-      Story.when(new EditTask({ ...at, taskId: hero, title: "Hero" })),
+      citing,
+      Story.when(new EditTask({ ...cites, ...at, taskId: hero, title: "Hero" })),
       Story.rejected(new NoSuchTask({ taskId: hero })),
       Story.then(anasWebsite),
     ),
@@ -338,7 +387,8 @@ describe("EditTask", () => {
     story(
       Story.given(anasWebsite, websiteCreated, created(homepage)),
       Story.provide(CurrentActor, benInClaudeCode),
-      Story.when(new EditTask({ ...at, taskId: homepage, title: "Mine" })),
+      citing,
+      Story.when(new EditTask({ ...cites, ...at, taskId: homepage, title: "Mine" })),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
       Story.then(anasWebsite),
     ),
@@ -350,14 +400,15 @@ describe("Task status", () => {
     story(
       Story.given(anasWebsite, websiteCreated, created(homepage)),
       Story.provide(CurrentActor, actor),
-      Story.when(new StartTask({ ...at, taskId: homepage })),
-      Story.then(anasWebsite, new TaskStarted({ taskId: homepage, actor })),
-      Story.when(new StopTask({ ...at, taskId: homepage })),
-      Story.then(anasWebsite, new TaskStopped({ taskId: homepage, actor })),
-      Story.when(new StartTask({ ...at, taskId: homepage })),
-      Story.then(anasWebsite, new TaskStarted({ taskId: homepage, actor })),
-      Story.when(new CompleteTask({ ...at, taskId: homepage })),
-      Story.then(anasWebsite, new TaskCompleted({ taskId: homepage, actor })),
+      citing,
+      Story.when(new StartTask({ ...cites, ...at, taskId: homepage })),
+      Story.then(anasWebsite, new TaskStarted({ ...cites, taskId: homepage, actor })),
+      Story.when(new StopTask({ ...cites, ...at, taskId: homepage })),
+      Story.then(anasWebsite, new TaskStopped({ ...cites, taskId: homepage, actor })),
+      Story.when(new StartTask({ ...cites, ...at, taskId: homepage })),
+      Story.then(anasWebsite, new TaskStarted({ ...cites, taskId: homepage, actor })),
+      Story.when(new CompleteTask({ ...cites, ...at, taskId: homepage })),
+      Story.then(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
     ),
   );
 
@@ -365,8 +416,9 @@ describe("Task status", () => {
     story(
       Story.given(anasWebsite, websiteCreated, created(homepage)),
       Story.provide(CurrentActor, actor),
-      Story.when(new CompleteTask({ ...at, taskId: homepage })),
-      Story.then(anasWebsite, new TaskCompleted({ taskId: homepage, actor })),
+      citing,
+      Story.when(new CompleteTask({ ...cites, ...at, taskId: homepage })),
+      Story.then(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
     ),
   );
 
@@ -376,10 +428,11 @@ describe("Task status", () => {
         anasWebsite,
         websiteCreated,
         created(homepage),
-        new TaskStarted({ taskId: homepage, actor }),
+        new TaskStarted({ ...cites, taskId: homepage, actor }),
       ),
       Story.provide(CurrentActor, actor),
-      Story.when(new StartTask({ ...at, taskId: homepage })),
+      citing,
+      Story.when(new StartTask({ ...cites, ...at, taskId: homepage })),
       Story.rejected(new TaskNotOpen({ taskId: homepage, status: "in progress" })),
       Story.then(anasWebsite),
     ),
@@ -389,7 +442,8 @@ describe("Task status", () => {
     story(
       Story.given(anasWebsite, websiteCreated, created(homepage)),
       Story.provide(CurrentActor, actor),
-      Story.when(new StopTask({ ...at, taskId: homepage })),
+      citing,
+      Story.when(new StopTask({ ...cites, ...at, taskId: homepage })),
       Story.rejected(new TaskNotInProgress({ taskId: homepage, status: "open" })),
       Story.then(anasWebsite),
     ),
@@ -401,28 +455,32 @@ describe("Task status", () => {
         anasWebsite,
         ...website_,
         created(hero),
-        new TaskCompleted({ taskId: homepage, actor }),
+        new TaskCompleted({ ...cites, taskId: homepage, actor }),
       ),
       Story.provide(CurrentActor, actor),
-      Story.when(new EditTask({ ...at, taskId: homepage, title: "Changed" })),
+      citing,
+      Story.when(new EditTask({ ...cites, ...at, taskId: homepage, title: "Changed" })),
       Story.rejected(new TaskIsCompleted({ taskId: homepage })),
-      Story.when(new EditTask({ ...at, taskId: homepage, description: "Changed" })),
+      Story.when(new EditTask({ ...cites, ...at, taskId: homepage, description: "Changed" })),
       Story.rejected(new TaskIsCompleted({ taskId: homepage })),
-      Story.when(new MoveTask({ ...at, taskId: homepage, sectionId: design })),
+      Story.when(new MoveTask({ ...cites, ...at, taskId: homepage, sectionId: design })),
       Story.rejected(new TaskIsCompleted({ taskId: homepage })),
-      Story.when(new SetTaskPriority({ ...at, taskId: homepage, level: "p1" })),
+      Story.when(new SetTaskPriority({ ...cites, ...at, taskId: homepage, level: "p1" })),
       Story.rejected(new TaskIsCompleted({ taskId: homepage })),
-      Story.when(new StartTask({ ...at, taskId: homepage })),
+      Story.when(new StartTask({ ...cites, ...at, taskId: homepage })),
       Story.rejected(new TaskIsCompleted({ taskId: homepage })),
-      Story.when(new StopTask({ ...at, taskId: homepage })),
+      Story.when(new StopTask({ ...cites, ...at, taskId: homepage })),
       Story.rejected(new TaskIsCompleted({ taskId: homepage })),
-      Story.when(new CompleteTask({ ...at, taskId: homepage })),
+      Story.when(new CompleteTask({ ...cites, ...at, taskId: homepage })),
       Story.rejected(new TaskIsCompleted({ taskId: homepage })),
       Story.then(anasWebsite),
-      Story.when(new ReopenTask({ ...at, taskId: homepage })),
-      Story.then(anasWebsite, new TaskReopened({ taskId: homepage, actor })),
-      Story.when(new EditTask({ ...at, taskId: homepage, title: "Changed" })),
-      Story.then(anasWebsite, new TaskRetitled({ taskId: homepage, title: "Changed", actor })),
+      Story.when(new ReopenTask({ ...cites, ...at, taskId: homepage })),
+      Story.then(anasWebsite, new TaskReopened({ ...cites, taskId: homepage, actor })),
+      Story.when(new EditTask({ ...cites, ...at, taskId: homepage, title: "Changed" })),
+      Story.then(
+        anasWebsite,
+        new TaskRetitled({ ...cites, taskId: homepage, title: "Changed", actor }),
+      ),
     ),
   );
 
@@ -430,7 +488,8 @@ describe("Task status", () => {
     story(
       Story.given(anasWebsite, websiteCreated, created(homepage)),
       Story.provide(CurrentActor, actor),
-      Story.when(new ReopenTask({ ...at, taskId: homepage })),
+      citing,
+      Story.when(new ReopenTask({ ...cites, ...at, taskId: homepage })),
       Story.rejected(new TaskNotCompleted({ taskId: homepage, status: "open" })),
       Story.then(anasWebsite),
     ),
@@ -440,9 +499,10 @@ describe("Task status", () => {
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, actor),
-      Story.when(new StartTask({ ...at, taskId: hero })),
+      citing,
+      Story.when(new StartTask({ ...cites, ...at, taskId: hero })),
       Story.rejected(new NoSuchTask({ taskId: hero })),
-      Story.when(new CompleteTask({ ...at, taskId: hero })),
+      Story.when(new CompleteTask({ ...cites, ...at, taskId: hero })),
       Story.rejected(new NoSuchTask({ taskId: hero })),
       Story.then(anasWebsite),
     ),
@@ -458,9 +518,10 @@ describe("Priority", () => {
         created(hero, { parentId: homepage, sectionId: design }),
         created(footer),
         created(heroCopy),
-        new TaskCompleted({ taskId: heroCopy, actor }),
+        new TaskCompleted({ ...cites, taskId: heroCopy, actor }),
       ),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.query(UntriagedTasks, at, {
         tasks: [
           untriaged(homepage),
@@ -468,12 +529,21 @@ describe("Priority", () => {
           untriaged(footer),
         ],
       }),
-      Story.when(new SetTaskPriority({ ...at, taskId: homepage, level: "p1" })),
-      Story.then(anasWebsite, new TaskPrioritySet({ taskId: homepage, level: "p1", actor })),
-      Story.when(new SetTaskPriority({ ...at, taskId: footer, level: "p3" })),
-      Story.then(anasWebsite, new TaskPrioritySet({ taskId: footer, level: "p3", actor })),
-      Story.when(new SetTaskPriority({ ...at, taskId: footer, level: "p2" })),
-      Story.then(anasWebsite, new TaskPrioritySet({ taskId: footer, level: "p2", actor })),
+      Story.when(new SetTaskPriority({ ...cites, ...at, taskId: homepage, level: "p1" })),
+      Story.then(
+        anasWebsite,
+        new TaskPrioritySet({ ...cites, taskId: homepage, level: "p1", actor }),
+      ),
+      Story.when(new SetTaskPriority({ ...cites, ...at, taskId: footer, level: "p3" })),
+      Story.then(
+        anasWebsite,
+        new TaskPrioritySet({ ...cites, taskId: footer, level: "p3", actor }),
+      ),
+      Story.when(new SetTaskPriority({ ...cites, ...at, taskId: footer, level: "p2" })),
+      Story.then(
+        anasWebsite,
+        new TaskPrioritySet({ ...cites, taskId: footer, level: "p2", actor }),
+      ),
       Story.query(UntriagedTasks, at, {
         tasks: [untriaged(hero, { parentId: homepage, sectionId: design })],
       }),
@@ -484,9 +554,10 @@ describe("Priority", () => {
     story(
       Story.given(anasWebsite, websiteCreated, created(homepage)),
       Story.provide(CurrentActor, actor),
-      Story.when(new SetTaskPriority({ ...at, taskId: homepage, level: "high" })),
+      citing,
+      Story.when(new SetTaskPriority({ ...cites, ...at, taskId: homepage, level: "high" })),
       Story.rejected(new LevelNotInScale({ level: "high", scale: ["p1", "p2", "p3"] })),
-      Story.when(new SetTaskPriority({ ...at, taskId: homepage, level: "untriaged" })),
+      Story.when(new SetTaskPriority({ ...cites, ...at, taskId: homepage, level: "untriaged" })),
       Story.rejected(new LevelNotInScale({ level: "untriaged", scale: ["p1", "p2", "p3"] })),
       Story.then(anasWebsite),
       Story.query(UntriagedTasks, at, { tasks: [untriaged(homepage)] }),
@@ -497,9 +568,11 @@ describe("Priority", () => {
     story(
       Story.given(anasWebsite, websiteCreated, created(homepage)),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.query(UntriagedTasks, { spaceId: ana, projectId: shop }),
       Story.rejected(new NoSuchProject({ projectId: shop })),
       Story.provide(CurrentActor, benInClaudeCode),
+      citing,
       Story.query(UntriagedTasks, at),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
     ),

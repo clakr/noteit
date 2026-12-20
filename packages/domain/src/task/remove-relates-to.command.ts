@@ -1,6 +1,6 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
-import { Provenance } from "../activity/provenance.ts";
+import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { Actor } from "../current-actor.context.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
@@ -16,7 +16,7 @@ export class RelatesToRemoved extends Domain.Event("RelatesToRemoved", {
   taskId: TaskId,
   related: TaskRef,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class NotRelatedTo extends Domain.Rejection(
@@ -34,7 +34,14 @@ export class RemoveRelatesTo extends Domain.Command(
     middleware: WriteMiddleware,
     input: { ...InProject, taskId: TaskId, related: TaskRef, ...Provenance },
     events: [RelatesToRemoved],
-    rejects: [NoAccess, NoSuchProject, NoSuchTask, TaskIsCompleted, NotRelatedTo],
+    rejects: [
+      NoAccess,
+      NoSuchProject,
+      NoSuchTask,
+      TaskIsCompleted,
+      NotRelatedTo,
+      ...CitationRejections,
+    ],
   },
   {
     description: toolDescription(
@@ -44,6 +51,7 @@ export class RemoveRelatesTo extends Domain.Command(
         projectId: "<project id>",
         taskId: "<task id>",
         related: { projectId: "<project id>", taskId: "<task id>" },
+        source: { sourceId: "<source id>" },
       },
     ),
   },

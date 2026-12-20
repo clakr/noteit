@@ -1,5 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
-import { Provenance } from "../activity/provenance.ts";
+import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { Actor } from "../current-actor.context.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
@@ -20,7 +20,7 @@ export class FollowUpOfAdded extends Domain.Event("FollowUpOfAdded", {
   kind: FollowUpKind,
   ...LateNote,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class AddFollowUpOf extends Domain.Command(
@@ -36,6 +36,7 @@ export class AddFollowUpOf extends Domain.Command(
       TaskIsCompleted,
       TaskNotInProject,
       RelatedToItself,
+      ...CitationRejections,
     ],
   },
   {
@@ -48,6 +49,7 @@ export class AddFollowUpOf extends Domain.Command(
         taskId: "<follow-up task id>",
         of: "<task id it follows up>",
         kind: "split",
+        source: { sourceId: "<source id>" },
       },
     ),
   },

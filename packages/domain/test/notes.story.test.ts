@@ -27,6 +27,8 @@ import {
   storyOptions,
   website,
   websiteCreated,
+  cites,
+  citing,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
@@ -40,6 +42,7 @@ const actor = anaInClaudeCode;
 
 const created = (taskId: TaskId) =>
   new TaskCreated({
+    ...cites,
     taskId,
     title: taskId,
     description: "",
@@ -51,10 +54,12 @@ const created = (taskId: TaskId) =>
 const homepageTask = [
   Story.given(anasWebsite, websiteCreated, created(homepage)),
   Story.provide(CurrentActor, actor),
+  citing,
   Story.provide(UploadedFiles, []),
 ] as const;
 
 const evidenceAdded = new NoteAdded({
+  ...cites,
   taskId: homepage,
   noteId: evidence,
   body: "Hero copy **updated**",
@@ -65,7 +70,9 @@ describe("AddNote", () => {
   it.effect("writes a plain Markdown note on a task", () =>
     story(
       ...homepageTask,
-      Story.when(new AddNote({ ...onHomepage, noteId: evidence, body: "Hero copy **updated**" })),
+      Story.when(
+        new AddNote({ ...cites, ...onHomepage, noteId: evidence, body: "Hero copy **updated**" }),
+      ),
       Story.then(anasWebsite, evidenceAdded),
       Story.query(TaskNotes, onHomepage, {
         notes: [
@@ -84,11 +91,14 @@ describe("AddNote", () => {
   it.effect("flags a note on a completed task as a late note", () =>
     story(
       ...homepageTask,
-      Story.given(anasWebsite, new TaskCompleted({ taskId: homepage, actor })),
-      Story.when(new AddNote({ ...onHomepage, noteId: evidence, body: "Hero copy **updated**" })),
+      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.when(
+        new AddNote({ ...cites, ...onHomepage, noteId: evidence, body: "Hero copy **updated**" }),
+      ),
       Story.then(
         anasWebsite,
         new NoteAdded({
+          ...cites,
           taskId: homepage,
           noteId: evidence,
           body: "Hero copy **updated**",
@@ -113,7 +123,7 @@ describe("AddNote", () => {
     story(
       ...homepageTask,
       Story.given(anasWebsite, evidenceAdded),
-      Story.when(new AddNote({ ...onHomepage, noteId: evidence, body: "Again" })),
+      Story.when(new AddNote({ ...cites, ...onHomepage, noteId: evidence, body: "Again" })),
       Story.rejected(new NoteAlreadyExists({ noteId: evidence })),
       Story.then(anasWebsite),
     ),
@@ -122,10 +132,11 @@ describe("AddNote", () => {
   it.effect("rejects a missing task or project, and another user's space", () =>
     story(
       ...homepageTask,
-      Story.when(new AddNote({ ...at, taskId: footer, noteId: evidence, body: "x" })),
+      Story.when(new AddNote({ ...cites, ...at, taskId: footer, noteId: evidence, body: "x" })),
       Story.rejected(new NoSuchTask({ taskId: footer })),
       Story.when(
         new AddNote({
+          ...cites,
           spaceId: ana,
           projectId: shop,
           taskId: homepage,
@@ -135,7 +146,8 @@ describe("AddNote", () => {
       ),
       Story.rejected(new NoSuchProject({ projectId: shop })),
       Story.provide(CurrentActor, benInClaudeCode),
-      Story.when(new AddNote({ ...onHomepage, noteId: evidence, body: "Planted" })),
+      citing,
+      Story.when(new AddNote({ ...cites, ...onHomepage, noteId: evidence, body: "Planted" })),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
       Story.then(anasWebsite),
     ),
@@ -148,10 +160,14 @@ describe("EditNote", () => {
       ...homepageTask,
       Story.given(anasWebsite, evidenceAdded),
       Story.provide(CurrentActor, anaInOpenCode),
-      Story.when(new EditNote({ ...onHomepage, noteId: evidence, body: "Hero copy *final*" })),
+      citing,
+      Story.when(
+        new EditNote({ ...cites, ...onHomepage, noteId: evidence, body: "Hero copy *final*" }),
+      ),
       Story.then(
         anasWebsite,
         new NoteEdited({
+          ...cites,
           taskId: homepage,
           noteId: evidence,
           body: "Hero copy *final*",
@@ -182,7 +198,9 @@ describe("EditNote", () => {
     story(
       ...homepageTask,
       Story.given(anasWebsite, evidenceAdded),
-      Story.when(new EditNote({ ...onHomepage, noteId: evidence, body: "Hero copy **updated**" })),
+      Story.when(
+        new EditNote({ ...cites, ...onHomepage, noteId: evidence, body: "Hero copy **updated**" }),
+      ),
       Story.then(anasWebsite),
     ),
   );
@@ -190,11 +208,16 @@ describe("EditNote", () => {
   it.effect("flags an edit on a completed task as a late note", () =>
     story(
       ...homepageTask,
-      Story.given(anasWebsite, evidenceAdded, new TaskCompleted({ taskId: homepage, actor })),
-      Story.when(new EditNote({ ...onHomepage, noteId: evidence, body: "Typo fixed" })),
+      Story.given(
+        anasWebsite,
+        evidenceAdded,
+        new TaskCompleted({ ...cites, taskId: homepage, actor }),
+      ),
+      Story.when(new EditNote({ ...cites, ...onHomepage, noteId: evidence, body: "Typo fixed" })),
       Story.then(
         anasWebsite,
         new NoteEdited({
+          ...cites,
           taskId: homepage,
           noteId: evidence,
           body: "Typo fixed",
@@ -209,11 +232,12 @@ describe("EditNote", () => {
   it.effect("rejects a note the task doesn't have, and another user's space", () =>
     story(
       ...homepageTask,
-      Story.when(new EditNote({ ...onHomepage, noteId: evidence, body: "x" })),
+      Story.when(new EditNote({ ...cites, ...onHomepage, noteId: evidence, body: "x" })),
       Story.rejected(new NoSuchNote({ taskId: homepage, noteId: evidence })),
       Story.given(anasWebsite, evidenceAdded),
       Story.provide(CurrentActor, benInClaudeCode),
-      Story.when(new EditNote({ ...onHomepage, noteId: evidence, body: "Planted" })),
+      citing,
+      Story.when(new EditNote({ ...cites, ...onHomepage, noteId: evidence, body: "Planted" })),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
       Story.then(anasWebsite),
     ),
@@ -227,7 +251,13 @@ describe("TaskNotes", () => {
       Story.given(
         anasWebsite,
         evidenceAdded,
-        new NoteAdded({ taskId: homepage, noteId: NoteId.make("n-2"), body: "Second", actor }),
+        new NoteAdded({
+          ...cites,
+          taskId: homepage,
+          noteId: NoteId.make("n-2"),
+          body: "Second",
+          actor,
+        }),
       ),
       Story.query(TaskNotes, onHomepage, (result) => {
         expect(result.notes.map((n) => n.noteId)).toEqual([evidence, "n-2"]);
@@ -235,6 +265,7 @@ describe("TaskNotes", () => {
       Story.query(TaskNotes, { ...at, taskId: footer }),
       Story.rejected(new NoSuchTask({ taskId: footer })),
       Story.provide(CurrentActor, benInClaudeCode),
+      citing,
       Story.query(TaskNotes, onHomepage),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
     ),

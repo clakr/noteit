@@ -28,6 +28,8 @@ import {
   storyOptions,
   website,
   websiteCreated,
+  cites,
+  citing,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
@@ -43,6 +45,7 @@ const actor = anaInClaudeCode;
 
 const created = (taskId: TaskId) =>
   new TaskCreated({
+    ...cites,
     taskId,
     title: taskId,
     description: "",
@@ -54,6 +57,7 @@ const created = (taskId: TaskId) =>
 const threeTasks = [
   Story.given(anasWebsite, websiteCreated, created(homepage), created(hero), created(footer)),
   Story.provide(CurrentActor, actor),
+  citing,
 ] as const;
 
 const followUpsOf = (outline: typeof Outline.Type) =>
@@ -63,20 +67,24 @@ describe("AddFollowUpOf", () => {
   it.effect("records that a task is a follow-up of another, with each reason", () =>
     story(
       ...threeTasks,
-      Story.when(new AddFollowUpOf({ ...onHero, of: homepage, kind: "split" })),
+      Story.when(new AddFollowUpOf({ ...cites, ...onHero, of: homepage, kind: "split" })),
       Story.then(
         anasWebsite,
-        new FollowUpOfAdded({ taskId: hero, of: homepage, kind: "split", actor }),
+        new FollowUpOfAdded({ ...cites, taskId: hero, of: homepage, kind: "split", actor }),
       ),
-      Story.when(new AddFollowUpOf({ ...at, taskId: footer, of: homepage, kind: "side effect" })),
-      Story.then(
-        anasWebsite,
-        new FollowUpOfAdded({ taskId: footer, of: homepage, kind: "side effect", actor }),
+      Story.when(
+        new AddFollowUpOf({ ...cites, ...at, taskId: footer, of: homepage, kind: "side effect" }),
       ),
-      Story.when(new AddFollowUpOf({ ...at, taskId: footer, of: hero, kind: "replaces" })),
       Story.then(
         anasWebsite,
-        new FollowUpOfAdded({ taskId: footer, of: hero, kind: "replaces", actor }),
+        new FollowUpOfAdded({ ...cites, taskId: footer, of: homepage, kind: "side effect", actor }),
+      ),
+      Story.when(
+        new AddFollowUpOf({ ...cites, ...at, taskId: footer, of: hero, kind: "replaces" }),
+      ),
+      Story.then(
+        anasWebsite,
+        new FollowUpOfAdded({ ...cites, taskId: footer, of: hero, kind: "replaces", actor }),
       ),
       Story.query(ProjectOutline, at, (outline) => {
         expect(followUpsOf(outline)).toEqual([
@@ -99,14 +107,14 @@ describe("AddFollowUpOf", () => {
       ...threeTasks,
       Story.given(
         anasWebsite,
-        new FollowUpOfAdded({ taskId: hero, of: homepage, kind: "split", actor }),
+        new FollowUpOfAdded({ ...cites, taskId: hero, of: homepage, kind: "split", actor }),
       ),
-      Story.when(new AddFollowUpOf({ ...onHero, of: homepage, kind: "split" })),
+      Story.when(new AddFollowUpOf({ ...cites, ...onHero, of: homepage, kind: "split" })),
       Story.then(anasWebsite),
-      Story.when(new AddFollowUpOf({ ...onHero, of: homepage, kind: "replaces" })),
+      Story.when(new AddFollowUpOf({ ...cites, ...onHero, of: homepage, kind: "replaces" })),
       Story.then(
         anasWebsite,
-        new FollowUpOfAdded({ taskId: hero, of: homepage, kind: "replaces", actor }),
+        new FollowUpOfAdded({ ...cites, taskId: hero, of: homepage, kind: "replaces", actor }),
       ),
       Story.query(ProjectOutline, at, (outline) => {
         expect(outline.tasks[1]?.followUpOf).toEqual([{ taskId: homepage, kind: "replaces" }]);
@@ -117,11 +125,18 @@ describe("AddFollowUpOf", () => {
   it.effect("accepts a completed task as what it follows up, as a late note", () =>
     story(
       ...threeTasks,
-      Story.given(anasWebsite, new TaskCompleted({ taskId: homepage, actor })),
-      Story.when(new AddFollowUpOf({ ...onHero, of: homepage, kind: "side effect" })),
+      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.when(new AddFollowUpOf({ ...cites, ...onHero, of: homepage, kind: "side effect" })),
       Story.then(
         anasWebsite,
-        new FollowUpOfAdded({ taskId: hero, of: homepage, kind: "side effect", late: true, actor }),
+        new FollowUpOfAdded({
+          ...cites,
+          taskId: hero,
+          of: homepage,
+          kind: "side effect",
+          late: true,
+          actor,
+        }),
       ),
       Story.query(TaskActivityLog, { ...at, taskId: homepage }, (page) => {
         expect(page.entries.at(-1)?.outcome).toMatchObject({
@@ -135,10 +150,14 @@ describe("AddFollowUpOf", () => {
   it.effect("rejects a task in another project and a task following itself", () =>
     story(
       ...threeTasks,
-      Story.given(anasShop, new ProjectCreated({ name: "Shop", actor }), created(checkout)),
-      Story.when(new AddFollowUpOf({ ...onHero, of: checkout, kind: "split" })),
+      Story.given(
+        anasShop,
+        new ProjectCreated({ ...cites, name: "Shop", actor }),
+        created(checkout),
+      ),
+      Story.when(new AddFollowUpOf({ ...cites, ...onHero, of: checkout, kind: "split" })),
       Story.rejected(new TaskNotInProject({ taskId: checkout, projectId: website })),
-      Story.when(new AddFollowUpOf({ ...onHero, of: hero, kind: "split" })),
+      Story.when(new AddFollowUpOf({ ...cites, ...onHero, of: hero, kind: "split" })),
       Story.rejected(new RelatedToItself({ taskId: hero })),
       Story.then(anasWebsite),
     ),
@@ -147,11 +166,14 @@ describe("AddFollowUpOf", () => {
   it.effect("rejects a completed task and another user's space", () =>
     story(
       ...threeTasks,
-      Story.given(anasWebsite, new TaskCompleted({ taskId: hero, actor })),
-      Story.when(new AddFollowUpOf({ ...onHero, of: homepage, kind: "split" })),
+      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: hero, actor })),
+      Story.when(new AddFollowUpOf({ ...cites, ...onHero, of: homepage, kind: "split" })),
       Story.rejected(new TaskIsCompleted({ taskId: hero })),
       Story.provide(CurrentActor, benInClaudeCode),
-      Story.when(new AddFollowUpOf({ ...at, taskId: footer, of: homepage, kind: "split" })),
+      citing,
+      Story.when(
+        new AddFollowUpOf({ ...cites, ...at, taskId: footer, of: homepage, kind: "split" }),
+      ),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
     ),
   );
@@ -159,13 +181,16 @@ describe("AddFollowUpOf", () => {
   it.effect("shows in both tasks' activity logs, each saying which way it points", () =>
     story(
       ...threeTasks,
-      Story.when(new AddFollowUpOf({ ...onHero, of: homepage, kind: "split" })),
+      Story.when(new AddFollowUpOf({ ...cites, ...onHero, of: homepage, kind: "split" })),
       Story.then(
         anasWebsite,
-        new FollowUpOfAdded({ taskId: hero, of: homepage, kind: "split", actor }),
+        new FollowUpOfAdded({ ...cites, taskId: hero, of: homepage, kind: "split", actor }),
       ),
-      Story.when(new RemoveFollowUpOf({ ...onHero, of: homepage })),
-      Story.then(anasWebsite, new FollowUpOfRemoved({ taskId: hero, of: homepage, actor })),
+      Story.when(new RemoveFollowUpOf({ ...cites, ...onHero, of: homepage })),
+      Story.then(
+        anasWebsite,
+        new FollowUpOfRemoved({ ...cites, taskId: hero, of: homepage, actor }),
+      ),
       Story.query(TaskActivityLog, onHero, (page) => {
         expect(page.entries.slice(1).map((entry) => entry.outcome)).toEqual([
           {
@@ -207,11 +232,14 @@ describe("RemoveFollowUpOf", () => {
       ...threeTasks,
       Story.given(
         anasWebsite,
-        new FollowUpOfAdded({ taskId: footer, of: homepage, kind: "split", actor }),
-        new FollowUpOfAdded({ taskId: footer, of: hero, kind: "replaces", actor }),
+        new FollowUpOfAdded({ ...cites, taskId: footer, of: homepage, kind: "split", actor }),
+        new FollowUpOfAdded({ ...cites, taskId: footer, of: hero, kind: "replaces", actor }),
       ),
-      Story.when(new RemoveFollowUpOf({ ...at, taskId: footer, of: homepage })),
-      Story.then(anasWebsite, new FollowUpOfRemoved({ taskId: footer, of: homepage, actor })),
+      Story.when(new RemoveFollowUpOf({ ...cites, ...at, taskId: footer, of: homepage })),
+      Story.then(
+        anasWebsite,
+        new FollowUpOfRemoved({ ...cites, taskId: footer, of: homepage, actor }),
+      ),
       Story.query(ProjectOutline, at, (outline) => {
         expect(outline.tasks[2]?.followUpOf).toEqual([{ taskId: hero, kind: "replaces" }]);
       }),
@@ -223,9 +251,9 @@ describe("RemoveFollowUpOf", () => {
       ...threeTasks,
       Story.given(
         anasWebsite,
-        new FollowUpOfAdded({ taskId: footer, of: hero, kind: "replaces", actor }),
+        new FollowUpOfAdded({ ...cites, taskId: footer, of: hero, kind: "replaces", actor }),
       ),
-      Story.when(new RemoveFollowUpOf({ ...at, taskId: footer, of: homepage })),
+      Story.when(new RemoveFollowUpOf({ ...cites, ...at, taskId: footer, of: homepage })),
       Story.rejected(
         new NotFollowUpOf({
           taskId: footer,
@@ -241,13 +269,14 @@ describe("RemoveFollowUpOf", () => {
       ...threeTasks,
       Story.given(
         anasWebsite,
-        new FollowUpOfAdded({ taskId: hero, of: homepage, kind: "split", actor }),
-        new TaskCompleted({ taskId: hero, actor }),
+        new FollowUpOfAdded({ ...cites, taskId: hero, of: homepage, kind: "split", actor }),
+        new TaskCompleted({ ...cites, taskId: hero, actor }),
       ),
-      Story.when(new RemoveFollowUpOf({ ...onHero, of: homepage })),
+      Story.when(new RemoveFollowUpOf({ ...cites, ...onHero, of: homepage })),
       Story.rejected(new TaskIsCompleted({ taskId: hero })),
       Story.provide(CurrentActor, benInClaudeCode),
-      Story.when(new RemoveFollowUpOf({ ...onHero, of: homepage })),
+      citing,
+      Story.when(new RemoveFollowUpOf({ ...cites, ...onHero, of: homepage })),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
     ),
   );

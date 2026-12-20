@@ -39,6 +39,8 @@ import {
   storyOptions,
   website,
   websiteCreated,
+  cites,
+  citing,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
@@ -61,7 +63,15 @@ const onHomepage = { ...at, taskId: homepage };
 const actor = anaInClaudeCode;
 
 const created = (taskId: TaskId, parentId: TaskId | null = null) =>
-  new TaskCreated({ taskId, title: taskId, description: "", sectionId: null, parentId, actor });
+  new TaskCreated({
+    ...cites,
+    taskId,
+    title: taskId,
+    description: "",
+    sectionId: null,
+    parentId,
+    actor,
+  });
 
 const websiteEvents = [
   websiteCreated,
@@ -73,21 +83,34 @@ const websiteEvents = [
   created(design),
   created(research),
   created(analytics),
-  new BlockerAdded({ taskId: homepage, blockerId: design, actor }),
-  new TaskCompleted({ taskId: research, actor }),
-  new FollowUpOfAdded({ taskId: homepage, of: research, kind: "split", actor }),
-  new BlockerAdded({ taskId: analytics, blockerId: homepage, actor }),
-  new FollowUpOfAdded({ taskId: analytics, of: homepage, kind: "side effect", actor }),
-  new RelatesToAdded({ taskId: homepage, related: { projectId: shop, taskId: checkout }, actor }),
-  new RequestedBySet({ taskId: homepage, requestedBy: [carla], actor }),
+  new BlockerAdded({ ...cites, taskId: homepage, blockerId: design, actor }),
+  new TaskCompleted({ ...cites, taskId: research, actor }),
+  new FollowUpOfAdded({ ...cites, taskId: homepage, of: research, kind: "split", actor }),
+  new BlockerAdded({ ...cites, taskId: analytics, blockerId: homepage, actor }),
+  new FollowUpOfAdded({ ...cites, taskId: analytics, of: homepage, kind: "side effect", actor }),
+  new RelatesToAdded({
+    ...cites,
+    taskId: homepage,
+    related: { projectId: shop, taskId: checkout },
+    actor,
+  }),
+  new RequestedBySet({ ...cites, taskId: homepage, requestedBy: [carla], actor }),
   new WaitingOnAdded({
+    ...cites,
     taskId: homepage,
     on: { _tag: "Person", personId: carla },
     followUpOn: june1,
     actor,
   }),
-  new NoteAdded({ taskId: homepage, noteId: NoteId.make("n-link"), body: "Started", actor }),
+  new NoteAdded({
+    ...cites,
+    taskId: homepage,
+    noteId: NoteId.make("n-link"),
+    body: "Started",
+    actor,
+  }),
   new FyiAdded({
+    ...cites,
     taskId: homepage,
     noteId: NoteId.make("n-open"),
     body: "Copy is final",
@@ -95,31 +118,34 @@ const websiteEvents = [
     actor,
   }),
   new FyiAdded({
+    ...cites,
     taskId: homepage,
     noteId: NoteId.make("n-told"),
     body: "Moved to Friday",
     to: [carla],
     actor,
   }),
-  new FyiResolved({ taskId: homepage, noteId: NoteId.make("n-told"), actor }),
-  new TaskStarted({ taskId: homepage, actor }),
+  new FyiResolved({ ...cites, taskId: homepage, noteId: NoteId.make("n-told"), actor }),
+  new TaskStarted({ ...cites, taskId: homepage, actor }),
 ];
 
 const shopEvents = [
-  new ProjectCreated({ name: "Shop", actor }),
+  new ProjectCreated({ ...cites, name: "Shop", actor }),
   created(checkout),
   new RelatesToAdded({
+    ...cites,
     taskId: checkout,
     related: { projectId: website, taskId: homepage },
     actor,
   }),
-  new TaskCompleted({ taskId: checkout, actor }),
+  new TaskCompleted({ ...cites, taskId: checkout, actor }),
 ];
 
 const givenWebsiteAndShop = [
   Story.given(anasWebsite, ...websiteEvents),
   Story.given(anasShop, ...shopEvents),
   Story.provide(CurrentActor, actor),
+  citing,
 ] as const;
 
 const summary = (taskId: TaskId, status: string, parentId: TaskId | null = null) => ({
@@ -186,10 +212,12 @@ describe("TaskContext", () => {
         created(homepage),
         ...Array.from(
           { length: DefaultActivityPageSize },
-          (_, i) => new TaskRetitled({ taskId: homepage, title: `Homepage ${i + 1}`, actor }),
+          (_, i) =>
+            new TaskRetitled({ ...cites, taskId: homepage, title: `Homepage ${i + 1}`, actor }),
         ),
       ),
       Story.provide(CurrentActor, actor),
+      citing,
       Story.query(TaskContext, onHomepage, (context) => {
         expect(context.activity.entries).toHaveLength(DefaultActivityPageSize);
         expect(context.activity.cursor).toBe(String(DefaultActivityPageSize));
@@ -228,6 +256,7 @@ describe("TaskContext", () => {
       Story.query(TaskContext, { ...onHomepage, projectId: elsewhere }),
       Story.rejected(new NoSuchProject({ projectId: elsewhere })),
       Story.provide(CurrentActor, benInClaudeCode),
+      citing,
       Story.query(TaskContext, onHomepage),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
     ),

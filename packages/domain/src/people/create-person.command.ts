@@ -1,6 +1,6 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
-import { Provenance } from "../activity/provenance.ts";
+import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { Actor } from "../current-actor.context.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
 import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
@@ -12,7 +12,7 @@ export class PersonCreated extends Domain.Event("PersonCreated", {
   personId: PersonId,
   name: Schema.NonEmptyString,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class PersonAlreadyExists extends Domain.Rejection(
@@ -30,14 +30,19 @@ export class CreatePerson extends Domain.Command(
     middleware: WriteMiddleware,
     input: { spaceId: UserId, personId: PersonId, name: Schema.NonEmptyString, ...Provenance },
     events: [PersonCreated],
-    rejects: [NoAccess, PersonAlreadyExists],
+    rejects: [NoAccess, PersonAlreadyExists, ...CitationRejections],
   },
   {
     description: toolDescription(
       "Add a person, such as a client or a collaborator, to your people directory, so tasks can name them in requestedBy and waitingOn. " +
         "Check FindPeople first so you don't add someone twice. " +
         "Choose a new personId and reuse it, with the same commandId, when you retry.",
-      { spaceId: "<your userId>", personId: "<new id>", name: "<name>" },
+      {
+        spaceId: "<your userId>",
+        personId: "<new id>",
+        name: "<name>",
+        source: { sourceId: "<source id>" },
+      },
     ),
   },
 ) {}

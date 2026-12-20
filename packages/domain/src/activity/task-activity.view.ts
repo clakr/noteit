@@ -5,7 +5,7 @@ import { Project } from "../project/project.aggregate.ts";
 import { type ProjectId, projectIdOf, spaceOf } from "../project/project.id.ts";
 import { TaskId } from "../task/task.id.ts";
 import type { UserId } from "../user/user.id.ts";
-import { Provenance, provenanceOf } from "./provenance.ts";
+import { provenanceOf, RecordedProvenance } from "./provenance.ts";
 import type { WriteTarget } from "./record-rejected-write.command.ts";
 import { RejectedWrites } from "./rejected-writes.aggregate.ts";
 
@@ -46,7 +46,7 @@ export const ActivityEntry = Schema.Struct({
   at: Schema.DateTimeUtc,
   commandId: Schema.NullOr(Schema.String),
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
   outcome: ActivityOutcome,
 });
 export type ActivityEntry = typeof ActivityEntry.Type;

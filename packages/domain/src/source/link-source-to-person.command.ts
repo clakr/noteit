@@ -1,27 +1,30 @@
 import * as Domain from "@alchemy.run/domain";
-import { Provenance } from "../activity/provenance.ts";
+import {
+  CitationRejections,
+  OptionalProvenance,
+  RecordedProvenance,
+} from "../activity/provenance.ts";
 import { Actor } from "../current-actor.context.ts";
 import { NoSuchPerson } from "../people/no-such-person.rejection.ts";
 import { PersonId } from "../people/person.id.ts";
 import { PeopleWriteMiddleware } from "../people-lookup.middleware.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
 import { toolDescription } from "../tool-description.ts";
-import { NoSuchSource } from "./no-such-source.rejection.ts";
 import { OfSource } from "./source.id.ts";
 
 export class SourceLinkedToPerson extends Domain.Event("SourceLinkedToPerson", {
   personId: PersonId,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class LinkSourceToPerson extends Domain.Command(
   "LinkSourceToPerson",
   {
     middleware: PeopleWriteMiddleware,
-    input: { ...OfSource, personId: PersonId, ...Provenance },
+    input: { ...OfSource, personId: PersonId, ...OptionalProvenance },
     events: [SourceLinkedToPerson],
-    rejects: [NoAccess, NoSuchSource, NoSuchPerson],
+    rejects: [NoAccess, NoSuchPerson, ...CitationRejections],
   },
   {
     description: toolDescription(

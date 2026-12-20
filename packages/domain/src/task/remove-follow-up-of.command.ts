@@ -1,6 +1,6 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
-import { Provenance } from "../activity/provenance.ts";
+import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { Actor } from "../current-actor.context.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
@@ -16,7 +16,7 @@ export class FollowUpOfRemoved extends Domain.Event("FollowUpOfRemoved", {
   taskId: TaskId,
   of: TaskId,
   actor: Actor,
-  ...Provenance,
+  ...RecordedProvenance,
 }) {}
 
 export class NotFollowUpOf extends Domain.Rejection(
@@ -34,7 +34,14 @@ export class RemoveFollowUpOf extends Domain.Command(
     middleware: WriteMiddleware,
     input: { ...InProject, taskId: TaskId, of: TaskId, ...Provenance },
     events: [FollowUpOfRemoved],
-    rejects: [NoAccess, NoSuchProject, NoSuchTask, TaskIsCompleted, NotFollowUpOf],
+    rejects: [
+      NoAccess,
+      NoSuchProject,
+      NoSuchTask,
+      TaskIsCompleted,
+      NotFollowUpOf,
+      ...CitationRejections,
+    ],
   },
   {
     description: toolDescription(
@@ -44,6 +51,7 @@ export class RemoveFollowUpOf extends Domain.Command(
         projectId: "<project id>",
         taskId: "<follow-up task id>",
         of: "<task id it follows up>",
+        source: { sourceId: "<source id>" },
       },
     ),
   },
