@@ -1,3 +1,4 @@
+import type { RuntimeContext } from "alchemy/RuntimeContext";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -21,8 +22,8 @@ export class UploadStorage extends Context.Service<
   UploadStorage,
   {
     readonly presignUpload: (grant: UploadGrant) => Effect.Effect<string>;
-    readonly head: (key: string) => Effect.Effect<StoredFile | null>;
-    readonly discard: (key: string) => Effect.Effect<void>;
+    readonly head: (key: string) => Effect.Effect<StoredFile | null, never, RuntimeContext>;
+    readonly discard: (key: string) => Effect.Effect<void, never, RuntimeContext>;
   }
 >()("noteit/UploadStorage") {}
 
