@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { ActorHeader } from "@noteit/server/actor-header";
-import type { LoginProvider } from "@noteit/server/auth/login-provider";
+import { type LoginProvider, LoginProviderId } from "@noteit/server/auth/login-provider";
 import { makeNoteitOAuth } from "@noteit/server/auth/noteit-oauth";
 import { UserId } from "@noteit/domain/user/user.id";
 import * as Effect from "effect/Effect";
@@ -11,7 +11,7 @@ const origin = "http://localhost:8787";
 const redirectUri = "http://127.0.0.1:53682/callback";
 
 const FakeProvider: LoginProvider = {
-  id: "fake",
+  id: LoginProviderId.make("fake"),
   name: "Fake",
   authorizeUrl: ({ state, redirectUri }) =>
     `https://login.example/authorize?state=${encodeURIComponent(state)}&redirect_uri=${encodeURIComponent(redirectUri)}`,

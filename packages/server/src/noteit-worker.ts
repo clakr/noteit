@@ -21,6 +21,7 @@ import { GitHubLoginProvider } from "./auth/github-login-provider.ts";
 import { R2AttachmentFiles, R2UploadStorage } from "./r2-attachments.ts";
 import { logRequest } from "./request-log.ts";
 import { SessionLive } from "./session.ts";
+import { admittedOrFailOpen, SignInRateLimit } from "./sign-in-rate-limit.ts";
 
 const NoteitLive = Layer.mergeAll(PeopleLookupLive, RejectionRecorderLive, UploadCheckLive).pipe(
   Layer.provideMerge(Noteit.layer(NoteitHandlers)),
@@ -30,12 +31,6 @@ const NoteitLive = Layer.mergeAll(PeopleLookupLive, RejectionRecorderLive, Uploa
 );
 
 export const OAuthKV = Cloudflare.KV.Namespace("OAuthKV");
-
-// Cloudflare takes the period in seconds.
-const SignInRateLimit = {
-  namespaceId: 3001,
-  simple: { limit: 30, period: 60 },
-} as const;
 
 export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
   "NoteitWorker",
@@ -90,12 +85,7 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
             }).pipe(Effect.scoped, Effect.orDie, Effect.provide(modelServices)),
           );
         const rateLimit = (key: string) =>
-          runInRequest(
-            signInLimit.limit({ key }).pipe(
-              Effect.map(({ success }) => success),
-              Effect.orElseSucceed(() => true),
-            ),
-          );
+          runInRequest(admittedOrFailOpen(signInLimit.limit({ key })));
 
         // Loaded per request, not at the top: the stack module runs in Node, where
         // the provider's `cloudflare:workers` import doesn't resolve.

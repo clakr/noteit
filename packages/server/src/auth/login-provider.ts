@@ -1,3 +1,11 @@
+import * as Schema from "effect/Schema";
+
+export const LoginProviderId = Schema.String.pipe(
+  Schema.check(Schema.isPattern(/^[A-Za-z0-9._~-]+$/)),
+  Schema.brand("LoginProviderId"),
+);
+export type LoginProviderId = typeof LoginProviderId.Type;
+
 export interface LoginIdentity {
   readonly _tag: "SignedIn";
   readonly id: string;
@@ -10,7 +18,7 @@ export interface LoginFailed {
 }
 
 export interface LoginProvider {
-  readonly id: string;
+  readonly id: LoginProviderId;
   readonly name: string;
   readonly authorizeUrl: (options: {
     readonly state: string;

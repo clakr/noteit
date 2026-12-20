@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ActorHeader } from "../src/actor-header.ts";
-import type { LoginProvider } from "../src/auth/login-provider.ts";
+import { type LoginProvider, LoginProviderId } from "../src/auth/login-provider.ts";
 import { makeNoteitOAuth } from "../src/auth/noteit-oauth.ts";
 import { UserId } from "@noteit/domain/user/user.id";
 import { MemoryKV } from "./memory-kv.ts";
@@ -10,7 +10,7 @@ const resource = `${origin}/mcp`;
 const redirectUri = "http://127.0.0.1:53682/callback";
 
 const FakeProvider: LoginProvider = {
-  id: "fake",
+  id: LoginProviderId.make("fake"),
   name: "Fake",
   authorizeUrl: ({ state, redirectUri }) =>
     `https://login.example/authorize?state=${encodeURIComponent(state)}&redirect_uri=${encodeURIComponent(redirectUri)}`,

@@ -40,6 +40,28 @@ const World = Layer.mergeAll(
   Layer.provideMerge(Layer.mergeAll(Storage, noAttachmentFiles)),
 );
 
+const StuckStorage = Layer.succeed(UploadStorage, {
+  ...memoryUploadStorageOf(
+    new Map([
+      [
+        "pending/u-ana/p-website/a-huge",
+        { size: MaxUploadBytes + 1, contentType: "application/pdf" },
+      ],
+    ]),
+  ),
+  discard: () => Effect.die("storage is down"),
+});
+
+const WorldWithStuckStorage = Layer.mergeAll(
+  Layer.succeed(Session, (effect) => Effect.provideService(effect, CurrentActor, anaInClaudeCode)),
+  PeopleLookupLive,
+  RejectionRecorderLive,
+  UploadCheckLive,
+).pipe(
+  Layer.provideMerge(Noteit.layer(NoteitHandlers).pipe(Layer.provide(Domain.InMemory))),
+  Layer.provideMerge(Layer.mergeAll(StuckStorage, noAttachmentFiles)),
+);
+
 const homepage = TaskId.make("t-homepage");
 const onHomepage = { spaceId: ana, projectId: website, taskId: homepage };
 const evidence = NoteId.make("n-evidence");
@@ -102,5 +124,24 @@ describe("UploadCheck", () => {
         "pending/u-ana/p-website/a-later",
       ]);
     }).pipe(Effect.scoped, Effect.provide(World)),
+  );
+
+  it.live("still answers with the refusal when the upload can't be discarded", () =>
+    Effect.gen(function* () {
+      const noteit = yield* AgentApi.clientInProcess.pipe(
+        Effect.provideService(Domain.DefaultConsistency, "strong"),
+      );
+      yield* noteit.CreateProject({ spaceId: ana, projectId: website, name: "Website" });
+      yield* noteit.CreateTask({ ...onHomepage, title: "Homepage" });
+      const refused = yield* noteit
+        .AddNote({
+          ...onHomepage,
+          noteId: evidence,
+          body: "Evidence",
+          attachments: [{ attachmentId: huge, fileName: "huge.pdf" }],
+        })
+        .pipe(Effect.flip);
+      expect(refused).toMatchObject({ _tag: "UploadTooLarge", attachmentId: huge });
+    }).pipe(Effect.scoped, Effect.provide(WorldWithStuckStorage)),
   );
 });

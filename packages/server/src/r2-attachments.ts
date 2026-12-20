@@ -74,22 +74,23 @@ export const R2UploadStorage = Layer.effect(
   }),
 );
 
-// R2 has no rename, so a move copies the object, then deletes the original.
+export const attachmentFilesOn = (
+  bucket: Pick<Cloudflare.R2.ReadWriteBucketClient, "get" | "put" | "delete">,
+) => ({
+  move: ({ from, to }: { readonly from: string; readonly to: string }) =>
+    Effect.gen(function* () {
+      const object = yield* bucket.get(from);
+      if (object === null) return;
+      yield* bucket.put(to, object.body, {
+        contentLength: object.size,
+        ...(object.httpMetadata === undefined ? {} : { httpMetadata: object.httpMetadata }),
+      });
+      yield* bucket.delete(from);
+    }).pipe(Effect.orDie),
+  remove: ({ keys }: { readonly keys: ReadonlyArray<string> }) =>
+    bucket.delete([...keys]).pipe(Effect.orDie),
+});
+
 export const R2AttachmentFiles = AttachmentFiles.toLayer(
-  Effect.gen(function* () {
-    const bucket = yield* Cloudflare.R2.ReadWriteBucket(Attachments);
-    return {
-      move: ({ from, to }) =>
-        Effect.gen(function* () {
-          const object = yield* bucket.get(from);
-          if (object === null) return;
-          yield* bucket.put(to, object.body, {
-            contentLength: object.size,
-            ...(object.httpMetadata === undefined ? {} : { httpMetadata: object.httpMetadata }),
-          });
-          yield* bucket.delete(from);
-        }).pipe(Effect.orDie),
-      remove: ({ keys }) => bucket.delete([...keys]).pipe(Effect.orDie),
-    };
-  }),
+  Effect.map(Cloudflare.R2.ReadWriteBucket(Attachments), attachmentFilesOn),
 );

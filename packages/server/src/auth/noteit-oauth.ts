@@ -68,7 +68,9 @@ const authorizationFailed = (error: unknown) => {
 };
 
 export const makeNoteitOAuth = (options: NoteitOAuthOptions) => {
-  const providers = new Map(options.loginProviders.map((provider) => [provider.id, provider]));
+  const providers = new Map<string, LoginProvider>(
+    options.loginProviders.map((provider) => [provider.id, provider]),
+  );
 
   const authorize = async (request: Request, env: Env): Promise<Response> => {
     const oauth = env.OAUTH_PROVIDER;
