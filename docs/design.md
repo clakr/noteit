@@ -103,10 +103,28 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 - Labels belong to a project by default, with labels shared by all of a user's projects as an option.
 - They exist in the model only, with no UI until there's a need.
 
+### Sources and reads
+See [ADR 0008](adr/0008-typed-sources-with-reads-and-cursors.md).
+- A source is an entity in the user's space, with an id the client chooses, a name and a kind. It links to projects and people.
+- Kinds are a fixed union, and adding one needs a PR and a deploy. Email kinds (Gmail, Outlook) come later.
+  - `whatsapp`: one group or chat. It has reads.
+  - `meeting`: one meeting. No reads.
+  - `session`: one harness session, when the owner told the agent what to do. No reads.
+  - `agent`: one harness session, when the agent decided on its own. No reads.
+  - `relayed`: one thing the owner relayed from outside noteit, such as a phone call. No reads.
+- An agent creates its own `session` and `agent` sources, with the harness and session id, before its first write that cites them.
+- `ChangeSourceKind` reclassifies a source. It is logged, the history is kept, and every write that cites the source shows the new kind. Stored events are never rewritten.
+- A read is `{ from, to }` in timestamps, where `to` is the last message the agent actually saw. Every read is logged, including one that finds nothing.
+- Reads and cursors are per source and per project. Two projects that read the same chat each have their own, and neither sees the other's reads.
+- A project's cursor on a source is the furthest point read with no gaps. After a read of 12/15–12/20, the next intake resumes at 12/20.
+- Every write cites a source by id; a write without one is rejected. A task cites only the range of the messages it came from, not the whole read, and reads don't list their tasks.
+- Older writes with a free-text `source` decode as a `relayed` source that keeps the text.
+- Messages aren't quoted in noteit. To find context, an agent re-reads the cited range in the chat.
+
 ### Activity log
 - It is append-only. Every write is recorded, including rejected writes and forced overrides.
 - A rejected write is kept in the space of the actor who sent it, so a write the access check refuses never lands in another user's space.
-- Each entry has the **actor**, plus an optional **reason**, **source** and **session reference**. Agents give a reason when the why isn't obvious.
+- Each entry has the **actor** and the **source** it cites, plus an optional **reason** and **session reference**. Agents give a reason when the why isn't obvious.
 - Adding or removing a relation shows in the logs of both its tasks, like "marked this as blocking" on both issues in GitHub. A `blocks` or `followUpOf` entry says which way the link points from that task (`blocked by` or `blocks`, `follow-up of` or `followed up by`) and names the other task. A rejected write and a forced override are logged only on the task they were sent for.
 - Editing a description or a note keeps the previous version.
 - Deleting an attachment removes the file but keeps the record that it existed.
@@ -117,7 +135,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 - The tree/timeline view is the subtask tree interleaved with events and notes, like `git log --graph`.
 
 ### Agents
-- **Agent state**: a key/value store per project, with every write logged. It replaces the "WhatsApp intake cursor" comment.
+- Agents keep their place in a chat with source reads and cursors, not a key/value store. These replace the "WhatsApp intake cursor" comment.
 - **Delegation** comes in two stages:
   - (a) A playbook that works for any project, shipped as an MCP prompt or skill.
   - (b) A Delegation model that tracks agent runs: scoped → approved → in progress → needs you → done.
@@ -147,7 +165,7 @@ Four specs, in this order:
 1. **Switchover MVP** ([#1](https://github.com/clakr/noteit/issues/1)): projects, sections, tasks and subtasks; task status with start and stop; `blocks`, `waitingOn`, `followUpOf` and `relatesTo`; per-user people and `requestedBy`; notes, attachments and FYIs; the activity log; the default scale plus untriaged; the ready, blocked and waiting-by-person queries and `taskContext`; remote MCP and the CLI with its Agent Skill, behind OAuth.
 2. **Rules and custom priority scales**, including reprioritisation, plus due dates, labels, and soft delete with restore.
 3. **Web app**: list, board, Waiting-by-person, tree/timeline, and the WYSIWYG editor.
-4. **The rest**: MCP Apps, agent state, delegation stages (a) and (b), the person and project context queries, HTTP/OpenAPI, and the Todoist archive.
+4. **The rest**: MCP Apps, delegation stages (a) and (b), the person and project context queries, HTTP/OpenAPI, and the Todoist archive.
 
 Later, after the four specs: **shared projects**, where several users work on one project. The MVP doesn't build them, but its keys and access check leave room for them without moving data ([ADR 0004](adr/0004-per-user-spaces-and-open-signup.md)).
 

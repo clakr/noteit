@@ -186,23 +186,33 @@ _Avoid_: Author, user
 An optional explanation on a write, given when the why isn't obvious from the change itself.
 _Avoid_: Justification, commit message
 
-**Source**:
-Where the instruction behind a write came from, such as a WhatsApp message from a person on a date.
-_Avoid_: Quoted comment, origin note
-
 **Session reference**:
-The agent harness and session identifier that made a write.
+The agent harness and session that made a write. It records who made the write, while the write's source records where it came from.
 _Avoid_: Trace id
 
 **Context**:
 Everything relevant to one task, person or project gathered in a single read: the item, its tree, relations, notes and activity.
 _Avoid_: Dump, summary
 
-## Agents
+## Sources
 
-**Agent state**:
-Small keyed values an agent keeps on a project for itself, such as an intake cursor.
-_Avoid_: Cursor comment, metadata note
+**Source**:
+Where writes come from, such as one WhatsApp chat, one meeting or one phone call the user relayed. It belongs to the user's space, has a kind, links to projects and people, and every write cites one.
+_Avoid_: Origin, channel, free-text source, quoted comment
+
+**Source kind**:
+What sort of thing a source is, from a fixed list: `whatsapp`, `meeting`, `session`, `agent` or `relayed`. The kind decides what one source covers and whether it has reads.
+_Avoid_: Source type, channel
+
+**Read**:
+One intake pass over a source for a project, from one time to the last message the agent actually saw. A read that finds nothing is still a read.
+_Avoid_: Sync, scan, intake run
+
+**Cursor**:
+The furthest point a project has read a source with no gaps, where its next read starts.
+_Avoid_: Intake cursor, bookmark, agent state
+
+## Agents
 
 **Delegation**:
 Handing a task to an agent run, which moves through scoped, approved, in progress, needs you and done.
