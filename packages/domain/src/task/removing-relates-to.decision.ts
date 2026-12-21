@@ -10,7 +10,7 @@ export class RemovingRelatesTo extends Domain.Decision(RemoveRelatesTo, {
   reads: { projects: Project },
   keyOf: linkedProjects,
   decide: Effect.fn(function* ({ projects }, cmd) {
-    const own = yield* linkedProject(projects, cmd.spaceId, cmd.projectId);
+    const own = yield* linkedProject(projects, cmd.spaceId, cmd.projectId, cmd.source);
     const task = yield* changeableTask(own.project, cmd.taskId);
     if (!task.relatesTo.some((r) => sameTask(r, cmd.related)))
       return yield* new NotRelatedTo({

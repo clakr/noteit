@@ -12,7 +12,7 @@ export class AddingRelatesTo extends Domain.Decision(AddRelatesTo, {
   reads: { projects: Project },
   keyOf: linkedProjects,
   decide: Effect.fn(function* ({ projects }, cmd) {
-    const own = yield* linkedProject(projects, cmd.spaceId, cmd.projectId);
+    const own = yield* linkedProject(projects, cmd.spaceId, cmd.projectId, cmd.source);
     const task = yield* changeableTask(own.project, cmd.taskId);
     const self = { projectId: cmd.projectId, taskId: cmd.taskId };
     if (sameTask(self, cmd.related)) return yield* new RelatedToItself({ taskId: cmd.taskId });
