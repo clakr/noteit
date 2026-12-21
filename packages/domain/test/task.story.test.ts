@@ -39,6 +39,7 @@ import {
   websiteCreated,
   cites,
   citing,
+  storyStart,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
@@ -408,7 +409,10 @@ describe("Task status", () => {
       Story.when(new StartTask({ ...cites, ...at, taskId: homepage })),
       Story.then(anasWebsite, new TaskStarted({ ...cites, taskId: homepage, actor })),
       Story.when(new CompleteTask({ ...cites, ...at, taskId: homepage })),
-      Story.then(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.then(
+        anasWebsite,
+        new TaskCompleted({ ...cites, taskId: homepage, completedAt: storyStart, actor }),
+      ),
     ),
   );
 
@@ -418,7 +422,10 @@ describe("Task status", () => {
       Story.provide(CurrentActor, actor),
       citing,
       Story.when(new CompleteTask({ ...cites, ...at, taskId: homepage })),
-      Story.then(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.then(
+        anasWebsite,
+        new TaskCompleted({ ...cites, taskId: homepage, completedAt: storyStart, actor }),
+      ),
     ),
   );
 

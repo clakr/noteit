@@ -1,4 +1,5 @@
 import { Story } from "@alchemy.run/domain/Story";
+import * as DateTime from "effect/DateTime";
 import * as Layer from "effect/Layer";
 import type { Actor } from "../src/current-actor.context.ts";
 import { AttachmentFiles } from "../src/note/attachment-files.external.ts";
@@ -56,3 +57,5 @@ export const storyOptions = {
   layer: NoteitHandlers.pipe(Layer.provide(memoryUploadStorage())),
   stub: [AttachmentFiles],
 } as const;
+
+export const storyStart = DateTime.makeUnsafe("2026-01-01T00:00:00.000Z");

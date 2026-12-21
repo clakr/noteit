@@ -31,6 +31,7 @@ import {
   websiteCreated,
   cites,
   citing,
+  storyStart,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
@@ -110,7 +111,10 @@ describe("ReadyTasks", () => {
         expect(readyIds(result)).toEqual([]);
       }),
       Story.when(new CompleteTask({ ...cites, ...at, taskId: design })),
-      Story.then(anasWebsite, new TaskCompleted({ ...cites, taskId: design, actor })),
+      Story.then(
+        anasWebsite,
+        new TaskCompleted({ ...cites, taskId: design, completedAt: storyStart, actor }),
+      ),
       Story.query(ReadyTasks, at, (result) => {
         expect(readyIds(result)).toEqual([build]);
       }),
@@ -182,7 +186,10 @@ describe("Ready and blocked as the work moves", () => {
       Story.query(ReadyTasks, at, (result) => expect(readyIds(result)).toEqual([design])),
 
       Story.when(new CompleteTask({ ...cites, ...at, taskId: design })),
-      Story.then(anasWebsite, new TaskCompleted({ ...cites, taskId: design, actor })),
+      Story.then(
+        anasWebsite,
+        new TaskCompleted({ ...cites, taskId: design, completedAt: storyStart, actor }),
+      ),
       Story.query(ReadyTasks, at, (result) => expect(readyIds(result)).toEqual([build])),
       Story.query(BlockedTasks, at, (result) =>
         expect(blockedIds(result)).toEqual([{ taskId: launch, openBlockers: [build, copy] }]),
@@ -193,9 +200,15 @@ describe("Ready and blocked as the work moves", () => {
       Story.query(ReadyTasks, at, (result) => expect(readyIds(result)).toEqual([build, copy])),
 
       Story.when(new CompleteTask({ ...cites, ...at, taskId: build })),
-      Story.then(anasWebsite, new TaskCompleted({ ...cites, taskId: build, actor })),
+      Story.then(
+        anasWebsite,
+        new TaskCompleted({ ...cites, taskId: build, completedAt: storyStart, actor }),
+      ),
       Story.when(new CompleteTask({ ...cites, ...at, taskId: copy })),
-      Story.then(anasWebsite, new TaskCompleted({ ...cites, taskId: copy, actor })),
+      Story.then(
+        anasWebsite,
+        new TaskCompleted({ ...cites, taskId: copy, completedAt: storyStart, actor }),
+      ),
       Story.query(ReadyTasks, at, (result) => expect(readyIds(result)).toEqual([launch])),
       Story.query(BlockedTasks, at, (result) => expect(blockedIds(result)).toEqual([])),
 

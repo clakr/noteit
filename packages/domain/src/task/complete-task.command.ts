@@ -1,4 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
+import * as Schema from "effect/Schema";
 import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import { Actor } from "../current-actor.context.ts";
@@ -13,8 +14,19 @@ import { TaskIsBlocked } from "./task-is-blocked.rejection.ts";
 import { TaskIsCompleted } from "./task-is-completed.rejection.ts";
 import { TaskId } from "./task.id.ts";
 
+const Outcome = {
+  outcome: Schema.optionalKey(
+    Schema.NonEmptyString.annotate({
+      description:
+        "Optional. Markdown saying what came of the task: what was done, what was decided. It can't be edited later; add a late note instead.",
+    }),
+  ),
+};
+
 export class TaskCompleted extends Domain.Event("TaskCompleted", {
   taskId: TaskId,
+  completedAt: Schema.optionalKey(Schema.DateTimeUtc),
+  ...Outcome,
   ...OverrodeBlockers,
   actor: Actor,
   ...RecordedProvenance,
@@ -24,7 +36,7 @@ export class CompleteTask extends Domain.Command(
   "CompleteTask",
   {
     middleware: WriteMiddleware,
-    input: { ...InProject, taskId: TaskId, ...ForceInput, ...Provenance },
+    input: { ...InProject, taskId: TaskId, ...Outcome, ...ForceInput, ...Provenance },
     events: [TaskCompleted],
     rejects: [
       NoAccess,
@@ -39,11 +51,13 @@ export class CompleteTask extends Domain.Command(
   {
     description: toolDescription(
       "Complete an open or in-progress task. A completed task can't be changed until it is reopened. " +
-        "A task with an open blocker can't be completed unless forced with a reason.",
+        "A task with an open blocker can't be completed unless forced with a reason. " +
+        "outcome says what came of it, and TaskContext shows it in task.completion.",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",
         taskId: "<task id>",
+        outcome: "<Markdown: what came of the task, optional>",
         force: "<true to go past open blockers, optional>",
         reason: "<why, needed with force>",
         source: { sourceId: "<source id>" },

@@ -179,7 +179,8 @@ noteit api task-context --json '{"input":{"spaceId":"<your userId>","projectId":
 It answers \`{ project, task, ancestors, subtree, relations, notes, openFyis, activity }\`:
 
 - \`project\` is \`{ projectId, name }\`.
-- \`task\` is \`{ taskId, title, description, status, priority, sectionId, parentId, requestedBy, blocked }\`. \`blocked\` is \`true\` while any task blocking it is still open.
+- \`task\` is \`{ taskId, title, description, status, priority, sectionId, parentId, requestedBy, blocked, completion }\`. \`blocked\` is \`true\` while any task blocking it is still open.
+- \`completion\` says how the task ended, in step with \`status\`: \`{ at, outcome }\` while it is \`completed\`, else \`null\`. \`at\` is when it was completed; \`outcome\` is the Markdown sent with \`CompleteTask\`, or \`null\` if none was. \`at\` is \`null\` only for tasks completed before completions were kept. Reopening clears it; earlier completions stay in the activity log. An outcome can't be edited: to add to it, write a late note.
 - \`ancestors\` run from the top-level task down to its parent; \`subtree\` lists every subtask at any depth, flat, with \`parentId\`, in creation order. Each is \`{ taskId, title, status, priority, sectionId, parentId }\`.
 - \`relations\` is \`{ blockedBy, blocks, followUpOf, followedUpBy, relatesTo, waitingOn }\`. Each related task comes with its \`title\` and \`status\`, so you can tell an open blocker from a completed one; follow-ups also have their \`kind\`, and \`relatesTo\` entries their \`projectId\`. \`waitingOn\` lists \`{ on, followUpOn }\`.
 - \`notes\` are all its notes, as \`TaskNotes\` gives them; \`openFyis\` are the ones that are FYIs still open.
@@ -213,7 +214,7 @@ Send a \`command\` as \`AgentApi_<Call>_send\` and a \`query\` as \`AgentApi_<Ca
 | \`EditTask\` | command | Change the \`title\`, the \`description\`, or both. The previous description is kept. |
 | \`MoveTask\` | command | Change the task's \`sectionId\` or \`parentId\` within its project. Leave out what stays the same; \`null\` removes the section or the parent. |
 | \`StartTask\`, \`StopTask\` | command | Move a task from \`open\` to \`in progress\`, and back. Starting a blocked task needs \`force\` and a \`reason\`. |
-| \`CompleteTask\` | command | Complete a task that is \`open\` or \`in progress\`. Completing a blocked task needs \`force\` and a \`reason\`. |
+| \`CompleteTask\` | command | Complete a task that is \`open\` or \`in progress\`, with an optional \`outcome\`: Markdown saying what came of it, shown in \`TaskContext\` as \`completion\`. Completing a blocked task needs \`force\` and a \`reason\`. |
 | \`ReopenTask\` | command | Move a completed task back to \`open\`. A completed task can't be changed until it is reopened. |
 | \`SetTaskPriority\` | command | Set the level to \`p1\`, \`p2\` or \`p3\` (most to least important). New tasks are \`untriaged\`. |
 | \`UntriagedTasks\` | query | The project's untriaged tasks that aren't completed, as \`{ tasks }\`. |
@@ -239,7 +240,7 @@ Send a \`command\` as \`AgentApi_<Call>_send\` and a \`query\` as \`AgentApi_<Ca
 | \`AddFyi\` | command | Write an FYI note (\`body\`) for the people in \`to\`, open until resolved. |
 | \`ResolveFyi\` | command | Resolve an FYI. Resolving one already resolved changes nothing. |
 | \`TaskNotes\` | query | A task's notes, oldest first, as \`{ notes }\`, each \`{ noteId, body, late, attachments, fyi, replacedBy }\`; each attachment is \`{ attachmentId, fileName, contentType, size, deleted }\`; \`fyi\` is \`null\` for a plain note, else \`{ to, status }\` with status \`open\` or \`resolved\`; \`replacedBy\` is \`null\` for a current note, else the id of the note that replaces it. |
-| \`TaskContext\` | query | Everything about one task in one read, as \`{ project, task, ancestors, subtree, relations, notes, openFyis, activity }\`: see "Catch up on a task". |
+| \`TaskContext\` | query | Everything about one task in one read, as \`{ project, task, ancestors, subtree, relations, notes, openFyis, activity }\`, with how a completed task ended in \`task.completion\`: see "Catch up on a task". |
 | \`OpenFyis\` | query | A person's open FYIs across your projects, as \`{ personId, name, fyis }\`, each \`{ projectId, taskId, taskTitle, taskStatus, noteId, body, to, late, replacedBy }\`. |
 | \`CreateSource\` | command | Add a source to your space, with a \`sourceId\` you choose, a \`name\`, a \`kind\`, and optional \`projectIds\` and \`personIds\`: see "Sources". |
 | \`LinkSourceToProject\`, \`UnlinkSourceFromProject\` | command | Link a source to one of your projects (\`projectId\`), or unlink it. |

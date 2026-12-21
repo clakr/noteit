@@ -40,6 +40,7 @@ import {
   websiteCreated,
   cites,
   citing,
+  storyStart,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
@@ -475,7 +476,10 @@ describe("WaitingByPerson", () => {
       Story.when(new ClearWaitingOn({ ...cites, ...at, taskId: footer, on: onDan })),
       Story.then(anasWebsite, new WaitingOnCleared({ ...cites, taskId: footer, on: onDan, actor })),
       Story.when(new CompleteTask({ ...cites, ...at, taskId: homepage })),
-      Story.then(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.then(
+        anasWebsite,
+        new TaskCompleted({ ...cites, taskId: homepage, completedAt: storyStart, actor }),
+      ),
       Story.query(WaitingByPerson, { spaceId: ana }, (result) => {
         expect(result).toEqual({
           people: [
