@@ -197,7 +197,7 @@ Every write is recorded with its actor (you, as your agent client) in an append-
 
 ## Calls
 
-A call's kind gives its MCP tool name, as "Arguments nest under \`input\`" describes.
+Send a \`command\` as \`AgentApi_<Call>_send\` and a \`query\` as \`AgentApi_<Call>_ask\`.
 
 | Call | Kind | What it does |
 |---|---|---|
