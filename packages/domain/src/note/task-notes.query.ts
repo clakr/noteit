@@ -22,9 +22,10 @@ export class TaskNotes extends Domain.Query(
   },
   {
     description: toolDescription(
-      "A task's notes, oldest first, each { noteId, body, late, attachments, fyi }. " +
+      "A task's notes, oldest first, each { noteId, body, late, attachments, fyi, replacedBy }. " +
         "late is true for a note written after the task was completed. Each attachment is { attachmentId, fileName, contentType, size, deleted }. " +
         'fyi is null for a plain note, and { to, status } for an FYI, with status "open" or "resolved". ' +
+        "replacedBy is null for a current note, and the id of the note that replaces it once ReplaceNote marked it out of date. " +
         "Earlier versions of a note are in TaskActivityLog.",
       { spaceId: "<your userId>", projectId: "<project id>", taskId: "<task id>" },
     ),

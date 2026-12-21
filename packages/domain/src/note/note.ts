@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { PersonId } from "../people/person.id.ts";
 import { AttachmentId } from "./attachment.id.ts";
@@ -26,6 +27,7 @@ export const Note = Schema.Struct({
   late: Schema.Boolean,
   attachments: Schema.Array(AttachmentRecord),
   fyi: Schema.NullOr(Fyi),
+  replacedBy: Schema.NullOr(NoteId).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 });
 export type Note = typeof Note.Type;
 

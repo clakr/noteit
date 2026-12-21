@@ -26,6 +26,7 @@ export const OpenFyi = Schema.Struct({
   body: Schema.NonEmptyString,
   to: Schema.Array(PersonId),
   late: Schema.Boolean,
+  replacedBy: Schema.NullOr(NoteId),
 });
 type OpenFyi = typeof OpenFyi.Type;
 
@@ -46,6 +47,7 @@ export class OpenFyis extends Domain.Query(
     description: toolDescription(
       "The open FYIs addressed to a person, across all your projects, so you know what to tell them. " +
         "Each names its task and note; resolve one with ResolveFyi once they have been told. " +
+        "replacedBy is the note that replaces it, or null while it is current. " +
         "In your projects' order, then in the order they were written.",
       { spaceId: "<your userId>", personId: "<person id>" },
     ),
@@ -86,6 +88,7 @@ export const OpenFyisLive = OpenFyis.toLayer(
                 body: note.body,
                 to: note.fyi.to,
                 late: note.late,
+                replacedBy: note.replacedBy,
               });
       }
       return { ...person, fyis };

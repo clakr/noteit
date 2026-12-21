@@ -7,6 +7,7 @@ import { AgentApi } from "../src/agent-api.api.ts";
 import { CurrentActor } from "../src/current-actor.context.ts";
 import { Noteit, NoteitHandlers } from "../src/noteit.model.ts";
 import { noAttachmentFiles } from "../src/note/attachment-files.external.ts";
+import { NoteId } from "../src/note/note.id.ts";
 import { memoryUploadStorage } from "../src/note/upload-storage.ts";
 import { UploadCheckLive } from "../src/upload-check.middleware.ts";
 import { PeopleLookupLive } from "../src/people-lookup.middleware.ts";
@@ -245,6 +246,39 @@ describe("RejectionRecorder", () => {
         )
         .pipe(Effect.flip);
       expect(intruder).toMatchObject({ _tag: "NoAccess", spaceId: ana, yourUserId: ben });
+    }).pipe(Effect.scoped, Effect.provide(World)),
+  );
+
+  it.live("logs a refused note replacement with its rejection", () =>
+    Effect.gen(function* () {
+      const noteit = yield* AgentApi.clientInProcess.pipe(
+        Effect.provideService(Domain.DefaultConsistency, "strong"),
+      );
+      const me = as("anaInClaudeCode");
+      const draft = NoteId.make("n-draft");
+      yield* noteit.CreateSource(
+        { spaceId: ana, sourceId: agentSession, name: "This session", kind: agentSessionKind },
+        me,
+      );
+      yield* noteit.CreateProject(
+        { ...cites, spaceId: ana, projectId: website, name: "Website" },
+        me,
+      );
+      yield* noteit.CreateTask({ ...cites, ...onHomepage, title: "Homepage" }, me);
+      yield* noteit.AddNote({ ...cites, ...onHomepage, noteId: draft, body: "Draft" }, me);
+      const refused = yield* noteit
+        .ReplaceNote({ ...cites, ...onHomepage, noteId: draft, replacedBy: draft }, me)
+        .pipe(Effect.flip);
+      expect(refused._tag).toBe("NoteReplacesItself");
+
+      const page = yield* noteit.TaskActivityLog(onHomepage, me);
+      expect(page.entries.at(-1)).toMatchObject({
+        outcome: {
+          _tag: "Rejected",
+          command: "ReplaceNote",
+          rejection: { _tag: "NoteReplacesItself", taskId: homepage, noteId: draft },
+        },
+      });
     }).pipe(Effect.scoped, Effect.provide(World)),
   );
 

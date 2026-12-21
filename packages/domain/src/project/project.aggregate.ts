@@ -19,6 +19,13 @@ import { NoSuchUpload } from "../note/no-such-upload.rejection.ts";
 import { type Attachment, type AttachmentRequest, Note } from "../note/note.ts";
 import type { NoteId } from "../note/note.id.ts";
 import { NoteAlreadyExists } from "../note/note-already-exists.rejection.ts";
+import {
+  NoteAlreadyReplaced,
+  NoteReplaced,
+  NoteReplacesItself,
+  ReplaceNote,
+  ReplacementIsReplaced,
+} from "../note/replace-note.command.ts";
 import { FyiResolved, NotAnFyi, ResolveFyi } from "../note/resolve-fyi.command.ts";
 import { checkUpload } from "../note/upload-rules.ts";
 import { UploadedFiles } from "../uploaded-files.context.ts";
@@ -295,6 +302,7 @@ export class Project extends Domain.Aggregate("Project", {
     AddNote,
     AddFyi,
     EditNote,
+    ReplaceNote,
     AttachFiles,
     DeleteAttachment,
     ResolveFyi,
@@ -585,6 +593,36 @@ export class Project extends Domain.Aggregate("Project", {
         }),
       ];
     }),
+    ReplaceNote: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* taskIn(project, cmd.taskId);
+      const note = yield* noteIn(task, cmd.noteId);
+      const replacement = yield* noteIn(task, cmd.replacedBy);
+      if (note.noteId === replacement.noteId)
+        return yield* new NoteReplacesItself({ taskId: cmd.taskId, noteId: cmd.noteId });
+      if (note.replacedBy === cmd.replacedBy) return [];
+      if (note.replacedBy !== null)
+        return yield* new NoteAlreadyReplaced({
+          taskId: cmd.taskId,
+          noteId: cmd.noteId,
+          replacedBy: note.replacedBy,
+        });
+      if (replacement.replacedBy !== null)
+        return yield* new ReplacementIsReplaced({
+          taskId: cmd.taskId,
+          noteId: cmd.replacedBy,
+          replacedBy: replacement.replacedBy,
+        });
+      return [
+        new NoteReplaced({
+          taskId: cmd.taskId,
+          noteId: cmd.noteId,
+          replacedBy: cmd.replacedBy,
+          ...lateOn(task),
+          ...(yield* attribution(cmd)),
+        }),
+      ];
+    }),
     AttachFiles: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);
       const task = yield* taskIn(project, cmd.taskId);
@@ -754,7 +792,14 @@ export class Project extends Domain.Aggregate("Project", {
         ...t,
         notes: [
           ...t.notes,
-          { noteId: e.noteId, body: e.body, late: e.late === true, attachments: [], fyi: null },
+          {
+            noteId: e.noteId,
+            body: e.body,
+            late: e.late === true,
+            attachments: [],
+            fyi: null,
+            replacedBy: null,
+          },
         ],
       }))(s),
     FyiAdded: (s, e) =>
@@ -768,10 +813,13 @@ export class Project extends Domain.Aggregate("Project", {
             late: e.late === true,
             attachments: [],
             fyi: { to: e.to, status: "open" as const },
+            replacedBy: null,
           },
         ],
       }))(s),
     NoteEdited: (s, e) => withNote(e.taskId, e.noteId, (n) => ({ ...n, body: e.body }))(s),
+    NoteReplaced: (s, e) =>
+      withNote(e.taskId, e.noteId, (n) => ({ ...n, replacedBy: e.replacedBy }))(s),
     FilesAttached: (s, e) =>
       withNote(e.taskId, e.noteId, (n) => ({
         ...n,

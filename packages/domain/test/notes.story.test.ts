@@ -82,6 +82,7 @@ describe("AddNote", () => {
             late: false,
             attachments: [],
             fyi: null,
+            replacedBy: null,
           },
         ],
       }),

@@ -150,8 +150,12 @@ _Avoid_: Comment, change log entry
 A note addressed to one or more people that stays open until it is resolved, meaning they have been told.
 _Avoid_: For <person>, FYI for <person>, message
 
+**Replaced note**:
+A note marked out of date by a newer note on the same task. It keeps its body and its place, and names the note that replaces it.
+_Avoid_: Superseded note, outdated note, deleted note
+
 **Late note**:
-A note, a change to one, an FYI resolution or an incoming relation that reached its task after the task was completed. It is allowed, and flagged.
+A note, a change to one (such as an edit or a replacement), an FYI resolution or an incoming relation that reached its task after the task was completed. It is allowed, and flagged.
 _Avoid_: Post-completion comment
 
 **Attachment**:
