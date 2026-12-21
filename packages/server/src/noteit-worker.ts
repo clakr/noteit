@@ -4,6 +4,7 @@ import { AgentApi } from "@noteit/domain/agent-api.api";
 import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
 import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";
 import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder";
+import { HarnessSessionLookupLive } from "@noteit/domain/harness-session.middleware";
 import { SourceLookupLive } from "@noteit/domain/source-lookup";
 import { UploadCheckLive } from "@noteit/domain/upload-check.middleware";
 import { SignInApi } from "@noteit/domain/sign-in-api.api";
@@ -28,6 +29,7 @@ const NoteitLive = Layer.mergeAll(
   PeopleLookupLive,
   RejectionRecorderLive,
   SourceLookupLive,
+  HarnessSessionLookupLive,
   UploadCheckLive,
 ).pipe(
   Layer.provideMerge(Noteit.layer(NoteitHandlers)),

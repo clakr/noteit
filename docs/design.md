@@ -128,6 +128,7 @@ See [ADR 0008](adr/0008-typed-sources-with-reads-and-cursors.md).
 - It is append-only. Every write is recorded, including rejected writes and forced overrides.
 - A rejected write is kept in the space of the actor who sent it, so a write the access check refuses never lands in another user's space.
 - Each entry has the **actor** and the **source** it cites, plus an optional **reason** and **session reference**. Agents give a reason when the why isn't obvious.
+- A session reference is `{ harness, sessionId, parentSessionId? }`. A subagent gives `parentSessionId`, the session that started it. The CLI sends the harness session in an `x-noteit-session` header (OpenCode's, from `OPENCODE_SESSION_ID`), and a write that sends no `session` is logged with it. A `session` the write sends wins whole. MCP requests carry no such header, so over MCP the agent sends `session` itself.
 - Adding or removing a relation shows in the logs of both its tasks, like "marked this as blocking" on both issues in GitHub. A `blocks` or `followUpOf` entry says which way the link points from that task (`blocked by` or `blocks`, `follow-up of` or `followed up by`) and names the other task. A rejected write and a forced override are logged only on the task they were sent for.
 - Editing a description or a note keeps the previous version.
 - Deleting an attachment removes the file but keeps the record that it existed.

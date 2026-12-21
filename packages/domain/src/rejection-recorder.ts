@@ -3,7 +3,7 @@ import { Consistency } from "@alchemy.run/domain/Command";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { OptionalProvenance, provenanceOf } from "./activity/provenance.ts";
+import { OptionalProvenance, provenanceOf, withHarnessSession } from "./activity/provenance.ts";
 import { RecordRejectedWrite } from "./activity/record-rejected-write.command.ts";
 import { RejectedWrites } from "./activity/rejected-writes.aggregate.ts";
 import { rejectedWriteLog, TaskActivity } from "./activity/task-activity.view.ts";
@@ -59,7 +59,7 @@ export const RejectionRecorderLive = Layer.effect(
                     command: rpc._tag,
                     target,
                     rejection,
-                    ...provenanceOf(input),
+                    ...provenanceOf(yield* withHarnessSession(input)),
                   }),
                 );
                 const log = rejectedWriteLog(actor.userId, target);

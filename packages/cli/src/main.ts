@@ -16,6 +16,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { apiCommand } from "./api-command.ts";
 import { readCredentials, removeCredentials, writeCredentials } from "./credential-store.ts";
+import { harnessSession, withHarnessSession } from "./harness-session.ts";
 import { NodeLoopback } from "./node-loopback.ts";
 import { type Http, login, LoginFailed, refresh } from "./oauth-client.ts";
 
@@ -85,7 +86,11 @@ const SignedInHttpClient = Layer.effect(
   Effect.gen(function* () {
     const client = yield* HttpClient.HttpClient;
     const { accessToken } = yield* freshCredentials;
-    return client.pipe(HttpClient.mapRequest(HttpClientRequest.bearerToken(accessToken)));
+    const session = yield* harnessSession;
+    return client.pipe(
+      HttpClient.mapRequest(HttpClientRequest.bearerToken(accessToken)),
+      HttpClient.mapRequest(withHarnessSession(session)),
+    );
   }),
 ).pipe(Layer.provide(FetchHttpClient.layer));
 
