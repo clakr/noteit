@@ -1,16 +1,20 @@
 import * as Schema from "effect/Schema";
-import { SessionReference } from "../activity/session-reference.ts";
 import { CalendarDay } from "../calendar-day.ts";
+
+const HarnessSessionFields = {
+  harness: Schema.NonEmptyString,
+  sessionId: Schema.NonEmptyString,
+};
 
 export const SourceKind = Schema.Union([
   Schema.TaggedStruct("whatsapp", {}).annotate({ description: "One WhatsApp group or chat." }),
   Schema.TaggedStruct("meeting", {
     date: CalendarDay.annotate({ description: "The day of the meeting, as YYYY-MM-DD." }),
   }).annotate({ description: "One meeting." }),
-  Schema.TaggedStruct("session", SessionReference.fields).annotate({
+  Schema.TaggedStruct("session", HarnessSessionFields).annotate({
     description: "One harness session, when the owner told the agent what to do.",
   }),
-  Schema.TaggedStruct("agent", SessionReference.fields).annotate({
+  Schema.TaggedStruct("agent", HarnessSessionFields).annotate({
     description: "One harness session, when the agent decided on its own.",
   }),
   Schema.TaggedStruct("relayed", {

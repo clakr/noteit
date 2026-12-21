@@ -1,5 +1,6 @@
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { CurrentActor } from "../current-actor.context.ts";
 import { Citation, RecordedCitation } from "../source/citation.ts";
@@ -8,6 +9,7 @@ import { NoSuchSource } from "../source/no-such-source.rejection.ts";
 import { ReadEndsBeforeItStarts } from "../source/read-ends-before-it-starts.rejection.ts";
 import { hasReads } from "../source/source-kind.ts";
 import { SourceKindHasNoMessages } from "../source/source-kind-has-no-messages.rejection.ts";
+import { HarnessSession } from "./harness-session.context.ts";
 import { SessionReference } from "./session-reference.ts";
 
 const reason = Schema.optionalKey(
@@ -76,7 +78,17 @@ export const checkCitation = Effect.fnUntraced(function* (citation: Citation | u
   if (DateTime.isGreaterThan(from, to)) return yield* new ReadEndsBeforeItStarts({ from, to });
 });
 
+export const withHarnessSession = Effect.fnUntraced(function* <C extends RecordedCitation>(
+  write: ProvenanceOf<C>,
+) {
+  if (write.session !== undefined) return write;
+  return Option.match(yield* Effect.serviceOption(HarnessSession), {
+    onNone: () => write,
+    onSome: (session): ProvenanceOf<C> => ({ ...write, session }),
+  });
+});
+
 export const attribution = Effect.fnUntraced(function* (write: ProvenanceOf<Citation>) {
   yield* checkCitation(write.source);
-  return { actor: yield* CurrentActor, ...provenanceOf(write) };
+  return { actor: yield* CurrentActor, ...provenanceOf(yield* withHarnessSession(write)) };
 });

@@ -10,6 +10,7 @@ import { UploadCheckLive } from "@noteit/domain/upload-check.middleware";
 import { ProjectId } from "@noteit/domain/project/project.id";
 import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";
 import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder";
+import { HarnessSessionLookupLive } from "@noteit/domain/harness-session.middleware";
 import { SourceLookupLive } from "@noteit/domain/source-lookup";
 import { SourceId } from "@noteit/domain/source/source.id";
 import { UserId } from "@noteit/domain/user/user.id";
@@ -29,6 +30,7 @@ const World = Layer.mergeAll(
   PeopleLookupLive,
   RejectionRecorderLive,
   SourceLookupLive,
+  HarnessSessionLookupLive,
   UploadCheckLive,
 ).pipe(Layer.provideMerge(NoteitInMemory));
 

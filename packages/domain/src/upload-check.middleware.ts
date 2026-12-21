@@ -9,6 +9,7 @@ import { pendingKey, UploadStorage } from "./note/upload-storage.ts";
 import { UploadTooLarge } from "./note/upload-too-large.rejection.ts";
 import { ProjectId } from "./project/project.id.ts";
 import { RejectionRecorder } from "./rejection-recorder.middleware.ts";
+import { HarnessSessionLookup } from "./harness-session.middleware.ts";
 import { Session } from "./session.middleware.ts";
 import { SourceLookup } from "./source-lookup.middleware.ts";
 import { UploadedFiles } from "./uploaded-files.context.ts";
@@ -21,6 +22,7 @@ export class UploadCheck extends RpcMiddleware.Service<
 
 export const AttachWriteMiddleware = [
   Session,
+  HarnessSessionLookup,
   SourceLookup,
   UploadCheck,
   RejectionRecorder,

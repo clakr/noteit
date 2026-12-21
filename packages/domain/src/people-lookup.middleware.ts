@@ -6,6 +6,7 @@ import { CurrentActor } from "./current-actor.context.ts";
 import { KnownPeople } from "./known-people.context.ts";
 import { PeopleList } from "./people/people-list.view.ts";
 import { RejectionRecorder } from "./rejection-recorder.middleware.ts";
+import { HarnessSessionLookup } from "./harness-session.middleware.ts";
 import { Session } from "./session.middleware.ts";
 import { SourceLookup } from "./source-lookup.middleware.ts";
 
@@ -16,6 +17,7 @@ export class PeopleLookup extends RpcMiddleware.Service<
 
 export const PeopleWriteMiddleware = [
   Session,
+  HarnessSessionLookup,
   SourceLookup,
   PeopleLookup,
   RejectionRecorder,

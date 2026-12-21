@@ -11,6 +11,7 @@ import { memoryUploadStorage } from "../src/note/upload-storage.ts";
 import { UploadCheckLive } from "../src/upload-check.middleware.ts";
 import { PeopleLookupLive } from "../src/people-lookup.middleware.ts";
 import { RejectionRecorderLive } from "../src/rejection-recorder.ts";
+import { HarnessSessionLookupLive } from "../src/harness-session.middleware.ts";
 import { SourceLookupLive } from "../src/source-lookup.ts";
 import { Session } from "../src/session.middleware.ts";
 import { TaskId } from "../src/task/task.id.ts";
@@ -47,6 +48,7 @@ const World = Layer.mergeAll(
   PeopleLookupLive,
   RejectionRecorderLive,
   SourceLookupLive,
+  HarnessSessionLookupLive,
   UploadCheckLive,
 ).pipe(Layer.provideMerge(NoteitInMemory));
 
@@ -62,6 +64,7 @@ const WorldWithoutRecording = Layer.mergeAll(
   PeopleLookupLive,
   RejectionRecorderLive.pipe(Layer.provide(RejectedWritesDown)),
   SourceLookupLive,
+  HarnessSessionLookupLive,
   UploadCheckLive,
 ).pipe(Layer.provideMerge(NoteitInMemory));
 

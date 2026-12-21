@@ -47,7 +47,9 @@ Every write (each call except \`Guide\`, \`WhoAmI\` and the queries) takes these
 
 - \`source\`: required. The source the write came from, as \`{ "sourceId": "<source id>" }\`. See "Sources" for which one to cite.
 - \`reason\`: optional. Why you're making the write, when it isn't obvious from the change itself.
-- \`session\`: optional. Your session reference, \`{ "harness": "<harness name>", "sessionId": "<session id>" }\`. It says who made the write; \`source\` says where it came from.
+- \`session\`: optional. Your session reference, \`{ "harness": "<harness name>", "sessionId": "<session id>", "parentSessionId": "<parent session id>" }\`. It says who made the write; \`source\` says where it came from. \`parentSessionId\` is optional: send it when you are a subagent, with the session id of the session that started you.
+
+The CLI fills \`session\` for you when it runs inside OpenCode: it sends \`{ "harness": "opencode", "sessionId": "<OpenCode session id>" }\` with every write that has no \`session\` of its own. It never fills \`parentSessionId\`. A \`session\` you send, with \`--session\` or in \`--json\`, replaces it whole, so a subagent sends its own session with \`parentSessionId\` rather than adding to the filled one. Over MCP nothing is filled: send \`session\` yourself.
 
 \`source\` is optional only on \`CreateSource\`, \`LinkSourceToProject\`, \`UnlinkSourceFromProject\`, \`LinkSourceToPerson\`, \`UnlinkSourceFromPerson\` and \`ChangeSourceKind\`, so you can create your first source. A write without a source is refused, and so is one citing a source that isn't in your space (\`NoSuchSource\`), even when the write would change nothing. You can cite a source as soon as \`CreateSource\` answers.
 

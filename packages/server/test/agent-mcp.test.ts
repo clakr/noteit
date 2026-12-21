@@ -18,6 +18,7 @@ import { noAttachmentFiles } from "@noteit/domain/note/attachment-files.external
 import { memoryUploadStorage } from "@noteit/domain/note/upload-storage";
 import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";
 import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder";
+import { HarnessSessionLookupLive } from "@noteit/domain/harness-session.middleware";
 import { SourceLookupLive } from "@noteit/domain/source-lookup";
 import { UploadCheckLive } from "@noteit/domain/upload-check.middleware";
 import { UserId } from "@noteit/domain/user/user.id";
@@ -37,6 +38,7 @@ const World = Layer.mergeAll(
   PeopleLookupLive,
   RejectionRecorderLive,
   SourceLookupLive,
+  HarnessSessionLookupLive,
   UploadCheckLive,
 ).pipe(
   Layer.provideMerge(Noteit.layer(NoteitHandlers)),
