@@ -197,54 +197,56 @@ Every write is recorded with its actor (you, as your agent client) in an append-
 
 ## Calls
 
-| Call | What it does |
-|---|---|
-| \`Guide\` | This guide, as \`{ guide }\` (Markdown). |
-| \`WhoAmI\` | Your \`userId\` and your agent client. |
-| \`ListProjects\` | Your projects, oldest first, as \`{ projects }\`. |
-| \`ProjectOutline\` | A project's structure as \`{ project, sections, tasks }\`: \`project\` is \`{ id, name }\`; \`sections\` are \`{ id, name }\` in order; \`tasks\` are flat, in creation order and including completed ones, each \`{ id, title, status, priority, sectionId, parentId, requestedBy, waitingOn, blockedBy, followUpOf, relatesTo }\`. A subtask names its parent in \`parentId\`. \`requestedBy\` lists person ids; \`waitingOn\` lists \`{ on, followUpOn }\`; \`blockedBy\` lists the ids of the tasks blocking it, completed ones too; \`followUpOf\` lists \`{ taskId, kind }\`; \`relatesTo\` lists \`{ projectId, taskId }\`. Descriptions aren't included. |
-| \`CreateProject\`, \`RenameProject\` | Create or rename a project. |
-| \`CreateSection\`, \`RenameSection\` | Create a section at the end of the project's sections, or rename one. |
-| \`ReorderSections\` | Put the sections in a new order. \`sectionIds\` lists every section exactly once. |
-| \`CreateTask\` | Create an open, untriaged task. \`description\` (Markdown), \`sectionId\` and \`parentId\` are optional; the parent must be in the same project. |
-| \`EditTask\` | Change the \`title\`, the \`description\`, or both. The previous description is kept. |
-| \`MoveTask\` | Change the task's \`sectionId\` or \`parentId\` within its project. Leave out what stays the same; \`null\` removes the section or the parent. |
-| \`StartTask\`, \`StopTask\` | Move a task from \`open\` to \`in progress\`, and back. Starting a blocked task needs \`force\` and a \`reason\`. |
-| \`CompleteTask\` | Complete a task that is \`open\` or \`in progress\`. Completing a blocked task needs \`force\` and a \`reason\`. |
-| \`ReopenTask\` | Move a completed task back to \`open\`. A completed task can't be changed until it is reopened. |
-| \`SetTaskPriority\` | Set the level to \`p1\`, \`p2\` or \`p3\` (most to least important). New tasks are \`untriaged\`. |
-| \`UntriagedTasks\` | The project's untriaged tasks that aren't completed, as \`{ tasks }\`. |
-| \`TaskActivityLog\` | A task's activity log, a page at a time: see "Activity log". |
-| \`CreatePerson\` | Add a person to your people directory, with a \`personId\` you choose and a \`name\`. |
-| \`ListPeople\` | Your people, oldest first, as \`{ people }\`, each \`{ personId, name }\`. |
-| \`FindPeople\` | Your people whose name contains \`name\`, ignoring case, as \`{ people }\`. |
-| \`SetRequestedBy\` | Set the people a task is for or who asked for it. \`requestedBy\` replaces the whole list; \`[]\` clears it. |
-| \`AddWaitingOn\` | Mark a task as waiting on a person or on text (\`on\`), with an optional \`followUpOn\`. A task can wait on several; adding one it already has changes its \`followUpOn\`. |
-| \`ClearWaitingOn\` | Remove one wait (\`on\`) from a task. |
-| \`WaitingByPerson\` | Each person's waiting tasks that aren't completed, across your projects, as \`{ people }\`, each \`{ personId, name, tasks }\`; each task is \`{ projectId, taskId, title, status, parentId, followUpOn }\`, soonest \`followUpOn\` first and those without one last. Pass \`personId\` for one person. Waits on text aren't listed here. |
-| \`AddBlocker\`, \`RemoveBlocker\` | Record or remove that \`blockerId\` blocks \`taskId\`, in the same project. Adding one already there changes nothing. |
-| \`AddFollowUpOf\`, \`RemoveFollowUpOf\` | Record or remove that \`taskId\` is a follow-up of \`of\`, in the same project, with a \`kind\` (\`split\`, \`side effect\`, \`replaces\`). Adding one already there with another \`kind\` changes its \`kind\`. |
-| \`AddRelatesTo\`, \`RemoveRelatesTo\` | Link or unlink \`taskId\` and \`related\` (\`{ projectId, taskId }\`), in any of your projects, on both tasks. |
-| \`ReadyTasks\` | The project's ready tasks as \`{ tasks }\`, each \`{ taskId, title, priority, sectionId, parentId }\`, in creation order. |
-| \`BlockedTasks\` | The project's blocked tasks that aren't completed as \`{ tasks }\`, each \`{ taskId, title, status, sectionId, parentId, openBlockers }\`; each blocker is \`{ taskId, title, status }\`. |
-| \`UploadUrl\` | A presigned URL to PUT one file for \`attachmentId\`, as \`{ attachmentId, url, method, headers, expiresAt }\`: see "Notes, attachments and FYIs". |
-| \`AddNote\` | Write a Markdown note (\`body\`) on a task, with a \`noteId\` you choose and optional \`attachments\`, each \`{ attachmentId, fileName }\`. |
-| \`EditNote\` | Replace a note's \`body\`. The previous body is kept in the activity log. |
-| \`AttachFiles\` | Attach uploaded files (\`attachments\`) to an existing note. Files already on it are left as they are. |
-| \`DeleteAttachment\` | Remove an attachment's file; the note keeps the attachment, marked \`deleted\`. |
-| \`AddFyi\` | Write an FYI note (\`body\`) for the people in \`to\`, open until resolved. |
-| \`ResolveFyi\` | Resolve an FYI. Resolving one already resolved changes nothing. |
-| \`TaskNotes\` | A task's notes, oldest first, as \`{ notes }\`, each \`{ noteId, body, late, attachments, fyi }\`; each attachment is \`{ attachmentId, fileName, contentType, size, deleted }\`; \`fyi\` is \`null\` for a plain note, else \`{ to, status }\` with status \`open\` or \`resolved\`. |
-| \`TaskContext\` | Everything about one task in one read, as \`{ project, task, ancestors, subtree, relations, notes, openFyis, activity }\`: see "Catch up on a task". |
-| \`OpenFyis\` | A person's open FYIs across your projects, as \`{ personId, name, fyis }\`, each \`{ projectId, taskId, taskTitle, taskStatus, noteId, body, to, late }\`. |
-| \`CreateSource\` | Add a source to your space, with a \`sourceId\` you choose, a \`name\`, a \`kind\`, and optional \`projectIds\` and \`personIds\`: see "Sources". |
-| \`LinkSourceToProject\`, \`UnlinkSourceFromProject\` | Link a source to one of your projects (\`projectId\`), or unlink it. |
-| \`LinkSourceToPerson\`, \`UnlinkSourceFromPerson\` | Link a source to a person in your directory (\`personId\`), or unlink them. |
-| \`ChangeSourceKind\` | Reclassify a source as another \`kind\`, with all of its fields. Sending the kind it already has changes nothing. |
-| \`ListSources\` | Your sources, oldest first, as \`{ sources }\`, each \`{ sourceId, name, kind, projectIds, personIds }\`. |
-| \`GetSource\` | One source as \`{ sourceId, name, kind, projectIds, personIds, kindHistory }\`. \`kindHistory\` lists every kind it has had, oldest first, each \`{ at, commandId, kind, actor, reason?, source?, session? }\`; the last is its kind now. |
-| \`LogRead\` | Log a read of a \`whatsapp\` source (\`sourceId\`) for a project it is linked to (\`projectId\`), \`{ from, to }\`: see "Reads and the intake loop". |
-| \`GetProjectReads\` | Each source linked to a project, oldest first, as \`{ sources }\`, each \`{ sourceId, name, kind, cursor, reads }\`. \`cursor\` is where the project's next read starts, or \`null\` before its first; \`reads\` are only this project's, ordered by \`from\`, each \`{ from, to, at, commandId, actor, reason?, source?, session? }\`. |
+Send a \`command\` as \`AgentApi_<Call>_send\` and a \`query\` as \`AgentApi_<Call>_ask\`.
+
+| Call | Kind | What it does |
+|---|---|---|
+| \`Guide\` | query | This guide, as \`{ guide }\` (Markdown). |
+| \`WhoAmI\` | query | Your \`userId\` and your agent client. |
+| \`ListProjects\` | query | Your projects, oldest first, as \`{ projects }\`. |
+| \`ProjectOutline\` | query | A project's structure as \`{ project, sections, tasks }\`: \`project\` is \`{ id, name }\`; \`sections\` are \`{ id, name }\` in order; \`tasks\` are flat, in creation order and including completed ones, each \`{ id, title, status, priority, sectionId, parentId, requestedBy, waitingOn, blockedBy, followUpOf, relatesTo }\`. A subtask names its parent in \`parentId\`. \`requestedBy\` lists person ids; \`waitingOn\` lists \`{ on, followUpOn }\`; \`blockedBy\` lists the ids of the tasks blocking it, completed ones too; \`followUpOf\` lists \`{ taskId, kind }\`; \`relatesTo\` lists \`{ projectId, taskId }\`. Descriptions aren't included. |
+| \`CreateProject\`, \`RenameProject\` | command | Create or rename a project. |
+| \`CreateSection\`, \`RenameSection\` | command | Create a section at the end of the project's sections, or rename one. |
+| \`ReorderSections\` | command | Put the sections in a new order. \`sectionIds\` lists every section exactly once. |
+| \`CreateTask\` | command | Create an open, untriaged task. \`description\` (Markdown), \`sectionId\` and \`parentId\` are optional; the parent must be in the same project. |
+| \`EditTask\` | command | Change the \`title\`, the \`description\`, or both. The previous description is kept. |
+| \`MoveTask\` | command | Change the task's \`sectionId\` or \`parentId\` within its project. Leave out what stays the same; \`null\` removes the section or the parent. |
+| \`StartTask\`, \`StopTask\` | command | Move a task from \`open\` to \`in progress\`, and back. Starting a blocked task needs \`force\` and a \`reason\`. |
+| \`CompleteTask\` | command | Complete a task that is \`open\` or \`in progress\`. Completing a blocked task needs \`force\` and a \`reason\`. |
+| \`ReopenTask\` | command | Move a completed task back to \`open\`. A completed task can't be changed until it is reopened. |
+| \`SetTaskPriority\` | command | Set the level to \`p1\`, \`p2\` or \`p3\` (most to least important). New tasks are \`untriaged\`. |
+| \`UntriagedTasks\` | query | The project's untriaged tasks that aren't completed, as \`{ tasks }\`. |
+| \`TaskActivityLog\` | query | A task's activity log, a page at a time: see "Activity log". |
+| \`CreatePerson\` | command | Add a person to your people directory, with a \`personId\` you choose and a \`name\`. |
+| \`ListPeople\` | query | Your people, oldest first, as \`{ people }\`, each \`{ personId, name }\`. |
+| \`FindPeople\` | query | Your people whose name contains \`name\`, ignoring case, as \`{ people }\`. |
+| \`SetRequestedBy\` | command | Set the people a task is for or who asked for it. \`requestedBy\` replaces the whole list; \`[]\` clears it. |
+| \`AddWaitingOn\` | command | Mark a task as waiting on a person or on text (\`on\`), with an optional \`followUpOn\`. A task can wait on several; adding one it already has changes its \`followUpOn\`. |
+| \`ClearWaitingOn\` | command | Remove one wait (\`on\`) from a task. |
+| \`WaitingByPerson\` | query | Each person's waiting tasks that aren't completed, across your projects, as \`{ people }\`, each \`{ personId, name, tasks }\`; each task is \`{ projectId, taskId, title, status, parentId, followUpOn }\`, soonest \`followUpOn\` first and those without one last. Pass \`personId\` for one person. Waits on text aren't listed here. |
+| \`AddBlocker\`, \`RemoveBlocker\` | command | Record or remove that \`blockerId\` blocks \`taskId\`, in the same project. Adding one already there changes nothing. |
+| \`AddFollowUpOf\`, \`RemoveFollowUpOf\` | command | Record or remove that \`taskId\` is a follow-up of \`of\`, in the same project, with a \`kind\` (\`split\`, \`side effect\`, \`replaces\`). Adding one already there with another \`kind\` changes its \`kind\`. |
+| \`AddRelatesTo\`, \`RemoveRelatesTo\` | command | Link or unlink \`taskId\` and \`related\` (\`{ projectId, taskId }\`), in any of your projects, on both tasks. |
+| \`ReadyTasks\` | query | The project's ready tasks as \`{ tasks }\`, each \`{ taskId, title, priority, sectionId, parentId }\`, in creation order. |
+| \`BlockedTasks\` | query | The project's blocked tasks that aren't completed as \`{ tasks }\`, each \`{ taskId, title, status, sectionId, parentId, openBlockers }\`; each blocker is \`{ taskId, title, status }\`. |
+| \`UploadUrl\` | query | A presigned URL to PUT one file for \`attachmentId\`, as \`{ attachmentId, url, method, headers, expiresAt }\`: see "Notes, attachments and FYIs". |
+| \`AddNote\` | command | Write a Markdown note (\`body\`) on a task, with a \`noteId\` you choose and optional \`attachments\`, each \`{ attachmentId, fileName }\`. |
+| \`EditNote\` | command | Replace a note's \`body\`. The previous body is kept in the activity log. |
+| \`AttachFiles\` | command | Attach uploaded files (\`attachments\`) to an existing note. Files already on it are left as they are. |
+| \`DeleteAttachment\` | command | Remove an attachment's file; the note keeps the attachment, marked \`deleted\`. |
+| \`AddFyi\` | command | Write an FYI note (\`body\`) for the people in \`to\`, open until resolved. |
+| \`ResolveFyi\` | command | Resolve an FYI. Resolving one already resolved changes nothing. |
+| \`TaskNotes\` | query | A task's notes, oldest first, as \`{ notes }\`, each \`{ noteId, body, late, attachments, fyi }\`; each attachment is \`{ attachmentId, fileName, contentType, size, deleted }\`; \`fyi\` is \`null\` for a plain note, else \`{ to, status }\` with status \`open\` or \`resolved\`. |
+| \`TaskContext\` | query | Everything about one task in one read, as \`{ project, task, ancestors, subtree, relations, notes, openFyis, activity }\`: see "Catch up on a task". |
+| \`OpenFyis\` | query | A person's open FYIs across your projects, as \`{ personId, name, fyis }\`, each \`{ projectId, taskId, taskTitle, taskStatus, noteId, body, to, late }\`. |
+| \`CreateSource\` | command | Add a source to your space, with a \`sourceId\` you choose, a \`name\`, a \`kind\`, and optional \`projectIds\` and \`personIds\`: see "Sources". |
+| \`LinkSourceToProject\`, \`UnlinkSourceFromProject\` | command | Link a source to one of your projects (\`projectId\`), or unlink it. |
+| \`LinkSourceToPerson\`, \`UnlinkSourceFromPerson\` | command | Link a source to a person in your directory (\`personId\`), or unlink them. |
+| \`ChangeSourceKind\` | command | Reclassify a source as another \`kind\`, with all of its fields. Sending the kind it already has changes nothing. |
+| \`ListSources\` | query | Your sources, oldest first, as \`{ sources }\`, each \`{ sourceId, name, kind, projectIds, personIds }\`. |
+| \`GetSource\` | query | One source as \`{ sourceId, name, kind, projectIds, personIds, kindHistory }\`. \`kindHistory\` lists every kind it has had, oldest first, each \`{ at, commandId, kind, actor, reason?, source?, session? }\`; the last is its kind now. |
+| \`LogRead\` | command | Log a read of a \`whatsapp\` source (\`sourceId\`) for a project it is linked to (\`projectId\`), \`{ from, to }\`: see "Reads and the intake loop". |
+| \`GetProjectReads\` | query | Each source linked to a project, oldest first, as \`{ sources }\`, each \`{ sourceId, name, kind, cursor, reads }\`. \`cursor\` is where the project's next read starts, or \`null\` before its first; \`reads\` are only this project's, ordered by \`from\`, each \`{ from, to, at, commandId, actor, reason?, source?, session? }\`. |
 
 ## Rejections
 

@@ -14,4 +14,30 @@ describe("Guide", () => {
   it("mentions every call agents can make", () => {
     expect(AgentCalls.filter((call) => !GuideText.includes(`\`${call}\``))).toEqual([]);
   });
+
+  describe("Calls table", () => {
+    const section = GuideText.slice(
+      GuideText.indexOf("## Calls\n"),
+      GuideText.indexOf("## Rejections"),
+    );
+    const rows = [...section.matchAll(/^\| `\w+`(?:, `\w+`)* \| (\w+) \|/gm)].map((row) => ({
+      calls: Array.from(row[0].matchAll(/(?<=`)\w+(?=`)/g), ([call]) => call),
+      kind: row[1],
+    }));
+    const tabled = rows.flatMap((row) => row.calls);
+    const queryNames = new Set<string>(Noteit.queries.map((query) => query.queryName));
+
+    it("lists every call agents can make exactly once", () => {
+      expect(tabled.toSorted()).toEqual(AgentCalls.toSorted());
+    });
+
+    it("marks each row a query when all its calls are queries, else a command", () => {
+      expect(rows).toEqual(
+        rows.map(({ calls }) => ({
+          calls,
+          kind: calls.every((call) => queryNames.has(call)) ? "query" : "command",
+        })),
+      );
+    });
+  });
 });
