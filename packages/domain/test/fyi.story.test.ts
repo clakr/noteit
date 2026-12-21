@@ -104,6 +104,7 @@ describe("AddFyi", () => {
             late: false,
             attachments: [],
             fyi: { to: [carla, dan], status: "open" },
+            replacedBy: null,
           },
         ],
       }),
@@ -284,6 +285,7 @@ describe("OpenFyis", () => {
               body: "The hero copy is final",
               to: [carla, dan],
               late: false,
+              replacedBy: null,
             },
             {
               projectId: shop,
@@ -294,6 +296,7 @@ describe("OpenFyis", () => {
               body: "Refunds too",
               to: [carla],
               late: true,
+              replacedBy: null,
             },
           ],
         },

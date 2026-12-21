@@ -51,7 +51,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 - A task's status is `open`, `in progress` or `completed`. Start and stop commands move a task between `open` and `in progress`, which helps with long-running tasks. A task can be completed straight from `open`.
 - A task can have a due date. No recurring tasks in v1.
 - Completed tasks can't be edited. Reopen a task to change it, and rules apply again from that point.
-- Some things can still happen to a completed task: adding notes (and editing them or their attachments), resolving FYIs, and becoming the target of new relations. Each of these is flagged as a late note: its event has `late: true`, and so does its entry in the completed task's activity log. A note written after its task was completed stays `late` in queries.
+- Some things can still happen to a completed task: adding notes (and editing or replacing them, or changing their attachments), resolving FYIs, and becoming the target of new relations. Each of these is flagged as a late note: its event has `late: true`, and so does its entry in the completed task's activity log. A note written after its task was completed stays `late` in queries.
 - Deleting a task is a soft delete. The history is kept and the task can be restored.
 
 ### Users
@@ -86,6 +86,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 
 ### Notes
 - A note is Markdown on one task, with an id the client chooses. Editing it keeps the previous body in the activity log.
+- A note that is out of date can be marked as replaced by a newer note on the same task (`ReplaceNote`). The old note keeps its body and its place, and shows `replacedBy`. Only a current note can replace one, and a replaced note can't be pointed at another, so replacements form chains without cycles.
 - Plain notes can hold several attachments in one note. Files are attached when the note is written or later, and only after they were uploaded ([ADR 0006](adr/0006-attachments-uploaded-to-r2-through-presigned-urls.md)).
 - Deleting an attachment removes its file; the note keeps the attachment, marked deleted.
 - No upload stays in storage unattached: a refused one is discarded at once, and storage expires any other a day after upload.

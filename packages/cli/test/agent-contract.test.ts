@@ -137,6 +137,13 @@ const scenario = [
       commandId: "c-add-fyi",
     },
   ],
+  [
+    "ReplaceNote",
+    {
+      input: { source, ...at, taskId: "t-1", noteId: "n-1", replacedBy: "n-2" },
+      commandId: "c-replace-note",
+    },
+  ],
   ["TaskNotes", { input: { ...at, taskId: "t-1" } }],
   ["OpenFyis", { input: { spaceId: actor.userId, personId: "pe-1" } }],
   ["CreateTask", { input: { source, ...at, taskId: "t-2", title: "Launch" } }],
@@ -301,19 +308,27 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
       headers: { "content-type": "image/png", "content-length": "1024" },
       expiresAt: "<expiresAt>",
     });
-    expect(mcp.out.at(14)).toEqual({
+    expect(mcp.out.at(15)).toEqual({
       notes: [
-        { noteId: "n-1", body: "Shipped the **hero**", late: false, attachments: [], fyi: null },
+        {
+          noteId: "n-1",
+          body: "Shipped the **hero**",
+          late: false,
+          attachments: [],
+          fyi: null,
+          replacedBy: "n-2",
+        },
         {
           noteId: "n-2",
           body: "Copy is final",
           late: false,
           attachments: [],
           fyi: { to: ["pe-1"], status: "open" },
+          replacedBy: null,
         },
       ],
     });
-    expect(mcp.out.at(15)).toEqual({
+    expect(mcp.out.at(16)).toEqual({
       personId: "pe-1",
       name: "Carla",
       fyis: [
@@ -326,6 +341,7 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
           body: "Copy is final",
           to: ["pe-1"],
           late: false,
+          replacedBy: null,
         },
       ],
     });
@@ -353,7 +369,7 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
       ],
       cursor: null,
     });
-    expect(mcp.out.at(19)).toMatchObject({
+    expect(mcp.out.at(20)).toMatchObject({
       project: { projectId: "p-website", name: "Website" },
       task: { taskId: "t-1", title: "Homepage", status: "open", requestedBy: [], blocked: false },
       ancestors: [],
@@ -366,11 +382,14 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
         relatesTo: [{ projectId: "p-website", taskId: "t-2", title: "Launch", status: "open" }],
         waitingOn: [{ on: { _tag: "Person", personId: "pe-1" }, followUpOn: "2027-06-01" }],
       },
-      notes: [{ noteId: "n-1" }, { noteId: "n-2" }],
+      notes: [
+        { noteId: "n-1", replacedBy: "n-2" },
+        { noteId: "n-2", replacedBy: null },
+      ],
       openFyis: [{ noteId: "n-2" }],
       activity: { cursor: null },
     });
-    expect(mcp.out.at(20)).toEqual({ guide: GuideText });
+    expect(mcp.out.at(21)).toEqual({ guide: GuideText });
     const teamChat = {
       sourceId: "s-1",
       name: "Team chat",
@@ -378,7 +397,7 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
       projectIds: ["p-website"],
       personIds: ["pe-1"],
     };
-    expect(mcp.out.at(23)).toEqual({
+    expect(mcp.out.at(24)).toEqual({
       sources: [
         {
           sourceId: "s-session",
@@ -390,7 +409,7 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
         teamChat,
       ],
     });
-    expect(mcp.out.at(24)).toEqual({
+    expect(mcp.out.at(25)).toEqual({
       ...teamChat,
       kindHistory: [
         { at: "<at>", commandId: "c-create-source", kind: { _tag: "whatsapp" }, actor },
@@ -404,12 +423,12 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
         },
       ],
     });
-    expect(mcp.out.at(25)).toEqual({
+    expect(mcp.out.at(26)).toEqual({
       _tag: "SourceKindHasNoReads",
       sourceId: "s-1",
       kind: { _tag: "meeting", date: "2027-06-01" },
     });
-    expect(mcp.out.at(28)).toEqual({
+    expect(mcp.out.at(29)).toEqual({
       sources: [
         {
           sourceId: "s-1",

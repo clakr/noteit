@@ -151,13 +151,14 @@ noteit api ready-tasks --space-id <your userId> --project-id <project id>
 ## Notes, attachments and FYIs
 
 - A note is Markdown on a task, kept apart from its description and from the activity log. Write one with \`AddNote\`; \`EditNote\` replaces its body and the log keeps the previous one. Read a task's notes with \`TaskNotes\`.
+- When a note is out of date, write the current one with \`AddNote\`, then mark the old one with \`ReplaceNote\`: \`noteId\` is the old note and \`replacedBy\` the new one, on the same task. The old note keeps its body and its place, and shows \`replacedBy\` in \`TaskNotes\`, \`TaskContext\` and \`OpenFyis\`; a current note has \`replacedBy: null\`. Replacing it again with the same note changes nothing. A note that is already replaced can't be pointed at another note, and \`replacedBy\` must be a current note: replace the newest note in the chain instead.
 - To attach a file (an image or a PDF, at most 25 MB):
   1. Call \`UploadUrl\` with a new \`attachmentId\`, the file's \`contentType\` (\`image/png\`, \`image/jpeg\`, \`image/gif\`, \`image/webp\` or \`application/pdf\`) and its \`size\` in bytes.
   2. PUT the file's bytes to the \`url\` it answers, with exactly the \`headers\` it gives, before \`expiresAt\` (15 minutes). With curl: \`curl -X PUT -H "content-type: image/png" --data-binary @shot.png "<url>"\`. curl sets \`content-length\` itself; the file must be exactly \`size\` bytes.
   3. Attach it under the same \`attachmentId\`: in \`attachments\` of \`AddNote\`, or with \`AttachFiles\` on an existing note. Several files can go on one note. An expired URL can't be used: ask for a new one. Attach soon after uploading: an upload not attached within a day is deleted, and so is one an attach refuses for its size or type.
 - \`DeleteAttachment\` removes the file. The note keeps the attachment, with \`deleted: true\`. Its \`attachmentId\` can't be used again.
 - An FYI is a note for one or more people in your directory (\`AddFyi\`, with \`to\`), open until you resolve it with \`ResolveFyi\` once they've been told. Say how in \`reason\`, such as \`"Told them on a call"\`. \`OpenFyis\` lists a person's open FYIs across your projects: use it before you talk to them.
-- A completed task still takes notes, note edits, attachments, FYI resolutions and incoming relations. Each is a **late note**: its event has \`late: true\`, as does its entry in that task's activity log, and a note written after completion shows \`late: true\` in \`TaskNotes\` and \`OpenFyis\`.
+- A completed task still takes notes, note edits, note replacements (\`ReplaceNote\`), attachments, FYI resolutions and incoming relations. Each is a **late note**: its event has \`late: true\`, as does its entry in that task's activity log, and a note written after completion shows \`late: true\` in \`TaskNotes\` and \`OpenFyis\`.
 
 \`\`\`sh
 noteit api upload-url --space-id <your userId> --project-id <project id> --attachment-id <new id> --content-type image/png --size 48213
@@ -232,13 +233,14 @@ Send a \`command\` as \`AgentApi_<Call>_send\` and a \`query\` as \`AgentApi_<Ca
 | \`UploadUrl\` | query | A presigned URL to PUT one file for \`attachmentId\`, as \`{ attachmentId, url, method, headers, expiresAt }\`: see "Notes, attachments and FYIs". |
 | \`AddNote\` | command | Write a Markdown note (\`body\`) on a task, with a \`noteId\` you choose and optional \`attachments\`, each \`{ attachmentId, fileName }\`. |
 | \`EditNote\` | command | Replace a note's \`body\`. The previous body is kept in the activity log. |
+| \`ReplaceNote\` | command | Mark a note (\`noteId\`) as replaced by a newer note on the same task (\`replacedBy\`). The old note keeps its body. Replacing it again with the same note changes nothing. |
 | \`AttachFiles\` | command | Attach uploaded files (\`attachments\`) to an existing note. Files already on it are left as they are. |
 | \`DeleteAttachment\` | command | Remove an attachment's file; the note keeps the attachment, marked \`deleted\`. |
 | \`AddFyi\` | command | Write an FYI note (\`body\`) for the people in \`to\`, open until resolved. |
 | \`ResolveFyi\` | command | Resolve an FYI. Resolving one already resolved changes nothing. |
-| \`TaskNotes\` | query | A task's notes, oldest first, as \`{ notes }\`, each \`{ noteId, body, late, attachments, fyi }\`; each attachment is \`{ attachmentId, fileName, contentType, size, deleted }\`; \`fyi\` is \`null\` for a plain note, else \`{ to, status }\` with status \`open\` or \`resolved\`. |
+| \`TaskNotes\` | query | A task's notes, oldest first, as \`{ notes }\`, each \`{ noteId, body, late, attachments, fyi, replacedBy }\`; each attachment is \`{ attachmentId, fileName, contentType, size, deleted }\`; \`fyi\` is \`null\` for a plain note, else \`{ to, status }\` with status \`open\` or \`resolved\`; \`replacedBy\` is \`null\` for a current note, else the id of the note that replaces it. |
 | \`TaskContext\` | query | Everything about one task in one read, as \`{ project, task, ancestors, subtree, relations, notes, openFyis, activity }\`: see "Catch up on a task". |
-| \`OpenFyis\` | query | A person's open FYIs across your projects, as \`{ personId, name, fyis }\`, each \`{ projectId, taskId, taskTitle, taskStatus, noteId, body, to, late }\`. |
+| \`OpenFyis\` | query | A person's open FYIs across your projects, as \`{ personId, name, fyis }\`, each \`{ projectId, taskId, taskTitle, taskStatus, noteId, body, to, late, replacedBy }\`. |
 | \`CreateSource\` | command | Add a source to your space, with a \`sourceId\` you choose, a \`name\`, a \`kind\`, and optional \`projectIds\` and \`personIds\`: see "Sources". |
 | \`LinkSourceToProject\`, \`UnlinkSourceFromProject\` | command | Link a source to one of your projects (\`projectId\`), or unlink it. |
 | \`LinkSourceToPerson\`, \`UnlinkSourceFromPerson\` | command | Link a source to a person in your directory (\`personId\`), or unlink them. |
@@ -284,6 +286,9 @@ A rejected call changes nothing (it is only recorded in the activity log) and an
 | \`NotBlockedBy\`, \`NotFollowUpOf\`, \`NotRelatedTo\` | The task doesn't have that relation. The rejection lists the ones it has: send one of those. |
 | \`NoSuchNote\`, \`NoteAlreadyExists\` | Check \`noteId\` with \`TaskNotes\`, or pick another id for a new note (resend the original \`commandId\` if this was a retry). |
 | \`NotAnFyi\` | Only an FYI can be resolved; this is a plain note. |
+| \`NoteReplacesItself\` | A note can't replace itself. Send the newer note as \`replacedBy\`, writing it with \`AddNote\` first. |
+| \`NoteAlreadyReplaced\` | The note is already replaced by the note in \`replacedBy\`. To point to a newer note, replace that one instead. |
+| \`ReplacementIsReplaced\` | The note sent as \`replacedBy\` (\`noteId\` here) is itself replaced by the note in \`replacedBy\`. Point at the current note: send that one as \`replacedBy\`. |
 | \`NoSuchUpload\` | Nothing was uploaded under that \`attachmentId\`. Ask for a URL with \`UploadUrl\`, PUT the file before it expires, then attach it. |
 | \`UploadTooLarge\` | The file is over 25 MB (\`maxSize\`, in bytes). Shrink or split it. |
 | \`UnsupportedFileType\` | Only the types in \`allowedTypes\` can be attached. Convert the file, such as a screenshot to PNG. |
