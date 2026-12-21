@@ -63,6 +63,12 @@ export const TaskContextResult = Schema.Struct({
     parentId: Schema.NullOr(TaskId),
     requestedBy: Schema.Array(PersonId),
     blocked: Schema.Boolean,
+    completion: Schema.NullOr(
+      Schema.Struct({
+        at: Schema.NullOr(Schema.DateTimeUtc),
+        outcome: Schema.NullOr(Schema.NonEmptyString),
+      }),
+    ),
   }),
   ancestors: Schema.Array(TaskSummary),
   subtree: Schema.Array(TaskSummary),
@@ -96,7 +102,7 @@ export class TaskContext extends Domain.Query(
     description: toolDescription(
       "Everything about one task in a single read, to catch up before working on it: " +
         "{ project, task, ancestors, subtree, relations, notes, openFyis, activity }. " +
-        "task includes its description, requestedBy and whether it is blocked. ancestors run from the top-level task down to its parent; " +
+        "task includes its description, requestedBy, whether it is blocked, and completion: { at, outcome } while it is completed, else null. ancestors run from the top-level task down to its parent; " +
         "subtree lists every subtask at any depth, flat with parentId. " +
         "relations has blockedBy, blocks, followUpOf and followedUpBy (each task with its status, and kind for follow-ups), " +
         "relatesTo (with projectId, in any of your projects) and waitingOn. " +
@@ -116,6 +122,9 @@ const summaryOf = (task: Task) => ({
   sectionId: task.sectionId,
   parentId: task.parentId,
 });
+
+export const completionOf = (task: Task) =>
+  task.status === "completed" ? (task.completion ?? { at: null, outcome: null }) : null;
 
 const relatedOf = (task: Task) => ({ taskId: task.taskId, title: task.title, status: task.status });
 
@@ -183,6 +192,7 @@ export const TaskContextLive = TaskContext.toLayer(
           parentId: task.parentId,
           requestedBy: task.requestedBy,
           blocked: openBlockers(project, task).length > 0,
+          completion: completionOf(task),
         },
         ancestors: ancestorsOf(project, task).map(summaryOf),
         subtree: subtreeOf(project, task).map(summaryOf),

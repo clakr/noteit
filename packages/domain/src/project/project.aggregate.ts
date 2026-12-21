@@ -1,4 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { attribution, checkCitation } from "../activity/provenance.ts";
@@ -106,6 +107,12 @@ export const Task = Schema.Struct({
   followUpOf: Schema.Array(FollowUp),
   relatesTo: Schema.Array(TaskRef),
   notes: Schema.Array(Note),
+  completion: Schema.NullOr(
+    Schema.Struct({
+      at: Schema.NullOr(Schema.DateTimeUtc),
+      outcome: Schema.NullOr(Schema.NonEmptyString),
+    }),
+  ).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 });
 export type Task = typeof Task.Type;
 
@@ -425,7 +432,15 @@ export class Project extends Domain.Aggregate("Project", {
       const project = yield* activeProject(state, cmd);
       const task = yield* changeableTask(project, cmd.taskId);
       const override = yield* pastBlockers(project, task, cmd);
-      return [new TaskCompleted({ taskId: cmd.taskId, ...override, ...(yield* attribution(cmd)) })];
+      return [
+        new TaskCompleted({
+          taskId: cmd.taskId,
+          completedAt: yield* DateTime.now,
+          ...(cmd.outcome === undefined ? {} : { outcome: cmd.outcome }),
+          ...override,
+          ...(yield* attribution(cmd)),
+        }),
+      ];
     }),
     ReopenTask: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);
@@ -727,6 +742,7 @@ export class Project extends Domain.Aggregate("Project", {
                 followUpOf: [],
                 relatesTo: [],
                 notes: [],
+                completion: null,
               },
             ],
           }
@@ -738,8 +754,14 @@ export class Project extends Domain.Aggregate("Project", {
       withTask(e.taskId, (t) => ({ ...t, sectionId: e.sectionId, parentId: e.parentId }))(s),
     TaskStarted: (s, e) => withTask(e.taskId, (t) => ({ ...t, status: "in progress" }))(s),
     TaskStopped: (s, e) => withTask(e.taskId, (t) => ({ ...t, status: "open" }))(s),
-    TaskCompleted: (s, e) => withTask(e.taskId, (t) => ({ ...t, status: "completed" }))(s),
-    TaskReopened: (s, e) => withTask(e.taskId, (t) => ({ ...t, status: "open" }))(s),
+    TaskCompleted: (s, e) =>
+      withTask(e.taskId, (t) => ({
+        ...t,
+        status: "completed",
+        completion: { at: e.completedAt ?? null, outcome: e.outcome ?? null },
+      }))(s),
+    TaskReopened: (s, e) =>
+      withTask(e.taskId, (t) => ({ ...t, status: "open", completion: null }))(s),
     TaskPrioritySet: (s, e) => withTask(e.taskId, (t) => ({ ...t, level: e.level }))(s),
     RequestedBySet: (s, e) => withTask(e.taskId, (t) => ({ ...t, requestedBy: e.requestedBy }))(s),
     WaitingOnAdded: (s, e) =>

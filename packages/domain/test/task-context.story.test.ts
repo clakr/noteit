@@ -173,6 +173,7 @@ describe("TaskContext", () => {
           parentId: launch,
           requestedBy: [carla],
           blocked: true,
+          completion: null,
         });
         expect(context.ancestors).toEqual([summary(launch, "open")]);
         expect(context.subtree).toEqual([

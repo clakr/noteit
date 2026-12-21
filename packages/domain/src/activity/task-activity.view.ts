@@ -64,7 +64,11 @@ const changeOf = ({
   source: _source,
   session: _session,
   ...change
-}: ProjectEvent): Schema.JsonObject => change;
+}: ProjectEvent): Schema.JsonObject => {
+  if (change._tag !== "TaskCompleted") return change;
+  const { completedAt: _completedAt, ...completed } = change;
+  return completed;
+};
 
 type ProjectEvent = Domain.Aggregate.EventOf<typeof Project>;
 

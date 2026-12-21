@@ -50,6 +50,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 - The description is Markdown.
 - A task's status is `open`, `in progress` or `completed`. Start and stop commands move a task between `open` and `in progress`, which helps with long-running tasks. A task can be completed straight from `open`.
 - A task can have a due date. No recurring tasks in v1.
+- Completing a task can carry an optional Markdown **outcome**: what came of it. The task keeps its completion, `{ at, outcome }`, until it is reopened, which clears it; earlier completions stay in the activity log. Tasks completed before completions were kept have `at: null`. An outcome can't be edited; a late note adds to it.
 - Completed tasks can't be edited. Reopen a task to change it, and rules apply again from that point.
 - Some things can still happen to a completed task: adding notes (and editing or replacing them, or changing their attachments), resolving FYIs, and becoming the target of new relations. Each of these is flagged as a late note: its event has `late: true`, and so does its entry in the completed task's activity log. A note written after its task was completed stays `late` in queries.
 - Deleting a task is a soft delete. The history is kept and the task can be restored.
@@ -135,7 +136,7 @@ See [ADR 0008](adr/0008-typed-sources-with-reads-and-cursors.md).
 - Deleting an attachment removes the file but keeps the record that it existed.
 - A late note is flagged in the log of the completed task it reached. A `blocks` or `followUpOf` added with a completed task at the other end is late for that task, not for the one it was added from.
 - Context queries:
-  - `taskContext`: the task, its ancestors and subtree, its relations and their status, its notes and open FYIs, and its paginated activity log.
+  - `taskContext`: the task with its completion (when it was completed and its outcome) while it is completed, its ancestors and subtree, its relations and their status, its notes and open FYIs, and its paginated activity log.
   - Equivalents for a person and for a project.
 - The tree/timeline view is the subtask tree interleaved with events and notes, like `git log --graph`.
 

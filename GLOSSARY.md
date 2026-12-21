@@ -44,6 +44,10 @@ _Avoid_: Pause, unstart
 Returning a completed task to open, which is the only way to edit it again.
 _Avoid_: Uncomplete, undo
 
+**Outcome**:
+Markdown given when completing a task, saying what came of it: what was done, what was decided. It is shown with the task's completion until the task is reopened, and can't be edited afterwards; a late note adds to it.
+_Avoid_: Resolution, result, summary
+
 **Ready task**:
 An open task, not in progress, with no open blocker and nothing it is still waiting on.
 _Avoid_: Actionable, unblocked

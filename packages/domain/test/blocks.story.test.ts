@@ -31,6 +31,7 @@ import {
   websiteCreated,
   cites,
   citing,
+  storyStart,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
@@ -215,7 +216,10 @@ describe("Starting or completing a blocked task", () => {
       Story.when(new StartTask({ ...onBuild, ...cites })),
       Story.then(anasWebsite, new TaskStarted({ ...cites, taskId: build, actor })),
       Story.when(new CompleteTask({ ...onBuild, ...cites })),
-      Story.then(anasWebsite, new TaskCompleted({ ...cites, taskId: build, actor })),
+      Story.then(
+        anasWebsite,
+        new TaskCompleted({ ...cites, taskId: build, completedAt: storyStart, actor }),
+      ),
     ),
   );
 
@@ -256,6 +260,7 @@ describe("Starting or completing a blocked task", () => {
         new TaskCompleted({
           ...cites,
           taskId: build,
+          completedAt: storyStart,
           overrodeBlockers: [design],
           actor,
           reason: "Shipped behind a flag",
