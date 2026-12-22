@@ -18,6 +18,23 @@ import { App } from "../src/router.tsx";
 
 // jsdom has no scrolling; TanStack Router restores scroll after each navigation.
 window.scrollTo = () => {};
+// jsdom has no media queries; the sidebar reads one to switch to its mobile sheet.
+window.matchMedia = (query) => ({
+  matches: false,
+  media: query,
+  onchange: null,
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  addListener: () => {},
+  removeListener: () => {},
+  dispatchEvent: () => false,
+});
+// jsdom never shows a [popover] element, and the menu opens its content as one.
+document.head.append(
+  Object.assign(document.createElement("style"), {
+    textContent: "[popover] { display: block !important }",
+  }),
+);
 
 const ana = UserId.make("u-ana");
 const website = ProjectId.make("p-website");
@@ -130,6 +147,15 @@ const treeItem = (name: string) =>
     .getAllByRole("treeitem")
     .find((item) => item.querySelector("[data-slot=tree-label]")?.textContent?.includes(name));
 
+const page = async () => within(await screen.findByRole("main"));
+
+const sidebar = async () => {
+  await screen.findByRole("main");
+  const nav = document.querySelector<HTMLElement>("[data-slot=sidebar]");
+  expect(nav).not.toBeNull();
+  return within(nav!);
+};
+
 afterEach(cleanup);
 
 describe("signed out", () => {
@@ -155,15 +181,17 @@ describe("signed out", () => {
 describe("projects", () => {
   it("lists the signed-in user's projects", async () => {
     open("/", fakeReads());
-    expect((await screen.findByRole("link", { name: "Website" })).getAttribute("href")).toBe(
+    const main = await page();
+    expect((await main.findByRole("link", { name: "Website" })).getAttribute("href")).toBe(
       "/spaces/u-ana/projects/p-website",
     );
-    expect(screen.getByRole("link", { name: "Errands" })).toBeTruthy();
+    expect(main.getByRole("link", { name: "Errands" })).toBeTruthy();
   });
 
   it("says when there are no projects", async () => {
     open("/", fakeReads({ ListProjects: () => Effect.succeed({ projects: [] }) }));
-    expect(await screen.findByText("No projects yet")).toBeTruthy();
+    expect(await (await page()).findByText("No projects yet")).toBeTruthy();
+    expect((await sidebar()).getByText("No projects yet")).toBeTruthy();
   });
 
   it("says when the projects didn't load, and loads them on retry", async () => {
@@ -177,9 +205,53 @@ describe("projects", () => {
             : Effect.succeed({ projects: [{ projectId: website, name: "Website" }] }),
       }),
     );
-    expect(await screen.findByText("This didn't load.")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByRole("link", { name: "Website" })).toBeTruthy();
+    const main = await page();
+    expect(await main.findByText("This didn't load.")).toBeTruthy();
+    expect(
+      (await sidebar()).getByRole("button", { name: "Projects didn't load. Retry" }),
+    ).toBeTruthy();
+    await userEvent.click(main.getByRole("button", { name: "Retry" }));
+    expect(await main.findByRole("link", { name: "Website" })).toBeTruthy();
+    expect((await sidebar()).getByRole("link", { name: "Website" })).toBeTruthy();
+  });
+});
+
+describe("sidebar", () => {
+  it("lists the space's projects, linking to each and marking the open one", async () => {
+    open("/spaces/u-ana/projects/p-website", fakeReads());
+    const nav = await sidebar();
+    await nav.findByRole("link", { name: "Website" });
+    expect(nav.getByRole("link", { name: "noteit" }).getAttribute("href")).toBe("/");
+    const website = nav.getByRole("link", { name: "Website" });
+    const errands = nav.getByRole("link", { name: "Errands" });
+    expect(website.getAttribute("href")).toBe("/spaces/u-ana/projects/p-website");
+    expect(errands.getAttribute("href")).toBe("/spaces/u-ana/projects/p-errands");
+    expect(website.hasAttribute("data-active")).toBe(true);
+    expect(errands.hasAttribute("data-active")).toBe(false);
+  });
+
+  it("opens a project from the sidebar", async () => {
+    const user = userEvent.setup();
+    open("/", fakeReads());
+    const nav = await sidebar();
+    await user.click(await nav.findByRole("link", { name: "Website" }));
+    expect(await screen.findByRole("heading", { name: "Website" })).toBeTruthy();
+  });
+
+  it("signs out by posting to /browser-sign-out", async () => {
+    const user = userEvent.setup();
+    open("/", fakeReads());
+    const nav = await sidebar();
+    const submitted: Array<HTMLFormElement> = [];
+    document.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (event.target instanceof HTMLFormElement) submitted.push(event.target);
+    });
+    await user.click(nav.getByRole("button", { name: /Signed in/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+    expect(submitted).toHaveLength(1);
+    expect(submitted[0]!.method).toBe("post");
+    expect(new URL(submitted[0]!.action).pathname).toBe("/browser-sign-out");
   });
 });
 
@@ -259,7 +331,7 @@ describe("task page", () => {
     expect(screen.getByText("in progress")).toBeTruthy();
     expect(screen.getByText("Sketch the **home** page first.")).toBeTruthy();
     expect(screen.getByText("Shared the first sketch with the team.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Website" }).getAttribute("href")).toBe(
+    expect((await page()).getByRole("link", { name: "Website" }).getAttribute("href")).toBe(
       "/spaces/u-ana/projects/p-website",
     );
   });
