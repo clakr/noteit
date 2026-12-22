@@ -24,6 +24,7 @@ import { R2AttachmentFiles, R2UploadStorage } from "./r2-attachments.ts";
 import { logRequest } from "./request-log.ts";
 import { SessionLive } from "./session.ts";
 import { admittedOrFailOpen, SignInRateLimit } from "./sign-in-rate-limit.ts";
+import { WebAppDirectory, WorkerFirstRoutes } from "./worker-routes.ts";
 
 const NoteitLive = Layer.mergeAll(
   PeopleLookupLive,
@@ -45,6 +46,11 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
   {
     main: import.meta.url,
     workersDev: { enabled: true, previewsEnabled: false },
+    assets: {
+      directory: WebAppDirectory,
+      notFoundHandling: "single-page-application",
+      runWorkerFirst: WorkerFirstRoutes,
+    },
   },
   Effect.gen(function* () {
     const kv = yield* Cloudflare.KV.ReadWriteNamespace(OAuthKV);
