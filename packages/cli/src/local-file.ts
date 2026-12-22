@@ -1,11 +1,9 @@
-import { basename, extname } from "node:path";
+import { basename } from "node:path";
 import type { AttachmentId } from "@noteit/domain/note/attachment.id";
-import { UnsupportedFileType } from "@noteit/domain/note/unsupported-file-type.rejection";
-import { AllowedContentTypes, checkUpload } from "@noteit/domain/note/upload-rules";
+import { type AllowedContentTypes, checkUpload } from "@noteit/domain/note/upload-rules";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Mime from "effect/http/Mime";
 import * as Option from "effect/Option";
 
 type AllowedContentType = (typeof AllowedContentTypes)[number];
@@ -43,13 +41,6 @@ export const sniffContentType = (head: Uint8Array): Option.Option<AllowedContent
 
 export const UnknownContentType = "application/octet-stream";
 
-export const contentTypeOfName = (fileName: string): string => {
-  const extension = extname(fileName);
-  return extension === ""
-    ? UnknownContentType
-    : Option.getOrElse(Mime.getType(extension), () => UnknownContentType);
-};
-
 export interface LocalFile {
   readonly path: string;
   readonly fileName: string;
@@ -58,7 +49,7 @@ export interface LocalFile {
 }
 
 export const contentTypeOf = (file: LocalFile): string =>
-  Option.getOrElse(file.sniffed, () => contentTypeOfName(file.fileName));
+  Option.getOrElse(file.sniffed, () => UnknownContentType);
 
 export const inspectFile = Effect.fnUntraced(function* (path: string) {
   const fs = yield* FileSystem.FileSystem;
@@ -76,13 +67,5 @@ export const inspectFile = Effect.fnUntraced(function* (path: string) {
   return file;
 });
 
-export const checkFile = Effect.fnUntraced(function* (attachmentId: AttachmentId, file: LocalFile) {
-  const contentType = contentTypeOf(file);
-  yield* checkUpload({ attachmentId, size: file.size, contentType });
-  if (Option.isNone(file.sniffed))
-    return yield* new UnsupportedFileType({
-      attachmentId,
-      contentType,
-      allowedTypes: AllowedContentTypes,
-    });
-});
+export const checkFile = (attachmentId: AttachmentId, file: LocalFile) =>
+  checkUpload({ attachmentId, size: file.size, contentType: contentTypeOf(file) });

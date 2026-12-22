@@ -89,36 +89,16 @@ describe("checkFile", () => {
     }),
   );
 
-  it.effect("refuses a file of another type, under its extension's type", () =>
-    Effect.gen(function* () {
-      expect(yield* checked("notes.txt", text)).toEqual({
-        _tag: "UnsupportedFileType",
-        attachmentId: "a-1",
-        contentType: "text/plain",
-        allowedTypes: AllowedContentTypes,
-      });
-    }),
-  );
-
-  it.effect("refuses a renamed non-image", () =>
-    Effect.gen(function* () {
-      expect(yield* checked("notes.png", text)).toEqual({
-        _tag: "UnsupportedFileType",
-        attachmentId: "a-1",
-        contentType: "image/png",
-        allowedTypes: AllowedContentTypes,
-      });
-    }),
-  );
-
-  it.effect("refuses a file with no extension as application/octet-stream", () =>
-    Effect.gen(function* () {
-      expect(yield* checked("notes", text)).toEqual({
-        _tag: "UnsupportedFileType",
-        attachmentId: "a-1",
-        contentType: "application/octet-stream",
-        allowedTypes: AllowedContentTypes,
-      });
-    }),
+  it.effect.each(["notes.txt", "notes.png", "notes"])(
+    "refuses %s holding text as application/octet-stream, whatever its name",
+    (fileName) =>
+      Effect.gen(function* () {
+        expect(yield* checked(fileName, text)).toEqual({
+          _tag: "UnsupportedFileType",
+          attachmentId: "a-1",
+          contentType: "application/octet-stream",
+          allowedTypes: AllowedContentTypes,
+        });
+      }),
   );
 });

@@ -262,7 +262,7 @@ describe("noteit attach", () => {
       expect(JSON.parse(run.stderr.join("\n"))).toEqual({
         _tag: "UnsupportedFileType",
         attachmentId: expect.any(String),
-        contentType: "image/png",
+        contentType: "application/octet-stream",
         allowedTypes: AllowedContentTypes,
       });
       expect(presigned).toEqual([]);
