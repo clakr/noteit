@@ -128,36 +128,26 @@ function UserAvatar({ profile }: { profile: CopiedProfile | null }) {
   );
 }
 
-function UserIdentity({ profile }: { profile: CopiedProfile | null }) {
-  if (profile === null) return <span className="truncate font-medium">Signed in</span>;
-  if (profile.handle === undefined)
-    return <span className="truncate font-medium">{profile.name}</span>;
+function UserIdentity({
+  profile,
+  withEmail,
+}: {
+  profile: CopiedProfile | null;
+  withEmail: boolean;
+}) {
   return (
     <>
-      <span className="truncate font-medium">@{profile.handle}</span>
-      {profile.email != null && (
-        <span className="truncate text-xs text-muted-foreground">{profile.email}</span>
-      )}
+      <UserAvatar profile={profile} />
+      <span className="grid flex-1 text-start leading-tight">
+        <span className="truncate font-medium">{profile?.name ?? "Signed in"}</span>
+        {profile?.handle !== undefined && (
+          <span className="truncate text-xs text-muted-foreground">@{profile.handle}</span>
+        )}
+        {withEmail && profile?.email != null && (
+          <span className="truncate text-xs text-muted-foreground">{profile.email}</span>
+        )}
+      </span>
     </>
-  );
-}
-
-function ProfileHeader({ profile }: { profile: CopiedProfile }) {
-  return (
-    <DropdownMenuGroup>
-      <DropdownMenuLabel className="flex items-center gap-2 text-start text-sm text-foreground">
-        <UserAvatar profile={profile} />
-        <span className="grid flex-1 leading-tight">
-          <span className="truncate font-medium">{profile.name}</span>
-          {profile.handle !== undefined && (
-            <span className="truncate text-xs text-muted-foreground">@{profile.handle}</span>
-          )}
-          {profile.email != null && (
-            <span className="truncate text-xs text-muted-foreground">{profile.email}</span>
-          )}
-        </span>
-      </DropdownMenuLabel>
-    </DropdownMenuGroup>
   );
 }
 
@@ -173,10 +163,7 @@ function SignedInUser({ profile }: { profile: CopiedProfile | null }) {
           <DropdownMenuTrigger
             render={
               <SidebarMenuButton size="lg" className="data-open:bg-sidebar-accent">
-                <UserAvatar profile={profile} />
-                <span className="grid flex-1 text-start leading-tight">
-                  <UserIdentity profile={profile} />
-                </span>
+                <UserIdentity profile={profile} withEmail={false} />
                 <IconSelector className="ms-auto" />
               </SidebarMenuButton>
             }
@@ -188,7 +175,11 @@ function SignedInUser({ profile }: { profile: CopiedProfile | null }) {
           >
             {profile !== null && (
               <>
-                <ProfileHeader profile={profile} />
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="flex items-center gap-2 text-sm text-foreground">
+                    <UserIdentity profile={profile} withEmail />
+                  </DropdownMenuLabel>
+                </DropdownMenuGroup>
                 <DropdownMenuSeparator />
               </>
             )}

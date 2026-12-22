@@ -275,41 +275,36 @@ describe("sidebar", () => {
     avatarUrl: "https://avatars.example/ana.png",
   };
 
-  it("shows the signed-in user's handle and email in the user menu, with their initials until the avatar loads", async () => {
+  it("shows the signed-in user's name and handle in the user menu, with their initials until the avatar loads", async () => {
     open("/", signedInAs(anaProfile));
     const nav = await sidebar();
-    const menu = await nav.findByRole("button", { name: /@ana/ });
-    expect(within(menu).getByText("ana@example.com")).toBeTruthy();
-    expect(within(menu).getByText("AD")).toBeTruthy();
-    expect(within(menu).queryByText("Signed in")).toBeNull();
-    expect(within(menu).queryByText("noteit web app")).toBeNull();
+    const menu = await nav.findByRole("button", { name: /Ana Diaz/ });
+    expect(menu.textContent).toBe("ADAna Diaz@ana");
   });
 
-  it("shows only the handle when the user has no public email", async () => {
-    open("/", signedInAs({ ...anaProfile, email: null }));
-    const nav = await sidebar();
-    const menu = await nav.findByRole("button", { name: /@ana/ });
-    expect(menu.textContent).toBe("AD@ana");
-  });
-
-  it("shows the display name for a profile copied before handles", async () => {
+  it("shows only the display name for a profile copied before handles", async () => {
     open("/", signedInAs({ name: "Ana Diaz", avatarUrl: null }));
     const nav = await sidebar();
     const menu = await nav.findByRole("button", { name: /Ana Diaz/ });
-    expect(within(menu).queryByText("Signed in")).toBeNull();
+    expect(menu.textContent).toBe("ADAna Diaz");
   });
 
   it("opens the user menu on the user's name, handle and email", async () => {
     const user = userEvent.setup();
     open("/", signedInAs(anaProfile));
     const nav = await sidebar();
-    await user.click(await nav.findByRole("button", { name: /@ana/ }));
+    await user.click(await nav.findByRole("button", { name: /Ana Diaz/ }));
     const menu = within(await screen.findByRole("menu"));
-    const header = within(menu.getAllByRole("group")[0]!);
-    expect(header.getByText("Ana Diaz")).toBeTruthy();
-    expect(header.getByText("@ana")).toBeTruthy();
-    expect(header.getByText("ana@example.com")).toBeTruthy();
-    expect(header.getByText("AD")).toBeTruthy();
+    expect(menu.getAllByRole("group")[0]!.textContent).toBe("ADAna Diaz@anaana@example.com");
+  });
+
+  it("leaves the email out of the menu header when it isn't public", async () => {
+    const user = userEvent.setup();
+    open("/", signedInAs({ ...anaProfile, email: null }));
+    const nav = await sidebar();
+    await user.click(await nav.findByRole("button", { name: /Ana Diaz/ }));
+    const menu = within(await screen.findByRole("menu"));
+    expect(menu.getAllByRole("group")[0]!.textContent).toBe("ADAna Diaz@ana");
   });
 
   it("says Signed in when the user has no profile yet", async () => {
