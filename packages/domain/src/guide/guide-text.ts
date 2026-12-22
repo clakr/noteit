@@ -261,7 +261,7 @@ Send a \`command\` as \`AgentApi_<Call>_send\` and a \`query\` as \`AgentApi_<Ca
 
 ## Rejections
 
-A rejected call changes nothing (it is only recorded in the activity log) and answers with a typed rejection: a \`_tag\` plus the fields you need to fix the call. Fix it and send it again.
+A rejected call changes nothing (it is only recorded in the activity log) and answers with a typed rejection: a \`_tag\` plus the fields you need to fix the call. Fix it and send it again. \`CommandIdReused\` and \`ConsistencyTimeout\` aren't recorded in the log, and after \`ConsistencyTimeout\` the write has gone through.
 
 | Rejection | What to do |
 |---|---|
@@ -307,5 +307,7 @@ A rejected call changes nothing (it is only recorded in the activity log) and an
 | \`AttachmentAlreadyExists\` | That \`attachmentId\` is already used in the project, or was deleted. Upload the file again under a new id. |
 | \`NoSuchAttachment\` | The note has no such attachment; \`attachments\` lists the ones it has. |
 | \`NoSuchCursor\` | Pass a \`cursor\` from an earlier page of the same log as \`after\`, or leave \`after\` out. |
+| \`CommandIdReused\` | This \`commandId\` was already used for a different call. A retry must resend the same input; for a new write, use a new \`commandId\`. |
+| \`ConsistencyTimeout\` | The write went through, but a view took over 10 seconds to catch up. Don't send it with a new \`commandId\`: resend it with the same \`commandId\` to get its receipt, or read the view again shortly. |
 | \`Unauthorized\` | Not signed in. With the CLI, run \`noteit login --url <server url>\`. |
 `;

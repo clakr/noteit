@@ -1,3 +1,4 @@
+import * as Domain from "@alchemy.run/domain";
 import { describe, expect, it } from "@effect/vitest";
 import { Story } from "@alchemy.run/domain/Story";
 import * as Schema from "effect/Schema";
@@ -61,10 +62,12 @@ describe("Guide", () => {
     const middlewareErrors = [
       ...new Set(calls.flatMap((entry) => entry.middleware.map((middleware) => middleware.error))),
     ].filter((error) => !SchemaAST.isNever(error.ast));
-    const failedByMiddleware = Schema.Union(middlewareErrors).pipe(
-      Schema.toTaggedUnion("_tag"),
-    ).discriminants;
-    const returnable = [...new Set([...rejected, ...failedByMiddleware])];
+    const failedOutsideDecide = Schema.Union([
+      ...middlewareErrors,
+      Domain.CommandIdReused,
+      Domain.ConsistencyTimeout,
+    ]).pipe(Schema.toTaggedUnion("_tag")).discriminants;
+    const returnable = [...new Set([...rejected, ...failedOutsideDecide])];
 
     it("lists every rejection an agent call can return exactly once, and nothing else", () => {
       expect(tabled.toSorted()).toEqual(returnable.toSorted());
