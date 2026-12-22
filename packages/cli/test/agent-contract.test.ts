@@ -28,6 +28,7 @@ const queries: ReadonlyArray<string> = [
   "ListPeople",
   "FindPeople",
   "WaitingByPerson",
+  "RevisitsDue",
   "ReadyTasks",
   "BlockedTasks",
   "UploadUrl",

@@ -7,6 +7,7 @@ import { PriorityLevel } from "../task/priority-level.ts";
 import { TaskStatus } from "../task/task-status.ts";
 import { TaskId } from "../task/task.id.ts";
 import { FollowUp } from "../task/follow-up.ts";
+import { FollowUpDate } from "../task/follow-up-date.ts";
 import { TaskRef } from "../task/task-ref.ts";
 import { Wait } from "../task/wait.ts";
 import { toolDescription } from "../tool-description.ts";
@@ -33,6 +34,7 @@ export const Outline = Schema.Struct({
       blockedBy: Schema.Array(TaskId),
       followUpOf: Schema.Array(FollowUp),
       relatesTo: Schema.Array(TaskRef),
+      revisitOn: Schema.NullOr(FollowUpDate),
     }),
   ),
 });
@@ -49,7 +51,7 @@ export class ProjectOutline extends Domain.Query(
     description: toolDescription(
       "A project's structure: its name, its sections in order, and every task, completed ones too, in the order they were created. " +
         "Tasks are flat: a subtask names its parent in parentId. Each task lists its requestedBy people, what it is waitingOn, the tasks it is blockedBy (completed ones too), " +
-        "the tasks it is a followUpOf, and the tasks it relatesTo (with their projectId). " +
+        "the tasks it is a followUpOf, the tasks it relatesTo (with their projectId), and revisitOn, the day to check a completed task again (else null). " +
         "Use it to find the ids of sections and tasks.",
       { spaceId: "<your userId>", projectId: "<project id>" },
     ),
@@ -81,6 +83,7 @@ export const ProjectOutlineLive = ProjectOutline.toLayer(
           blockedBy: task.blockedBy,
           followUpOf: task.followUpOf,
           relatesTo: task.relatesTo,
+          revisitOn: task.status === "completed" ? (task.completion?.revisitOn ?? null) : null,
         })),
       };
     });

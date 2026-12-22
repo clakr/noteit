@@ -45,6 +45,7 @@ import { CompleteTask, TaskCompleted } from "../task/complete-task.command.ts";
 import { CreateTask, TaskAlreadyExists, TaskCreated } from "../task/create-task.command.ts";
 import { EditTask, TaskDescriptionEdited, TaskRetitled } from "../task/edit-task.command.ts";
 import { FollowUp } from "../task/follow-up.ts";
+import { FollowUpDate } from "../task/follow-up-date.ts";
 import { lateOn } from "../task/late-note.ts";
 import { ForceNeedsReason } from "../task/force-needs-reason.rejection.ts";
 import { MoveTask, TaskMoved, TaskUnderItself } from "../task/move-task.command.ts";
@@ -61,6 +62,7 @@ import {
 import { RelatesToRemoved } from "../task/remove-relates-to.command.ts";
 import { ReopenTask, TaskNotCompleted, TaskReopened } from "../task/reopen-task.command.ts";
 import { RequestedBySet, SetRequestedBy } from "../task/set-requested-by.command.ts";
+import { SetRevisit, TaskRevisitSet } from "../task/set-revisit.command.ts";
 import {
   LevelNotInScale,
   SetTaskPriority,
@@ -111,10 +113,15 @@ export const Task = Schema.Struct({
     Schema.Struct({
       at: Schema.NullOr(Schema.DateTimeUtc),
       outcome: Schema.NullOr(Schema.NonEmptyString),
+      revisitOn: Schema.NullOr(FollowUpDate).pipe(
+        Schema.withDecodingDefaultKey(Effect.succeed(null)),
+      ),
     }),
   ).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 });
 export type Task = typeof Task.Type;
+
+export const NoCompletion = { at: null, outcome: null, revisitOn: null } as const;
 
 export const ProjectState = Schema.Union([
   Schema.TaggedStruct("Unborn", {}),
@@ -298,6 +305,7 @@ export class Project extends Domain.Aggregate("Project", {
     StopTask,
     CompleteTask,
     ReopenTask,
+    SetRevisit,
     SetTaskPriority,
     SetRequestedBy,
     AddWaitingOn,
@@ -437,6 +445,7 @@ export class Project extends Domain.Aggregate("Project", {
           taskId: cmd.taskId,
           completedAt: yield* DateTime.now,
           ...(cmd.outcome === undefined ? {} : { outcome: cmd.outcome }),
+          ...(cmd.revisitOn === undefined ? {} : { revisitOn: cmd.revisitOn }),
           ...override,
           ...(yield* attribution(cmd)),
         }),
@@ -448,6 +457,21 @@ export class Project extends Domain.Aggregate("Project", {
       if (task.status !== "completed")
         return yield* new TaskNotCompleted({ taskId: cmd.taskId, status: task.status });
       return [new TaskReopened({ taskId: cmd.taskId, ...(yield* attribution(cmd)) })];
+    }),
+    SetRevisit: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* taskIn(project, cmd.taskId);
+      if (task.status !== "completed")
+        return yield* new TaskNotCompleted({ taskId: cmd.taskId, status: task.status });
+      if ((task.completion?.revisitOn ?? null) === cmd.revisitOn) return [];
+      return [
+        new TaskRevisitSet({
+          taskId: cmd.taskId,
+          revisitOn: cmd.revisitOn,
+          ...lateOn(task),
+          ...(yield* attribution(cmd)),
+        }),
+      ];
     }),
     SetTaskPriority: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);
@@ -758,10 +782,19 @@ export class Project extends Domain.Aggregate("Project", {
       withTask(e.taskId, (t) => ({
         ...t,
         status: "completed",
-        completion: { at: e.completedAt ?? null, outcome: e.outcome ?? null },
+        completion: {
+          at: e.completedAt ?? null,
+          outcome: e.outcome ?? null,
+          revisitOn: e.revisitOn ?? null,
+        },
       }))(s),
     TaskReopened: (s, e) =>
       withTask(e.taskId, (t) => ({ ...t, status: "open", completion: null }))(s),
+    TaskRevisitSet: (s, e) =>
+      withTask(e.taskId, (t) => ({
+        ...t,
+        completion: { ...(t.completion ?? NoCompletion), revisitOn: e.revisitOn },
+      }))(s),
     TaskPrioritySet: (s, e) => withTask(e.taskId, (t) => ({ ...t, level: e.level }))(s),
     RequestedBySet: (s, e) => withTask(e.taskId, (t) => ({ ...t, requestedBy: e.requestedBy }))(s),
     WaitingOnAdded: (s, e) =>
