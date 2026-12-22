@@ -1,6 +1,7 @@
-import { createFileRoute, Link, Outlet, redirect } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { AppSidebar } from "@/components/app-sidebar.tsx";
 import { ReadError } from "@/components/read-error.tsx";
-import { Button } from "@/components/ui/button";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { ReadFailed } from "@/noteit-reads.ts";
 import { whoAmI } from "@/queries.ts";
 
@@ -23,21 +24,18 @@ export const Route = createFileRoute("/_signed-in")({
 });
 
 function SignedIn() {
+  const { reads, me } = Route.useRouteContext();
   return (
-    <div className="mx-auto flex min-h-svh max-w-3xl flex-col gap-6 p-6">
-      <header className="flex items-center justify-between">
-        <Link to="/" className="font-heading font-medium">
-          noteit
-        </Link>
-        <form method="post" action="/browser-sign-out">
-          <Button type="submit" variant="ghost">
-            Sign out
-          </Button>
-        </form>
-      </header>
-      <main className="flex flex-col gap-4">
-        <Outlet />
-      </main>
-    </div>
+    <SidebarProvider>
+      <AppSidebar reads={reads} spaceId={me.userId} clientName={me.client?.name ?? null} />
+      <SidebarInset>
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
+          <SidebarTrigger className="-ms-1" />
+        </header>
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
+          <Outlet />
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }
