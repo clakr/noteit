@@ -1,7 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
-import { ThemeProvider } from "@/components/theme-provider.tsx";
 import { connectNoteit } from "./noteit-reads.ts";
 import { App } from "./router.tsx";
 
@@ -12,8 +11,6 @@ const reads = await connectNoteit(`${location.origin}/mcp/rpc`);
 
 createRoot(root).render(
   <StrictMode>
-    <ThemeProvider>
-      <App reads={reads} />
-    </ThemeProvider>
+    <App reads={reads} />
   </StrictMode>,
 );

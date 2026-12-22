@@ -14,21 +14,37 @@ import * as Effect from "effect/Effect";
 import { RpcClientDefect, RpcClientError } from "effect/rpc/RpcClientError";
 import { afterEach, describe, expect, it } from "vitest";
 import type { NoteitReads } from "../src/noteit-reads.ts";
+import { THEME_STORAGE_KEY } from "../src/components/theme-provider.tsx";
 import { App } from "../src/router.tsx";
 
 // jsdom has no scrolling; TanStack Router restores scroll after each navigation.
 window.scrollTo = () => {};
-// jsdom has no media queries; the sidebar reads one to switch to its mobile sheet.
-window.matchMedia = (query) => ({
-  matches: false,
-  media: query,
-  onchange: null,
-  addEventListener: () => {},
-  removeEventListener: () => {},
-  addListener: () => {},
-  removeListener: () => {},
-  dispatchEvent: () => false,
-});
+// jsdom has no media queries; the sidebar reads one to switch to its mobile sheet, and the
+// theme follows the system's colour scheme.
+const systemColourScheme = Object.assign(new EventTarget(), { dark: false });
+const setSystemDark = (dark: boolean) => {
+  systemColourScheme.dark = dark;
+  systemColourScheme.dispatchEvent(new Event("change"));
+};
+window.matchMedia = (query) => {
+  const colourScheme = query === "(prefers-color-scheme: dark)";
+  return {
+    get matches() {
+      return colourScheme && systemColourScheme.dark;
+    },
+    media: query,
+    onchange: null,
+    addEventListener: (type: string, listener: EventListenerOrEventListenerObject | null) => {
+      if (colourScheme) systemColourScheme.addEventListener(type, listener);
+    },
+    removeEventListener: (type: string, listener: EventListenerOrEventListenerObject | null) => {
+      systemColourScheme.removeEventListener(type, listener);
+    },
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  };
+};
 // jsdom never shows a [popover] element, and the menu opens its content as one.
 document.head.append(
   Object.assign(document.createElement("style"), {
@@ -156,7 +172,11 @@ const sidebar = async () => {
   return within(nav!);
 };
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  setSystemDark(false);
+});
 
 describe("signed out", () => {
   it("shows only the sign-in page, which returns to the page that was opened", async () => {
@@ -252,6 +272,61 @@ describe("sidebar", () => {
     expect(submitted).toHaveLength(1);
     expect(submitted[0]!.method).toBe("post");
     expect(new URL(submitted[0]!.action).pathname).toBe("/browser-sign-out");
+  });
+});
+
+describe("theme", () => {
+  const rootClass = () =>
+    ["light", "dark"].filter((mode) => document.documentElement.classList.contains(mode));
+
+  const pickTheme = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+    const nav = await sidebar();
+    await user.click(nav.getByRole("button", { name: /Signed in/ }));
+    await user.click(await screen.findByRole("menuitemradio", { name }));
+    await user.keyboard("{Escape}");
+  };
+
+  it("follows the system by default", async () => {
+    setSystemDark(true);
+    open("/", fakeReads());
+    await sidebar();
+    expect(rootClass()).toEqual(["dark"]);
+    setSystemDark(false);
+    expect(rootClass()).toEqual(["light"]);
+  });
+
+  it("applies and saves each mode picked from the user menu", async () => {
+    const user = userEvent.setup();
+    setSystemDark(true);
+    open("/", fakeReads());
+
+    await pickTheme(user, "Light");
+    expect(rootClass()).toEqual(["light"]);
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("light");
+    setSystemDark(true);
+    expect(rootClass()).toEqual(["light"]);
+
+    await pickTheme(user, "Dark");
+    expect(rootClass()).toEqual(["dark"]);
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
+
+    await pickTheme(user, "System");
+    expect(rootClass()).toEqual(["dark"]);
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("system");
+    setSystemDark(false);
+    expect(rootClass()).toEqual(["light"]);
+  });
+
+  it("applies the saved mode on load", async () => {
+    localStorage.setItem(THEME_STORAGE_KEY, "dark");
+    open("/", fakeReads());
+    await sidebar();
+    expect(rootClass()).toEqual(["dark"]);
+    const user = userEvent.setup();
+    await user.click((await sidebar()).getByRole("button", { name: /Signed in/ }));
+    expect(
+      (await screen.findByRole("menuitemradio", { name: "Dark" })).getAttribute("aria-checked"),
+    ).toBe("true");
   });
 });
 
