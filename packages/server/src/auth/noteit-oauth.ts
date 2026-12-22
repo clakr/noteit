@@ -5,7 +5,7 @@ import {
   type OAuthHelpers,
   OAuthProvider,
 } from "@cloudflare/workers-oauth-provider";
-import type { Actor } from "@noteit/domain/current-actor.context";
+import { Actor } from "@noteit/domain/current-actor.context";
 import { HttpStatus } from "@noteit/domain/http-status";
 import { type LoginIdentityId, loginIdentityId } from "@noteit/domain/user/login-identity.id";
 import type { UserId } from "@noteit/domain/user/user.id";
@@ -31,8 +31,15 @@ const CodeVerifierBytes = 32;
 
 const Upstream = Schema.Struct({ provider: Schema.String, codeVerifier: Schema.String });
 const decodeUpstream = Schema.decodeUnknownSync(Upstream);
+const decodeActor = Schema.decodeUnknownSync(Actor);
 
-type Env = NoteitOAuthEnv & { readonly OAUTH_PROVIDER: OAuthHelpers };
+type Env = NoteitOAuthEnv & { readonly OAUTH_PROVIDER?: OAuthHelpers };
+
+const helpers = (env: Env) => {
+  if (env.OAUTH_PROVIDER === undefined)
+    throw new Error("OAuthProvider sets env.OAUTH_PROVIDER before calling the default handler");
+  return env.OAUTH_PROVIDER;
+};
 
 const base64Url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes))
@@ -73,7 +80,7 @@ export const makeNoteitOAuth = (options: NoteitOAuthOptions) => {
   );
 
   const authorize = async (request: Request, env: Env): Promise<Response> => {
-    const oauth = env.OAUTH_PROVIDER;
+    const oauth = helpers(env);
     if (request.method === "GET") {
       let authRequest: AuthRequest;
       try {
@@ -119,7 +126,7 @@ export const makeNoteitOAuth = (options: NoteitOAuthOptions) => {
   };
 
   const callback = async (request: Request, env: Env): Promise<Response> => {
-    const oauth = env.OAUTH_PROVIDER;
+    const oauth = helpers(env);
     let resumed: Awaited<ReturnType<OAuthHelpers["finishUpstream"]>>;
     try {
       resumed = await oauth.finishUpstream(request);
@@ -176,9 +183,9 @@ export const makeNoteitOAuth = (options: NoteitOAuthOptions) => {
   };
 
   const apiHandler = {
-    fetch: (request: Request, _env: Env, ctx: { readonly props: Actor }) => {
+    fetch: (request: Request, _env: Env, ctx: { readonly props: unknown }) => {
       const headers = new Headers(request.headers);
-      headers.set(ActorHeader, encodeActor(ctx.props));
+      headers.set(ActorHeader, encodeActor(decodeActor(ctx.props)));
       return options.api(new Request(request, { headers }));
     },
   };
@@ -189,8 +196,8 @@ export const makeNoteitOAuth = (options: NoteitOAuthOptions) => {
     if (provider === undefined) {
       provider = new OAuthProvider<Env>({
         apiRoute: ResourcePath,
-        apiHandler: apiHandler as never,
-        defaultHandler: defaultHandler as never,
+        apiHandler,
+        defaultHandler,
         authorizeEndpoint: "/authorize",
         tokenEndpoint: "/token",
         clientRegistrationEndpoint: "/register",
@@ -213,8 +220,15 @@ export const makeNoteitOAuth = (options: NoteitOAuthOptions) => {
         if (!(await options.rateLimit(ip)))
           return new Response("Too Many Requests", { status: HttpStatus.TooManyRequests });
       }
-      const ctx = { props: {}, waitUntil: () => {}, passThroughOnException: () => {} };
-      return providerFor(url.origin).fetch(request, env as Env, ctx as never);
+      const ctx: Pick<ExecutionContext, "props" | "waitUntil" | "passThroughOnException"> = {
+        props: {},
+        waitUntil: () => {},
+        passThroughOnException: () => {},
+      };
+      // OAuthProvider only assigns ctx.props and passes ctx to the handlers, but its type asks
+      // for a full ExecutionContext, whose props is readonly.
+      // oxlint-disable-next-line typescript/consistent-type-assertions
+      return providerFor(url.origin).fetch(request, env, ctx as ExecutionContext);
     },
   };
 };

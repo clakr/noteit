@@ -3,7 +3,7 @@ import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { AgentApi } from "../src/agent-api.api.ts";
-import { CurrentActor } from "../src/current-actor.context.ts";
+import { type Actor, CurrentActor } from "../src/current-actor.context.ts";
 import { Noteit, NoteitHandlers } from "../src/noteit.model.ts";
 import { noAttachmentFiles } from "../src/note/attachment-files.external.ts";
 import { memoryUploadStorage } from "../src/note/upload-storage.ts";
@@ -28,6 +28,7 @@ import {
 
 const actors = { anaInClaudeCode, benInClaudeCode };
 const ActorName = "x-test-actor";
+const actorsByName = new Map<string, Actor>(Object.entries(actors));
 const as = (name: keyof typeof actors) => ({ headers: { [ActorName]: name } });
 
 const World = Layer.mergeAll(
@@ -35,7 +36,7 @@ const World = Layer.mergeAll(
     Effect.provideService(
       effect,
       CurrentActor,
-      actors[headers[ActorName] as keyof typeof actors] ?? anaInClaudeCode,
+      actorsByName.get(headers[ActorName] ?? "") ?? anaInClaudeCode,
     ),
   ),
   PeopleLookupLive,

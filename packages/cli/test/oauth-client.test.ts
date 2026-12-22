@@ -4,6 +4,7 @@ import { type LoginProvider, LoginProviderId } from "@noteit/server/auth/login-p
 import { makeNoteitOAuth } from "@noteit/server/auth/noteit-oauth";
 import { UserId } from "@noteit/domain/user/user.id";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import { MemoryKV } from "../../server/test/memory-kv.ts";
 import { type Http, login, type Loopback, refresh } from "../src/oauth-client.ts";
 
@@ -17,6 +18,8 @@ const FakeProvider: LoginProvider = {
     `https://login.example/authorize?state=${encodeURIComponent(state)}&redirect_uri=${encodeURIComponent(redirectUri)}`,
   identify: async ({ code }) => ({ _tag: "SignedIn", id: code, name: code }),
 };
+
+const decodeActorEcho = Schema.decodeUnknownSync(Schema.Struct({ actor: Schema.Unknown }));
 
 const server = () => {
   const env = { OAUTH_KV: MemoryKV() };
@@ -83,7 +86,7 @@ describe("noteit login", () => {
           }),
         ),
       );
-      const { actor } = (yield* Effect.promise(() => response.json())) as { actor: unknown };
+      const { actor } = decodeActorEcho(yield* Effect.promise(() => response.json()));
       expect(actor).toEqual({
         userId: "user-1",
         client: { id: credentials.clientId, name: "noteit CLI" },
