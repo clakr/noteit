@@ -75,7 +75,7 @@ Who someone is at a login provider. Each login identity belongs to one user.
 _Avoid_: Account, login, external id
 
 **Profile**:
-A user's display name and avatar, copied from their login provider each time they sign in. Nobody edits it in noteit.
+A user's display name, handle, public email and avatar, copied from their login provider each time they sign in. The handle is their username at the provider; the email is there only when they made it public there. Nobody edits it in noteit.
 _Avoid_: Account details, user info, bio
 
 **Agent client**:

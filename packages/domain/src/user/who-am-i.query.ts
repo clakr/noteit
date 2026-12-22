@@ -5,10 +5,10 @@ import * as Schema from "effect/Schema";
 import { Actor, CurrentActor } from "../current-actor.context.ts";
 import { Session } from "../session.middleware.ts";
 import { toolDescription } from "../tool-description.ts";
-import { Profile } from "./profile.ts";
+import { CopiedProfile } from "./profile.ts";
 import { UserProfile } from "./user-profile.view.ts";
 
-const Me = Schema.Struct({ ...Actor.fields, profile: Schema.optionalKey(Profile) });
+const Me = Schema.Struct({ ...Actor.fields, profile: Schema.optionalKey(CopiedProfile) });
 
 export class WhoAmI extends Domain.Query(
   "WhoAmI",
@@ -20,7 +20,7 @@ export class WhoAmI extends Domain.Query(
   {
     description: toolDescription(
       "Who you are signed in as: your userId, your agent client and, when known, your profile " +
-        "(display name and avatar URL from your login provider). " +
+        "(display name, handle, public email and avatar URL from your login provider). " +
         "Your userId is the spaceId every other call takes.",
       {},
     ),

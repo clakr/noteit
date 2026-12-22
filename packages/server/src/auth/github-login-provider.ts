@@ -8,6 +8,7 @@ const GitHubUser = Schema.Struct({
   id: Schema.Number,
   login: Schema.NonEmptyString,
   name: Schema.NullOr(Schema.String),
+  email: Schema.optionalKey(Schema.NullOr(Schema.String)),
   avatar_url: Schema.String,
 });
 
@@ -58,11 +59,16 @@ export const GitHubLoginProvider = (app: {
     }).catch(() => null);
     const user = decodeUser(await userResponse?.json().catch(() => null));
     if (user._tag === "None") return failed("GitHub didn't say who signed in.");
-    const { id, login, name, avatar_url } = user.value;
+    const { id, login, name, email, avatar_url } = user.value;
     return {
       _tag: "SignedIn",
       id: String(id),
-      profile: { name: name?.trim() || login, avatarUrl: avatar_url },
+      profile: {
+        name: name?.trim() || login,
+        handle: login,
+        email: email ?? null,
+        avatarUrl: avatar_url,
+      },
     };
   },
 });

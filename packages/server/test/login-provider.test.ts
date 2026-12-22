@@ -35,28 +35,74 @@ describe("GitHubLoginProvider", () => {
     vi.unstubAllGlobals();
   });
 
-  it("names the user by their GitHub name, with their avatar", async () => {
+  it("copies the user's GitHub name, login, public email and avatar", async () => {
     answering({
       id: 1001,
-      login: "ana",
-      name: "Ana Diaz",
+      login: "octocat",
+      name: "Mona Octocat",
+      email: "octocat@example.com",
       avatar_url: "https://avatars.example/u/1001",
     });
     expect(await identify()).toEqual({
       _tag: "SignedIn",
       id: "1001",
-      profile: { name: "Ana Diaz", avatarUrl: "https://avatars.example/u/1001" },
+      profile: {
+        name: "Mona Octocat",
+        handle: "octocat",
+        email: "octocat@example.com",
+        avatarUrl: "https://avatars.example/u/1001",
+      },
     });
   });
 
   it("falls back to the login when the user set no name", async () => {
     for (const name of [null, "", "  "]) {
-      answering({ id: 1001, login: "ana", name, avatar_url: "https://avatars.example/u/1001" });
+      answering({
+        id: 1001,
+        login: "octocat",
+        name,
+        email: null,
+        avatar_url: "https://avatars.example/u/1001",
+      });
       expect(await identify()).toEqual({
         _tag: "SignedIn",
         id: "1001",
-        profile: { name: "ana", avatarUrl: "https://avatars.example/u/1001" },
+        profile: {
+          name: "octocat",
+          handle: "octocat",
+          email: null,
+          avatarUrl: "https://avatars.example/u/1001",
+        },
       });
     }
+  });
+
+  it("copies no email when the user keeps theirs private", async () => {
+    for (const email of [{ email: null }, {}]) {
+      answering({
+        id: 1001,
+        login: "octocat",
+        name: "Mona Octocat",
+        avatar_url: "https://avatars.example/u/1001",
+        ...email,
+      });
+      const identity = await identify();
+      expect(identity._tag === "SignedIn" && identity.profile.email).toBeNull();
+    }
+  });
+
+  it("asks GitHub only for the token and the user", async () => {
+    answering({
+      id: 1001,
+      login: "octocat",
+      name: null,
+      email: null,
+      avatar_url: "https://avatars.example/u/1001",
+    });
+    await identify();
+    expect(vi.mocked(fetch).mock.calls.map(([input]) => String(input))).toEqual([
+      "https://github.com/login/oauth/access_token",
+      "https://api.github.com/user",
+    ]);
   });
 });

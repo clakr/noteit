@@ -24,6 +24,8 @@ const redirectUri = "http://127.0.0.1:53682/callback";
 
 const profileOf = (code: string): Profile => ({
   name: `Account ${code}`,
+  handle: `account-${code}`,
+  email: `account-${code}@example.com`,
   avatarUrl: `https://avatars.example/${code}.png`,
 });
 

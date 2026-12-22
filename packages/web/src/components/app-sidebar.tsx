@@ -1,4 +1,4 @@
-import type { Profile } from "@noteit/domain/user/profile";
+import type { CopiedProfile } from "@noteit/domain/user/profile";
 import type { UserId } from "@noteit/domain/user/user.id";
 import {
   IconDeviceDesktop,
@@ -19,6 +19,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
@@ -114,7 +115,7 @@ const initialsOf = (name: string) => {
   return `${first}${last}`.toUpperCase();
 };
 
-function UserAvatar({ profile }: { profile: Profile | null }) {
+function UserAvatar({ profile }: { profile: CopiedProfile | null }) {
   return (
     <Avatar className="size-8 rounded-md">
       {profile !== null && profile.avatarUrl !== null && (
@@ -127,13 +128,40 @@ function UserAvatar({ profile }: { profile: Profile | null }) {
   );
 }
 
-function SignedInUser({
-  profile,
-  clientName,
-}: {
-  profile: Profile | null;
-  clientName: string | null;
-}) {
+function UserIdentity({ profile }: { profile: CopiedProfile | null }) {
+  if (profile === null) return <span className="truncate font-medium">Signed in</span>;
+  if (profile.handle === undefined)
+    return <span className="truncate font-medium">{profile.name}</span>;
+  return (
+    <>
+      <span className="truncate font-medium">@{profile.handle}</span>
+      {profile.email != null && (
+        <span className="truncate text-xs text-muted-foreground">{profile.email}</span>
+      )}
+    </>
+  );
+}
+
+function ProfileHeader({ profile }: { profile: CopiedProfile }) {
+  return (
+    <DropdownMenuGroup>
+      <DropdownMenuLabel className="flex items-center gap-2 text-start text-sm text-foreground">
+        <UserAvatar profile={profile} />
+        <span className="grid flex-1 leading-tight">
+          <span className="truncate font-medium">{profile.name}</span>
+          {profile.handle !== undefined && (
+            <span className="truncate text-xs text-muted-foreground">@{profile.handle}</span>
+          )}
+          {profile.email != null && (
+            <span className="truncate text-xs text-muted-foreground">{profile.email}</span>
+          )}
+        </span>
+      </DropdownMenuLabel>
+    </DropdownMenuGroup>
+  );
+}
+
+function SignedInUser({ profile }: { profile: CopiedProfile | null }) {
   const { isMobile } = useSidebar();
   const { theme, setTheme } = useTheme();
   const signOut = useRef<HTMLFormElement>(null);
@@ -147,10 +175,7 @@ function SignedInUser({
               <SidebarMenuButton size="lg" className="data-open:bg-sidebar-accent">
                 <UserAvatar profile={profile} />
                 <span className="grid flex-1 text-start leading-tight">
-                  <span className="truncate font-medium">{profile?.name ?? "Signed in"}</span>
-                  {clientName !== null && (
-                    <span className="truncate text-muted-foreground">{clientName}</span>
-                  )}
+                  <UserIdentity profile={profile} />
                 </span>
                 <IconSelector className="ms-auto" />
               </SidebarMenuButton>
@@ -161,6 +186,12 @@ function SignedInUser({
             align="end"
             className="min-w-48"
           >
+            {profile !== null && (
+              <>
+                <ProfileHeader profile={profile} />
+                <DropdownMenuSeparator />
+              </>
+            )}
             <DropdownMenuRadioGroup
               value={theme}
               onValueChange={(value) => {
@@ -197,12 +228,10 @@ export function AppSidebar({
   reads,
   spaceId,
   profile,
-  clientName,
 }: {
   reads: NoteitReads;
   spaceId: UserId;
-  profile: Profile | null;
-  clientName: string | null;
+  profile: CopiedProfile | null;
 }) {
   return (
     <Sidebar collapsible="icon">
@@ -213,7 +242,7 @@ export function AppSidebar({
         <Projects reads={reads} spaceId={spaceId} />
       </SidebarContent>
       <SidebarFooter>
-        <SignedInUser profile={profile} clientName={clientName} />
+        <SignedInUser profile={profile} />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

@@ -1,13 +1,13 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
 import { LoginIdentityId } from "./login-identity.id.ts";
-import { Profile, sameProfile } from "./profile.ts";
+import { CopiedProfile, sameProfile } from "./profile.ts";
 import { ProfileCopied, SignIn, UserSignedUp } from "./sign-in.command.ts";
 import { UserId } from "./user.id.ts";
 
 export const LoginIdentityState = Schema.Union([
   Schema.TaggedStruct("New", {}),
-  Schema.TaggedStruct("Linked", { userId: UserId, profile: Schema.optionalKey(Profile) }),
+  Schema.TaggedStruct("Linked", { userId: UserId, profile: Schema.optionalKey(CopiedProfile) }),
 ]);
 
 export class LoginIdentity extends Domain.Aggregate("LoginIdentity", {

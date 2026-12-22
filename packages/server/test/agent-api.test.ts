@@ -35,7 +35,12 @@ describe("AgentApi behind the session middleware", () => {
 
   it.live("tells an agent the profile copied when its user last signed in", () =>
     Effect.gen(function* () {
-      const profile = { name: "Ana Diaz", avatarUrl: "https://avatars.example/ana.png" };
+      const profile = {
+        name: "Ana Diaz",
+        handle: "ana",
+        email: "ana@example.com",
+        avatarUrl: "https://avatars.example/ana.png",
+      };
       const signIn = yield* SignInApi.clientInProcess;
       yield* signIn.SignIn({
         loginIdentityId: loginIdentityId("github", "1001"),

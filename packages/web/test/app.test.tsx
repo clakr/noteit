@@ -6,6 +6,7 @@ import { Unauthorized } from "@noteit/domain/session.middleware";
 import type { Outline } from "@noteit/domain/project/project-outline.query";
 import type { TaskContextResult } from "@noteit/domain/task/task-context.query";
 import { TaskId } from "@noteit/domain/task/task.id";
+import type { CopiedProfile } from "@noteit/domain/user/profile";
 import { UserId } from "@noteit/domain/user/user.id";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
@@ -258,22 +259,57 @@ describe("sidebar", () => {
     expect(await screen.findByRole("heading", { name: "Website" })).toBeTruthy();
   });
 
-  it("names the signed-in user in the user menu, with their initials until the avatar loads", async () => {
-    open(
-      "/",
-      fakeReads({
-        WhoAmI: () =>
-          Effect.succeed({
-            userId: ana,
-            client: { id: "noteit-web", name: "noteit web app" },
-            profile: { name: "Ana Diaz", avatarUrl: "https://avatars.example/ana.png" },
-          }),
-      }),
-    );
+  const signedInAs = (profile: CopiedProfile) =>
+    fakeReads({
+      WhoAmI: () =>
+        Effect.succeed({
+          userId: ana,
+          client: { id: "noteit-web", name: "noteit web app" },
+          profile,
+        }),
+    });
+  const anaProfile = {
+    name: "Ana Diaz",
+    handle: "ana",
+    email: "ana@example.com",
+    avatarUrl: "https://avatars.example/ana.png",
+  };
+
+  it("shows the signed-in user's handle and email in the user menu, with their initials until the avatar loads", async () => {
+    open("/", signedInAs(anaProfile));
     const nav = await sidebar();
-    const menu = await nav.findByRole("button", { name: /Ana Diaz/ });
+    const menu = await nav.findByRole("button", { name: /@ana/ });
+    expect(within(menu).getByText("ana@example.com")).toBeTruthy();
     expect(within(menu).getByText("AD")).toBeTruthy();
     expect(within(menu).queryByText("Signed in")).toBeNull();
+    expect(within(menu).queryByText("noteit web app")).toBeNull();
+  });
+
+  it("shows only the handle when the user has no public email", async () => {
+    open("/", signedInAs({ ...anaProfile, email: null }));
+    const nav = await sidebar();
+    const menu = await nav.findByRole("button", { name: /@ana/ });
+    expect(menu.textContent).toBe("AD@ana");
+  });
+
+  it("shows the display name for a profile copied before handles", async () => {
+    open("/", signedInAs({ name: "Ana Diaz", avatarUrl: null }));
+    const nav = await sidebar();
+    const menu = await nav.findByRole("button", { name: /Ana Diaz/ });
+    expect(within(menu).queryByText("Signed in")).toBeNull();
+  });
+
+  it("opens the user menu on the user's name, handle and email", async () => {
+    const user = userEvent.setup();
+    open("/", signedInAs(anaProfile));
+    const nav = await sidebar();
+    await user.click(await nav.findByRole("button", { name: /@ana/ }));
+    const menu = within(await screen.findByRole("menu"));
+    const header = within(menu.getAllByRole("group")[0]!);
+    expect(header.getByText("Ana Diaz")).toBeTruthy();
+    expect(header.getByText("@ana")).toBeTruthy();
+    expect(header.getByText("ana@example.com")).toBeTruthy();
+    expect(header.getByText("AD")).toBeTruthy();
   });
 
   it("says Signed in when the user has no profile yet", async () => {
