@@ -1,6 +1,8 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { AppSidebar } from "@/components/app-sidebar.tsx";
+import { HeaderBreadcrumb } from "@/components/header-breadcrumb.tsx";
 import { ReadError } from "@/components/read-error.tsx";
+import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { ReadFailed } from "@/noteit-reads.ts";
 import { whoAmI } from "@/queries.ts";
@@ -31,6 +33,11 @@ function SignedIn() {
       <SidebarInset>
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
           <SidebarTrigger className="-ms-1" />
+          <Separator
+            orientation="vertical"
+            className="me-2 data-vertical:h-4 data-vertical:self-auto"
+          />
+          <HeaderBreadcrumb reads={reads} />
         </header>
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
           <Outlet />
