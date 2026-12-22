@@ -1,0 +1,283 @@
+import { NoAccess } from "@noteit/domain/project/no-access.rejection";
+import { ProjectId } from "@noteit/domain/project/project.id";
+import { SectionId } from "@noteit/domain/project/section.id";
+import { NoteId } from "@noteit/domain/note/note.id";
+import { Unauthorized } from "@noteit/domain/session.middleware";
+import type { Outline } from "@noteit/domain/project/project-outline.query";
+import type { TaskContextResult } from "@noteit/domain/task/task-context.query";
+import { TaskId } from "@noteit/domain/task/task.id";
+import { UserId } from "@noteit/domain/user/user.id";
+import { createMemoryHistory } from "@tanstack/react-router";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import * as Effect from "effect/Effect";
+import { RpcClientDefect, RpcClientError } from "effect/rpc/RpcClientError";
+import { afterEach, describe, expect, it } from "vitest";
+import type { NoteitReads } from "../src/noteit-reads.ts";
+import { App } from "../src/router.tsx";
+
+// jsdom has no scrolling; TanStack Router restores scroll after each navigation.
+window.scrollTo = () => {};
+
+const ana = UserId.make("u-ana");
+const website = ProjectId.make("p-website");
+const design = SectionId.make("s-design");
+const launch = SectionId.make("s-launch");
+const mockups = TaskId.make("t-mockups");
+const colours = TaskId.make("t-colours");
+const triage = TaskId.make("t-triage");
+
+const offline = () =>
+  new RpcClientError({ reason: new RpcClientDefect({ message: "offline", cause: null }) });
+
+const outlineTask = (
+  id: TaskId,
+  title: string,
+  status: "open" | "in progress" | "completed",
+  sectionId: SectionId | null,
+  parentId: TaskId | null,
+): (typeof Outline.Type)["tasks"][number] => ({
+  id,
+  title,
+  status,
+  priority: "p2",
+  sectionId,
+  parentId,
+  requestedBy: [],
+  waitingOn: [],
+  blockedBy: [],
+  followUpOf: [],
+  relatesTo: [],
+  revisitOn: null,
+});
+
+const mockupsContext = (
+  description: string,
+  notes: TaskContextResult["notes"],
+): TaskContextResult => ({
+  project: { projectId: website, name: "Website" },
+  task: {
+    taskId: mockups,
+    title: "Draw mockups",
+    description,
+    status: "in progress",
+    priority: "p2",
+    sectionId: design,
+    parentId: null,
+    requestedBy: [],
+    blocked: false,
+    completion: null,
+  },
+  ancestors: [],
+  subtree: [],
+  relations: {
+    blockedBy: [],
+    blocks: [],
+    followUpOf: [],
+    followedUpBy: [],
+    relatesTo: [],
+    waitingOn: [],
+  },
+  notes,
+  openFyis: [],
+  activity: { entries: [], cursor: null },
+});
+
+const fakeReads = (overrides: Partial<NoteitReads> = {}): NoteitReads => ({
+  WhoAmI: () =>
+    Effect.succeed({ userId: ana, client: { id: "noteit-web", name: "noteit web app" } }),
+  ListProjects: () =>
+    Effect.succeed({
+      projects: [
+        { projectId: website, name: "Website" },
+        { projectId: ProjectId.make("p-errands"), name: "Errands" },
+      ],
+    }),
+  ProjectOutline: () =>
+    Effect.succeed({
+      project: { id: website, name: "Website" },
+      sections: [
+        { id: design, name: "Design" },
+        { id: launch, name: "Launch" },
+      ],
+      tasks: [
+        outlineTask(mockups, "Draw mockups", "in progress", design, null),
+        outlineTask(colours, "Pick colours", "completed", design, mockups),
+        outlineTask(triage, "Triage the inbox", "open", null, null),
+      ],
+    }),
+  TaskContext: () =>
+    Effect.succeed(
+      mockupsContext("Sketch the **home** page first.", [
+        {
+          noteId: NoteId.make("n-1"),
+          body: "Shared the first sketch with the team.",
+          late: false,
+          attachments: [],
+          fyi: null,
+          replacedBy: null,
+        },
+      ]),
+    ),
+  ...overrides,
+});
+
+const open = (path: string, reads: NoteitReads) =>
+  render(<App reads={reads} history={createMemoryHistory({ initialEntries: [path] })} />);
+
+const treeItem = (name: string) =>
+  screen
+    .getAllByRole("treeitem")
+    .find((item) => item.querySelector("[data-slot=tree-label]")?.textContent?.includes(name));
+
+afterEach(cleanup);
+
+describe("signed out", () => {
+  it("shows only the sign-in page, which returns to the page that was opened", async () => {
+    open(
+      "/spaces/u-ana/projects/p-website",
+      fakeReads({ WhoAmI: () => Effect.fail(new Unauthorized()) }),
+    );
+    expect(await screen.findByRole("heading", { name: "Sign in to noteit" })).toBeTruthy();
+    const signIn = screen.getByRole("link", { name: "Sign in with GitHub" });
+    const start = new URL(signIn.getAttribute("href") ?? "", "https://noteit.example");
+    expect(start.pathname).toBe("/browser-sign-in");
+    expect(start.searchParams.get("provider")).toBe("github");
+    expect(start.searchParams.get("returnTo")).toBe("/spaces/u-ana/projects/p-website");
+  });
+
+  it("says so when a sign-in didn't finish", async () => {
+    open("/sign-in?returnTo=%2F&failed=", fakeReads());
+    expect(await screen.findByText("Sign-in didn't finish. Try again.")).toBeTruthy();
+  });
+});
+
+describe("projects", () => {
+  it("lists the signed-in user's projects", async () => {
+    open("/", fakeReads());
+    expect((await screen.findByRole("link", { name: "Website" })).getAttribute("href")).toBe(
+      "/spaces/u-ana/projects/p-website",
+    );
+    expect(screen.getByRole("link", { name: "Errands" })).toBeTruthy();
+  });
+
+  it("says when there are no projects", async () => {
+    open("/", fakeReads({ ListProjects: () => Effect.succeed({ projects: [] }) }));
+    expect(await screen.findByText("No projects yet")).toBeTruthy();
+  });
+
+  it("says when the projects didn't load, and loads them on retry", async () => {
+    let calls = 0;
+    open(
+      "/",
+      fakeReads({
+        ListProjects: () =>
+          ++calls === 1
+            ? Effect.fail(offline())
+            : Effect.succeed({ projects: [{ projectId: website, name: "Website" }] }),
+      }),
+    );
+    expect(await screen.findByText("This didn't load.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("link", { name: "Website" })).toBeTruthy();
+  });
+});
+
+describe("project tree", () => {
+  it("shows sections, tasks and subtasks with their status, expanding and collapsing", async () => {
+    const user = userEvent.setup();
+    open("/spaces/u-ana/projects/p-website", fakeReads());
+    expect(await screen.findByRole("heading", { name: "Website" })).toBeTruthy();
+    expect(screen.getByRole("tree")).toBeTruthy();
+
+    const triageRow = treeItem("Triage the inbox");
+    expect(triageRow).toBeDefined();
+    expect(within(triageRow!).getByRole("img", { name: "Open" })).toBeTruthy();
+    expect(within(triageRow!).getByText("open")).toBeTruthy();
+
+    expect(treeItem("Design")).toBeDefined();
+    expect(within(treeItem("Launch")!).getByText("No tasks")).toBeTruthy();
+
+    const mockupsRow = treeItem("Draw mockups");
+    expect(within(mockupsRow!).getByText("in progress")).toBeTruthy();
+    expect(treeItem("Pick colours")).toBeUndefined();
+
+    await user.click(mockupsRow!.querySelector("[data-slot=tree-indicator]")!);
+    const coloursRow = await waitFor(() => {
+      const row = treeItem("Pick colours");
+      expect(row).toBeDefined();
+      return row!;
+    });
+    expect(within(coloursRow).getByRole("img", { name: "Done" })).toBeTruthy();
+    expect(within(coloursRow).getByText("completed")).toBeTruthy();
+
+    mockupsRow!.focus();
+    await user.keyboard("{ArrowLeft}");
+    await waitFor(() => expect(treeItem("Pick colours")).toBeUndefined());
+    await user.keyboard("{ArrowRight}");
+    await waitFor(() => expect(treeItem("Pick colours")).toBeDefined());
+
+    const designRow = treeItem("Design")!;
+    await user.click(designRow.querySelector("[data-slot=tree-indicator]")!);
+    await waitFor(() => expect(treeItem("Draw mockups")).toBeUndefined());
+  });
+
+  it("opens a task from the tree", async () => {
+    const user = userEvent.setup();
+    open("/spaces/u-ana/projects/p-website", fakeReads());
+    await screen.findByRole("tree");
+    await user.click(screen.getByText("Draw mockups"));
+    expect(await screen.findByRole("heading", { name: "Draw mockups" })).toBeTruthy();
+  });
+
+  it("says when a project has nothing in it", async () => {
+    open(
+      "/spaces/u-ana/projects/p-website",
+      fakeReads({
+        ProjectOutline: () =>
+          Effect.succeed({ project: { id: website, name: "Website" }, sections: [], tasks: [] }),
+      }),
+    );
+    expect(await screen.findByText("No sections or tasks yet")).toBeTruthy();
+  });
+
+  it("refuses another user's project", async () => {
+    open(
+      "/spaces/u-ben/projects/p-website",
+      fakeReads({
+        ProjectOutline: ({ spaceId }) => Effect.fail(new NoAccess({ spaceId, yourUserId: ana })),
+      }),
+    );
+    expect(await screen.findByText("You don't have access to this project.")).toBeTruthy();
+  });
+});
+
+describe("task page", () => {
+  it("shows the task's description and notes", async () => {
+    open("/spaces/u-ana/projects/p-website/tasks/t-mockups", fakeReads());
+    expect(await screen.findByRole("heading", { name: "Draw mockups" })).toBeTruthy();
+    expect(screen.getByText("in progress")).toBeTruthy();
+    expect(screen.getByText("Sketch the **home** page first.")).toBeTruthy();
+    expect(screen.getByText("Shared the first sketch with the team.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Website" }).getAttribute("href")).toBe(
+      "/spaces/u-ana/projects/p-website",
+    );
+  });
+
+  it("says when a task has no description or notes", async () => {
+    open(
+      "/spaces/u-ana/projects/p-website/tasks/t-mockups",
+      fakeReads({ TaskContext: () => Effect.succeed(mockupsContext("", [])) }),
+    );
+    expect(await screen.findByText("No description.")).toBeTruthy();
+    expect(screen.getByText("No notes yet.")).toBeTruthy();
+  });
+
+  it("says when the task didn't load", async () => {
+    open(
+      "/spaces/u-ana/projects/p-website/tasks/t-mockups",
+      fakeReads({ TaskContext: () => Effect.fail(offline()) }),
+    );
+    expect(await screen.findByText("This didn't load.")).toBeTruthy();
+  });
+});

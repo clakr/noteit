@@ -78,6 +78,10 @@ _Avoid_: Account, login, external id
 An agent, such as a harness or the CLI, that a user has let act for them. Each one signs in separately, so its writes can be told apart.
 _Avoid_: App, integration, token
 
+**Browser sign-in**:
+A browser signed in to the web app as a user, named by an `HttpOnly` cookie. It lasts a fixed 30 days, and signing out ends it at once. Its calls name the web app as their client.
+_Avoid_: Session, login session
+
 ## People
 
 **Person**:
@@ -200,7 +204,7 @@ _Avoid_: Justification, commit message
 
 **Session reference**:
 The agent harness and session that made a write, and for a subagent the session that started it (its parent session). It records who made the write, while the write's source records where it came from. The CLI fills it from the harness when the write sends none; one the write sends replaces it whole.
-_Avoid_: Trace id
+_Avoid_: Trace id; "session" for a browser's sign-in (that's a browser sign-in)
 
 **Context**:
 Everything relevant to one task, person or project gathered in a single read: the item, its tree, relations, notes and activity.

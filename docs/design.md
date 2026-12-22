@@ -33,11 +33,12 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 - Signup is open: anyone with an account at a configured login provider gets a user the first time they sign in. Sign-in and client registration are rate limited.
 - No Cloudflare Access: its settings apply to the whole Cloudflare account, not to one project.
 - The CLI signs in with the same OAuth flow. There are no personal API tokens.
+- The web app's browser signs in with the same login providers and gets an `HttpOnly` cookie, a **browser sign-in** that lasts a fixed 30 days ([ADR 0009](adr/0009-browser-sign-in-with-a-cookie-on-the-same-origin.md)).
 
 **Files.** `UploadUrl` returns a presigned R2 upload URL, the agent PUTs the file to it, then attaches it to a note. The CLI's `noteit attach` does all three from local paths: it finds each file's type from its contents, checks every file against the same rules as the server before uploading any, and never prints the URL. An attachment is an image (PNG, JPEG, GIF, WebP) or a PDF of at most 25 MB, and an upload URL expires after 15 minutes ([ADR 0006](adr/0006-attachments-uploaded-to-r2-through-presigned-urls.md)).
 
 **Reads, in order:**
-1. A web app (React and TanStack, tentative) with list, board, Waiting-by-person and the tree/timeline view.
+1. A web app (`packages/web`: React, TanStack Router and Query) with list, board, Waiting-by-person and the tree/timeline view. The Worker serves it on its own origin, and it reads through the CLI's typed RPC client ([ADR 0009](adr/0009-browser-sign-in-with-a-cookie-on-the-same-origin.md)).
 2. **MCP Apps** UI (`io.modelcontextprotocol/ui`) inside Claude and ChatGPT. It does not render in Claude Code or OpenCode.
 3. Later: a desktop app, desktop widgets and mobile. A PWA covers mobile and push reminders early on.
 
@@ -172,14 +173,13 @@ See [ADR 0008](adr/0008-typed-sources-with-reads-and-cursors.md).
 Four specs, in this order:
 1. **Switchover MVP** ([#1](https://github.com/clakr/noteit/issues/1)): projects, sections, tasks and subtasks; task status with start and stop; `blocks`, `waitingOn`, `followUpOf` and `relatesTo`; per-user people and `requestedBy`; notes, attachments and FYIs; the activity log; the default scale plus untriaged; the ready, blocked and waiting-by-person queries and `taskContext`; remote MCP and the CLI with its Agent Skill, behind OAuth.
 2. **Rules and custom priority scales**, including reprioritisation, plus due dates, labels, and soft delete with restore.
-3. **Web app**: list, board, Waiting-by-person, tree/timeline, and the WYSIWYG editor.
+3. **Web app**: list, board, Waiting-by-person, tree/timeline, and the WYSIWYG editor. First slice: read-only projects, project tree and task pages ([#60](https://github.com/clakr/noteit/issues/60)).
 4. **The rest**: MCP Apps, delegation stages (a) and (b), the person and project context queries, HTTP/OpenAPI, and the Todoist archive.
 
 Later, after the four specs: **shared projects**, where several users work on one project. The MVP doesn't build them, but its keys and access check leave room for them without moving data ([ADR 0004](adr/0004-per-user-spaces-and-open-signup.md)).
 
 ## Still open
 
-- The web framework (React + TanStack) is tentative.
 - When to move to delegation stage (b).
 - Subtasks of Todoist tasks moved over: decide when the case comes up.
 - More kinds of note, and recurring tasks.

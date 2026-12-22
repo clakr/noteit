@@ -1,3 +1,9 @@
+import type {
+  KVNamespace,
+  KVNamespaceListOptions,
+  KVNamespacePutOptions,
+} from "@cloudflare/workers-types";
+
 interface Entry {
   readonly value: string;
   readonly metadata: string;
