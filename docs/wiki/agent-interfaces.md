@@ -24,7 +24,7 @@ Research done by a subagent on 2026-12-17, plus the owner's choices on the same 
 ## Decisions (owner, 2026-12-17)
 - Writes come through one Alchemy `Domain.Api` served as remote MCP, as a CLI with an Agent Skill, and as HTTP. See [alchemy-v2](alchemy-v2.md).
 - Reads come in this order:
-  1. a web app (React + TanStack, tentative)
+  1. a web app (React + TanStack, tentative; settled and shipped read-only on 2026-12-22, see [web app](web-app-2026-12-22.md))
   2. MCP Apps
   3. later, desktop, widgets and mobile, with a PWA for push reminders
 - The owner ruled out OpenCode's browse MCP, because it doesn't move with them to other harnesses.
