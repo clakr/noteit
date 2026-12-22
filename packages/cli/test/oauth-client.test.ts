@@ -19,7 +19,7 @@ const FakeProvider: LoginProvider = {
   identify: async ({ code }) => ({
     _tag: "SignedIn",
     id: code,
-    profile: { name: code, avatarUrl: null },
+    profile: { name: code, handle: code, email: null, avatarUrl: null },
   }),
 };
 

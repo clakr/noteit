@@ -1,7 +1,7 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
 import { LoginIdentityId } from "./login-identity.id.ts";
-import { Profile } from "./profile.ts";
+import { CopiedProfile, Profile } from "./profile.ts";
 import { UserId } from "./user.id.ts";
 
 export class UserSignedUp extends Domain.Event("UserSignedUp", {
@@ -10,7 +10,7 @@ export class UserSignedUp extends Domain.Event("UserSignedUp", {
 
 export class ProfileCopied extends Domain.Event("ProfileCopied", {
   userId: UserId,
-  profile: Profile,
+  profile: CopiedProfile,
 }) {}
 
 export class SignIn extends Domain.Command(

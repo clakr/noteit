@@ -27,12 +27,7 @@ function SignedIn() {
   const { reads, me } = Route.useRouteContext();
   return (
     <SidebarProvider>
-      <AppSidebar
-        reads={reads}
-        spaceId={me.userId}
-        profile={me.profile ?? null}
-        clientName={me.client?.name ?? null}
-      />
+      <AppSidebar reads={reads} spaceId={me.userId} profile={me.profile ?? null} />
       <SidebarInset>
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
           <SidebarTrigger className="-ms-1" />
