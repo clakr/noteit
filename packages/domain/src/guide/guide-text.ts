@@ -151,6 +151,7 @@ noteit api ready-tasks --space-id <your userId> --project-id <project id>
 ## Notes, attachments and FYIs
 
 - A note is Markdown on a task, kept apart from its description and from the activity log. Write one with \`AddNote\`; \`EditNote\` replaces its body and the log keeps the previous one. Read a task's notes with \`TaskNotes\`.
+- For a small change to a note or a task's description, find and replace instead of sending all the text back: \`ReplaceInNote\` or \`ReplaceInDescription\`, with \`find\` (the exact text to change, copied from the current text) and \`replace\` (its new text, taken as it is; empty removes it). One replacement per call. \`find\` matches case and must appear exactly once (\`NoMatch\` if it's missing, \`ManyMatches\` if it repeats), unless you set \`replaceAll: true\` to replace every match. The log keeps the previous text, as with \`EditNote\` and \`EditTask\`; a replacement that leaves the text as it was changes nothing.
 - When a note is out of date, write the current one with \`AddNote\`, then mark the old one with \`ReplaceNote\`: \`noteId\` is the old note and \`replacedBy\` the new one, on the same task. The old note keeps its body and its place, and shows \`replacedBy\` in \`TaskNotes\`, \`TaskContext\` and \`OpenFyis\`; a current note has \`replacedBy: null\`. Replacing it again with the same note changes nothing. A note that is already replaced can't be pointed at another note, and \`replacedBy\` must be a current note: replace the newest note in the chain instead.
 - With the CLI, attach local files with \`noteit attach\`, and prefer it to the steps below: it does all three in one command, and the presigned URL stays out of your transcript. Give \`--space-id\`, \`--project-id\`, \`--task-id\`, one \`--file <path>\` per file and \`--source-id\` (with \`--from\` and \`--to\` for a range of chat messages). Then either \`--note-id <note id>\` to attach the files to an existing note (\`AttachFiles\`), or \`--body "<Markdown>"\` to write a new note with them (\`AddNote\`), with \`--new-note-id <new id>\` to choose its id (a UUID otherwise). It finds each file's type from its contents and its size on disk, and checks every file before uploading any: a file that is too large or not an image or a PDF fails as \`UploadTooLarge\` or \`UnsupportedFileType\` on stderr, like the server's rejection, and nothing is uploaded. On success it prints the write's reply as JSON, with \`noteId\` and each file's \`{ attachmentId, fileName, contentType, size }\`.
 - To attach a file (an image or a PDF, at most 25 MB) over MCP, or without \`noteit attach\`:
@@ -159,7 +160,7 @@ noteit api ready-tasks --space-id <your userId> --project-id <project id>
   3. Attach it under the same \`attachmentId\`: in \`attachments\` of \`AddNote\`, or with \`AttachFiles\` on an existing note. Several files can go on one note. An expired URL can't be used: ask for a new one. Attach soon after uploading: an upload not attached within a day is deleted, and so is one an attach refuses for its size or type.
 - \`DeleteAttachment\` removes the file. The note keeps the attachment, with \`deleted: true\`. Its \`attachmentId\` can't be used again.
 - An FYI is a note for one or more people in your directory (\`AddFyi\`, with \`to\`), open until you resolve it with \`ResolveFyi\` once they've been told. Say how in \`reason\`, such as \`"Told them on a call"\`. \`OpenFyis\` lists a person's open FYIs across your projects: use it before you talk to them.
-- A completed task still takes notes, note edits, note replacements (\`ReplaceNote\`), attachments, FYI resolutions, incoming relations and revisit dates (\`SetRevisit\`). Each is a **late note**: its event has \`late: true\`, as does its entry in that task's activity log, and a note written after completion shows \`late: true\` in \`TaskNotes\` and \`OpenFyis\`.
+- A completed task still takes notes, note edits (\`EditNote\`, \`ReplaceInNote\`), note replacements (\`ReplaceNote\`), attachments, FYI resolutions, incoming relations and revisit dates (\`SetRevisit\`). Each is a **late note**: its event has \`late: true\`, as does its entry in that task's activity log, and a note written after completion shows \`late: true\` in \`TaskNotes\` and \`OpenFyis\`.
 
 \`\`\`sh
 noteit attach --space-id <your userId> --project-id <project id> --task-id <task id> --file shot.png --file quote.pdf --body "Hero copy updated on the live site" --source-id <source id>
@@ -214,7 +215,8 @@ Send a \`command\` as \`AgentApi_<Call>_send\` and a \`query\` as \`AgentApi_<Ca
 | \`CreateSection\`, \`RenameSection\` | command | Create a section at the end of the project's sections, or rename one. |
 | \`ReorderSections\` | command | Put the sections in a new order. \`sectionIds\` lists every section exactly once. |
 | \`CreateTask\` | command | Create an open, untriaged task. \`description\` (Markdown), \`sectionId\` and \`parentId\` are optional; the parent must be in the same project. |
-| \`EditTask\` | command | Change the \`title\`, the \`description\`, or both. The previous description is kept. |
+| \`EditTask\` | command | Change the \`title\`, the \`description\`, or both. The previous description is kept. For a small change to the description, use \`ReplaceInDescription\`. |
+| \`ReplaceInDescription\` | command | Replace \`find\` with \`replace\` in a task's \`description\`, without sending all of it: see "Notes, attachments and FYIs". The previous description is kept. |
 | \`MoveTask\` | command | Change the task's \`sectionId\` or \`parentId\` within its project. Leave out what stays the same; \`null\` removes the section or the parent. |
 | \`StartTask\`, \`StopTask\` | command | Move a task from \`open\` to \`in progress\`, and back. Starting a blocked task needs \`force\` and a \`reason\`. |
 | \`CompleteTask\` | command | Complete a task that is \`open\` or \`in progress\`, with an optional \`outcome\` (Markdown saying what came of it) and an optional \`revisitOn\` (\`YYYY-MM-DD\`, the day to check it again), both shown in \`TaskContext\` as \`completion\`. Completing a blocked task needs \`force\` and a \`reason\`. |
@@ -238,7 +240,8 @@ Send a \`command\` as \`AgentApi_<Call>_send\` and a \`query\` as \`AgentApi_<Ca
 | \`BlockedTasks\` | query | The project's blocked tasks that aren't completed as \`{ tasks }\`, each \`{ taskId, title, status, sectionId, parentId, openBlockers }\`; each blocker is \`{ taskId, title, status }\`. |
 | \`UploadUrl\` | query | A presigned URL to PUT one file for \`attachmentId\`, as \`{ attachmentId, url, method, headers, expiresAt }\`: see "Notes, attachments and FYIs". |
 | \`AddNote\` | command | Write a Markdown note (\`body\`) on a task, with a \`noteId\` you choose and optional \`attachments\`, each \`{ attachmentId, fileName }\`. |
-| \`EditNote\` | command | Replace a note's \`body\`. The previous body is kept in the activity log. |
+| \`EditNote\` | command | Replace a note's \`body\`. The previous body is kept in the activity log. For a small change, use \`ReplaceInNote\`. |
+| \`ReplaceInNote\` | command | Replace \`find\` with \`replace\` in a note's \`body\`, without sending all of it. The previous body is kept in the activity log. A note can't be left empty. |
 | \`ReplaceNote\` | command | Mark a note (\`noteId\`) as replaced by a newer note on the same task (\`replacedBy\`). The old note keeps its body. Replacing it again with the same note changes nothing. |
 | \`AttachFiles\` | command | Attach uploaded files (\`attachments\`) to an existing note. Files already on it are left as they are. |
 | \`DeleteAttachment\` | command | Remove an attachment's file; the note keeps the attachment, marked \`deleted\`. |
@@ -295,6 +298,9 @@ A rejected call changes nothing (it is only recorded in the activity log) and an
 | \`NoteReplacesItself\` | A note can't replace itself. Send the newer note as \`replacedBy\`, writing it with \`AddNote\` first. |
 | \`NoteAlreadyReplaced\` | The note is already replaced by the note in \`replacedBy\`. To point to a newer note, replace that one instead. |
 | \`ReplacementIsReplaced\` | The note sent as \`replacedBy\` (\`noteId\` here) is itself replaced by the note in \`replacedBy\`. Point at the current note: send that one as \`replacedBy\`. |
+| \`NoMatch\` | \`find\` isn't in the text; it must match exactly, case included. Re-read the text (\`TaskContext\` or \`TaskNotes\`) and copy \`find\` from it exactly. |
+| \`ManyMatches\` | \`find\` appears \`matches\` times. Make \`find\` longer, with text around it, so it matches once, or set \`replaceAll: true\` to replace every match. |
+| \`NoteWouldBeEmpty\` | The replacement would leave the note empty. Keep some text, or write the current note with \`AddNote\` and mark this one with \`ReplaceNote\`. |
 | \`NoSuchUpload\` | Nothing was uploaded under that \`attachmentId\`. Ask for a URL with \`UploadUrl\`, PUT the file before it expires, then attach it. |
 | \`UploadTooLarge\` | The file is over 25 MB (\`maxSize\`, in bytes). Shrink or split it. |
 | \`UnsupportedFileType\` | Only the types in \`allowedTypes\` can be attached. Convert the file, such as a screenshot to PNG. |

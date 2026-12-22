@@ -48,6 +48,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 - A task has an optional parent. There is no depth limit.
 - A task's section is independent of its parent's, but the task must be in the same project.
 - The description is Markdown.
+- A description or a note is edited either whole (`EditTask`, `EditNote`) or with one find and replace per write (`ReplaceInDescription`, `ReplaceInNote`), so a small change doesn't resend the whole text. The text to find matches literally and case-sensitively, and must appear once unless every match is replaced. A note can't be left empty; a description can.
 - A task's status is `open`, `in progress` or `completed`. Start and stop commands move a task between `open` and `in progress`, which helps with long-running tasks. A task can be completed straight from `open`.
 - A task can have a due date. No recurring tasks in v1.
 - Completing a task can carry an optional Markdown **outcome**: what came of it. The task keeps its completion, `{ at, outcome, revisitOn }`, until it is reopened, which clears it; earlier completions stay in the activity log. Tasks completed before completions were kept have `at: null`. An outcome can't be edited; a late note adds to it.
