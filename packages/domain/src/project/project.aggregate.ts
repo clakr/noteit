@@ -27,6 +27,7 @@ import {
   ReplaceNote,
   ReplacementIsReplaced,
 } from "../note/replace-note.command.ts";
+import { NoteWouldBeEmpty, ReplaceInNote } from "../note/replace-in-note.command.ts";
 import { FyiResolved, NotAnFyi, ResolveFyi } from "../note/resolve-fyi.command.ts";
 import { checkUpload } from "../note/upload-rules.ts";
 import { UploadedFiles } from "../uploaded-files.context.ts";
@@ -60,6 +61,7 @@ import {
   RemoveFollowUpOf,
 } from "../task/remove-follow-up-of.command.ts";
 import { RelatesToRemoved } from "../task/remove-relates-to.command.ts";
+import { ReplaceInDescription } from "../task/replace-in-description.command.ts";
 import { ReopenTask, TaskNotCompleted, TaskReopened } from "../task/reopen-task.command.ts";
 import { RequestedBySet, SetRequestedBy } from "../task/set-requested-by.command.ts";
 import { SetRevisit, TaskRevisitSet } from "../task/set-revisit.command.ts";
@@ -77,6 +79,7 @@ import { sameTask, TaskRef } from "../task/task-ref.ts";
 import { TaskStatus } from "../task/task-status.ts";
 import { TaskId } from "../task/task.id.ts";
 import { sameTarget, Wait } from "../task/wait.ts";
+import { replaceText } from "../text/replace-text.ts";
 import type { UserId } from "../user/user.id.ts";
 import { CreateProject, ProjectAlreadyExists, ProjectCreated } from "./create-project.command.ts";
 import { CreateSection, SectionAlreadyExists, SectionCreated } from "./create-section.command.ts";
@@ -300,6 +303,7 @@ export class Project extends Domain.Aggregate("Project", {
     ReorderSections,
     CreateTask,
     EditTask,
+    ReplaceInDescription,
     MoveTask,
     StartTask,
     StopTask,
@@ -317,6 +321,7 @@ export class Project extends Domain.Aggregate("Project", {
     AddNote,
     AddFyi,
     EditNote,
+    ReplaceInNote,
     ReplaceNote,
     AttachFiles,
     DeleteAttachment,
@@ -401,6 +406,20 @@ export class Project extends Domain.Aggregate("Project", {
                 ...by,
               }),
             ]),
+      ];
+    }),
+    ReplaceInDescription: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* changeableTask(project, cmd.taskId);
+      const description = yield* replaceText(task.description, cmd);
+      if (description === task.description) return [];
+      return [
+        new TaskDescriptionEdited({
+          taskId: cmd.taskId,
+          description,
+          previousDescription: task.description,
+          ...(yield* attribution(cmd)),
+        }),
       ];
     }),
     MoveTask: Effect.fn(function* (state, cmd) {
@@ -626,6 +645,25 @@ export class Project extends Domain.Aggregate("Project", {
           taskId: cmd.taskId,
           noteId: cmd.noteId,
           body: cmd.body,
+          previousBody: note.body,
+          ...lateOn(task),
+          ...(yield* attribution(cmd)),
+        }),
+      ];
+    }),
+    ReplaceInNote: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* taskIn(project, cmd.taskId);
+      const note = yield* noteIn(task, cmd.noteId);
+      const body = yield* replaceText(note.body, cmd);
+      if (body === "")
+        return yield* new NoteWouldBeEmpty({ taskId: cmd.taskId, noteId: cmd.noteId });
+      if (body === note.body) return [];
+      return [
+        new NoteEdited({
+          taskId: cmd.taskId,
+          noteId: cmd.noteId,
+          body,
           previousBody: note.body,
           ...lateOn(task),
           ...(yield* attribution(cmd)),
