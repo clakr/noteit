@@ -454,6 +454,113 @@ describe("project tree", () => {
   });
 });
 
+describe("breadcrumb", () => {
+  const breadcrumb = async () =>
+    within(await screen.findByRole("navigation", { name: "breadcrumb" }));
+  const trail = (nav: Awaited<ReturnType<typeof breadcrumb>>) =>
+    nav.getAllByRole("listitem").map((item) => ({
+      text: item.textContent,
+      href: item.querySelector("a")?.getAttribute("href") ?? null,
+      current: item.querySelector("[aria-current=page]") !== null,
+    }));
+  const ancestor = (id: string, title: string, parentId: TaskId | null) => ({
+    taskId: TaskId.make(id),
+    title,
+    status: "open" as const,
+    priority: "p2" as const,
+    sectionId: design,
+    parentId,
+  });
+  const withAncestors = (ancestors: TaskContextResult["ancestors"]) =>
+    fakeReads({
+      TaskContext: () => Effect.succeed({ ...mockupsContext("", []), ancestors }),
+    });
+
+  it("shows Projects as the current page on the projects list", async () => {
+    open("/", fakeReads());
+    const nav = await breadcrumb();
+    expect(trail(nav)).toEqual([{ text: "Projects", href: null, current: true }]);
+  });
+
+  it("links back to Projects from a project", async () => {
+    open("/spaces/u-ana/projects/p-website", fakeReads());
+    const nav = await breadcrumb();
+    await nav.findByText("Website");
+    expect(trail(nav)).toEqual([
+      { text: "Projects", href: "/", current: false },
+      { text: "Website", href: null, current: true },
+    ]);
+  });
+
+  it("links to the project and each ancestor task from a task", async () => {
+    open(
+      "/spaces/u-ana/projects/p-website/tasks/t-mockups",
+      withAncestors([
+        ancestor("t-site", "Build the site", null),
+        ancestor("t-pages", "Design the pages", TaskId.make("t-site")),
+      ]),
+    );
+    const nav = await breadcrumb();
+    await nav.findByText("Draw mockups");
+    expect(trail(nav)).toEqual([
+      { text: "Projects", href: "/", current: false },
+      { text: "Website", href: "/spaces/u-ana/projects/p-website", current: false },
+      {
+        text: "Build the site",
+        href: "/spaces/u-ana/projects/p-website/tasks/t-site",
+        current: false,
+      },
+      {
+        text: "Design the pages",
+        href: "/spaces/u-ana/projects/p-website/tasks/t-pages",
+        current: false,
+      },
+      { text: "Draw mockups", href: null, current: true },
+    ]);
+  });
+
+  it("collapses the middle of more than three ancestors into a menu of links", async () => {
+    const user = userEvent.setup();
+    open(
+      "/spaces/u-ana/projects/p-website/tasks/t-mockups",
+      withAncestors([
+        ancestor("t-a", "Launch", null),
+        ancestor("t-b", "Build the site", TaskId.make("t-a")),
+        ancestor("t-c", "Design the pages", TaskId.make("t-b")),
+        ancestor("t-d", "Home page", TaskId.make("t-c")),
+      ]),
+    );
+    const nav = await breadcrumb();
+    await nav.findByText("Draw mockups");
+    expect(trail(nav).map((crumb) => crumb.text)).toEqual([
+      "Projects",
+      "Website",
+      "Launch",
+      "More",
+      "Home page",
+      "Draw mockups",
+    ]);
+    await user.click(nav.getByRole("button", { name: "More tasks" }));
+    const menu = within(await screen.findByRole("menu"));
+    const items = menu.getAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual(["Build the site", "Design the pages"]);
+    expect(items.map((item) => item.getAttribute("href"))).toEqual([
+      "/spaces/u-ana/projects/p-website/tasks/t-b",
+      "/spaces/u-ana/projects/p-website/tasks/t-c",
+    ]);
+  });
+
+  it("shows only the last two crumbs when the header is narrow", async () => {
+    open("/spaces/u-ana/projects/p-website/tasks/t-mockups", fakeReads());
+    const nav = await breadcrumb();
+    await nav.findByText("Draw mockups");
+    const hiddenOnMobile = nav
+      .getAllByRole("listitem")
+      .map((item) => item.classList.contains("hidden"));
+    expect(hiddenOnMobile).toEqual([true, false, false]);
+  });
+});
+
 describe("task page", () => {
   it("shows the task's description and notes", async () => {
     open("/spaces/u-ana/projects/p-website/tasks/t-mockups", fakeReads());

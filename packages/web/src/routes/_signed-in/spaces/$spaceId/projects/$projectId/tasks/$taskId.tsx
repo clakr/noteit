@@ -2,7 +2,7 @@ import { ProjectId } from "@noteit/domain/project/project.id";
 import { TaskId } from "@noteit/domain/task/task.id";
 import { UserId } from "@noteit/domain/user/user.id";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { ReadError } from "@/components/read-error.tsx";
 import { DoneMark, StatusBadge } from "@/components/task-state.tsx";
 import { Badge } from "@/components/ui/badge";
@@ -25,16 +25,9 @@ function Task() {
   if (context.isPending) return <Skeleton aria-label="Loading task" className="h-48" />;
   if (context.isError)
     return <ReadError error={context.error} onRetry={() => void context.refetch()} />;
-  const { project, task, notes } = context.data;
+  const { task, notes } = context.data;
   return (
     <>
-      <nav className="flex gap-2 text-sm text-muted-foreground">
-        <Link to="/">Projects</Link>
-        <span aria-hidden>/</span>
-        <Link to="/spaces/$spaceId/projects/$projectId" params={{ spaceId, projectId }}>
-          {project.name}
-        </Link>
-      </nav>
       <header className="flex items-center gap-2">
         <DoneMark status={task.status} />
         <h1 className="font-heading text-lg font-medium">{task.title}</h1>

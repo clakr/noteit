@@ -32,6 +32,10 @@ Single-context: one `GLOSSARY.md` and one `docs/adr/` at the root, shared by eve
 
 Work in this checkout. Don't create git worktrees or new folders under `~/projects`. Branch off `main`, commit there, push, and open a PR that closes the ticket.
 
+## Local dev
+
+`pnpm run dev` runs the whole stack on local workerd at `http://localhost:1337`, with its own empty data, under the `dev` stage. It reads `.env.dev` (gitignored) instead of `.env`. That file needs `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, plus `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` from a separate GitHub OAuth App whose callback URL is `http://localhost:1337/callback`. The web app is built when the stack starts, so restart it to see web changes.
+
 ## Deploy
 
 Deploy with the root scripts, which pin the Alchemy stage to `prod`: `pnpm run plan`, `pnpm run deploy`, `pnpm run destroy` (plain `pnpm deploy` is a pnpm built-in, not the script). `.env` is gitignored. Add `ALCHEMY_STAGE=prod` to it in each checkout so a bare `alchemy deploy` uses `prod` too; without it, a bare deploy uses `live_$USER`. Alchemy state is local, in `.alchemy/` (gitignored), so destroy from the checkout that deployed. Prod holds real data, so never run `pnpm run destroy` without the owner's explicit approval ([data plan](docs/wiki/data-wipe-2026-12-19.md)).

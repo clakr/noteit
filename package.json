@@ -2,6 +2,7 @@
   "name": "noteit",
   "private": true,
   "scripts": {
+    "dev": "alchemy dev --stage dev --env-file .env.dev",
     "plan": "alchemy plan --stage prod",
     "deploy": "alchemy deploy --stage prod",
     "destroy": "alchemy destroy --stage prod",

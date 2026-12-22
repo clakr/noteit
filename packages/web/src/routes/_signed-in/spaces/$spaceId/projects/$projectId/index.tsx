@@ -1,7 +1,7 @@
 import { ProjectId } from "@noteit/domain/project/project.id";
 import { UserId } from "@noteit/domain/user/user.id";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { ProjectTree } from "@/components/project-tree.tsx";
 import { ReadError } from "@/components/read-error.tsx";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -23,9 +23,6 @@ function Project() {
   const { project, sections, tasks } = outline.data;
   return (
     <>
-      <nav className="text-sm text-muted-foreground">
-        <Link to="/">Projects</Link>
-      </nav>
       <h1 className="font-heading text-lg font-medium">{project.name}</h1>
       {sections.length === 0 && tasks.length === 0 ? (
         <Empty>
