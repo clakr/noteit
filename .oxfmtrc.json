@@ -1,4 +1,15 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "ignorePatterns": ["**/*.md", ".agents/**", "docs/**"]
+  "ignorePatterns": ["**/*.md", ".agents/**", "docs/**", "packages/web/src/routeTree.gen.ts"],
+  "overrides": [
+    {
+      "files": ["packages/web/**"],
+      "options": {
+        "sortTailwindcss": {
+          "stylesheet": "./packages/web/src/index.css",
+          "functions": ["cn", "cva"]
+        }
+      }
+    }
+  ]
 }
