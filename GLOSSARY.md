@@ -78,6 +78,10 @@ _Avoid_: Account, login, external id
 An agent, such as a harness or the CLI, that a user has let act for them. Each one signs in separately, so its writes can be told apart.
 _Avoid_: App, integration, token
 
+**Browser sign-in**:
+A browser signed in to the web app as a user, named by an `HttpOnly` cookie. It lasts a fixed 30 days, and signing out ends it at once. Its calls name the web app as their client.
+_Avoid_: Session, login session
+
 ## People
 
 **Person**:
