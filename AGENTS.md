@@ -34,7 +34,7 @@ Work in this checkout. Don't create git worktrees or new folders under `~/projec
 
 ## Local dev
 
-`pnpm run dev` runs the whole stack on local workerd at `http://localhost:1337`, with its own empty data, under the `dev` stage. It reads `.env.dev` (gitignored) instead of `.env`. That file needs `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, plus `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` from a separate GitHub OAuth App whose callback URL is `http://localhost:1337/callback`. The web app is built when the stack starts, so restart it to see web changes.
+`pnpm run dev` runs the whole stack on local workerd at `http://localhost:1337`, with its own empty data, under the `dev` stage. It reads `.env.dev` (gitignored) instead of `.env`. That file needs `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, plus `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` from a separate GitHub OAuth App whose callback URL is `http://localhost:1337/callback`. The web app is built when the stack starts, so restart it to see web changes. Stop it before `pnpm run plan` or `pnpm run deploy`: both build into `packages/web/dist`.
 
 ## Deploy
 
