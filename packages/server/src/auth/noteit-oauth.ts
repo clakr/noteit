@@ -10,15 +10,19 @@ import { HttpStatus } from "@noteit/domain/http-status";
 import { type LoginIdentityId, loginIdentityId } from "@noteit/domain/user/login-identity.id";
 import type { UserId } from "@noteit/domain/user/user.id";
 import * as Schema from "effect/Schema";
+import * as Option from "effect/Option";
 import { ActorHeader, encodeActor } from "../actor-header.ts";
+import { BrowserSignInPath, BrowserSignOutPath, makeBrowserSignIn } from "./browser-sign-in.ts";
 import { consentPage, errorPage } from "./consent-page.ts";
 import type { LoginProvider } from "./login-provider.ts";
+import { pkce } from "./pkce.ts";
 
 export interface NoteitOAuthOptions {
   readonly loginProviders: ReadonlyArray<LoginProvider>;
   readonly signIn: (loginIdentity: LoginIdentityId) => Promise<UserId>;
   readonly api: (request: Request) => Promise<Response>;
   readonly rateLimit: (key: string) => Promise<boolean>;
+  readonly now?: () => number;
 }
 
 export interface NoteitOAuthEnv {
@@ -26,8 +30,14 @@ export interface NoteitOAuthEnv {
 }
 
 const ResourcePath = "/mcp";
-const RateLimitedPaths = new Set(["/register", "/authorize", "/callback", "/token"]);
-const CodeVerifierBytes = 32;
+const RpcPath = "/mcp/rpc";
+const RateLimitedPaths = new Set([
+  "/register",
+  "/authorize",
+  "/callback",
+  "/token",
+  BrowserSignInPath,
+]);
 
 const Upstream = Schema.Struct({ provider: Schema.String, codeVerifier: Schema.String });
 const decodeUpstream = Schema.decodeUnknownSync(Upstream);
@@ -39,18 +49,6 @@ const helpers = (env: Env) => {
   if (env.OAUTH_PROVIDER === undefined)
     throw new Error("OAuthProvider sets env.OAUTH_PROVIDER before calling the default handler");
   return env.OAUTH_PROVIDER;
-};
-
-const base64Url = (bytes: Uint8Array) =>
-  btoa(String.fromCharCode(...bytes))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/, "");
-
-const pkce = async () => {
-  const codeVerifier = base64Url(crypto.getRandomValues(new Uint8Array(CodeVerifierBytes)));
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(codeVerifier));
-  return { codeVerifier, codeChallenge: base64Url(new Uint8Array(digest)) };
 };
 
 const html = (body: string, status: number, headers = new Headers()) => {
@@ -78,6 +76,12 @@ export const makeNoteitOAuth = (options: NoteitOAuthOptions) => {
   const providers = new Map<string, LoginProvider>(
     options.loginProviders.map((provider) => [provider.id, provider]),
   );
+  const browserSignIn = makeBrowserSignIn({
+    providers,
+    signIn: options.signIn,
+    now: options.now ?? Date.now,
+    callbackUri,
+  });
 
   const authorize = async (request: Request, env: Env): Promise<Response> => {
     const oauth = helpers(env);
@@ -182,12 +186,15 @@ export const makeNoteitOAuth = (options: NoteitOAuthOptions) => {
     },
   };
 
+  const withActor = (request: Request, actor: Actor) => {
+    const headers = new Headers(request.headers);
+    headers.set(ActorHeader, encodeActor(actor));
+    return options.api(new Request(request, { headers }));
+  };
+
   const apiHandler = {
-    fetch: (request: Request, _env: Env, ctx: { readonly props: unknown }) => {
-      const headers = new Headers(request.headers);
-      headers.set(ActorHeader, encodeActor(decodeActor(ctx.props)));
-      return options.api(new Request(request, { headers }));
-    },
+    fetch: (request: Request, _env: Env, ctx: { readonly props: unknown }) =>
+      withActor(request, decodeActor(ctx.props)),
   };
 
   const providersByOrigin = new Map<string, OAuthProvider<Env>>();
@@ -219,6 +226,19 @@ export const makeNoteitOAuth = (options: NoteitOAuthOptions) => {
         const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
         if (!(await options.rateLimit(ip)))
           return new Response("Too Many Requests", { status: HttpStatus.TooManyRequests });
+      }
+      const kv = env.OAUTH_KV;
+      if (url.pathname === BrowserSignInPath && request.method === "GET")
+        return browserSignIn.start(request, kv);
+      if (url.pathname === BrowserSignOutPath && request.method === "POST")
+        return browserSignIn.signOut(request, kv);
+      if (url.pathname === "/callback" && request.method === "GET") {
+        const pending = await browserSignIn.pendingFor(request, kv);
+        if (Option.isSome(pending)) return browserSignIn.finish(request, kv, pending.value);
+      }
+      if (url.pathname.startsWith(RpcPath) && !request.headers.has("authorization")) {
+        const actor = await browserSignIn.actorFor(request, kv);
+        if (Option.isSome(actor)) return withActor(request, actor.value);
       }
       const ctx: Pick<ExecutionContext, "props" | "waitUntil" | "passThroughOnException"> = {
         props: {},

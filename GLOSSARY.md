@@ -200,7 +200,7 @@ _Avoid_: Justification, commit message
 
 **Session reference**:
 The agent harness and session that made a write, and for a subagent the session that started it (its parent session). It records who made the write, while the write's source records where it came from. The CLI fills it from the harness when the write sends none; one the write sends replaces it whole.
-_Avoid_: Trace id
+_Avoid_: Trace id; "session" for a browser's sign-in (that's a browser sign-in)
 
 **Context**:
 Everything relevant to one task, person or project gathered in a single read: the item, its tree, relations, notes and activity.

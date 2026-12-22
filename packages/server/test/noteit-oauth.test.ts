@@ -1,10 +1,21 @@
 import { describe, expect, it } from "vitest";
+import * as Domain from "@alchemy.run/domain";
+import { AgentApi } from "@noteit/domain/agent-api.api";
+import { ProjectId } from "@noteit/domain/project/project.id";
+import { SourceId } from "@noteit/domain/source/source.id";
+import { UserId } from "@noteit/domain/user/user.id";
+import * as Effect from "effect/Effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as Layer from "effect/Layer";
+import * as ManagedRuntime from "effect/ManagedRuntime";
+import * as Schema from "effect/Schema";
 import { ActorHeader } from "../src/actor-header.ts";
 import { type LoginProvider, LoginProviderId } from "../src/auth/login-provider.ts";
 import { makeNoteitOAuth } from "../src/auth/noteit-oauth.ts";
-import { UserId } from "@noteit/domain/user/user.id";
-import * as Schema from "effect/Schema";
 import { MemoryKV } from "./memory-kv.ts";
+import { World } from "./noteit-in-memory.ts";
 
 const origin = "http://localhost:8787";
 const resource = `${origin}/mcp`;
@@ -21,9 +32,21 @@ const FakeProvider: LoginProvider = {
       : { _tag: "SignedIn", id: code, name: `account ${code}` },
 };
 
-const setup = (options: { readonly rateLimit?: (key: string) => Promise<boolean> } = {}) => {
+const echoApi = async (request: Request) =>
+  Response.json({
+    path: new URL(request.url).pathname,
+    actor: JSON.parse(request.headers.get(ActorHeader) ?? "null"),
+  });
+
+const setup = (
+  options: {
+    readonly rateLimit?: (key: string) => Promise<boolean>;
+    readonly api?: (request: Request) => Promise<Response>;
+  } = {},
+) => {
   const users = new Map<string, UserId>();
   const env = { OAUTH_KV: MemoryKV() };
+  const clock = { now: Date.parse("2026-12-01T00:00:00Z") };
   const oauth = makeNoteitOAuth({
     loginProviders: [FakeProvider],
     signIn: async (loginIdentity) => {
@@ -33,16 +56,13 @@ const setup = (options: { readonly rateLimit?: (key: string) => Promise<boolean>
       users.set(loginIdentity, userId);
       return userId;
     },
-    api: async (request) =>
-      Response.json({
-        path: new URL(request.url).pathname,
-        actor: JSON.parse(request.headers.get(ActorHeader) ?? "null"),
-      }),
+    api: options.api ?? echoApi,
     rateLimit: options.rateLimit ?? (async () => true),
+    now: () => clock.now,
   });
   const send = (path: string, init?: RequestInit) =>
     oauth.fetch(new Request(new URL(path, origin), init), env);
-  return { send, users };
+  return { send, users, clock };
 };
 
 type Send = ReturnType<typeof setup>["send"];
@@ -65,11 +85,14 @@ const browser = (send: Send) => {
     for (const cookie of response.headers.getSetCookie()) {
       const [pair = ""] = cookie.split(";");
       const at = pair.indexOf("=");
-      cookies.set(pair.slice(0, at), pair.slice(at + 1));
+      if (/;\s*max-age=0(;|$)/i.test(cookie)) cookies.delete(pair.slice(0, at));
+      else cookies.set(pair.slice(0, at), pair.slice(at + 1));
     }
     return response;
   };
 };
+
+type Visit = ReturnType<typeof browser>;
 
 const base64Url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes))
@@ -309,5 +332,249 @@ describe("rate limits", () => {
       expect((await send(path, { method: "POST" })).status).toBe(429);
     }
     expect((await send("/.well-known/oauth-authorization-server")).status).toBe(200);
+  });
+});
+
+const browserSignIn = async (visit: Visit, account: string, returnTo = "/") => {
+  const start = await visit(
+    `/browser-sign-in?${new URLSearchParams({ provider: "fake", returnTo })}`,
+  );
+  expect(start.status).toBe(302);
+  const providerUrl = new URL(start.headers.get("location")!);
+  expect(providerUrl.origin).toBe("https://login.example");
+  expect(providerUrl.searchParams.get("redirect_uri")).toBe(`${origin}/callback`);
+  const state = providerUrl.searchParams.get("state")!;
+  return visit(`/callback?${new URLSearchParams({ code: account, state })}`);
+};
+
+const browserSignInCookie = (response: Response) =>
+  response.headers.getSetCookie().find((cookie) => cookie.includes("browser-sign-in="));
+
+const callRpc = (visit: Visit, headers: Record<string, string> = {}) =>
+  visit("/mcp/rpc", { method: "POST", headers, body: "{}" });
+
+const WebApp = { id: "noteit-web", name: "noteit web app" };
+
+describe("browser sign-in", () => {
+  it("sets an HttpOnly, Secure, SameSite=Strict cookie for 30 days and returns to the page", async () => {
+    const { send } = setup();
+    const back = await browserSignIn(browser(send), "1001", "/spaces/user-1/projects/p-1");
+    expect(back.status).toBe(302);
+    expect(back.headers.get("location")).toBe("/spaces/user-1/projects/p-1");
+    const cookie = browserSignInCookie(back) ?? "";
+    expect(cookie).toMatch(/;\s*HttpOnly(;|$)/i);
+    expect(cookie).toMatch(/;\s*Secure(;|$)/i);
+    expect(cookie).toMatch(/;\s*SameSite=Strict(;|$)/i);
+    expect(cookie).toMatch(/;\s*Path=\/(;|$)/i);
+    expect(cookie).toMatch(/;\s*Max-Age=2592000(;|$)/i);
+  });
+
+  it("returns to the start page rather than another site", async () => {
+    const { send } = setup();
+    const back = await browserSignIn(browser(send), "1001", "//evil.example/");
+    expect(back.headers.get("location")).toBe("/");
+  });
+
+  it("reaches /mcp/rpc as the signed-in user, named as the web app", async () => {
+    const { send } = setup();
+    const visit = browser(send);
+    await browserSignIn(visit, "1001");
+    const response = await callRpc(visit);
+    expect(await response.json()).toEqual({
+      path: "/mcp/rpc",
+      actor: { userId: "user-1", client: WebApp },
+    });
+  });
+
+  it("creates a user on the first sign-in and gives another account its own", async () => {
+    const { send, users } = setup();
+    const first = browser(send);
+    const second = browser(send);
+    await browserSignIn(first, "1001");
+    await browserSignIn(second, "2002");
+    expect(users.size).toBe(2);
+    expect(decodeUserEcho(await (await callRpc(first)).json()).actor.userId).toBe("user-1");
+    expect(decodeUserEcho(await (await callRpc(second)).json()).actor.userId).toBe("user-2");
+  });
+
+  it("signs in as the same user an agent signed in as", async () => {
+    const { send } = setup();
+    await signIn(send, "Claude Code", "1001");
+    const visit = browser(send);
+    await browserSignIn(visit, "1001");
+    expect(decodeUserEcho(await (await callRpc(visit)).json()).actor.userId).toBe("user-1");
+  });
+
+  it("overwrites an actor header the browser sent", async () => {
+    const { send } = setup();
+    const visit = browser(send);
+    await browserSignIn(visit, "1001");
+    const forged = JSON.stringify({ userId: "user-2", client: null });
+    const response = decodeUserEcho(await (await callRpc(visit, { [ActorHeader]: forged })).json());
+    expect(response.actor.userId).toBe("user-1");
+  });
+
+  it("refuses /mcp/rpc without a browser sign-in, as it refuses a call without a token", async () => {
+    const { send } = setup();
+    const response = await callRpc(browser(send));
+    expect(response.status).toBe(401);
+  });
+
+  it("refuses an unknown browser sign-in", async () => {
+    const { send } = setup();
+    const response = await send("/mcp/rpc", {
+      method: "POST",
+      headers: { cookie: "__Host-noteit-browser-sign-in=made-up" },
+      body: "{}",
+    });
+    expect(response.status).toBe(401);
+  });
+
+  it("refuses a browser sign-in after 30 days, however much it was used", async () => {
+    const { send, clock } = setup();
+    const visit = browser(send);
+    await browserSignIn(visit, "1001");
+    clock.now += 29 * 24 * 60 * 60 * 1000;
+    expect((await callRpc(visit)).status).toBe(200);
+    clock.now += 24 * 60 * 60 * 1000;
+    expect((await callRpc(visit)).status).toBe(401);
+  });
+
+  it("stops working at once after sign-out, and clears the cookie", async () => {
+    const { send } = setup();
+    const visit = browser(send);
+    const back = await browserSignIn(visit, "1001");
+    const cookie = (browserSignInCookie(back) ?? "").split(";")[0] ?? "";
+    const out = await visit("/browser-sign-out", { method: "POST", headers: { origin } });
+    expect(out.status).toBe(302);
+    expect(out.headers.get("location")).toBe("/sign-in");
+    expect(browserSignInCookie(out)).toMatch(/;\s*Max-Age=0(;|$)/i);
+    const replayed = await send("/mcp/rpc", { method: "POST", headers: { cookie }, body: "{}" });
+    expect(replayed.status).toBe(401);
+  });
+
+  it("ignores a sign-out posted from another site", async () => {
+    const { send } = setup();
+    const visit = browser(send);
+    await browserSignIn(visit, "1001");
+    const out = await visit("/browser-sign-out", {
+      method: "POST",
+      headers: { origin: "https://evil.example" },
+    });
+    expect(out.status).toBe(403);
+    expect((await callRpc(visit)).status).toBe(200);
+  });
+
+  it("refuses a callback that didn't start in this browser", async () => {
+    const { send } = setup();
+    const start = await browser(send)(`/browser-sign-in?provider=fake`);
+    const state = new URL(start.headers.get("location")!).searchParams.get("state")!;
+    const elsewhere = await browser(send)(
+      `/callback?${new URLSearchParams({ code: "1001", state })}`,
+    );
+    expect(elsewhere.status).toBe(400);
+    expect(browserSignInCookie(elsewhere)).toBeUndefined();
+  });
+
+  it("sends a refused login back to the sign-in page", async () => {
+    const { send } = setup();
+    const back = await browserSignIn(browser(send), "refused", "/spaces/user-1/projects/p-1");
+    expect(back.status).toBe(302);
+    const location = new URL(back.headers.get("location")!, origin);
+    expect(location.pathname).toBe("/sign-in");
+    expect(location.searchParams.get("returnTo")).toBe("/spaces/user-1/projects/p-1");
+    expect(location.searchParams.has("failed")).toBe(true);
+    expect(browserSignInCookie(back)).toBeUndefined();
+  });
+
+  it("rejects an unknown login provider", async () => {
+    const { send } = setup();
+    expect((await send("/browser-sign-in?provider=nope")).status).toBe(400);
+  });
+
+  it("is rate limited like agent sign-in", async () => {
+    const { send } = setup({ rateLimit: async () => false });
+    expect((await send("/browser-sign-in?provider=fake")).status).toBe(429);
+  });
+});
+
+describe("browser sign-in against the real Api", () => {
+  const runtime = ManagedRuntime.make(World);
+  const realApi = (request: Request) =>
+    runtime.runPromise(
+      Effect.gen(function* () {
+        const { fetch } = yield* AgentApi;
+        const response = yield* fetch.pipe(
+          Effect.provideService(
+            HttpServerRequest.HttpServerRequest,
+            HttpServerRequest.fromWeb(request),
+          ),
+        );
+        return HttpServerResponse.toWeb(response);
+      }).pipe(Effect.scoped),
+    );
+
+  const asBrowser = (visit: Visit) =>
+    Domain.protocolHttp(`${origin}/mcp/rpc`).pipe(
+      Layer.provide(FetchHttpClient.layer),
+      Layer.provide(
+        Layer.succeed(FetchHttpClient.Fetch, async (input, init) => {
+          const request = new Request(input, init);
+          const url = new URL(request.url);
+          return visit(`${url.pathname}${url.search}`, {
+            method: request.method,
+            headers: request.headers,
+            body: await request.text(),
+          });
+        }),
+      ),
+    );
+
+  it("answers WhoAmI as the web app", async () => {
+    const { send } = setup({ api: realApi });
+    const visit = browser(send);
+    await browserSignIn(visit, "1001");
+    const actor = await Effect.runPromise(
+      Effect.gen(function* () {
+        const noteit = yield* AgentApi.client;
+        return yield* noteit.WhoAmI({});
+      }).pipe(Effect.scoped, Effect.provide(asBrowser(visit))),
+    );
+    expect(actor).toEqual({ userId: "user-1", client: WebApp });
+  });
+
+  it("refuses another user's project with NoAccess", async () => {
+    const { send } = setup({ api: realApi });
+    const owner = browser(send);
+    const other = browser(send);
+    await browserSignIn(owner, "1001");
+    await browserSignIn(other, "2002");
+    const spaceId = UserId.make("user-1");
+    const projectId = ProjectId.make("p-website");
+    const sourceId = SourceId.make("s-session");
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const noteit = yield* AgentApi.client;
+        yield* noteit.CreateSource({
+          spaceId,
+          sourceId,
+          name: "This session",
+          kind: { _tag: "session", harness: "<harness>", sessionId: "<session id>" },
+        });
+        yield* noteit.CreateProject({
+          spaceId,
+          projectId,
+          name: "Website",
+          source: { sourceId },
+        });
+      }).pipe(Effect.scoped, Effect.provide(asBrowser(owner))),
+    );
+    const refused = await Effect.runPromise(
+      Effect.gen(function* () {
+        const noteit = yield* AgentApi.client;
+        return yield* noteit.ProjectOutline({ spaceId, projectId }).pipe(Effect.flip);
+      }).pipe(Effect.scoped, Effect.provide(asBrowser(other))),
+    );
+    expect(refused).toMatchObject({ _tag: "NoAccess", spaceId, yourUserId: "user-2" });
   });
 });

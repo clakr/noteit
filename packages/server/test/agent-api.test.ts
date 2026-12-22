@@ -1,38 +1,15 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Domain from "@alchemy.run/domain";
 import { AgentApi } from "@noteit/domain/agent-api.api";
 import type { Actor } from "@noteit/domain/current-actor.context";
 import { GuideText } from "@noteit/domain/guide/guide-text";
-import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
-import { noAttachmentFiles } from "@noteit/domain/note/attachment-files.external";
-import { memoryUploadStorage } from "@noteit/domain/note/upload-storage";
-import { UploadCheckLive } from "@noteit/domain/upload-check.middleware";
 import { ProjectId } from "@noteit/domain/project/project.id";
-import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";
-import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder";
-import { HarnessSessionLookupLive } from "@noteit/domain/harness-session.middleware";
-import { SourceLookupLive } from "@noteit/domain/source-lookup";
 import { SourceId } from "@noteit/domain/source/source.id";
 import { UserId } from "@noteit/domain/user/user.id";
 import * as Effect from "effect/Effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
-import * as Layer from "effect/Layer";
 import { ActorHeader, encodeActor } from "../src/actor-header.ts";
-import { SessionLive } from "../src/session.ts";
-
-const NoteitInMemory = Noteit.layer(NoteitHandlers).pipe(
-  Layer.provide(Domain.InMemory),
-  Layer.provideMerge(Layer.mergeAll(memoryUploadStorage(), noAttachmentFiles)),
-);
-const World = Layer.mergeAll(
-  SessionLive,
-  PeopleLookupLive,
-  RejectionRecorderLive,
-  SourceLookupLive,
-  HarnessSessionLookupLive,
-  UploadCheckLive,
-).pipe(Layer.provideMerge(NoteitInMemory));
+import { World } from "./noteit-in-memory.ts";
 
 const ana = UserId.make("u-ana");
 const ben = UserId.make("u-ben");
