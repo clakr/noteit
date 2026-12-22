@@ -70,6 +70,7 @@ const row = (
   blockedBy: [],
   followUpOf: [],
   relatesTo: [],
+  revisitOn: null,
   ...fields,
 });
 

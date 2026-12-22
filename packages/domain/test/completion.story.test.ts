@@ -150,14 +150,16 @@ describe("a task's completion", () => {
     ),
   );
 
-  it.effect("has a null at and outcome for a task completed before completions were kept", () =>
-    story(
-      ...givenHomepage,
-      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
-      Story.query(TaskContext, onHomepage, (context) => {
-        expect(context.task.completion).toEqual({ at: null, outcome: null });
-      }),
-    ),
+  it.effect(
+    "has a null at, outcome and revisitOn for a task completed before completions were kept",
+    () =>
+      story(
+        ...givenHomepage,
+        Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+        Story.query(TaskContext, onHomepage, (context) => {
+          expect(context.task.completion).toEqual({ at: null, outcome: null, revisitOn: null });
+        }),
+      ),
   );
 });
 
@@ -206,8 +208,12 @@ describe("a stored task", () => {
     expect(decode(storedTask("completed")).completion).toBeNull();
   });
 
-  it("shows a completion with null at and outcome in TaskContext when completed before completions were kept", () => {
-    expect(completionOf(decode(storedTask("completed")))).toEqual({ at: null, outcome: null });
+  it("shows a completion with null at, outcome and revisitOn in TaskContext when completed before completions were kept", () => {
+    expect(completionOf(decode(storedTask("completed")))).toEqual({
+      at: null,
+      outcome: null,
+      revisitOn: null,
+    });
     expect(completionOf(decode(storedTask("open")))).toBeNull();
   });
 });

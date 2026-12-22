@@ -48,6 +48,10 @@ _Avoid_: Uncomplete, undo
 Markdown given when completing a task, saying what came of it: what was done, what was decided. It is shown with the task's completion until the task is reopened, and can't be edited afterwards; a late note adds to it.
 _Avoid_: Resolution, result, summary
 
+**Revisit**:
+The day to check a completed task again, given as a calendar day when completing it or set later as a late note. Reopening clears it. It is shown in queries; nothing sends a reminder.
+_Avoid_: Reminder, recheck, due date
+
 **Ready task**:
 An open task, not in progress, with no open blocker and nothing it is still waiting on.
 _Avoid_: Actionable, unblocked
@@ -159,7 +163,7 @@ A note marked out of date by a newer note on the same task. It keeps its body an
 _Avoid_: Superseded note, outdated note, deleted note
 
 **Late note**:
-A note, a change to one (such as an edit or a replacement), an FYI resolution or an incoming relation that reached its task after the task was completed. It is allowed, and flagged.
+A note, a change to one (such as an edit or a replacement), an FYI resolution, an incoming relation or a revisit date that reached its task after the task was completed. It is allowed, and flagged.
 _Avoid_: Post-completion comment
 
 **Attachment**:

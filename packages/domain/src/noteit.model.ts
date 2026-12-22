@@ -20,6 +20,7 @@ import { AddingRelatesTo } from "./task/adding-relates-to.decision.ts";
 import { RemovingRelatesTo } from "./task/removing-relates-to.decision.ts";
 import { BlockedTasks, BlockedTasksLive } from "./task/blocked-tasks.query.ts";
 import { ReadyTasks, ReadyTasksLive } from "./task/ready-tasks.query.ts";
+import { RevisitsDue, RevisitsDueLive } from "./task/revisits-due.query.ts";
 import { TaskContext, TaskContextLive } from "./task/task-context.query.ts";
 import { UntriagedTasks, UntriagedTasksLive } from "./task/untriaged-tasks.query.ts";
 import { WaitingByPerson, WaitingByPersonLive } from "./task/waiting-by-person.query.ts";
@@ -50,6 +51,7 @@ export class Noteit extends Domain.Model("Noteit", {
     ListPeople,
     FindPeople,
     WaitingByPerson,
+    RevisitsDue,
     ReadyTasks,
     BlockedTasks,
     UploadUrl,
@@ -72,6 +74,7 @@ export const NoteitHandlers = Layer.mergeAll(
   ListPeopleLive,
   FindPeopleLive,
   WaitingByPersonLive,
+  RevisitsDueLive,
   ReadyTasksLive,
   BlockedTasksLive,
   UploadUrlLive,

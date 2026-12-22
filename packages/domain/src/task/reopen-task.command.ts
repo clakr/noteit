@@ -21,7 +21,7 @@ export class TaskNotCompleted extends Domain.Rejection(
   { taskId: TaskId, status: TaskStatus },
   {
     description:
-      "Only a completed task can be reopened, and this one isn't completed. Leave it as it is.",
+      "This task isn't completed, and only a completed task can be reopened or given a revisit date. Leave it as it is.",
   },
 ) {}
 

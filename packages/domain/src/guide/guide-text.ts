@@ -159,7 +159,7 @@ noteit api ready-tasks --space-id <your userId> --project-id <project id>
   3. Attach it under the same \`attachmentId\`: in \`attachments\` of \`AddNote\`, or with \`AttachFiles\` on an existing note. Several files can go on one note. An expired URL can't be used: ask for a new one. Attach soon after uploading: an upload not attached within a day is deleted, and so is one an attach refuses for its size or type.
 - \`DeleteAttachment\` removes the file. The note keeps the attachment, with \`deleted: true\`. Its \`attachmentId\` can't be used again.
 - An FYI is a note for one or more people in your directory (\`AddFyi\`, with \`to\`), open until you resolve it with \`ResolveFyi\` once they've been told. Say how in \`reason\`, such as \`"Told them on a call"\`. \`OpenFyis\` lists a person's open FYIs across your projects: use it before you talk to them.
-- A completed task still takes notes, note edits, note replacements (\`ReplaceNote\`), attachments, FYI resolutions and incoming relations. Each is a **late note**: its event has \`late: true\`, as does its entry in that task's activity log, and a note written after completion shows \`late: true\` in \`TaskNotes\` and \`OpenFyis\`.
+- A completed task still takes notes, note edits, note replacements (\`ReplaceNote\`), attachments, FYI resolutions, incoming relations and revisit dates (\`SetRevisit\`). Each is a **late note**: its event has \`late: true\`, as does its entry in that task's activity log, and a note written after completion shows \`late: true\` in \`TaskNotes\` and \`OpenFyis\`.
 
 \`\`\`sh
 noteit attach --space-id <your userId> --project-id <project id> --task-id <task id> --file shot.png --file quote.pdf --body "Hero copy updated on the live site" --source-id <source id>
@@ -183,7 +183,7 @@ It answers \`{ project, task, ancestors, subtree, relations, notes, openFyis, ac
 
 - \`project\` is \`{ projectId, name }\`.
 - \`task\` is \`{ taskId, title, description, status, priority, sectionId, parentId, requestedBy, blocked, completion }\`. \`blocked\` is \`true\` while any task blocking it is still open.
-- \`completion\` says how the task ended, in step with \`status\`: \`{ at, outcome }\` while it is \`completed\`, else \`null\`. \`at\` is when it was completed; \`outcome\` is the Markdown sent with \`CompleteTask\`, or \`null\` if none was. \`at\` is \`null\` only for tasks completed before completions were kept. Reopening clears it; earlier completions stay in the activity log. An outcome can't be edited: to add to it, write a late note.
+- \`completion\` says how the task ended, in step with \`status\`: \`{ at, outcome, revisitOn }\` while it is \`completed\`, else \`null\`. \`at\` is when it was completed; \`outcome\` is the Markdown sent with \`CompleteTask\`, or \`null\` if none was. \`at\` is \`null\` only for tasks completed before completions were kept. \`revisitOn\` is the day, \`YYYY-MM-DD\`, to check the task again, or \`null\`: send it with \`CompleteTask\`, or set or clear it later with \`SetRevisit\`. \`RevisitsDue\` lists the tasks due; nothing reminds anyone. Reopening clears the whole completion; earlier completions stay in the activity log. An outcome can't be edited: to add to it, write a late note.
 - \`ancestors\` run from the top-level task down to its parent; \`subtree\` lists every subtask at any depth, flat, with \`parentId\`, in creation order. Each is \`{ taskId, title, status, priority, sectionId, parentId }\`.
 - \`relations\` is \`{ blockedBy, blocks, followUpOf, followedUpBy, relatesTo, waitingOn }\`. Each related task comes with its \`title\` and \`status\`, so you can tell an open blocker from a completed one; follow-ups also have their \`kind\`, and \`relatesTo\` entries their \`projectId\`. \`waitingOn\` lists \`{ on, followUpOn }\`.
 - \`notes\` are all its notes, as \`TaskNotes\` gives them; \`openFyis\` are the ones that are FYIs still open.
@@ -209,7 +209,7 @@ Send a \`command\` as \`AgentApi_<Call>_send\` and a \`query\` as \`AgentApi_<Ca
 | \`Guide\` | query | This guide, as \`{ guide }\` (Markdown). |
 | \`WhoAmI\` | query | Your \`userId\` and your agent client. |
 | \`ListProjects\` | query | Your projects, oldest first, as \`{ projects }\`. |
-| \`ProjectOutline\` | query | A project's structure as \`{ project, sections, tasks }\`: \`project\` is \`{ id, name }\`; \`sections\` are \`{ id, name }\` in order; \`tasks\` are flat, in creation order and including completed ones, each \`{ id, title, status, priority, sectionId, parentId, requestedBy, waitingOn, blockedBy, followUpOf, relatesTo }\`. A subtask names its parent in \`parentId\`. \`requestedBy\` lists person ids; \`waitingOn\` lists \`{ on, followUpOn }\`; \`blockedBy\` lists the ids of the tasks blocking it, completed ones too; \`followUpOf\` lists \`{ taskId, kind }\`; \`relatesTo\` lists \`{ projectId, taskId }\`. Descriptions aren't included. |
+| \`ProjectOutline\` | query | A project's structure as \`{ project, sections, tasks }\`: \`project\` is \`{ id, name }\`; \`sections\` are \`{ id, name }\` in order; \`tasks\` are flat, in creation order and including completed ones, each \`{ id, title, status, priority, sectionId, parentId, requestedBy, waitingOn, blockedBy, followUpOf, relatesTo, revisitOn }\`. A subtask names its parent in \`parentId\`. \`requestedBy\` lists person ids; \`waitingOn\` lists \`{ on, followUpOn }\`; \`blockedBy\` lists the ids of the tasks blocking it, completed ones too; \`followUpOf\` lists \`{ taskId, kind }\`; \`relatesTo\` lists \`{ projectId, taskId }\`; \`revisitOn\` is the day to check a completed task again, else \`null\`. Descriptions aren't included. |
 | \`CreateProject\`, \`RenameProject\` | command | Create or rename a project. |
 | \`CreateSection\`, \`RenameSection\` | command | Create a section at the end of the project's sections, or rename one. |
 | \`ReorderSections\` | command | Put the sections in a new order. \`sectionIds\` lists every section exactly once. |
@@ -217,8 +217,10 @@ Send a \`command\` as \`AgentApi_<Call>_send\` and a \`query\` as \`AgentApi_<Ca
 | \`EditTask\` | command | Change the \`title\`, the \`description\`, or both. The previous description is kept. |
 | \`MoveTask\` | command | Change the task's \`sectionId\` or \`parentId\` within its project. Leave out what stays the same; \`null\` removes the section or the parent. |
 | \`StartTask\`, \`StopTask\` | command | Move a task from \`open\` to \`in progress\`, and back. Starting a blocked task needs \`force\` and a \`reason\`. |
-| \`CompleteTask\` | command | Complete a task that is \`open\` or \`in progress\`, with an optional \`outcome\`: Markdown saying what came of it, shown in \`TaskContext\` as \`completion\`. Completing a blocked task needs \`force\` and a \`reason\`. |
-| \`ReopenTask\` | command | Move a completed task back to \`open\`. A completed task can't be changed until it is reopened. |
+| \`CompleteTask\` | command | Complete a task that is \`open\` or \`in progress\`, with an optional \`outcome\` (Markdown saying what came of it) and an optional \`revisitOn\` (\`YYYY-MM-DD\`, the day to check it again), both shown in \`TaskContext\` as \`completion\`. Completing a blocked task needs \`force\` and a \`reason\`. |
+| \`ReopenTask\` | command | Move a completed task back to \`open\`. A completed task can't be changed until it is reopened. Reopening clears its completion, \`revisitOn\` included. |
+| \`SetRevisit\` | command | Set a completed task's \`revisitOn\` (\`YYYY-MM-DD\`), or clear it with \`null\`. It is a late note. A task that isn't completed is rejected (\`TaskNotCompleted\`); sending the date it has changes nothing. |
+| \`RevisitsDue\` | query | Completed tasks across your projects whose \`revisitOn\` is on or before \`on\`, as \`{ tasks }\`, each \`{ projectId, taskId, title, parentId, revisitOn, outcome }\`, earliest \`revisitOn\` first. Pass today's date in the user's timezone as \`on\`. Nothing reminds anyone, so ask this to find them. |
 | \`SetTaskPriority\` | command | Set the level to \`p1\`, \`p2\` or \`p3\` (most to least important). New tasks are \`untriaged\`. |
 | \`UntriagedTasks\` | query | The project's untriaged tasks that aren't completed, as \`{ tasks }\`. |
 | \`TaskActivityLog\` | query | A task's activity log, a page at a time: see "Activity log". |
@@ -243,7 +245,7 @@ Send a \`command\` as \`AgentApi_<Call>_send\` and a \`query\` as \`AgentApi_<Ca
 | \`AddFyi\` | command | Write an FYI note (\`body\`) for the people in \`to\`, open until resolved. |
 | \`ResolveFyi\` | command | Resolve an FYI. Resolving one already resolved changes nothing. |
 | \`TaskNotes\` | query | A task's notes, oldest first, as \`{ notes }\`, each \`{ noteId, body, late, attachments, fyi, replacedBy }\`; each attachment is \`{ attachmentId, fileName, contentType, size, deleted }\`; \`fyi\` is \`null\` for a plain note, else \`{ to, status }\` with status \`open\` or \`resolved\`; \`replacedBy\` is \`null\` for a current note, else the id of the note that replaces it. |
-| \`TaskContext\` | query | Everything about one task in one read, as \`{ project, task, ancestors, subtree, relations, notes, openFyis, activity }\`, with how a completed task ended in \`task.completion\`: see "Catch up on a task". |
+| \`TaskContext\` | query | Everything about one task in one read, as \`{ project, task, ancestors, subtree, relations, notes, openFyis, activity }\`, with how a completed task ended, and when to revisit it, in \`task.completion\`: see "Catch up on a task". |
 | \`OpenFyis\` | query | A person's open FYIs across your projects, as \`{ personId, name, fyis }\`, each \`{ projectId, taskId, taskTitle, taskStatus, noteId, body, to, late, replacedBy }\`. |
 | \`CreateSource\` | command | Add a source to your space, with a \`sourceId\` you choose, a \`name\`, a \`kind\`, and optional \`projectIds\` and \`personIds\`: see "Sources". |
 | \`LinkSourceToProject\`, \`UnlinkSourceFromProject\` | command | Link a source to one of your projects (\`projectId\`), or unlink it. |
@@ -271,7 +273,7 @@ A rejected call changes nothing (it is only recorded in the activity log) and an
 | \`TaskIsCompleted\` | Reopen the task with \`ReopenTask\` first. |
 | \`TaskNotOpen\` | Only an open task can be started; this one is already in progress. |
 | \`TaskNotInProgress\` | Only an in-progress task can be stopped. |
-| \`TaskNotCompleted\` | Only a completed task can be reopened. |
+| \`TaskNotCompleted\` | Only a completed task can be reopened or given a revisit date. |
 | \`LevelNotInScale\` | Use one of the levels in its \`scale\`. |
 | \`NoSuchPerson\` | The person isn't in your people directory. Find them with \`FindPeople\`, or create them with \`CreatePerson\` (strong consistency) first. |
 | \`PersonAlreadyExists\` | Pick another \`personId\`, or resend the original \`commandId\` if this was a retry. |

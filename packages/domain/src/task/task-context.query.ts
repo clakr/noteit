@@ -14,6 +14,7 @@ import { NoSuchProject } from "../project/no-such-project.rejection.ts";
 import {
   type Active,
   findTask,
+  NoCompletion,
   openBlockers,
   Project,
   type Task,
@@ -26,6 +27,7 @@ import { Session } from "../session.middleware.ts";
 import { SourceList } from "../source/source-list.view.ts";
 import { toolDescription } from "../tool-description.ts";
 import { FollowUpKind } from "./follow-up.ts";
+import { FollowUpDate } from "./follow-up-date.ts";
 import { PriorityLevel } from "./priority-level.ts";
 import { TaskStatus } from "./task-status.ts";
 import { TaskId } from "./task.id.ts";
@@ -67,6 +69,7 @@ export const TaskContextResult = Schema.Struct({
       Schema.Struct({
         at: Schema.NullOr(Schema.DateTimeUtc),
         outcome: Schema.NullOr(Schema.NonEmptyString),
+        revisitOn: Schema.NullOr(FollowUpDate),
       }),
     ),
   }),
@@ -102,7 +105,7 @@ export class TaskContext extends Domain.Query(
     description: toolDescription(
       "Everything about one task in a single read, to catch up before working on it: " +
         "{ project, task, ancestors, subtree, relations, notes, openFyis, activity }. " +
-        "task includes its description, requestedBy, whether it is blocked, and completion: { at, outcome } while it is completed, else null. ancestors run from the top-level task down to its parent; " +
+        "task includes its description, requestedBy, whether it is blocked, and completion: { at, outcome, revisitOn } while it is completed, else null. ancestors run from the top-level task down to its parent; " +
         "subtree lists every subtask at any depth, flat with parentId. " +
         "relations has blockedBy, blocks, followUpOf and followedUpBy (each task with its status, and kind for follow-ups), " +
         "relatesTo (with projectId, in any of your projects) and waitingOn. " +
@@ -124,7 +127,7 @@ const summaryOf = (task: Task) => ({
 });
 
 export const completionOf = (task: Task) =>
-  task.status === "completed" ? (task.completion ?? { at: null, outcome: null }) : null;
+  task.status === "completed" ? (task.completion ?? NoCompletion) : null;
 
 const relatedOf = (task: Task) => ({ taskId: task.taskId, title: task.title, status: task.status });
 
