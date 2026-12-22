@@ -1,20 +1,28 @@
 import type { UserId } from "@noteit/domain/user/user.id";
 import {
+  IconDeviceDesktop,
   IconFolder,
   IconListCheck,
   IconLogout,
+  IconMoon,
   IconRefresh,
   IconSelector,
+  IconSun,
   IconUser,
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useRef } from "react";
+import { isTheme, useTheme } from "@/components/theme-provider.tsx";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -100,6 +108,7 @@ function Projects({ reads, spaceId }: { reads: NoteitReads; spaceId: UserId }) {
 
 function SignedInUser({ clientName }: { clientName: string | null }) {
   const { isMobile } = useSidebar();
+  const { theme, setTheme } = useTheme();
   const signOut = useRef<HTMLFormElement>(null);
   return (
     <SidebarMenu>
@@ -129,6 +138,27 @@ function SignedInUser({ clientName }: { clientName: string | null }) {
             align="end"
             className="min-w-48"
           >
+            <DropdownMenuRadioGroup
+              value={theme}
+              onValueChange={(value) => {
+                if (isTheme(value)) setTheme(value);
+              }}
+            >
+              <DropdownMenuLabel>Theme</DropdownMenuLabel>
+              <DropdownMenuRadioItem value="light">
+                <IconSun />
+                Light
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="dark">
+                <IconMoon />
+                Dark
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="system">
+                <IconDeviceDesktop />
+                System
+              </DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => signOut.current?.requestSubmit()}>
               <IconLogout />
               Sign out
