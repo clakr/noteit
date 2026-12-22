@@ -4,3 +4,4 @@ dist-types/
 .tsc/
 *.tsbuildinfo
 .env
+.env.dev
