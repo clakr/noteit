@@ -1,5 +1,4 @@
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { HttpStatus } from "@noteit/domain/http-status";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -27,7 +26,10 @@ export const NodeLoopback = Effect.gen(function* () {
     }),
     (server) => Effect.sync(() => server.close()),
   );
-  const { port } = server.address() as AddressInfo;
+  const address = server.address();
+  if (address === null || typeof address === "string")
+    return yield* Effect.die("The loopback server is not listening on a TCP port.");
+  const { port } = address;
   const loopback: Loopback = {
     redirectUri: `http://127.0.0.1:${port}/callback`,
     callback: Deferred.await(landed).pipe(

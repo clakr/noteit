@@ -211,8 +211,9 @@ const viaMcp = Effect.gen(function* () {
       name: DomainAi.toolName({ api: "AgentApi", name: call, operation }),
       arguments: args,
     });
-    const [content] = result.content as ReadonlyArray<{ readonly text: string }>;
-    out.push(withoutTimes(content!.text));
+    const [content] = result.content;
+    if (content?.type !== "text") return yield* Effect.die("Expected a text result.");
+    out.push(withoutTimes(content.text));
   }
   return { names, out };
 }).pipe(Effect.scoped, Effect.provide(World));

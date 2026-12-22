@@ -3,6 +3,7 @@ import { ActorHeader } from "../src/actor-header.ts";
 import { type LoginProvider, LoginProviderId } from "../src/auth/login-provider.ts";
 import { makeNoteitOAuth } from "../src/auth/noteit-oauth.ts";
 import { UserId } from "@noteit/domain/user/user.id";
+import * as Schema from "effect/Schema";
 import { MemoryKV } from "./memory-kv.ts";
 
 const origin = "http://localhost:8787";
@@ -46,6 +47,14 @@ const setup = (options: { readonly rateLimit?: (key: string) => Promise<boolean>
 
 type Send = ReturnType<typeof setup>["send"];
 
+const decodeRegistration = Schema.decodeUnknownSync(Schema.Struct({ client_id: Schema.String }));
+const decodeToken = Schema.decodeUnknownSync(Schema.Struct({ access_token: Schema.String }));
+const decodeActorEcho = Schema.decodeUnknownSync(Schema.Struct({ actor: Schema.Unknown }));
+const decodeUserEcho = Schema.decodeUnknownSync(
+  Schema.Struct({ actor: Schema.Struct({ userId: Schema.String }) }),
+);
+const decodePathEcho = Schema.decodeUnknownSync(Schema.Struct({ path: Schema.String }));
+
 const browser = (send: Send) => {
   const cookies = new Map<string, string>();
   return async (path: string, init: RequestInit = {}) => {
@@ -81,7 +90,7 @@ const register = async (send: Send, clientName: string) => {
     }),
   });
   expect(response.status).toBe(201);
-  const { client_id } = (await response.json()) as { client_id: string };
+  const { client_id } = decodeRegistration(await response.json());
   return client_id;
 };
 
@@ -136,7 +145,7 @@ const signIn = async (send: Send, clientName: string, account: string) => {
     }),
   });
   expect(token.status).toBe(200);
-  const { access_token } = (await token.json()) as { access_token: string };
+  const { access_token } = decodeToken(await token.json());
   return { clientId, accessToken: access_token };
 };
 
@@ -213,12 +222,8 @@ describe("sign-in", () => {
     const { send } = setup();
     const claude = await signIn(send, "Claude Code", "1001");
     const opencode = await signIn(send, "OpenCode", "1001");
-    const fromClaude = (await (await callMcp(send, claude.accessToken)).json()) as {
-      actor: unknown;
-    };
-    const fromOpenCode = (await (await callMcp(send, opencode.accessToken)).json()) as {
-      actor: unknown;
-    };
+    const fromClaude = decodeActorEcho(await (await callMcp(send, claude.accessToken)).json());
+    const fromOpenCode = decodeActorEcho(await (await callMcp(send, opencode.accessToken)).json());
     expect(fromClaude.actor).toEqual({
       userId: "user-1",
       client: { id: claude.clientId, name: "Claude Code" },
@@ -233,9 +238,7 @@ describe("sign-in", () => {
     const { send } = setup();
     await signIn(send, "Claude Code", "1001");
     const other = await signIn(send, "Claude Code", "2002");
-    const response = (await (await callMcp(send, other.accessToken)).json()) as {
-      actor: { userId: string };
-    };
+    const response = decodeUserEcho(await (await callMcp(send, other.accessToken)).json());
     expect(response.actor.userId).toBe("user-2");
   });
 
@@ -243,11 +246,9 @@ describe("sign-in", () => {
     const { send } = setup();
     const { accessToken } = await signIn(send, "Claude Code", "1001");
     const forged = JSON.stringify({ userId: "user-2", client: null });
-    const response = (await (
-      await callMcp(send, accessToken, { [ActorHeader]: forged })
-    ).json()) as {
-      actor: { userId: string };
-    };
+    const response = decodeUserEcho(
+      await (await callMcp(send, accessToken, { [ActorHeader]: forged })).json(),
+    );
     expect(response.actor.userId).toBe("user-1");
   });
 
@@ -258,7 +259,7 @@ describe("sign-in", () => {
       method: "POST",
       headers: { authorization: `Bearer ${accessToken}` },
     });
-    expect(((await response.json()) as { path: string }).path).toBe("/mcp/rpc");
+    expect(decodePathEcho(await response.json()).path).toBe("/mcp/rpc");
   });
 
   it("turns a login provider's refusal into access_denied for the client", async () => {

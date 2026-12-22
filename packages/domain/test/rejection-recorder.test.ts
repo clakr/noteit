@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { RejectedWrites } from "../src/activity/rejected-writes.aggregate.ts";
 import { AgentApi } from "../src/agent-api.api.ts";
-import { CurrentActor } from "../src/current-actor.context.ts";
+import { type Actor, CurrentActor } from "../src/current-actor.context.ts";
 import { Noteit, NoteitHandlers } from "../src/noteit.model.ts";
 import { noAttachmentFiles } from "../src/note/attachment-files.external.ts";
 import { NoteId } from "../src/note/note.id.ts";
@@ -31,6 +31,7 @@ import {
 
 const actors = { anaInClaudeCode, anaInOpenCode, benInClaudeCode };
 const ActorName = "x-test-actor";
+const actorsByName = new Map<string, Actor>(Object.entries(actors));
 const as = (name: keyof typeof actors) => ({ headers: { [ActorName]: name } });
 
 const Storage = Layer.mergeAll(memoryUploadStorage(), noAttachmentFiles);
@@ -43,7 +44,7 @@ const World = Layer.mergeAll(
     Effect.provideService(
       effect,
       CurrentActor,
-      actors[headers[ActorName] as keyof typeof actors] ?? anaInClaudeCode,
+      actorsByName.get(headers[ActorName] ?? "") ?? anaInClaudeCode,
     ),
   ),
   PeopleLookupLive,

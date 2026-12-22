@@ -1,6 +1,9 @@
+import * as Domain from "@alchemy.run/domain";
 import { describe, expect, it } from "@effect/vitest";
 import { Story } from "@alchemy.run/domain/Story";
-import { AgentCalls } from "../src/agent-api.api.ts";
+import * as Schema from "effect/Schema";
+import * as SchemaAST from "effect/SchemaAST";
+import { AgentApi, AgentCalls } from "../src/agent-api.api.ts";
 import { Noteit } from "../src/noteit.model.ts";
 import { storyOptions } from "./fixtures.ts";
 
@@ -38,6 +41,36 @@ describe("Guide", () => {
           kind: calls.every((call) => queryNames.has(call)) ? "query" : "command",
         })),
       );
+    });
+  });
+
+  describe("Rejections table", () => {
+    const start = GuideText.indexOf("## Rejections\n");
+    const end = GuideText.indexOf("\n## ", start + 1);
+    const section = GuideText.slice(start, end === -1 ? undefined : end);
+    const tabled = [...section.matchAll(/^\| `\w+`(?:, `\w+`)* \|/gm)].flatMap(([row]) =>
+      Array.from(row.matchAll(/(?<=`)\w+(?=`)/g), ([tag]) => tag),
+    );
+    const calls = AgentApi.serves.filter((entry) =>
+      AgentCalls.some((call) => call === entry.rpc._tag),
+    );
+    const rejected = calls.flatMap((entry) =>
+      ("definition" in entry ? (entry.definition.rejects ?? []) : entry.rejects).map(
+        (rejection) => rejection.tag,
+      ),
+    );
+    const middlewareErrors = [
+      ...new Set(calls.flatMap((entry) => entry.middleware.map((middleware) => middleware.error))),
+    ].filter((error) => !SchemaAST.isNever(error.ast));
+    const failedOutsideDecide = Schema.Union([
+      ...middlewareErrors,
+      Domain.CommandIdReused,
+      Domain.ConsistencyTimeout,
+    ]).pipe(Schema.toTaggedUnion("_tag")).discriminants;
+    const returnable = [...new Set([...rejected, ...failedOutsideDecide])];
+
+    it("lists every rejection an agent call can return exactly once, and nothing else", () => {
+      expect(tabled.toSorted()).toEqual(returnable.toSorted());
     });
   });
 });
