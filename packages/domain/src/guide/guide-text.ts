@@ -14,7 +14,7 @@ noteit holds a user's projects, people and sources. A project has sections (for 
 Every call takes its arguments inside an \`input\` object, never at the top level.
 
 - **MCP:** call the tool with \`{ "input": { ... } }\`. Tools are named \`AgentApi_<Call>_send\` for commands and \`AgentApi_<Call>_ask\` for queries, such as \`AgentApi_CreateTask_send\` and \`AgentApi_ListProjects_ask\`.
-- **CLI:** each call is a kebab-case subcommand of \`noteit api\`. Give the arguments as flags (\`--space-id\`, \`--task-id\`) or as one JSON object, nested under \`input\` the same way: \`--json '{"input":{ ... }}'\`.
+- **CLI:** each call is a kebab-case subcommand of \`noteit api\`. Give the arguments as flags (\`--space-id\`, \`--task-id\`) or as one JSON object, nested under \`input\` the same way: \`--json '{"input":{ ... }}'\`. \`noteit attach\`, which uploads local files and attaches them in one step, takes flags only: see "Notes, attachments and FYIs".
 - A call with no arguments still needs the empty \`input\`. With the CLI, \`guide\` and \`who-am-i\` only work as \`noteit api guide --json '{"input":{}}'\` and \`noteit api who-am-i --json '{"input":{}}'\`.
 
 \`\`\`sh
@@ -152,7 +152,8 @@ noteit api ready-tasks --space-id <your userId> --project-id <project id>
 
 - A note is Markdown on a task, kept apart from its description and from the activity log. Write one with \`AddNote\`; \`EditNote\` replaces its body and the log keeps the previous one. Read a task's notes with \`TaskNotes\`.
 - When a note is out of date, write the current one with \`AddNote\`, then mark the old one with \`ReplaceNote\`: \`noteId\` is the old note and \`replacedBy\` the new one, on the same task. The old note keeps its body and its place, and shows \`replacedBy\` in \`TaskNotes\`, \`TaskContext\` and \`OpenFyis\`; a current note has \`replacedBy: null\`. Replacing it again with the same note changes nothing. A note that is already replaced can't be pointed at another note, and \`replacedBy\` must be a current note: replace the newest note in the chain instead.
-- To attach a file (an image or a PDF, at most 25 MB):
+- With the CLI, attach local files with \`noteit attach\`, and prefer it to the steps below: it does all three in one command, and the presigned URL stays out of your transcript. Give \`--space-id\`, \`--project-id\`, \`--task-id\`, one \`--file <path>\` per file and \`--source-id\` (with \`--from\` and \`--to\` for a range of chat messages). Then either \`--note-id <note id>\` to attach the files to an existing note (\`AttachFiles\`), or \`--body "<Markdown>"\` to write a new note with them (\`AddNote\`), with \`--new-note-id <new id>\` to choose its id (a UUID otherwise). It finds each file's type from its contents and its size on disk, and checks every file before uploading any: a file that is too large or not an image or a PDF fails as \`UploadTooLarge\` or \`UnsupportedFileType\` on stderr, like the server's rejection, and nothing is uploaded. On success it prints the write's reply as JSON, with \`noteId\` and each file's \`{ attachmentId, fileName, contentType, size }\`.
+- To attach a file (an image or a PDF, at most 25 MB) over MCP, or without \`noteit attach\`:
   1. Call \`UploadUrl\` with a new \`attachmentId\`, the file's \`contentType\` (\`image/png\`, \`image/jpeg\`, \`image/gif\`, \`image/webp\` or \`application/pdf\`) and its \`size\` in bytes.
   2. PUT the file's bytes to the \`url\` it answers, with exactly the \`headers\` it gives, before \`expiresAt\` (15 minutes). With curl: \`curl -X PUT -H "content-type: image/png" --data-binary @shot.png "<url>"\`. curl sets \`content-length\` itself; the file must be exactly \`size\` bytes.
   3. Attach it under the same \`attachmentId\`: in \`attachments\` of \`AddNote\`, or with \`AttachFiles\` on an existing note. Several files can go on one note. An expired URL can't be used: ask for a new one. Attach soon after uploading: an upload not attached within a day is deleted, and so is one an attach refuses for its size or type.
@@ -161,6 +162,8 @@ noteit api ready-tasks --space-id <your userId> --project-id <project id>
 - A completed task still takes notes, note edits, note replacements (\`ReplaceNote\`), attachments, FYI resolutions and incoming relations. Each is a **late note**: its event has \`late: true\`, as does its entry in that task's activity log, and a note written after completion shows \`late: true\` in \`TaskNotes\` and \`OpenFyis\`.
 
 \`\`\`sh
+noteit attach --space-id <your userId> --project-id <project id> --task-id <task id> --file shot.png --file quote.pdf --body "Hero copy updated on the live site" --source-id <source id>
+noteit attach --space-id <your userId> --project-id <project id> --task-id <task id> --file shot.png --note-id <note id> --source-id <source id>
 noteit api upload-url --space-id <your userId> --project-id <project id> --attachment-id <new id> --content-type image/png --size 48213
 curl -X PUT -H "content-type: image/png" --data-binary @shot.png "<url from upload-url>"
 noteit api add-note --json '{"input":{"spaceId":"<your userId>","projectId":"<project id>","taskId":"<task id>","noteId":"<new id>","body":"Hero copy updated on the live site","attachments":[{"attachmentId":"<same id>","fileName":"shot.png"}],"source":{"sourceId":"<source id>"}}}'
