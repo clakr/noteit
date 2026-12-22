@@ -5,6 +5,7 @@ import {
   type OAuthHelpers,
   OAuthProvider,
 } from "@cloudflare/workers-oauth-provider";
+import type { KVNamespace } from "@cloudflare/workers-types";
 import { Actor } from "@noteit/domain/current-actor.context";
 import { HttpStatus } from "@noteit/domain/http-status";
 import { type LoginIdentityId, loginIdentityId } from "@noteit/domain/user/login-identity.id";

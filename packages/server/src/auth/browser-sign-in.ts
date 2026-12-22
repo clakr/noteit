@@ -1,3 +1,4 @@
+import type { KVNamespace } from "@cloudflare/workers-types";
 import type { Actor } from "@noteit/domain/current-actor.context";
 import { HttpStatus } from "@noteit/domain/http-status";
 import { type LoginIdentityId, loginIdentityId } from "@noteit/domain/user/login-identity.id";
