@@ -9,6 +9,7 @@ import { SourceLookupLive } from "@noteit/domain/source-lookup";
 import { UploadCheckLive } from "@noteit/domain/upload-check.middleware";
 import { SignInApi } from "@noteit/domain/sign-in-api.api";
 import type { LoginIdentityId } from "@noteit/domain/user/login-identity.id";
+import type { Profile } from "@noteit/domain/user/profile";
 import { UserId } from "@noteit/domain/user/user.id";
 import * as Model from "@alchemy.run/domain/Model";
 import type { RuntimeContext } from "alchemy/RuntimeContext";
@@ -86,13 +87,14 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
                 )
               : mcp(forwarded),
           );
-        const signIn = (loginIdentityId: LoginIdentityId) =>
+        const signIn = (loginIdentityId: LoginIdentityId, profile: Profile) =>
           runInRequest(
             Effect.gen(function* () {
               const noteit = yield* SignInApi.clientInProcess;
               const { reply } = yield* noteit.SignIn({
                 loginIdentityId,
                 newUserId: UserId.make(crypto.randomUUID()),
+                profile,
               });
               if (reply.userId === null) return yield* Effect.die("SignIn replied without a user");
               return reply.userId;

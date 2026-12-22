@@ -34,12 +34,21 @@ import { Source } from "./source/source.aggregate.ts";
 import { SourceKindHistory } from "./source/source-kind-history.view.ts";
 import { SourceList } from "./source/source-list.view.ts";
 import { LoginIdentity } from "./user/login-identity.aggregate.ts";
+import { UserProfile } from "./user/user-profile.view.ts";
 import { WhoAmI, WhoAmILive } from "./user/who-am-i.query.ts";
 
 export class Noteit extends Domain.Model("Noteit", {
   aggregates: [Project, PeopleDirectory, Source, LoginIdentity, RejectedWrites],
   decisions: [AddingRelatesTo, RemovingRelatesTo, CreatingSource, LinkingSourceToProject],
-  views: [ProjectList, PeopleList, SourceList, SourceKindHistory, ProjectReads, TaskActivity],
+  views: [
+    ProjectList,
+    PeopleList,
+    SourceList,
+    SourceKindHistory,
+    ProjectReads,
+    TaskActivity,
+    UserProfile,
+  ],
   policies: [AttachmentFiling],
   queries: [
     Guide,

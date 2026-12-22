@@ -258,6 +258,30 @@ describe("sidebar", () => {
     expect(await screen.findByRole("heading", { name: "Website" })).toBeTruthy();
   });
 
+  it("names the signed-in user in the user menu, with their initials until the avatar loads", async () => {
+    open(
+      "/",
+      fakeReads({
+        WhoAmI: () =>
+          Effect.succeed({
+            userId: ana,
+            client: { id: "noteit-web", name: "noteit web app" },
+            profile: { name: "Ana Diaz", avatarUrl: "https://avatars.example/ana.png" },
+          }),
+      }),
+    );
+    const nav = await sidebar();
+    const menu = await nav.findByRole("button", { name: /Ana Diaz/ });
+    expect(within(menu).getByText("AD")).toBeTruthy();
+    expect(within(menu).queryByText("Signed in")).toBeNull();
+  });
+
+  it("says Signed in when the user has no profile yet", async () => {
+    open("/", fakeReads());
+    const nav = await sidebar();
+    expect(await nav.findByRole("button", { name: /Signed in/ })).toBeTruthy();
+  });
+
   it("signs out by posting to /browser-sign-out", async () => {
     const user = userEvent.setup();
     open("/", fakeReads());

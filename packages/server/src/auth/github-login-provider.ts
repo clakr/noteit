@@ -4,7 +4,12 @@ import { type LoginFailed, type LoginProvider, LoginProviderId } from "./login-p
 
 const TokenGranted = Schema.Struct({ access_token: Schema.String });
 const TokenRefused = Schema.Struct({ error: Schema.String });
-const GitHubUser = Schema.Struct({ id: Schema.Number, login: Schema.String });
+const GitHubUser = Schema.Struct({
+  id: Schema.Number,
+  login: Schema.NonEmptyString,
+  name: Schema.NullOr(Schema.String),
+  avatar_url: Schema.String,
+});
 
 const decodeToken = Schema.decodeUnknownOption(Schema.Union([TokenGranted, TokenRefused]));
 const isGranted = Schema.is(TokenGranted);
@@ -53,6 +58,11 @@ export const GitHubLoginProvider = (app: {
     }).catch(() => null);
     const user = decodeUser(await userResponse?.json().catch(() => null));
     if (user._tag === "None") return failed("GitHub didn't say who signed in.");
-    return { _tag: "SignedIn", id: String(user.value.id), name: user.value.login };
+    const { id, login, name, avatar_url } = user.value;
+    return {
+      _tag: "SignedIn",
+      id: String(id),
+      profile: { name: name?.trim() || login, avatarUrl: avatar_url },
+    };
   },
 });

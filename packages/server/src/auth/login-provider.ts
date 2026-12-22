@@ -1,3 +1,4 @@
+import type { Profile } from "@noteit/domain/user/profile";
 import * as Schema from "effect/Schema";
 
 export const LoginProviderId = Schema.String.pipe(
@@ -9,7 +10,7 @@ export type LoginProviderId = typeof LoginProviderId.Type;
 export interface LoginIdentity {
   readonly _tag: "SignedIn";
   readonly id: string;
-  readonly name: string;
+  readonly profile: Profile;
 }
 
 export interface LoginFailed {

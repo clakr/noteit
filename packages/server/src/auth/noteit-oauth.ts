@@ -9,6 +9,7 @@ import type { KVNamespace } from "@cloudflare/workers-types";
 import { Actor } from "@noteit/domain/current-actor.context";
 import { HttpStatus } from "@noteit/domain/http-status";
 import { type LoginIdentityId, loginIdentityId } from "@noteit/domain/user/login-identity.id";
+import type { Profile } from "@noteit/domain/user/profile";
 import type { UserId } from "@noteit/domain/user/user.id";
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
@@ -20,7 +21,7 @@ import { pkce } from "./pkce.ts";
 
 export interface NoteitOAuthOptions {
   readonly loginProviders: ReadonlyArray<LoginProvider>;
-  readonly signIn: (loginIdentity: LoginIdentityId) => Promise<UserId>;
+  readonly signIn: (loginIdentity: LoginIdentityId, profile: Profile) => Promise<UserId>;
   readonly api: (request: Request) => Promise<Response>;
   readonly rateLimit: (key: string) => Promise<boolean>;
   readonly now?: () => number;
@@ -159,7 +160,10 @@ export const makeNoteitOAuth = (options: NoteitOAuthOptions) => {
         resumed.headers,
       );
     }
-    const userId = await options.signIn(loginIdentityId(provider.id, identity.id));
+    const userId = await options.signIn(
+      loginIdentityId(provider.id, identity.id),
+      identity.profile,
+    );
     const client = await oauth.lookupClient(resumed.request.clientId);
     const actor: Actor = {
       userId,
