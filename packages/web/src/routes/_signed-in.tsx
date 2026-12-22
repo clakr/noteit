@@ -31,7 +31,7 @@ function SignedIn() {
     <SidebarProvider>
       <AppSidebar reads={reads} spaceId={me.userId} profile={me.profile ?? null} />
       <SidebarInset>
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
+        <header className="@container/header flex h-12 shrink-0 items-center gap-2 border-b px-4">
           <SidebarTrigger className="-ms-1" />
           <Separator
             orientation="vertical"

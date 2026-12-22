@@ -4,6 +4,7 @@ import { TaskId } from "@noteit/domain/task/task.id";
 import { UserId } from "@noteit/domain/user/user.id";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
+import { cn } from "cn";
 import { Fragment, type ReactNode } from "react";
 import {
   Breadcrumb,
@@ -152,18 +153,24 @@ function TaskTrail({
 }
 
 function Trail({ crumbs }: { crumbs: ReadonlyArray<Crumb> }) {
-  const shownOnMobile = (index: number) => index >= crumbs.length - 2;
+  const shownWhenNarrow = (index: number) => index >= crumbs.length - 2;
   return (
-    <Breadcrumb>
-      <BreadcrumbList>
+    <Breadcrumb className="min-w-0 flex-1">
+      <BreadcrumbList className="flex-nowrap">
         {crumbs.map((crumb, index) => (
           <Fragment key={crumb.key}>
             {index > 0 && (
               <BreadcrumbSeparator
-                className={shownOnMobile(index - 1) ? undefined : "hidden md:block"}
+                className={cn("shrink-0", !shownWhenNarrow(index - 1) && "hidden @xl/header:block")}
               />
             )}
-            <BreadcrumbItem className={shownOnMobile(index) ? undefined : "hidden md:inline-flex"}>
+            <BreadcrumbItem
+              className={cn(
+                "min-w-0 *:truncate",
+                index < crumbs.length - 1 && "max-w-48",
+                !shownWhenNarrow(index) && "hidden @xl/header:inline-flex",
+              )}
+            >
               {crumb.content}
             </BreadcrumbItem>
           </Fragment>

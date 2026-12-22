@@ -550,7 +550,7 @@ describe("breadcrumb", () => {
     ]);
   });
 
-  it("shows only the last two crumbs below md", async () => {
+  it("shows only the last two crumbs when the header is narrow", async () => {
     open("/spaces/u-ana/projects/p-website/tasks/t-mockups", fakeReads());
     const nav = await breadcrumb();
     await nav.findByText("Draw mockups");
