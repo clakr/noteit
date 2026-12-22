@@ -34,7 +34,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 - No Cloudflare Access: its settings apply to the whole Cloudflare account, not to one project.
 - The CLI signs in with the same OAuth flow. There are no personal API tokens.
 
-**Files.** `UploadUrl` returns a presigned R2 upload URL, the agent PUTs the file to it, then attaches it to a note. An attachment is an image (PNG, JPEG, GIF, WebP) or a PDF of at most 25 MB, and an upload URL expires after 15 minutes ([ADR 0006](adr/0006-attachments-uploaded-to-r2-through-presigned-urls.md)).
+**Files.** `UploadUrl` returns a presigned R2 upload URL, the agent PUTs the file to it, then attaches it to a note. The CLI's `noteit attach` does all three from local paths: it finds each file's type from its contents, checks every file against the same rules as the server before uploading any, and never prints the URL. An attachment is an image (PNG, JPEG, GIF, WebP) or a PDF of at most 25 MB, and an upload URL expires after 15 minutes ([ADR 0006](adr/0006-attachments-uploaded-to-r2-through-presigned-urls.md)).
 
 **Reads, in order:**
 1. A web app (React and TanStack, tentative) with list, board, Waiting-by-person and the tree/timeline view.

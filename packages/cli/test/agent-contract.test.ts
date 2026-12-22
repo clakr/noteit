@@ -4,42 +4,19 @@ import { kebab } from "@alchemy.run/domain/Cli";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { AgentApi, AgentCalls } from "@noteit/domain/agent-api.api";
-import { type Actor, CurrentActor } from "@noteit/domain/current-actor.context";
 import { GuideText } from "@noteit/domain/guide/guide-text";
-import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
-import { noAttachmentFiles } from "@noteit/domain/note/attachment-files.external";
 import { memoryUploadStorage } from "@noteit/domain/note/upload-storage";
-import { UploadCheckLive } from "@noteit/domain/upload-check.middleware";
-import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";
-import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder";
-import { HarnessSessionLookupLive } from "@noteit/domain/harness-session.middleware";
-import { SourceLookupLive } from "@noteit/domain/source-lookup";
-import { Session } from "@noteit/domain/session.middleware";
 import { AgentMcp } from "@noteit/server/agent-mcp";
 import { McpProtocol, McpTest } from "effect/ai";
 import * as Command from "effect/cli/Command";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 import { apiCommand } from "../src/api-command.ts";
+import { actor, world } from "./world.ts";
 
-const actor: Actor = { userId: "u-ana" as Actor["userId"], client: { id: "c-1", name: "Agent" } };
 const at = { spaceId: actor.userId, projectId: "p-website" };
 
-const World = Layer.mergeAll(
-  PeopleLookupLive,
-  RejectionRecorderLive,
-  SourceLookupLive,
-  HarnessSessionLookupLive,
-  UploadCheckLive,
-).pipe(
-  Layer.provideMerge(Noteit.layer(NoteitHandlers)),
-  Layer.provideMerge(Layer.mergeAll(memoryUploadStorage(), noAttachmentFiles)),
-  Layer.provideMerge(
-    Layer.succeed(Session, (effect) => Effect.provideService(effect, CurrentActor, actor)),
-  ),
-  Layer.provide(Domain.InMemory),
-);
+const World = world(memoryUploadStorage());
 
 const queries: ReadonlyArray<string> = [
   "Guide",

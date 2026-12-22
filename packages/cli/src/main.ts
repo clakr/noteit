@@ -15,6 +15,7 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { apiCommand } from "./api-command.ts";
+import { attachCommand } from "./attach-command.ts";
 import { readCredentials, removeCredentials, writeCredentials } from "./credential-store.ts";
 import { harnessSession, withHarnessSession } from "./harness-session.ts";
 import { NodeLoopback } from "./node-loopback.ts";
@@ -94,19 +95,21 @@ const SignedInHttpClient = Layer.effect(
   }),
 ).pipe(Layer.provide(FetchHttpClient.layer));
 
-const signedInApiCommand = apiCommand.pipe(
-  Command.provide(
-    Layer.unwrap(
-      signedIn.pipe(Effect.map(({ url }) => Domain.protocolHttp(`${url}/mcp/rpc`))),
-    ).pipe(Layer.provide(SignedInHttpClient)),
-  ),
+const SignedInProtocol = Layer.unwrap(
+  signedIn.pipe(Effect.map(({ url }) => Domain.protocolHttp(`${url}/mcp/rpc`))),
+).pipe(Layer.provide(SignedInHttpClient));
+
+const signedInApiCommand = apiCommand.pipe(Command.provide(SignedInProtocol));
+
+const signedInAttachCommand = attachCommand.pipe(
+  Command.provide(Layer.merge(SignedInProtocol, FetchHttpClient.layer)),
 );
 
 const noteit = Command.make("noteit").pipe(
   Command.withDescription(
     "noteit, from the command line. Start with `noteit login --url <server url>`.",
   ),
-  Command.withSubcommands([loginCommand, logoutCommand, signedInApiCommand]),
+  Command.withSubcommands([loginCommand, logoutCommand, signedInApiCommand, signedInAttachCommand]),
 );
 
 Command.run(noteit, { version: "0.0.0" }).pipe(
