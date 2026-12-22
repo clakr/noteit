@@ -3,6 +3,7 @@ import * as Domain from "@alchemy.run/domain";
 import { AgentApi } from "@noteit/domain/agent-api.api";
 import { ProjectId } from "@noteit/domain/project/project.id";
 import { SourceId } from "@noteit/domain/source/source.id";
+import type { Profile } from "@noteit/domain/user/profile";
 import { UserId } from "@noteit/domain/user/user.id";
 import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -21,6 +22,11 @@ const origin = "http://localhost:8787";
 const resource = `${origin}/mcp`;
 const redirectUri = "http://127.0.0.1:53682/callback";
 
+const profileOf = (code: string): Profile => ({
+  name: `Account ${code}`,
+  avatarUrl: `https://avatars.example/${code}.png`,
+});
+
 const FakeProvider: LoginProvider = {
   id: LoginProviderId.make("fake"),
   name: "Fake",
@@ -29,7 +35,7 @@ const FakeProvider: LoginProvider = {
   identify: async ({ code }) =>
     code === "refused"
       ? { _tag: "LoginFailed", reason: "refused" }
-      : { _tag: "SignedIn", id: code, name: `account ${code}` },
+      : { _tag: "SignedIn", id: code, profile: profileOf(code) },
 };
 
 const echoApi = async (request: Request) =>
@@ -45,11 +51,13 @@ const setup = (
   } = {},
 ) => {
   const users = new Map<string, UserId>();
+  const profiles = new Map<string, Profile>();
   const env = { OAUTH_KV: MemoryKV() };
   const clock = { now: Date.parse("2026-12-01T00:00:00Z") };
   const oauth = makeNoteitOAuth({
     loginProviders: [FakeProvider],
-    signIn: async (loginIdentity) => {
+    signIn: async (loginIdentity, profile) => {
+      profiles.set(loginIdentity, profile);
       const existing = users.get(loginIdentity);
       if (existing !== undefined) return existing;
       const userId = UserId.make(`user-${users.size + 1}`);
@@ -62,7 +70,7 @@ const setup = (
   });
   const send = (path: string, init?: RequestInit) =>
     oauth.fetch(new Request(new URL(path, origin), init), env);
-  return { send, users, clock };
+  return { send, users, profiles, clock };
 };
 
 type Send = ReturnType<typeof setup>["send"];
@@ -257,6 +265,15 @@ describe("sign-in", () => {
     });
   });
 
+  it("copies the login provider's profile on every agent sign-in", async () => {
+    const { send, profiles } = setup();
+    await signIn(send, "Claude Code", "1001");
+    expect(profiles.get("fake:1001")).toEqual(profileOf("1001"));
+    profiles.clear();
+    await signIn(send, "OpenCode", "1001");
+    expect(profiles.get("fake:1001")).toEqual(profileOf("1001"));
+  });
+
   it("gives another account its own user (open signup)", async () => {
     const { send } = setup();
     await signIn(send, "Claude Code", "1001");
@@ -395,6 +412,15 @@ describe("browser sign-in", () => {
     expect(users.size).toBe(2);
     expect(decodeUserEcho(await (await callRpc(first)).json()).actor.userId).toBe("user-1");
     expect(decodeUserEcho(await (await callRpc(second)).json()).actor.userId).toBe("user-2");
+  });
+
+  it("copies the login provider's profile on every browser sign-in", async () => {
+    const { send, profiles } = setup();
+    await browserSignIn(browser(send), "1001");
+    expect(profiles.get("fake:1001")).toEqual(profileOf("1001"));
+    profiles.clear();
+    await browserSignIn(browser(send), "1001");
+    expect(profiles.get("fake:1001")).toEqual(profileOf("1001"));
   });
 
   it("signs in as the same user an agent signed in as", async () => {

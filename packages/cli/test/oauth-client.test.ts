@@ -16,7 +16,11 @@ const FakeProvider: LoginProvider = {
   name: "Fake",
   authorizeUrl: ({ state, redirectUri }) =>
     `https://login.example/authorize?state=${encodeURIComponent(state)}&redirect_uri=${encodeURIComponent(redirectUri)}`,
-  identify: async ({ code }) => ({ _tag: "SignedIn", id: code, name: code }),
+  identify: async ({ code }) => ({
+    _tag: "SignedIn",
+    id: code,
+    profile: { name: code, avatarUrl: null },
+  }),
 };
 
 const decodeActorEcho = Schema.decodeUnknownSync(Schema.Struct({ actor: Schema.Unknown }));

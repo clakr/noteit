@@ -2,6 +2,7 @@ import type { KVNamespace } from "@cloudflare/workers-types";
 import type { Actor } from "@noteit/domain/current-actor.context";
 import { HttpStatus } from "@noteit/domain/http-status";
 import { type LoginIdentityId, loginIdentityId } from "@noteit/domain/user/login-identity.id";
+import type { Profile } from "@noteit/domain/user/profile";
 import { UserId } from "@noteit/domain/user/user.id";
 import * as Duration from "effect/Duration";
 import * as Option from "effect/Option";
@@ -71,7 +72,7 @@ const badRequest = (message: string, headers = new Headers()) => {
 
 export interface BrowserSignInOptions {
   readonly providers: ReadonlyMap<string, LoginProvider>;
-  readonly signIn: (loginIdentity: LoginIdentityId) => Promise<UserId>;
+  readonly signIn: (loginIdentity: LoginIdentityId, profile: Profile) => Promise<UserId>;
   readonly now: () => number;
   readonly callbackUri: (request: Request) => string;
 }
@@ -136,7 +137,10 @@ export const makeBrowserSignIn = (options: BrowserSignInOptions) => {
       redirectUri: options.callbackUri(request),
     });
     if (identity._tag === "LoginFailed") return failed();
-    const userId = await options.signIn(loginIdentityId(provider.id, identity.id));
+    const userId = await options.signIn(
+      loginIdentityId(provider.id, identity.id),
+      identity.profile,
+    );
     const id = base64Url(crypto.getRandomValues(new Uint8Array(IdBytes)));
     await kv.put(
       signInKey(id),

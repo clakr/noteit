@@ -29,7 +29,7 @@ The CLI prints the reply as JSON on stdout. A rejection is printed as JSON on st
 
 ## Start here
 
-1. Call \`WhoAmI\`. Its \`userId\` is your space's id: pass it as \`spaceId\` to every other call. You can only use your own space.
+1. Call \`WhoAmI\`. Its \`userId\` is your space's id: pass it as \`spaceId\` to every other call. You can only use your own space. Its \`profile\`, when there is one, has the user's display name, to address them by.
 2. Create the source for this harness session with \`CreateSource\`, unless \`ListSources\` already has it: kind \`session\` when the owner tells you what to do, \`agent\` when you act on your own. Every write cites a source: see "Say why: reason, source and session".
 3. Call \`ListProjects\` to find the project a request belongs to, or \`CreateProject\` to start one.
 4. Call \`ProjectOutline\` to see the project's sections and tasks, with their ids.
@@ -208,7 +208,7 @@ Send a \`command\` as \`AgentApi_<Call>_send\` and a \`query\` as \`AgentApi_<Ca
 | Call | Kind | What it does |
 |---|---|---|
 | \`Guide\` | query | This guide, as \`{ guide }\` (Markdown). |
-| \`WhoAmI\` | query | Your \`userId\` and your agent client. |
+| \`WhoAmI\` | query | Your \`userId\`, your agent client and, when it is known, your \`profile\`: \`{ name, avatarUrl }\`, copied from your login provider each time you sign in. A user who hasn't signed in since profiles were added has none. \`avatarUrl\` is \`null\` when the login provider gave no image. |
 | \`ListProjects\` | query | Your projects, oldest first, as \`{ projects }\`. |
 | \`ProjectOutline\` | query | A project's structure as \`{ project, sections, tasks }\`: \`project\` is \`{ id, name }\`; \`sections\` are \`{ id, name }\` in order; \`tasks\` are flat, in creation order and including completed ones, each \`{ id, title, status, priority, sectionId, parentId, requestedBy, waitingOn, blockedBy, followUpOf, relatesTo, revisitOn }\`. A subtask names its parent in \`parentId\`. \`requestedBy\` lists person ids; \`waitingOn\` lists \`{ on, followUpOn }\`; \`blockedBy\` lists the ids of the tasks blocking it, completed ones too; \`followUpOf\` lists \`{ taskId, kind }\`; \`relatesTo\` lists \`{ projectId, taskId }\`; \`revisitOn\` is the day to check a completed task again, else \`null\`. Descriptions aren't included. |
 | \`CreateProject\`, \`RenameProject\` | command | Create or rename a project. |

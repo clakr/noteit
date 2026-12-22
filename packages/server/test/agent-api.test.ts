@@ -3,7 +3,9 @@ import { AgentApi } from "@noteit/domain/agent-api.api";
 import type { Actor } from "@noteit/domain/current-actor.context";
 import { GuideText } from "@noteit/domain/guide/guide-text";
 import { ProjectId } from "@noteit/domain/project/project.id";
+import { SignInApi } from "@noteit/domain/sign-in-api.api";
 import { SourceId } from "@noteit/domain/source/source.id";
+import { loginIdentityId } from "@noteit/domain/user/login-identity.id";
 import { UserId } from "@noteit/domain/user/user.id";
 import * as Effect from "effect/Effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
@@ -28,6 +30,23 @@ describe("AgentApi behind the session middleware", () => {
     Effect.gen(function* () {
       const noteit = yield* AgentApi.clientInProcess;
       expect(yield* noteit.WhoAmI({}, as(anaInClaudeCode))).toEqual(anaInClaudeCode);
+    }).pipe(Effect.scoped, Effect.provide(World)),
+  );
+
+  it.live("tells an agent the profile copied when its user last signed in", () =>
+    Effect.gen(function* () {
+      const profile = { name: "Ana Diaz", avatarUrl: "https://avatars.example/ana.png" };
+      const signIn = yield* SignInApi.clientInProcess;
+      yield* signIn.SignIn({
+        loginIdentityId: loginIdentityId("github", "1001"),
+        newUserId: ana,
+        profile,
+      });
+      const noteit = yield* AgentApi.clientInProcess;
+      expect(yield* noteit.WhoAmI({}, as(anaInClaudeCode))).toEqual({
+        ...anaInClaudeCode,
+        profile,
+      });
     }).pipe(Effect.scoped, Effect.provide(World)),
   );
 

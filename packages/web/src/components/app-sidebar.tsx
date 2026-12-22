@@ -1,3 +1,4 @@
+import type { Profile } from "@noteit/domain/user/profile";
 import type { UserId } from "@noteit/domain/user/user.id";
 import {
   IconDeviceDesktop,
@@ -14,7 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useRef } from "react";
 import { isTheme, useTheme } from "@/components/theme-provider.tsx";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -106,7 +107,33 @@ function Projects({ reads, spaceId }: { reads: NoteitReads; spaceId: UserId }) {
   );
 }
 
-function SignedInUser({ clientName }: { clientName: string | null }) {
+const initialsOf = (name: string) => {
+  const words = name.trim().split(/\s+/);
+  const first = Array.from(words[0] ?? "")[0] ?? "";
+  const last = words.length > 1 ? (Array.from(words.at(-1) ?? "")[0] ?? "") : "";
+  return `${first}${last}`.toUpperCase();
+};
+
+function UserAvatar({ profile }: { profile: Profile | null }) {
+  return (
+    <Avatar className="size-8 rounded-md">
+      {profile !== null && profile.avatarUrl !== null && (
+        <AvatarImage src={profile.avatarUrl} alt="" className="rounded-md" />
+      )}
+      <AvatarFallback className="rounded-md">
+        {profile === null ? <IconUser /> : initialsOf(profile.name)}
+      </AvatarFallback>
+    </Avatar>
+  );
+}
+
+function SignedInUser({
+  profile,
+  clientName,
+}: {
+  profile: Profile | null;
+  clientName: string | null;
+}) {
   const { isMobile } = useSidebar();
   const { theme, setTheme } = useTheme();
   const signOut = useRef<HTMLFormElement>(null);
@@ -118,13 +145,9 @@ function SignedInUser({ clientName }: { clientName: string | null }) {
           <DropdownMenuTrigger
             render={
               <SidebarMenuButton size="lg" className="data-open:bg-sidebar-accent">
-                <Avatar className="size-8 rounded-md">
-                  <AvatarFallback className="rounded-md">
-                    <IconUser />
-                  </AvatarFallback>
-                </Avatar>
+                <UserAvatar profile={profile} />
                 <span className="grid flex-1 text-start leading-tight">
-                  <span className="truncate font-medium">Signed in</span>
+                  <span className="truncate font-medium">{profile?.name ?? "Signed in"}</span>
                   {clientName !== null && (
                     <span className="truncate text-muted-foreground">{clientName}</span>
                   )}
@@ -173,10 +196,12 @@ function SignedInUser({ clientName }: { clientName: string | null }) {
 export function AppSidebar({
   reads,
   spaceId,
+  profile,
   clientName,
 }: {
   reads: NoteitReads;
   spaceId: UserId;
+  profile: Profile | null;
   clientName: string | null;
 }) {
   return (
@@ -188,7 +213,7 @@ export function AppSidebar({
         <Projects reads={reads} spaceId={spaceId} />
       </SidebarContent>
       <SidebarFooter>
-        <SignedInUser clientName={clientName} />
+        <SignedInUser profile={profile} clientName={clientName} />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

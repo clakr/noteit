@@ -74,6 +74,10 @@ _Avoid_: Identity provider, IdP, auth provider
 Who someone is at a login provider. Each login identity belongs to one user.
 _Avoid_: Account, login, external id
 
+**Profile**:
+A user's display name and avatar, copied from their login provider each time they sign in. Nobody edits it in noteit.
+_Avoid_: Account details, user info, bio
+
 **Agent client**:
 An agent, such as a harness or the CLI, that a user has let act for them. Each one signs in separately, so its writes can be told apart.
 _Avoid_: App, integration, token
