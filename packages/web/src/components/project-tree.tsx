@@ -8,7 +8,8 @@ import {
   TreeItemLabel,
   type TreeItemData,
 } from "@ui-sdk/react/tree";
-import { DoneMark, StatusBadge } from "@/components/task-state.tsx";
+import { cn } from "cn";
+import { StatusIcon } from "@/components/task-state.tsx";
 
 type Task = (typeof Outline.Type)["tasks"][number];
 
@@ -30,7 +31,7 @@ const sectionValue = (id: string) => `section:${id}`;
 const taskValue = (id: string) => `task:${id}`;
 const TaskPrefix = "task:";
 
-const buildNodes = (outline: typeof Outline.Type): ReadonlyArray<Node> => {
+const buildNodes = (outline: typeof Outline.Type, showCompleted: boolean): ReadonlyArray<Node> => {
   const taskNodes = (parentId: string | null, sectionId: string | null): ReadonlyArray<Node> =>
     outline.tasks
       .filter((task) =>
@@ -38,12 +39,19 @@ const buildNodes = (outline: typeof Outline.Type): ReadonlyArray<Node> => {
           ? task.parentId === null && task.sectionId === sectionId
           : task.parentId === parentId,
       )
-      .map((task) => ({
+      .map((task): Node => ({
         kind: "task",
         value: taskValue(task.id),
         task,
         children: taskNodes(task.id, null),
-      }));
+      }))
+      .filter(
+        (node) =>
+          showCompleted ||
+          node.kind !== "task" ||
+          node.task.status !== "completed" ||
+          node.children.length > 0,
+      );
   return [
     ...taskNodes(null, null),
     ...outline.sections.map((section): Node => ({
@@ -64,7 +72,7 @@ const toData = (nodes: ReadonlyArray<Node>): TreeItemData[] =>
 
 function Indicator({ show }: { show: boolean }) {
   return show ? (
-    <TreeItemIndicator className="transition-transform data-expanded:rotate-90">
+    <TreeItemIndicator className="cursor-pointer transition-transform data-expanded:rotate-90">
       <IconChevronRight aria-hidden className="size-4" />
     </TreeItemIndicator>
   ) : (
@@ -83,7 +91,9 @@ function Items({ nodes }: { nodes: ReadonlyArray<Node> }) {
       label={node.kind === "section" ? node.name : node.task.title}
       className="outline-none"
     >
-      <TreeItemLabel className={rowClassName}>
+      <TreeItemLabel
+        className={cn(rowClassName, node.kind === "section" ? "cursor-default" : "cursor-pointer")}
+      >
         <Indicator show={node.children.length > 0} />
         {node.kind === "section" ? (
           <>
@@ -92,9 +102,14 @@ function Items({ nodes }: { nodes: ReadonlyArray<Node> }) {
           </>
         ) : (
           <>
-            <DoneMark status={node.task.status} />
-            <span>{node.task.title}</span>
-            <StatusBadge status={node.task.status} />
+            <StatusIcon status={node.task.status} />
+            <span
+              className={cn(
+                node.task.status === "completed" && "text-muted-foreground line-through",
+              )}
+            >
+              {node.task.title}
+            </span>
           </>
         )}
       </TreeItemLabel>
@@ -109,12 +124,14 @@ function Items({ nodes }: { nodes: ReadonlyArray<Node> }) {
 
 export function ProjectTree({
   outline,
+  showCompleted,
   onOpenTask,
 }: {
   outline: typeof Outline.Type;
+  showCompleted: boolean;
   onOpenTask: (taskId: string) => void;
 }) {
-  const nodes = buildNodes(outline);
+  const nodes = buildNodes(outline, showCompleted);
   return (
     <Tree
       aria-label={`${outline.project.name} sections and tasks`}

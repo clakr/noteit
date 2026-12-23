@@ -57,9 +57,13 @@ const ana = UserId.make("u-ana");
 const website = ProjectId.make("p-website");
 const design = SectionId.make("s-design");
 const launch = SectionId.make("s-launch");
+const later = SectionId.make("s-later");
 const mockups = TaskId.make("t-mockups");
 const colours = TaskId.make("t-colours");
 const triage = TaskId.make("t-triage");
+const ship = TaskId.make("t-ship");
+const releaseNotes = TaskId.make("t-release-notes");
+const venue = TaskId.make("t-venue");
 
 const offline = () =>
   new RpcClientError({ reason: new RpcClientDefect({ message: "offline", cause: null }) });
@@ -133,11 +137,15 @@ const fakeReads = (overrides: Partial<NoteitReads> = {}): NoteitReads => ({
       sections: [
         { id: design, name: "Design" },
         { id: launch, name: "Launch" },
+        { id: later, name: "Later" },
       ],
       tasks: [
         outlineTask(mockups, "Draw mockups", "in progress", design, null),
-        outlineTask(colours, "Pick colours", "completed", design, mockups),
+        outlineTask(colours, "Pick colours", "open", design, mockups),
         outlineTask(triage, "Triage the inbox", "open", null, null),
+        outlineTask(ship, "Ship v1", "completed", launch, null),
+        outlineTask(releaseNotes, "Write release notes", "open", null, ship),
+        outlineTask(venue, "Book the venue", "completed", launch, null),
       ],
     }),
   TaskContext: () =>
@@ -386,7 +394,7 @@ describe("theme", () => {
 });
 
 describe("project tree", () => {
-  it("shows sections, tasks and subtasks with their status, expanding and collapsing", async () => {
+  it("shows sections, tasks and subtasks with their status icon, expanding and collapsing", async () => {
     const user = userEvent.setup();
     open("/spaces/u-ana/projects/p-website", fakeReads());
     expect(await screen.findByRole("heading", { name: "Website" })).toBeTruthy();
@@ -395,13 +403,12 @@ describe("project tree", () => {
     const triageRow = treeItem("Triage the inbox");
     expect(triageRow).toBeDefined();
     expect(within(triageRow!).getByRole("img", { name: "Open" })).toBeTruthy();
-    expect(within(triageRow!).getByText("open")).toBeTruthy();
 
     expect(treeItem("Design")).toBeDefined();
-    expect(within(treeItem("Launch")!).getByText("No tasks")).toBeTruthy();
+    expect(within(treeItem("Later")!).getByText("No tasks")).toBeTruthy();
 
     const mockupsRow = treeItem("Draw mockups");
-    expect(within(mockupsRow!).getByText("in progress")).toBeTruthy();
+    expect(within(mockupsRow!).getByRole("img", { name: "In progress" })).toBeTruthy();
     expect(treeItem("Pick colours")).toBeUndefined();
 
     await user.click(mockupsRow!.querySelector("[data-slot=tree-indicator]")!);
@@ -410,8 +417,7 @@ describe("project tree", () => {
       expect(row).toBeDefined();
       return row!;
     });
-    expect(within(coloursRow).getByRole("img", { name: "Done" })).toBeTruthy();
-    expect(within(coloursRow).getByText("completed")).toBeTruthy();
+    expect(within(coloursRow).getByRole("img", { name: "Open" })).toBeTruthy();
 
     mockupsRow!.focus();
     await user.keyboard("{ArrowLeft}");
@@ -422,6 +428,60 @@ describe("project tree", () => {
     const designRow = treeItem("Design")!;
     await user.click(designRow.querySelector("[data-slot=tree-indicator]")!);
     await waitFor(() => expect(treeItem("Draw mockups")).toBeUndefined());
+  });
+
+  it("shows no status badges", async () => {
+    open("/spaces/u-ana/projects/p-website?completed=show", fakeReads());
+    await screen.findByRole("tree");
+    expect(document.querySelector("[data-slot=badge]")).toBeNull();
+    for (const status of ["open", "in progress", "completed"])
+      expect(screen.queryByText(status)).toBeNull();
+  });
+
+  it("hides completed tasks by default", async () => {
+    open("/spaces/u-ana/projects/p-website", fakeReads());
+    await screen.findByRole("tree");
+    expect(treeItem("Book the venue")).toBeUndefined();
+  });
+
+  it("keeps a completed task with an open subtask, struck through", async () => {
+    const user = userEvent.setup();
+    open("/spaces/u-ana/projects/p-website", fakeReads());
+    await screen.findByRole("tree");
+    const shipRow = treeItem("Ship v1")!;
+    expect(within(shipRow).getByRole("img", { name: "Completed" })).toBeTruthy();
+    expect(within(shipRow).getByText("Ship v1").classList.contains("line-through")).toBe(true);
+    await user.click(shipRow.querySelector("[data-slot=tree-indicator]")!);
+    await waitFor(() => expect(treeItem("Write release notes")).toBeDefined());
+  });
+
+  it("shows completed tasks with the toggle, remembering it in the URL", async () => {
+    const user = userEvent.setup();
+    const history = createMemoryHistory({ initialEntries: ["/spaces/u-ana/projects/p-website"] });
+    render(<App reads={fakeReads()} history={history} />);
+    await screen.findByRole("tree");
+    const toggle = screen.getByRole("button", { name: "Show completed (2)" });
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+
+    await user.click(toggle);
+    await waitFor(() => expect(treeItem("Book the venue")).toBeDefined());
+    expect(history.location.search).toBe("?completed=show");
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    const venueRow = treeItem("Book the venue")!;
+    expect(within(venueRow).getByText("Book the venue").classList).toContain("line-through");
+    expect(within(venueRow).getByText("Book the venue").classList).toContain(
+      "text-muted-foreground",
+    );
+
+    await user.click(toggle);
+    await waitFor(() => expect(treeItem("Book the venue")).toBeUndefined());
+    expect(history.location.search).toBe("");
+  });
+
+  it("shows completed tasks when the URL asks for them", async () => {
+    open("/spaces/u-ana/projects/p-website?completed=show", fakeReads());
+    await screen.findByRole("tree");
+    expect(treeItem("Book the venue")).toBeDefined();
   });
 
   it("opens a task from the tree", async () => {
@@ -565,12 +625,21 @@ describe("task page", () => {
   it("shows the task's description and notes", async () => {
     open("/spaces/u-ana/projects/p-website/tasks/t-mockups", fakeReads());
     expect(await screen.findByRole("heading", { name: "Draw mockups" })).toBeTruthy();
-    expect(screen.getByText("in progress")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "In progress" })).toBeTruthy();
+    expect(screen.queryByText("in progress")).toBeNull();
     expect(screen.getByText("Sketch the **home** page first.")).toBeTruthy();
     expect(screen.getByText("Shared the first sketch with the team.")).toBeTruthy();
     expect((await page()).getByRole("link", { name: "Website" }).getAttribute("href")).toBe(
       "/spaces/u-ana/projects/p-website",
     );
+  });
+
+  it("copies the task id", async () => {
+    const user = userEvent.setup();
+    open("/spaces/u-ana/projects/p-website/tasks/t-mockups", fakeReads());
+    const copy = await screen.findByRole("button", { name: "Copy task id" });
+    await user.click(copy);
+    expect(await navigator.clipboard.readText()).toBe("t-mockups");
   });
 
   it("says when a task has no description or notes", async () => {

@@ -1,15 +1,13 @@
 import type { TaskStatus } from "@noteit/domain/task/task-status";
-import { IconCircle, IconCircleCheck } from "@tabler/icons-react";
-import { Badge } from "@/components/ui/badge";
+import { IconCircle, IconCircleCheck, IconCircleHalf2 } from "@tabler/icons-react";
 
-export function DoneMark({ status }: { status: TaskStatus }) {
-  return status === "completed" ? (
-    <IconCircleCheck role="img" aria-label="Done" className="size-4 shrink-0" />
-  ) : (
-    <IconCircle role="img" aria-label="Open" className="size-4 shrink-0" />
-  );
-}
+const icons = {
+  open: { Icon: IconCircle, label: "Open" },
+  "in progress": { Icon: IconCircleHalf2, label: "In progress" },
+  completed: { Icon: IconCircleCheck, label: "Completed" },
+} satisfies Record<TaskStatus, unknown>;
 
-export function StatusBadge({ status }: { status: TaskStatus }) {
-  return <Badge variant="outline">{status}</Badge>;
+export function StatusIcon({ status }: { status: TaskStatus }) {
+  const { Icon, label } = icons[status];
+  return <Icon role="img" aria-label={label} className="size-4 shrink-0" />;
 }

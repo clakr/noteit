@@ -1,13 +1,17 @@
 import { ProjectId } from "@noteit/domain/project/project.id";
 import { TaskId } from "@noteit/domain/task/task.id";
 import { UserId } from "@noteit/domain/user/user.id";
+import { IconCheck, IconCopy } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { ReadError } from "@/components/read-error.tsx";
-import { DoneMark, StatusBadge } from "@/components/task-state.tsx";
+import { StatusIcon } from "@/components/task-state.tsx";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { taskContext } from "@/queries.ts";
 
 export const Route = createFileRoute(
@@ -15,6 +19,32 @@ export const Route = createFileRoute(
 )({
   component: Task,
 });
+
+function CopyTaskId({ taskId }: { taskId: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 1500);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Copy task id"
+            onClick={() => void navigator.clipboard.writeText(taskId).then(() => setCopied(true))}
+          />
+        }
+      >
+        {copied ? <IconCheck aria-hidden /> : <IconCopy aria-hidden />}
+      </TooltipTrigger>
+      <TooltipContent>Copy task id</TooltipContent>
+    </Tooltip>
+  );
+}
 
 function Task() {
   const { reads } = Route.useRouteContext();
@@ -29,9 +59,9 @@ function Task() {
   return (
     <>
       <header className="flex items-center gap-2">
-        <DoneMark status={task.status} />
+        <StatusIcon status={task.status} />
         <h1 className="font-heading text-lg font-medium">{task.title}</h1>
-        <StatusBadge status={task.status} />
+        <CopyTaskId taskId={task.taskId} />
       </header>
       <section aria-labelledby="description" className="flex flex-col gap-2">
         <h2 id="description" className="font-medium">
