@@ -9,6 +9,12 @@ Agents attach files, mostly screenshots used as evidence, from harnesses whose M
 - **No upload is left behind.** When `decide` refuses a file for its size or type, `UploadCheck` deletes the pending upload at once, as a best effort. Everything else under `pending/` (uploads never attached, or a failed delete) is expired by an R2 lifecycle rule on the bucket a day after upload, well past the URL's 15 minutes.
 - **A hand-made, bucket-scoped R2 token signs the URLs.** Signing needs S3 credentials. The owner creates an R2 API token in the Cloudflare dashboard with Object Read & Write on the attachments bucket only, and puts its S3 keys in `.env` as `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`. The deploy reads them like the GitHub OAuth App's, fails if either is missing, and binds both to the Worker as secrets. The S3 endpoint is built from the bucket's own `accountId` and `bucketName` outputs, so nothing else goes in `.env`. The signing itself is Alchemy's SigV4 signer (`@distilled.cloud/aws4signer`), because Alchemy's ready-made `PresignPutObject` signs only the content type.
 
+## Local dev
+
+Under `alchemy dev` the attachments bucket exists only inside local workerd, so a URL presigned for R2 can't reach it. Alchemy names a locally emulated bucket with its `dev:` prefix (`LOCAL_ID_PREFIX`, which its own runtime uses to choose local emulation), so when the bucket's name has it, `UploadUrl` hands out a URL on the local Worker instead: `/local-upload/<pending key>`, with the content type, size and expiry in the query and an HMAC over them and the key. The Worker checks a PUT to it against those, refuses anything else with 403, and writes the bytes under the same `pending/` key, so attach, the cleanup and deletion run as in prod. The HMAC key is made when the Worker starts and never stored, so nothing goes in `.env.dev`; a restart only voids URLs already handed out. The Worker learns its own address from Alchemy's `Worker.URL` binding. A deployed bucket never has the prefix, so prod still gets presigned R2 URLs, and the route answers 404 there.
+
+Alchemy also serves local buckets on an S3 endpoint under `/cdn-cgi/local/r2/s3`, but behind a Worker with static assets its assets router runs first and answers a PUT there with 405, and its credentials aren't part of Alchemy's public API.
+
 ## Considered Options
 
 - **Upload through the Worker** (base64 in a tool call, or a multipart endpoint): MCP tool calls can't carry files well, and every byte would go through the Worker and its limits.

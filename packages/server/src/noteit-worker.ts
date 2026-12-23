@@ -21,11 +21,14 @@ import * as Layer from "effect/Layer";
 import type * as Scope from "effect/Scope";
 import { AgentMcpEndpoint } from "./agent-mcp.ts";
 import { GitHubLoginProvider } from "./auth/github-login-provider.ts";
-import { R2AttachmentFiles, R2UploadStorage } from "./r2-attachments.ts";
+import { LocalUploadPath, LocalUploads } from "./local-uploads.ts";
+import { R2AttachmentFiles, R2LocalUploads, R2UploadStorage } from "./r2-attachments.ts";
 import { logRequest } from "./request-log.ts";
 import { SessionLive } from "./session.ts";
 import { admittedOrFailOpen, SignInRateLimit } from "./sign-in-rate-limit.ts";
 import { WebAppDirectory, WorkerFirstRoutes } from "./worker-routes.ts";
+
+const LocalUploadsLive = R2LocalUploads.pipe(Layer.provide(Cloudflare.R2.ReadWriteBucketBinding));
 
 const NoteitLive = Layer.mergeAll(
   PeopleLookupLive,
@@ -37,7 +40,7 @@ const NoteitLive = Layer.mergeAll(
   Layer.provideMerge(Noteit.layer(NoteitHandlers)),
   Layer.provide(DomainCloudflare.layerDurableObjects()),
   Layer.provide(Layer.mergeAll(R2UploadStorage, R2AttachmentFiles)),
-  Layer.provide(Cloudflare.R2.ReadWriteBucketBinding),
+  Layer.provide(Layer.merge(LocalUploadsLive, Cloudflare.R2.ReadWriteBucketBinding)),
 );
 
 export const OAuthKV = Cloudflare.KV.Namespace("OAuthKV");
@@ -63,6 +66,7 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
     const mcp = yield* AgentMcpEndpoint;
     const rpc = (yield* AgentApi).fetch;
     const modelServices = yield* Effect.context<Model.Internals>();
+    const localUploads = yield* LocalUploads;
 
     return {
       fetch: Effect.gen(function* () {
@@ -74,6 +78,8 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
         const request = yield* HttpServerRequest.HttpServerRequest;
         const web = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie);
         const path = new URL(web.url).pathname;
+        if (path.startsWith(`${LocalUploadPath}/`))
+          return HttpServerResponse.fromWeb(yield* localUploads.receive(web));
 
         const api = (forwarded: Request) =>
           runInRequest(
@@ -127,6 +133,7 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
     Effect.provide(
       Layer.mergeAll(
         NoteitLive,
+        LocalUploadsLive,
         SessionLive,
         Cloudflare.KV.ReadWriteNamespaceBinding,
         Cloudflare.Workers.RateLimitBinding,
