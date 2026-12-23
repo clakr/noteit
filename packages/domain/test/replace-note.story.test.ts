@@ -42,6 +42,7 @@ import {
   citing,
   shop,
   storyOptions,
+  storyStart,
   website,
   websiteCreated,
 } from "./fixtures.ts";
@@ -108,6 +109,8 @@ describe("ReplaceNote", () => {
             attachments: [],
             fyi: null,
             replacedBy: final,
+            addedAt: storyStart,
+            editedAt: null,
           },
           {
             noteId: final,
@@ -116,6 +119,8 @@ describe("ReplaceNote", () => {
             attachments: [],
             fyi: null,
             replacedBy: null,
+            addedAt: storyStart,
+            editedAt: null,
           },
         ]);
       }),

@@ -10,11 +10,12 @@ import { TaskId } from "@noteit/domain/task/task.id";
 import type { CopiedProfile } from "@noteit/domain/user/profile";
 import { UserId } from "@noteit/domain/user/user.id";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { RpcClientDefect, RpcClientError } from "effect/rpc/RpcClientError";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NoteitReads } from "../src/noteit-reads.ts";
 import { THEME_STORAGE_KEY } from "../src/components/theme-provider.tsx";
 import { App } from "../src/router.tsx";
@@ -159,6 +160,8 @@ const fakeReads = (overrides: Partial<NoteitReads> = {}): NoteitReads => ({
           attachments: [],
           fyi: null,
           replacedBy: null,
+          addedAt: null,
+          editedAt: null,
         },
       ]),
     ),
@@ -183,6 +186,7 @@ const sidebar = async () => {
 };
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   localStorage.clear();
   setSystemDark(false);
@@ -645,6 +649,7 @@ describe("task page", () => {
     expect(screen.queryByText("in progress")).toBeNull();
     expect(screen.getByText("Sketch the **home** page first.")).toBeTruthy();
     expect(screen.getByText("Shared the first sketch with the team.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "View options" })).toBeNull();
     expect((await page()).getByRole("link", { name: "Website" }).getAttribute("href")).toBe(
       "/spaces/u-ana/projects/p-website",
     );
@@ -684,6 +689,8 @@ describe("task page", () => {
                 ],
                 fyi: null,
                 replacedBy: null,
+                addedAt: null,
+                editedAt: null,
               },
             ]),
           ),
@@ -725,5 +732,151 @@ describe("task page", () => {
       fakeReads({ TaskContext: () => Effect.fail(offline()) }),
     );
     expect(await screen.findByText("This didn't load.")).toBeTruthy();
+  });
+});
+
+describe("note times", () => {
+  const now = Date.parse("2026-06-10T12:00:00.000Z");
+  const minutes = (n: number) => n * 60 * 1000;
+  const note = (
+    id: string,
+    body: string,
+    fields: Partial<TaskContextResult["notes"][number]> = {},
+  ): TaskContextResult["notes"][number] => ({
+    noteId: NoteId.make(id),
+    body,
+    late: false,
+    attachments: [],
+    fyi: null,
+    replacedBy: null,
+    addedAt: null,
+    editedAt: null,
+    ...fields,
+  });
+  const ago = (ms: number) => DateTime.makeUnsafe(now - ms);
+  const openWith = (notes: TaskContextResult["notes"]) =>
+    open(
+      "/spaces/u-ana/projects/p-website/tasks/t-mockups",
+      fakeReads({ TaskContext: () => Effect.succeed(mockupsContext("", notes)) }),
+    );
+  const exact = (at: number) =>
+    new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(at);
+
+  it("shows when a note was added and last edited, with the exact local time on hover", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    const user = userEvent.setup();
+    openWith([
+      note("n-1", "Shared the first sketch", {
+        addedAt: ago(minutes(3 * 60)),
+        editedAt: ago(minutes(20)),
+      }),
+      note("n-2", "Sent to the client", { addedAt: ago(minutes(2 * 24 * 60)) }),
+    ]);
+    const main = await page();
+    await main.findByText("Shared the first sketch");
+    const added = main.getByText("3 hours ago");
+    expect(added.tagName).toBe("TIME");
+    expect(added.getAttribute("datetime")).toBe("2026-06-10T09:00:00.000Z");
+    expect(main.getByText("20 minutes ago").parentElement?.textContent).toBe(
+      "edited 20 minutes ago",
+    );
+    expect(main.getByText("2 days ago")).toBeTruthy();
+    expect(main.getAllByText(/^edited/)).toHaveLength(1);
+
+    await user.hover(added);
+    expect((await screen.findByRole("tooltip")).textContent).toBe(exact(now - minutes(3 * 60)));
+  });
+
+  it("shows no time for a note whose time isn't known", async () => {
+    openWith([note("n-1", "Written before times were kept")]);
+    const main = await page();
+    await main.findByText("Written before times were kept");
+    expect(main.queryByRole("time")).toBeNull();
+    expect(document.querySelector("time")).toBeNull();
+  });
+
+  it("refreshes relative times while the page is open", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"], now });
+    openWith([note("n-1", "Shared the first sketch", { addedAt: ago(0) })]);
+    const main = await page();
+    expect(await main.findByText("just now")).toBeTruthy();
+    act(() => vi.advanceTimersByTime(minutes(2)));
+    expect(main.getByText("2 minutes ago")).toBeTruthy();
+  });
+});
+
+describe("out-of-date notes", () => {
+  const current = NoteId.make("n-current");
+  const notes: TaskContextResult["notes"] = [
+    {
+      noteId: NoteId.make("n-old"),
+      body: "Use the blue palette",
+      late: false,
+      attachments: [],
+      fyi: null,
+      replacedBy: current,
+      addedAt: null,
+      editedAt: null,
+    },
+    {
+      noteId: current,
+      body: "Use the green palette",
+      late: false,
+      attachments: [],
+      fyi: null,
+      replacedBy: null,
+      addedAt: null,
+      editedAt: null,
+    },
+  ];
+  const reads = () => fakeReads({ TaskContext: () => Effect.succeed(mockupsContext("", notes)) });
+
+  it("hides them by default, and shows them muted from the view menu, remembering it in the URL", async () => {
+    const user = userEvent.setup();
+    const history = createMemoryHistory({
+      initialEntries: ["/spaces/u-ana/projects/p-website/tasks/t-mockups"],
+    });
+    render(<App reads={reads()} history={history} />);
+    const main = await page();
+    await main.findByText("Use the green palette");
+    expect(main.queryByText("Use the blue palette")).toBeNull();
+    expect(main.queryByText("out of date")).toBeNull();
+
+    await user.hover(screen.getByRole("button", { name: "View options" }));
+    expect((await screen.findByRole("tooltip")).textContent).toBe("View options");
+    await user.click(screen.getByRole("button", { name: "View options" }));
+    const showOutdated = await screen.findByRole("menuitemcheckbox", {
+      name: "Show out-of-date notes",
+    });
+    expect(showOutdated.getAttribute("aria-checked")).toBe("false");
+    await user.click(showOutdated);
+    const old = await main.findByText("Use the blue palette");
+    expect(history.location.search).toBe("?outdated=show");
+    const card = old.closest<HTMLElement>("[data-slot=card]");
+    expect(card?.classList).toContain("text-muted-foreground");
+    expect(within(card!).getByText("out of date")).toBeTruthy();
+    const currentCard = main.getByText("Use the green palette").closest("[data-slot=card]");
+    expect(currentCard?.classList).not.toContain("text-muted-foreground");
+
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "View options" }));
+    const checked = await screen.findByRole("menuitemcheckbox", { name: "Show out-of-date notes" });
+    expect(checked.getAttribute("aria-checked")).toBe("true");
+    await user.click(checked);
+    await waitFor(() => expect(main.queryByText("Use the blue palette")).toBeNull());
+    expect(history.location.search).toBe("");
+  });
+
+  it("shows them, checked in the view menu, when the URL asks for them", async () => {
+    const user = userEvent.setup();
+    open("/spaces/u-ana/projects/p-website/tasks/t-mockups?outdated=show", reads());
+    const main = await page();
+    expect(await main.findByText("Use the blue palette")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "View options" }));
+    expect(
+      (
+        await screen.findByRole("menuitemcheckbox", { name: "Show out-of-date notes" })
+      ).getAttribute("aria-checked"),
+    ).toBe("true");
   });
 });

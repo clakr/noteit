@@ -7,7 +7,7 @@ import {
   ShownActivityEntry,
 } from "../activity/task-activity-log.query.ts";
 import { TaskActivity, taskActivityKey } from "../activity/task-activity.view.ts";
-import { Note } from "../note/note.ts";
+import { ShownNote, showNotes } from "../note/shown-note.ts";
 import { PersonId } from "../people/person.id.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
@@ -83,8 +83,8 @@ export const TaskContextResult = Schema.Struct({
     relatesTo: Schema.Array(RelatedElsewhere),
     waitingOn: Schema.Array(Wait),
   }),
-  notes: Schema.Array(Note),
-  openFyis: Schema.Array(Note),
+  notes: Schema.Array(ShownNote),
+  openFyis: Schema.Array(ShownNote),
   activity: Schema.Struct({
     entries: Schema.Array(ShownActivityEntry),
     cursor: Schema.NullOr(Schema.String),
@@ -182,6 +182,7 @@ export const TaskContextLive = TaskContext.toLayer(
       const log = yield* logs.get(taskActivityKey(spaceId, projectId, taskId)).pipe(Effect.orDie);
       const sources = yield* lists.get(spaceId).pipe(Effect.orDie);
       const activity = activityPage(log, sources, 0, DefaultActivityPageSize);
+      const notes = showNotes(task.notes, log);
 
       return {
         project: { projectId, name: project.name },
@@ -217,8 +218,8 @@ export const TaskContextLive = TaskContext.toLayer(
           relatesTo,
           waitingOn: task.waitingOn,
         },
-        notes: task.notes,
-        openFyis: task.notes.filter((note) => note.fyi?.status === "open"),
+        notes,
+        openFyis: notes.filter((note) => note.fyi?.status === "open"),
         activity,
       };
     });

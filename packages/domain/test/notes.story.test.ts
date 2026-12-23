@@ -1,5 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Story } from "@alchemy.run/domain/Story";
+import * as DateTime from "effect/DateTime";
+import * as Option from "effect/Option";
 import { Noteit } from "../src/noteit.model.ts";
 import { TaskActivityLog } from "../src/activity/task-activity-log.query.ts";
 import { CurrentActor } from "../src/current-actor.context.ts";
@@ -9,11 +11,14 @@ import { NoSuchNote } from "../src/note/no-such-note.rejection.ts";
 import { NoteAlreadyExists } from "../src/note/note-already-exists.rejection.ts";
 import { NoteId } from "../src/note/note.id.ts";
 import { TaskNotes } from "../src/note/task-notes.query.ts";
+import { ReplaceInNote } from "../src/note/replace-in-note.command.ts";
+import { type ShownNote, showNotes } from "../src/note/shown-note.ts";
 import { NoAccess } from "../src/project/no-access.rejection.ts";
 import { NoSuchProject } from "../src/project/no-such-project.rejection.ts";
 import { TaskCompleted } from "../src/task/complete-task.command.ts";
 import { TaskCreated } from "../src/task/create-task.command.ts";
 import { NoSuchTask } from "../src/task/no-such-task.rejection.ts";
+import { TaskContext } from "../src/task/task-context.query.ts";
 import { TaskId } from "../src/task/task.id.ts";
 import { UploadedFiles } from "../src/uploaded-files.context.ts";
 import {
@@ -25,6 +30,7 @@ import {
   benInClaudeCode,
   shop,
   storyOptions,
+  storyStart,
   website,
   websiteCreated,
   cites,
@@ -83,6 +89,8 @@ describe("AddNote", () => {
             attachments: [],
             fyi: null,
             replacedBy: null,
+            addedAt: storyStart,
+            editedAt: null,
           },
         ],
       }),
@@ -271,4 +279,123 @@ describe("TaskNotes", () => {
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
     ),
   );
+});
+
+describe("note times", () => {
+  const added = "2026-03-02T09:00:00.000Z";
+  const edited = "2026-03-04T15:30:00.000Z";
+  const editedAgain = "2026-03-05T08:00:00.000Z";
+  const second = NoteId.make("n-2");
+
+  const timesOf = (notes: ReadonlyArray<ShownNote>) =>
+    notes.map(({ noteId, addedAt, editedAt }) => ({
+      noteId,
+      addedAt: addedAt === null ? null : DateTime.formatIso(addedAt),
+      editedAt: editedAt === null ? null : DateTime.formatIso(editedAt),
+    }));
+
+  it.effect("gives a new note the time it was added, and no edit time", () =>
+    story(
+      ...homepageTask,
+      Story.clock(added),
+      Story.when(new AddNote({ ...cites, ...onHomepage, noteId: evidence, body: "Hero copy" })),
+      Story.then(
+        anasWebsite,
+        new NoteAdded({ ...cites, taskId: homepage, noteId: evidence, body: "Hero copy", actor }),
+      ),
+      Story.query(TaskNotes, onHomepage, (result) => {
+        expect(timesOf(result.notes)).toEqual([
+          { noteId: evidence, addedAt: added, editedAt: null },
+        ]);
+      }),
+      Story.query(TaskContext, onHomepage, (context) => {
+        expect(timesOf(context.notes)).toEqual([
+          { noteId: evidence, addedAt: added, editedAt: null },
+        ]);
+      }),
+    ),
+  );
+
+  it.effect("keeps when a note was added and gives the time of its latest edit", () =>
+    story(
+      ...homepageTask,
+      Story.clock(added),
+      Story.when(new AddNote({ ...cites, ...onHomepage, noteId: evidence, body: "Hero copy" })),
+      Story.clock(edited),
+      Story.when(new EditNote({ ...cites, ...onHomepage, noteId: evidence, body: "Hero copy v2" })),
+      Story.clock(editedAgain),
+      Story.when(
+        new ReplaceInNote({ ...cites, ...onHomepage, noteId: evidence, find: "v2", replace: "v3" }),
+      ),
+      Story.then(
+        anasWebsite,
+        new NoteAdded({ ...cites, taskId: homepage, noteId: evidence, body: "Hero copy", actor }),
+        new NoteEdited({
+          ...cites,
+          taskId: homepage,
+          noteId: evidence,
+          body: "Hero copy v2",
+          previousBody: "Hero copy",
+          actor,
+        }),
+        new NoteEdited({
+          ...cites,
+          taskId: homepage,
+          noteId: evidence,
+          body: "Hero copy v3",
+          previousBody: "Hero copy v2",
+          actor,
+        }),
+      ),
+      Story.query(TaskNotes, onHomepage, (result) => {
+        expect(timesOf(result.notes)).toEqual([
+          { noteId: evidence, addedAt: added, editedAt: editedAgain },
+        ]);
+      }),
+      Story.query(TaskContext, onHomepage, (context) => {
+        expect(timesOf(context.notes)).toEqual([
+          { noteId: evidence, addedAt: added, editedAt: editedAgain },
+        ]);
+      }),
+    ),
+  );
+
+  it.effect("reads the times of notes rebuilt from stored events", () =>
+    story(
+      ...homepageTask,
+      Story.clock(added),
+      Story.given(anasWebsite, evidenceAdded),
+      Story.clock(edited),
+      Story.given(
+        anasWebsite,
+        new NoteEdited({
+          ...cites,
+          taskId: homepage,
+          noteId: evidence,
+          body: "Hero copy *final*",
+          previousBody: "Hero copy **updated**",
+          actor,
+        }),
+        new NoteAdded({ ...cites, taskId: homepage, noteId: second, body: "Second", actor }),
+      ),
+      Story.query(TaskNotes, onHomepage, (result) => {
+        expect(timesOf(result.notes)).toEqual([
+          { noteId: evidence, addedAt: added, editedAt: edited },
+          { noteId: second, addedAt: edited, editedAt: null },
+        ]);
+      }),
+    ),
+  );
+
+  it("leaves the times null for a note with no stored event", () => {
+    const note = {
+      noteId: evidence,
+      body: "Hero copy",
+      late: false,
+      attachments: [],
+      fyi: null,
+      replacedBy: null,
+    };
+    expect(showNotes([note], Option.none())).toEqual([{ ...note, addedAt: null, editedAt: null }]);
+  });
 });
