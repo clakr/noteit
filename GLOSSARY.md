@@ -33,15 +33,15 @@ The status of a task someone has started and not yet stopped or completed.
 _Avoid_: Doing, active, started
 
 **Start**:
-Moving an open task to in progress. Starting a task with an open blocker needs a forced override.
+Moving an open task to in progress. Starting a subtask also starts its open ancestors, each as its own start. Starting a task, or an ancestor it starts, with an open blocker needs a forced override.
 _Avoid_: Begin, pick up
 
 **Stop**:
-Moving an in-progress task back to open without completing it.
+Moving an in-progress task back to open without completing it. Its ancestors stay in progress.
 _Avoid_: Pause, unstart
 
 **Reopen**:
-Returning a completed task to open, which is the only way to edit it again.
+Returning a completed task to open, which is the only way to edit it again. A write that leaves a task that isn't completed under a completed ancestor reopens that ancestor, as its own reopen.
 _Avoid_: Uncomplete, undo
 
 **Outcome**:
@@ -51,6 +51,10 @@ _Avoid_: Resolution, result, summary
 **Revisit**:
 The day to check a completed task again, given as a calendar day when completing it or set later as a late note. Reopening clears it. It is shown in queries; nothing sends a reminder.
 _Avoid_: Reminder, recheck, due date
+
+**Open subtask**:
+A subtask, at any depth, that isn't completed. A task with one can't be completed without a forced override.
+_Avoid_: Pending subtask, unfinished child
 
 **Ready task**:
 An open task, not in progress, with no open blocker and nothing it is still waiting on.
@@ -153,7 +157,7 @@ A context-only relation between two tasks with no ordering, which may cross proj
 _Avoid_: See also, linked task
 
 **Forced override**:
-Completing or starting a task despite an open blocker, with a mandatory reason. The activity log records the blockers it went past.
+Completing or starting a task despite an open blocker, or completing one despite an open subtask, with a mandatory reason. The activity log records the blockers and subtasks it went past.
 _Avoid_: Skip, bypass
 
 ## Notes
