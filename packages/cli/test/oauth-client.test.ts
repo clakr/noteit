@@ -33,6 +33,7 @@ const server = () => {
     api: async (request) =>
       Response.json({ actor: JSON.parse(request.headers.get(ActorHeader) ?? "null") }),
     rateLimit: async () => true,
+    attachment: async () => new Response(null, { status: 404 }),
   });
   const http: Http = (request) => oauth.fetch(request, env);
   return http;

@@ -1,6 +1,7 @@
 import { NoAccess } from "@noteit/domain/project/no-access.rejection";
 import { ProjectId } from "@noteit/domain/project/project.id";
 import { SectionId } from "@noteit/domain/project/section.id";
+import { AttachmentId } from "@noteit/domain/note/attachment.id";
 import { NoteId } from "@noteit/domain/note/note.id";
 import { Unauthorized } from "@noteit/domain/session.middleware";
 import type { Outline } from "@noteit/domain/project/project-outline.query";
@@ -655,6 +656,58 @@ describe("task page", () => {
     const copy = await screen.findByRole("button", { name: "Copy task id" });
     await user.click(copy);
     expect(await navigator.clipboard.readText()).toBe("t-mockups");
+  });
+
+  it("shows image attachments as thumbnails that open full size, and PDFs as links", async () => {
+    const attachment = (attachmentId: string, fileName: string, contentType: string) => ({
+      attachmentId: AttachmentId.make(attachmentId),
+      fileName,
+      contentType,
+      size: 1024,
+      deleted: false,
+    });
+    open(
+      "/spaces/u-ana/projects/p-website/tasks/t-mockups",
+      fakeReads({
+        TaskContext: () =>
+          Effect.succeed(
+            mockupsContext("", [
+              {
+                noteId: NoteId.make("n-1"),
+                body: "Mockups and the quote",
+                late: false,
+                attachments: [
+                  attachment("a-home", "home.png", "image/png"),
+                  attachment("a-menu", "menu.jpg", "image/jpeg"),
+                  attachment("a-quote", "quote.pdf", "application/pdf"),
+                  { ...attachment("a-old", "old.png", "image/png"), deleted: true },
+                ],
+                fyi: null,
+                replacedBy: null,
+              },
+            ]),
+          ),
+      }),
+    );
+    const main = await page();
+    await main.findByText("Mockups and the quote");
+    const images = within(main.getByRole("list", { name: "Images" }));
+    expect(
+      images.getAllByRole("img").map((img) => [img.getAttribute("alt"), img.getAttribute("src")]),
+    ).toEqual([
+      ["home.png", "/attachments/u-ana/p-website/t-mockups/a-home"],
+      ["menu.jpg", "/attachments/u-ana/p-website/t-mockups/a-menu"],
+    ]);
+    const fullSize = images.getByRole("link", { name: "Open home.png full size" });
+    expect(fullSize.getAttribute("href")).toBe("/attachments/u-ana/p-website/t-mockups/a-home");
+    expect(fullSize.getAttribute("target")).toBe("_blank");
+    const files = within(main.getByRole("list", { name: "Files" }));
+    expect(files.queryByRole("img")).toBeNull();
+    const quote = files.getByRole("link", { name: "quote.pdf" });
+    expect(quote.getAttribute("href")).toBe("/attachments/u-ana/p-website/t-mockups/a-quote");
+    expect(quote.getAttribute("target")).toBe("_blank");
+    expect(main.queryByText("old.png")).toBeNull();
+    expect(main.queryByRole("img", { name: "old.png" })).toBeNull();
   });
 
   it("says when a task has no description or notes", async () => {

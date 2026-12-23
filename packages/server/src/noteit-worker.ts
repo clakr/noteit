@@ -1,6 +1,7 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare";
 import { AgentApi } from "@noteit/domain/agent-api.api";
+import type { Actor } from "@noteit/domain/current-actor.context";
 import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
 import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";
 import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder";
@@ -22,7 +23,13 @@ import type * as Scope from "effect/Scope";
 import { AgentMcpEndpoint } from "./agent-mcp.ts";
 import { GitHubLoginProvider } from "./auth/github-login-provider.ts";
 import { LocalUploadPath, LocalUploads } from "./local-uploads.ts";
-import { R2AttachmentFiles, R2LocalUploads, R2UploadStorage } from "./r2-attachments.ts";
+import { serveAttachment } from "./attachment-route.ts";
+import {
+  R2AttachmentBodies,
+  R2AttachmentFiles,
+  R2LocalUploads,
+  R2UploadStorage,
+} from "./r2-attachments.ts";
 import { logRequest } from "./request-log.ts";
 import { SessionLive } from "./session.ts";
 import { admittedOrFailOpen, SignInRateLimit } from "./sign-in-rate-limit.ts";
@@ -67,6 +74,10 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
     const rpc = (yield* AgentApi).fetch;
     const modelServices = yield* Effect.context<Model.Internals>();
     const localUploads = yield* LocalUploads;
+    const attachmentServices =
+      yield* Effect.context<
+        Exclude<Effect.Services<ReturnType<typeof serveAttachment>>, Scope.Scope | RuntimeContext>
+      >();
 
     return {
       fetch: Effect.gen(function* () {
@@ -106,13 +117,26 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
               return reply.userId;
             }).pipe(Effect.scoped, Effect.orDie, Effect.provide(modelServices)),
           );
+        const attachment = (actor: Actor, forwarded: Request) =>
+          runInRequest(
+            serveAttachment(actor, new URL(forwarded.url).pathname).pipe(
+              Effect.scoped,
+              Effect.provide(attachmentServices),
+            ),
+          );
         const rateLimit = (key: string) =>
           runInRequest(admittedOrFailOpen(signInLimit.limit({ key })));
 
         // Loaded per request, not at the top: the stack module runs in Node, where
         // the provider's `cloudflare:workers` import doesn't resolve.
         const { makeNoteitOAuth } = yield* Effect.promise(() => import("./auth/noteit-oauth.ts"));
-        const oauth = makeNoteitOAuth({ loginProviders: [github], signIn, api, rateLimit });
+        const oauth = makeNoteitOAuth({
+          loginProviders: [github],
+          signIn,
+          api,
+          rateLimit,
+          attachment,
+        });
         const body =
           path === "/mcp" && web.method === "POST"
             ? yield* Effect.promise(() => web.clone().text())
@@ -135,6 +159,7 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
         NoteitLive,
         LocalUploadsLive,
         SessionLive,
+        R2AttachmentBodies.pipe(Layer.provide(Cloudflare.R2.ReadWriteBucketBinding)),
         Cloudflare.KV.ReadWriteNamespaceBinding,
         Cloudflare.Workers.RateLimitBinding,
       ),

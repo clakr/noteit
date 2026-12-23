@@ -1,3 +1,4 @@
+import { AttachmentPathPrefix } from "@noteit/domain/note/attachment-path";
 import { BrowserSignInPath, BrowserSignOutPath } from "./auth/browser-sign-in.ts";
 import { LocalUploadPath } from "./local-uploads.ts";
 
@@ -14,4 +15,5 @@ export const WorkerFirstRoutes = [
   BrowserSignInPath,
   BrowserSignOutPath,
   `${LocalUploadPath}/*`,
+  `${AttachmentPathPrefix}*`,
 ];
