@@ -475,6 +475,11 @@ describe("WaitingByPerson", () => {
       ...twoProjectsWaiting,
       Story.when(new ClearWaitingOn({ ...cites, ...at, taskId: footer, on: onDan })),
       Story.then(anasWebsite, new WaitingOnCleared({ ...cites, taskId: footer, on: onDan, actor })),
+      Story.when(new CompleteTask({ ...cites, ...at, taskId: hero })),
+      Story.then(
+        anasWebsite,
+        new TaskCompleted({ ...cites, taskId: hero, completedAt: storyStart, actor }),
+      ),
       Story.when(new CompleteTask({ ...cites, ...at, taskId: homepage })),
       Story.then(
         anasWebsite,

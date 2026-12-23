@@ -9,8 +9,9 @@ import { InProject } from "../project/project.id.ts";
 import { toolDescription } from "../tool-description.ts";
 import { FollowUpDate } from "./follow-up-date.ts";
 import { ForceNeedsReason } from "./force-needs-reason.rejection.ts";
-import { ForceInput, OverrodeBlockers } from "./forced-override.ts";
+import { ForceInput, OverrodeBlockers, OverrodeOpenSubtasks } from "./forced-override.ts";
 import { NoSuchTask } from "./no-such-task.rejection.ts";
+import { TaskHasOpenSubtasks } from "./task-has-open-subtasks.rejection.ts";
 import { TaskIsBlocked } from "./task-is-blocked.rejection.ts";
 import { TaskIsCompleted } from "./task-is-completed.rejection.ts";
 import { TaskId } from "./task.id.ts";
@@ -35,6 +36,7 @@ export class TaskCompleted extends Domain.Event("TaskCompleted", {
   completedAt: Schema.optionalKey(Schema.DateTimeUtc),
   ...Completion,
   ...OverrodeBlockers,
+  ...OverrodeOpenSubtasks,
   actor: Actor,
   ...RecordedProvenance,
 }) {}
@@ -51,6 +53,7 @@ export class CompleteTask extends Domain.Command(
       NoSuchTask,
       TaskIsCompleted,
       TaskIsBlocked,
+      TaskHasOpenSubtasks,
       ForceNeedsReason,
       ...CitationRejections,
     ],
@@ -58,7 +61,7 @@ export class CompleteTask extends Domain.Command(
   {
     description: toolDescription(
       "Complete an open or in-progress task. A completed task can't be changed until it is reopened. " +
-        "A task with an open blocker can't be completed unless forced with a reason. " +
+        "A task with an open blocker, or a subtask at any depth that isn't completed, can't be completed unless forced with a reason. " +
         "outcome says what came of it, and revisitOn is the day to check it again; TaskContext shows both in task.completion.",
       {
         spaceId: "<your userId>",
@@ -66,7 +69,7 @@ export class CompleteTask extends Domain.Command(
         taskId: "<task id>",
         outcome: "<Markdown: what came of the task, optional>",
         revisitOn: "<YYYY-MM-DD to check it again, optional>",
-        force: "<true to go past open blockers, optional>",
+        force: "<true to go past open blockers and subtasks, optional>",
         reason: "<why, needed with force>",
         source: { sourceId: "<source id>" },
       },

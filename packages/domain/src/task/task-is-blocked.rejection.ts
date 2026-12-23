@@ -8,6 +8,7 @@ export class TaskIsBlocked extends Domain.Rejection(
   {
     description:
       "This task is blocked: openBlockers lists the tasks blocking it that aren't completed yet. " +
+      "When starting a subtask, taskId may be an ancestor the start would start too. " +
       "Complete those first, or, if it really must go ahead, send the write again with force: true and a reason.",
   },
 ) {}

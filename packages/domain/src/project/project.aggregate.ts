@@ -72,6 +72,7 @@ import {
 } from "../task/set-task-priority.command.ts";
 import { StartTask, TaskNotOpen, TaskStarted } from "../task/start-task.command.ts";
 import { StopTask, TaskNotInProgress, TaskStopped } from "../task/stop-task.command.ts";
+import { TaskHasOpenSubtasks } from "../task/task-has-open-subtasks.rejection.ts";
 import { TaskIsBlocked } from "../task/task-is-blocked.rejection.ts";
 import { TaskIsCompleted } from "../task/task-is-completed.rejection.ts";
 import { TaskNotInProject } from "../task/task-not-in-project.rejection.ts";
@@ -184,6 +185,31 @@ const isSelfOrAncestor = (project: Active, taskId: TaskId, candidate: TaskId): b
   return false;
 };
 
+const ancestorsFrom = (project: Active, parentId: TaskId | null): ReadonlyArray<Task> => {
+  const ancestors: Array<Task> = [];
+  const seen = new Set<TaskId>();
+  for (let at: TaskId | null = parentId; at !== null && !seen.has(at);) {
+    seen.add(at);
+    const ancestor = findTask(project, at);
+    if (ancestor === undefined) break;
+    ancestors.push(ancestor);
+    at = ancestor.parentId;
+  }
+  return ancestors;
+};
+
+type Attribution = Effect.Success<ReturnType<typeof attribution>>;
+
+const reopenedAncestors = (
+  project: Active,
+  parentId: TaskId | null,
+  viaSubtaskId: TaskId,
+  by: Attribution,
+): ReadonlyArray<TaskReopened> =>
+  ancestorsFrom(project, parentId)
+    .filter((ancestor) => ancestor.status === "completed")
+    .map((ancestor) => new TaskReopened({ taskId: ancestor.taskId, viaSubtaskId, ...by }));
+
 const otherTaskIn = Effect.fnUntraced(function* (
   project: Active,
   cmd: { readonly projectId: ProjectId; readonly taskId: TaskId },
@@ -221,18 +247,103 @@ export const openBlockers = (project: Active, task: Task): ReadonlyArray<Task> =
     return blocker !== undefined && blocker.status !== "completed" ? [blocker] : [];
   });
 
-const pastBlockers = Effect.fnUntraced(function* (
+const openSubtasks = (project: Active, taskId: TaskId): ReadonlyArray<TaskId> =>
+  project.tasks
+    .filter(
+      (t) =>
+        t.status !== "completed" &&
+        t.parentId !== null &&
+        isSelfOrAncestor(project, taskId, t.parentId),
+    )
+    .map((t) => t.taskId);
+
+interface ForceWrite {
+  readonly force?: boolean;
+  readonly reason?: string;
+}
+
+const openBlockerIds = (project: Active, task: Task): ReadonlyArray<TaskId> =>
+  openBlockers(project, task).map((blocker) => blocker.taskId);
+
+const forcedPast = Effect.fnUntraced(function* (
+  taskId: TaskId,
+  write: ForceWrite,
+  blockers: ReadonlyArray<TaskId>,
+  subtasks: ReadonlyArray<TaskId> = [],
+) {
+  if (blockers.length > 0 && write.force !== true)
+    return yield* new TaskIsBlocked({ taskId, openBlockers: blockers });
+  if (blockers.length === 0 && subtasks.length === 0) return {};
+  if (write.reason === undefined)
+    return yield* new ForceNeedsReason({
+      taskId,
+      openBlockers: blockers,
+      ...(subtasks.length === 0 ? {} : { openSubtasks: subtasks }),
+    });
+  return {
+    ...(blockers.length === 0 ? {} : { overrodeBlockers: blockers }),
+    ...(subtasks.length === 0 ? {} : { overrodeOpenSubtasks: subtasks }),
+  };
+});
+
+const pastBlockers = (project: Active, task: Task, write: ForceWrite) =>
+  forcedPast(task.taskId, write, openBlockerIds(project, task));
+
+const pastBlockersAndSubtasks = Effect.fnUntraced(function* (
   project: Active,
   task: Task,
-  write: { readonly force?: boolean; readonly reason?: string },
+  write: ForceWrite,
 ) {
-  const open = openBlockers(project, task).map((blocker) => blocker.taskId);
-  if (open.length === 0) return {};
-  if (write.force !== true)
-    return yield* new TaskIsBlocked({ taskId: task.taskId, openBlockers: open });
-  if (write.reason === undefined)
-    return yield* new ForceNeedsReason({ taskId: task.taskId, openBlockers: open });
-  return { overrodeBlockers: open };
+  const blockers = openBlockerIds(project, task);
+  const subtasks = openSubtasks(project, task.taskId);
+  if (blockers.length === 0 && subtasks.length > 0 && write.force !== true)
+    return yield* new TaskHasOpenSubtasks({ taskId: task.taskId, openSubtasks: subtasks });
+  return yield* forcedPast(task.taskId, write, blockers, subtasks);
+});
+
+const withReopened = (project: Active, reopened: ReadonlySet<TaskId>): Active => ({
+  ...project,
+  tasks: project.tasks.map((t) =>
+    reopened.has(t.taskId) ? { ...t, status: "open", completion: null } : t,
+  ),
+});
+
+const startedWithAncestors = Effect.fnUntraced(function* (
+  project: Active,
+  task: Task,
+  write: ForceWrite,
+  by: Attribution,
+) {
+  const reopening = new Set(
+    ancestorsFrom(project, task.parentId)
+      .filter((ancestor) => ancestor.status === "completed")
+      .map((ancestor) => ancestor.taskId),
+  );
+  const reopened = withReopened(project, reopening);
+  const via = { viaSubtaskId: task.taskId };
+  const events: Array<TaskStarted | TaskReopened> = [];
+  if (task.status === "open")
+    events.push(
+      new TaskStarted({
+        taskId: task.taskId,
+        ...(yield* pastBlockers(reopened, task, write)),
+        ...by,
+      }),
+    );
+  for (const ancestor of ancestorsFrom(reopened, task.parentId)) {
+    if (reopening.has(ancestor.taskId))
+      events.push(new TaskReopened({ taskId: ancestor.taskId, ...via, ...by }));
+    if (ancestor.status === "open")
+      events.push(
+        new TaskStarted({
+          taskId: ancestor.taskId,
+          ...via,
+          ...(yield* pastBlockers(reopened, ancestor, write)),
+          ...by,
+        }),
+      );
+  }
+  return events;
 });
 
 const noteIn = Effect.fnUntraced(function* (task: Task, noteId: NoteId) {
@@ -377,15 +488,19 @@ export class Project extends Domain.Aggregate("Project", {
       const project = yield* activeProject(state, cmd);
       if (findTask(project, cmd.taskId) !== undefined)
         return yield* new TaskAlreadyExists({ taskId: cmd.taskId });
+      const sectionId = yield* sectionIn(project, cmd.sectionId ?? null);
+      const parentId = yield* parentIn(project, cmd.parentId ?? null);
+      const by = yield* attribution(cmd);
       return [
         new TaskCreated({
           taskId: cmd.taskId,
           title: cmd.title,
           description: cmd.description ?? "",
-          sectionId: yield* sectionIn(project, cmd.sectionId ?? null),
-          parentId: yield* parentIn(project, cmd.parentId ?? null),
-          ...(yield* attribution(cmd)),
+          sectionId,
+          parentId,
+          ...by,
         }),
+        ...reopenedAncestors(project, parentId, cmd.taskId, by),
       ];
     }),
     EditTask: Effect.fn(function* (state, cmd) {
@@ -436,8 +551,10 @@ export class Project extends Domain.Aggregate("Project", {
       if (parentId !== null && isSelfOrAncestor(project, cmd.taskId, parentId))
         return yield* new TaskUnderItself({ taskId: cmd.taskId, parentId });
       if (sectionId === task.sectionId && parentId === task.parentId) return [];
+      const by = yield* attribution(cmd);
       return [
-        new TaskMoved({ taskId: cmd.taskId, sectionId, parentId, ...(yield* attribution(cmd)) }),
+        new TaskMoved({ taskId: cmd.taskId, sectionId, parentId, ...by }),
+        ...reopenedAncestors(project, parentId, cmd.taskId, by),
       ];
     }),
     StartTask: Effect.fn(function* (state, cmd) {
@@ -445,8 +562,7 @@ export class Project extends Domain.Aggregate("Project", {
       const task = yield* changeableTask(project, cmd.taskId);
       if (task.status !== "open")
         return yield* new TaskNotOpen({ taskId: cmd.taskId, status: task.status });
-      const override = yield* pastBlockers(project, task, cmd);
-      return [new TaskStarted({ taskId: cmd.taskId, ...override, ...(yield* attribution(cmd)) })];
+      return yield* startedWithAncestors(project, task, cmd, yield* attribution(cmd));
     }),
     StopTask: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);
@@ -458,7 +574,7 @@ export class Project extends Domain.Aggregate("Project", {
     CompleteTask: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);
       const task = yield* changeableTask(project, cmd.taskId);
-      const override = yield* pastBlockers(project, task, cmd);
+      const override = yield* pastBlockersAndSubtasks(project, task, cmd);
       return [
         new TaskCompleted({
           taskId: cmd.taskId,
@@ -475,7 +591,11 @@ export class Project extends Domain.Aggregate("Project", {
       const task = yield* taskIn(project, cmd.taskId);
       if (task.status !== "completed")
         return yield* new TaskNotCompleted({ taskId: cmd.taskId, status: task.status });
-      return [new TaskReopened({ taskId: cmd.taskId, ...(yield* attribution(cmd)) })];
+      const by = yield* attribution(cmd);
+      return [
+        new TaskReopened({ taskId: cmd.taskId, ...by }),
+        ...reopenedAncestors(project, task.parentId, task.taskId, by),
+      ];
     }),
     SetRevisit: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);

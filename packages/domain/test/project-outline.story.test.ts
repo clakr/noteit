@@ -131,13 +131,17 @@ describe("ProjectOutline", () => {
         new TaskMoved({ ...cites, taskId: heroCopy, sectionId: build, parentId: homepage, actor }),
       ),
       Story.when(new StartTask({ ...cites, ...at, taskId: hero })),
-      Story.then(anasWebsite, new TaskStarted({ ...cites, taskId: hero, actor })),
+      Story.then(
+        anasWebsite,
+        new TaskStarted({ ...cites, taskId: hero, actor }),
+        new TaskStarted({ ...cites, taskId: homepage, viaSubtaskId: hero, actor }),
+      ),
       Story.query(
         ProjectOutline,
         at,
         outline(
           [
-            row(homepage, { sectionId: build, priority: "p1" }),
+            row(homepage, { sectionId: build, priority: "p1", status: "in progress" }),
             row(hero, { parentId: homepage, sectionId: design, status: "in progress" }),
             row(heroCopy, { parentId: homepage, sectionId: build }),
             row(numeric, { status: "completed" }),

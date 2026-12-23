@@ -130,6 +130,15 @@ noteit api create-task --json '{"input":{"spaceId":"<your userId>","projectId":"
 noteit api log-read --json '{"input":{"spaceId":"<your userId>","sourceId":"<chat id>","projectId":"<project id>","from":"2027-06-01T09:00:00Z","to":"2027-06-03T17:45:00Z","source":{"sourceId":"<your agent source id>"}}}'
 \`\`\`
 
+## Subtasks and their parents
+
+A parent's status follows its subtasks:
+
+- \`CompleteTask\` is rejected while the task has a subtask, at any depth, that isn't completed (\`TaskHasOpenSubtasks\`, listing \`openSubtasks\`). Complete those first. To go past them, send \`"force": true\` and a \`reason\`; the event lists them in \`overrodeOpenSubtasks\`. One \`force\` covers open blockers and open subtasks.
+- \`StartTask\` on a subtask also starts every open ancestor, up to the top. Ancestors already in progress stay as they are. If an ancestor it would start has an open blocker, the start needs \`force\` and a \`reason\`, as starting that ancestor would; that ancestor's event lists \`overrodeBlockers\`. Stopping a subtask leaves its ancestors in progress.
+- A write that leaves a task that isn't completed under a completed ancestor reopens that ancestor: \`ReopenTask\` or \`StartTask\` on a subtask, \`CreateTask\` with a \`parentId\`, and \`MoveTask\`.
+- Each automatic start or reopen is its own \`TaskStarted\` or \`TaskReopened\` in that ancestor's activity log, with \`viaSubtaskId\` naming the task your write was about, and your actor, \`reason\`, \`source\` and \`session\`.
+
 ## Relations and what can move
 
 - \`AddBlocker\` records that \`blockerId\` blocks \`taskId\`, both in the same project. While a blocker is open (not completed), \`StartTask\` and \`CompleteTask\` on the blocked task are rejected with \`TaskIsBlocked\`, which lists its \`openBlockers\`. Completing the blocker unblocks it; nothing else needs doing.
@@ -215,13 +224,13 @@ Send a \`command\` as \`AgentApi_<Call>_send\` and a \`query\` as \`AgentApi_<Ca
 | \`CreateProject\`, \`RenameProject\` | command | Create or rename a project. |
 | \`CreateSection\`, \`RenameSection\` | command | Create a section at the end of the project's sections, or rename one. |
 | \`ReorderSections\` | command | Put the sections in a new order. \`sectionIds\` lists every section exactly once. |
-| \`CreateTask\` | command | Create an open, untriaged task. \`description\` (Markdown), \`sectionId\` and \`parentId\` are optional; the parent must be in the same project. |
+| \`CreateTask\` | command | Create an open, untriaged task. \`description\` (Markdown), \`sectionId\` and \`parentId\` are optional; the parent must be in the same project. A completed ancestor is reopened. |
 | \`EditTask\` | command | Change the \`title\`, the \`description\`, or both. The previous description is kept. For a small change to the description, use \`ReplaceInDescription\`. |
 | \`ReplaceInDescription\` | command | Replace \`find\` with \`replace\` in a task's \`description\`, without sending all of it: see "Notes, attachments and FYIs". The previous description is kept. |
-| \`MoveTask\` | command | Change the task's \`sectionId\` or \`parentId\` within its project. Leave out what stays the same; \`null\` removes the section or the parent. |
-| \`StartTask\`, \`StopTask\` | command | Move a task from \`open\` to \`in progress\`, and back. Starting a blocked task needs \`force\` and a \`reason\`. |
-| \`CompleteTask\` | command | Complete a task that is \`open\` or \`in progress\`, with an optional \`outcome\` (Markdown saying what came of it) and an optional \`revisitOn\` (\`YYYY-MM-DD\`, the day to check it again), both shown in \`TaskContext\` as \`completion\`. Completing a blocked task needs \`force\` and a \`reason\`. |
-| \`ReopenTask\` | command | Move a completed task back to \`open\`. A completed task can't be changed until it is reopened. Reopening clears its completion, \`revisitOn\` included. |
+| \`MoveTask\` | command | Change the task's \`sectionId\` or \`parentId\` within its project. Leave out what stays the same; \`null\` removes the section or the parent. A completed ancestor of its new place is reopened. |
+| \`StartTask\`, \`StopTask\` | command | Move a task from \`open\` to \`in progress\`, and back. Starting a task also starts its open ancestors, reopening completed ones; stopping leaves them. Starting a blocked task, or one whose ancestor it starts is blocked, needs \`force\` and a \`reason\`. |
+| \`CompleteTask\` | command | Complete a task that is \`open\` or \`in progress\`, with an optional \`outcome\` (Markdown saying what came of it) and an optional \`revisitOn\` (\`YYYY-MM-DD\`, the day to check it again), both shown in \`TaskContext\` as \`completion\`. Completing a blocked task, or one with a subtask that isn't completed, needs \`force\` and a \`reason\`. |
+| \`ReopenTask\` | command | Move a completed task back to \`open\`. A completed task can't be changed until it is reopened. Reopening clears its completion, \`revisitOn\` included, and reopens its completed ancestors. |
 | \`SetRevisit\` | command | Set a completed task's \`revisitOn\` (\`YYYY-MM-DD\`), or clear it with \`null\`. It is a late note. A task that isn't completed is rejected (\`TaskNotCompleted\`); sending the date it has changes nothing. |
 | \`RevisitsDue\` | query | Completed tasks across your projects whose \`revisitOn\` is on or before \`on\`, as \`{ tasks }\`, each \`{ projectId, taskId, title, parentId, revisitOn, outcome }\`, earliest \`revisitOn\` first. Pass today's date in the user's timezone as \`on\`. Nothing reminds anyone, so ask this to find them. |
 | \`SetTaskPriority\` | command | Set the level to \`p1\`, \`p2\` or \`p3\` (most to least important). New tasks are \`untriaged\`. |
@@ -289,6 +298,7 @@ A rejected call changes nothing (it is only recorded in the activity log) and an
 | \`SourceKindHasNoMessages\` | Only a \`whatsapp\` source takes \`from\` and \`to\` in \`source\`. Its \`kind\` is the cited source's kind: cite it by \`sourceId\` alone. |
 | \`NotWaitingOn\` | The task isn't waiting on that. Its \`waitingOn\` lists what it is waiting on; send one of those as \`on\`. |
 | \`TaskIsBlocked\` | Complete the tasks in \`openBlockers\` first, or, if the user says it can't wait, send it again with \`force: true\` and a \`reason\`. |
+| \`TaskHasOpenSubtasks\` | Complete the tasks in \`openSubtasks\` first, or, if the user says it can't wait, send it again with \`force: true\` and a \`reason\`. |
 | \`ForceNeedsReason\` | A forced write needs a \`reason\`. Send it again with one. |
 | \`TaskNotInProject\` | \`blocks\` and \`followUpOf\` only link tasks in the same project. Check the id, or use \`AddRelatesTo\` for a task in another project. |
 | \`RelatedToItself\` | Name two different tasks. |
