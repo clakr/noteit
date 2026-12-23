@@ -10,11 +10,12 @@ import { TaskId } from "@noteit/domain/task/task.id";
 import type { CopiedProfile } from "@noteit/domain/user/profile";
 import { UserId } from "@noteit/domain/user/user.id";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { RpcClientDefect, RpcClientError } from "effect/rpc/RpcClientError";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NoteitReads } from "../src/noteit-reads.ts";
 import { THEME_STORAGE_KEY } from "../src/components/theme-provider.tsx";
 import { App } from "../src/router.tsx";
@@ -159,6 +160,8 @@ const fakeReads = (overrides: Partial<NoteitReads> = {}): NoteitReads => ({
           attachments: [],
           fyi: null,
           replacedBy: null,
+          addedAt: null,
+          editedAt: null,
         },
       ]),
     ),
@@ -183,6 +186,7 @@ const sidebar = async () => {
 };
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   localStorage.clear();
   setSystemDark(false);
@@ -645,9 +649,53 @@ describe("task page", () => {
     expect(screen.queryByText("in progress")).toBeNull();
     expect(screen.getByText("Sketch the **home** page first.")).toBeTruthy();
     expect(screen.getByText("Shared the first sketch with the team.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "View options" })).toBeNull();
     expect((await page()).getByRole("link", { name: "Website" }).getAttribute("href")).toBe(
       "/spaces/u-ana/projects/p-website",
     );
+  });
+
+  it("puts the title on the left and the copy id and view options buttons together on the right", async () => {
+    open(
+      "/spaces/u-ana/projects/p-website/tasks/t-mockups",
+      fakeReads({
+        TaskContext: () =>
+          Effect.succeed(
+            mockupsContext("", [
+              {
+                noteId: NoteId.make("n-old"),
+                body: "Old",
+                late: false,
+                attachments: [],
+                fyi: null,
+                replacedBy: NoteId.make("n-new"),
+                addedAt: null,
+                editedAt: null,
+              },
+              {
+                noteId: NoteId.make("n-new"),
+                body: "New",
+                late: false,
+                attachments: [],
+                fyi: null,
+                replacedBy: null,
+                addedAt: null,
+                editedAt: null,
+              },
+            ]),
+          ),
+      }),
+    );
+    const title = await screen.findByRole("heading", { name: "Draw mockups" });
+    const header = title.closest("header");
+    expect(header?.classList).toContain("justify-between");
+    expect(header?.firstElementChild?.contains(title)).toBe(true);
+    const right = header?.querySelector<HTMLElement>(":scope > :last-child");
+    expect(
+      within(right!)
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["Copy task id", "View options"]);
   });
 
   it("copies the task id", async () => {
@@ -684,6 +732,8 @@ describe("task page", () => {
                 ],
                 fyi: null,
                 replacedBy: null,
+                addedAt: null,
+                editedAt: null,
               },
             ]),
           ),
@@ -725,5 +775,187 @@ describe("task page", () => {
       fakeReads({ TaskContext: () => Effect.fail(offline()) }),
     );
     expect(await screen.findByText("This didn't load.")).toBeTruthy();
+  });
+});
+
+describe("note times", () => {
+  const now = Date.parse("2026-06-10T12:00:00.000Z");
+  const minutes = (n: number) => n * 60 * 1000;
+  const note = (
+    id: string,
+    body: string,
+    fields: Partial<TaskContextResult["notes"][number]> = {},
+  ): TaskContextResult["notes"][number] => ({
+    noteId: NoteId.make(id),
+    body,
+    late: false,
+    attachments: [],
+    fyi: null,
+    replacedBy: null,
+    addedAt: null,
+    editedAt: null,
+    ...fields,
+  });
+  const ago = (ms: number) => DateTime.makeUnsafe(now - ms);
+  const openWith = (notes: TaskContextResult["notes"]) =>
+    open(
+      "/spaces/u-ana/projects/p-website/tasks/t-mockups",
+      fakeReads({ TaskContext: () => Effect.succeed(mockupsContext("", notes)) }),
+    );
+  const exact = (at: number) =>
+    new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(at);
+
+  it("shows when a note was added and last edited, with the exact local time on hover", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    const user = userEvent.setup();
+    openWith([
+      note("n-1", "Shared the first sketch", {
+        addedAt: ago(minutes(3 * 60)),
+        editedAt: ago(minutes(20)),
+      }),
+      note("n-2", "Sent to the client", { addedAt: ago(minutes(2 * 24 * 60)) }),
+    ]);
+    const main = await page();
+    await main.findByText("Shared the first sketch");
+    const added = main.getByText("3 hours ago");
+    expect(added.tagName).toBe("TIME");
+    expect(added.getAttribute("datetime")).toBe("2026-06-10T09:00:00.000Z");
+    expect(added.closest("[data-slot=card]")).toBeNull();
+    expect(added.parentElement?.textContent).toBe("3 hours ago·edited 20 minutes ago");
+    expect(added.parentElement?.previousElementSibling?.getAttribute("data-slot")).toBe("card");
+    expect(added.parentElement?.classList).toContain("justify-end");
+    expect(main.getByText("20 minutes ago").parentElement?.textContent).toBe(
+      "edited 20 minutes ago",
+    );
+    expect(main.getByText("2 days ago")).toBeTruthy();
+    expect(main.getAllByText(/^edited/)).toHaveLength(1);
+
+    await user.hover(added);
+    expect((await screen.findByRole("tooltip")).textContent).toBe(exact(now - minutes(3 * 60)));
+  });
+
+  it("shows no time for a note whose time isn't known", async () => {
+    openWith([note("n-1", "Written before times were kept")]);
+    const main = await page();
+    await main.findByText("Written before times were kept");
+    expect(main.queryByRole("time")).toBeNull();
+    expect(document.querySelector("time")).toBeNull();
+  });
+
+  it("refreshes relative times while the page is open", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"], now });
+    openWith([note("n-1", "Shared the first sketch", { addedAt: ago(0) })]);
+    const main = await page();
+    expect(await main.findByText("just now")).toBeTruthy();
+    act(() => vi.advanceTimersByTime(minutes(2)));
+    expect(main.getByText("2 minutes ago")).toBeTruthy();
+  });
+});
+
+describe("out-of-date notes", () => {
+  const blue = NoteId.make("n-blue");
+  const teal = NoteId.make("n-teal");
+  const green = NoteId.make("n-green");
+  const added = (iso: string) => DateTime.makeUnsafe(iso);
+  const version = (
+    noteId: NoteId,
+    body: string,
+    replacedBy: NoteId | null,
+    addedAt: string,
+  ): TaskContextResult["notes"][number] => ({
+    noteId,
+    body,
+    late: false,
+    attachments: [],
+    fyi: null,
+    replacedBy,
+    addedAt: added(addedAt),
+    editedAt: null,
+  });
+  const notes: TaskContextResult["notes"] = [
+    version(blue, "Use the blue palette", teal, "2026-06-01T09:00:00.000Z"),
+    version(NoteId.make("n-fonts"), "Fonts are settled", null, "2026-06-02T09:00:00.000Z"),
+    version(teal, "Use the teal palette", green, "2026-06-03T09:00:00.000Z"),
+    version(green, "Use the green palette", null, "2026-06-04T09:00:00.000Z"),
+  ];
+  const reads = () => fakeReads({ TaskContext: () => Effect.succeed(mockupsContext("", notes)) });
+  const cardOf = (body: HTMLElement) => body.closest<HTMLElement>("[data-slot=card]");
+  const topLevelBodies = (main: ReturnType<typeof within>) =>
+    within(main.getByRole("list", { name: "Notes" }))
+      .getAllByText(/palette|settled/)
+      .filter((body) => body.closest("[aria-label='Earlier versions']") === null)
+      .map((body) => body.textContent);
+
+  it("hides them by default, and nests them muted under their current note from the view menu, remembering it in the URL", async () => {
+    const user = userEvent.setup();
+    const history = createMemoryHistory({
+      initialEntries: ["/spaces/u-ana/projects/p-website/tasks/t-mockups"],
+    });
+    render(<App reads={reads()} history={history} />);
+    const main = await page();
+    await main.findByText("Use the green palette");
+    expect(main.queryByText("Use the blue palette")).toBeNull();
+    expect(main.queryByText("Use the teal palette")).toBeNull();
+    expect(main.queryByRole("list", { name: "Earlier versions" })).toBeNull();
+
+    await user.hover(screen.getByRole("button", { name: "View options" }));
+    expect((await screen.findByRole("tooltip")).textContent).toBe("View options");
+    await user.click(screen.getByRole("button", { name: "View options" }));
+    const showOutdated = await screen.findByRole("menuitemcheckbox", {
+      name: "Show out-of-date notes",
+    });
+    expect(showOutdated.getAttribute("aria-checked")).toBe("false");
+    await user.click(showOutdated);
+    const earlier = await main.findByRole("list", { name: "Earlier versions" });
+    expect(history.location.search).toBe("?outdated=show");
+
+    expect(topLevelBodies(main)).toEqual(["Fonts are settled", "Use the green palette"]);
+    const greenItem = main.getByText("Use the green palette").closest("li");
+    expect(greenItem?.contains(earlier)).toBe(true);
+    const versions = within(earlier).getAllByRole("listitem");
+    expect(versions.map((item) => within(item).getByText(/palette/).textContent)).toEqual([
+      "Use the teal palette",
+      "Use the blue palette",
+    ]);
+    for (const item of versions)
+      expect(cardOf(within(item).getByText(/palette/))?.classList).toContain(
+        "text-muted-foreground",
+      );
+    const times = versions.map((item) => item.querySelector("time"));
+    expect(times.map((time) => time?.getAttribute("datetime"))).toEqual([
+      "2026-06-03T09:00:00.000Z",
+      "2026-06-01T09:00:00.000Z",
+    ]);
+    expect(times.map((time) => time?.closest("[data-slot=card]"))).toEqual([null, null]);
+    expect(
+      times.map((time) => time?.parentElement?.previousElementSibling?.getAttribute("data-slot")),
+    ).toEqual(["card", "card"]);
+    expect(cardOf(main.getByText("Use the green palette"))?.classList).not.toContain(
+      "text-muted-foreground",
+    );
+    expect(main.queryByText("out of date")).toBeNull();
+
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "View options" }));
+    const checked = await screen.findByRole("menuitemcheckbox", { name: "Show out-of-date notes" });
+    expect(checked.getAttribute("aria-checked")).toBe("true");
+    await user.click(checked);
+    await waitFor(() => expect(main.queryByText("Use the blue palette")).toBeNull());
+    expect(main.queryByText("Use the teal palette")).toBeNull();
+    expect(history.location.search).toBe("");
+  });
+
+  it("shows them, checked in the view menu, when the URL asks for them", async () => {
+    const user = userEvent.setup();
+    open("/spaces/u-ana/projects/p-website/tasks/t-mockups?outdated=show", reads());
+    const main = await page();
+    const earlier = await main.findByRole("list", { name: "Earlier versions" });
+    expect(within(earlier).getByText("Use the blue palette")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "View options" }));
+    expect(
+      (
+        await screen.findByRole("menuitemcheckbox", { name: "Show out-of-date notes" })
+      ).getAttribute("aria-checked"),
+    ).toBe("true");
   });
 });

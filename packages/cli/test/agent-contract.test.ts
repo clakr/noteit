@@ -198,7 +198,7 @@ const scenario = [
 
 const withoutTimes = (json: string): unknown =>
   JSON.parse(json, (key, value) =>
-    key === "at" ? "<at>" : key === "expiresAt" ? "<expiresAt>" : value,
+    key === "at" || key === "expiresAt" || key === "addedAt" ? `<${key}>` : value,
   );
 
 const viaMcp = Effect.gen(function* () {
@@ -296,6 +296,8 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
           attachments: [],
           fyi: null,
           replacedBy: "n-2",
+          addedAt: "<addedAt>",
+          editedAt: null,
         },
         {
           noteId: "n-2",
@@ -304,6 +306,8 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
           attachments: [],
           fyi: { to: ["pe-1"], status: "open" },
           replacedBy: null,
+          addedAt: "<addedAt>",
+          editedAt: null,
         },
       ],
     });
