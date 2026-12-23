@@ -43,7 +43,8 @@ export class GetProjectReads extends Domain.Query(
     description: toolDescription(
       "Each source linked to a project, oldest first, as { sourceId, name, kind, cursor, reads }, with only this project's reads. " +
         "cursor is where the project's next read of the source starts: the furthest point read with no gaps, or null before its first read. " +
-        "reads are ordered by from, each { from, to, at, commandId, actor, reason?, source?, session? }, where source is the cited source with its name and kind now.",
+        "reads are ordered by from, each { from, to, forTaskId?, at, commandId, actor, reason?, source?, session? }, where source is the cited source with its name and kind now. " +
+        "A read with forTaskId was done for that task alone and doesn't move the cursor.",
       { spaceId: "<your userId>", projectId: "<project id>" },
     ),
   },

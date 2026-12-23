@@ -1,9 +1,12 @@
 import * as Domain from "@alchemy.run/domain";
+import * as Schema from "effect/Schema";
 import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { Actor } from "../current-actor.context.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
 import { ProjectId } from "../project/project.id.ts";
 import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
+import { NoSuchTask } from "../task/no-such-task.rejection.ts";
+import { TaskId } from "../task/task.id.ts";
 import { toolDescription } from "../tool-description.ts";
 import { ReadSpan } from "./read-span.ts";
 import { OfSource, SourceId } from "./source.id.ts";
@@ -13,6 +16,7 @@ import { SourceNotLinkedToProject } from "./unlink-source-from-project.command.t
 export class ReadLogged extends Domain.Event("ReadLogged", {
   projectId: ProjectId,
   ...ReadSpan,
+  forTaskId: Schema.optionalKey(TaskId),
   actor: Actor,
   ...RecordedProvenance,
 }) {}
@@ -30,14 +34,32 @@ export class LogRead extends Domain.Command(
   "LogRead",
   {
     middleware: WriteMiddleware,
-    input: { ...OfSource, projectId: ProjectId, ...ReadSpan, ...Provenance },
+    input: {
+      ...OfSource,
+      projectId: ProjectId,
+      ...ReadSpan,
+      forTaskId: Schema.optionalKey(
+        TaskId.annotate({
+          description:
+            "A task in the project this read was done for alone, such as a search for one detail. It doesn't move the cursor.",
+        }),
+      ),
+      ...Provenance,
+    },
     events: [ReadLogged],
-    rejects: [NoAccess, SourceNotLinkedToProject, SourceKindHasNoReads, ...CitationRejections],
+    rejects: [
+      NoAccess,
+      SourceNotLinkedToProject,
+      SourceKindHasNoReads,
+      NoSuchTask,
+      ...CitationRejections,
+    ],
   },
   {
     description: toolDescription(
       "Log a read of a source for one of the projects it is linked to: from when, up to the last message you actually saw. " +
-        "Log every read, including one that found nothing. GetProjectReads then answers the project's cursor, where the next read starts.",
+        "Log every read, including one that found nothing. GetProjectReads then answers the project's cursor, where the next read starts. " +
+        "For a read done for one task alone, pass its forTaskId: it is logged but doesn't move the cursor.",
       {
         spaceId: "<your userId>",
         sourceId: "<source id>",

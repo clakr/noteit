@@ -26,6 +26,7 @@ import { UntriagedTasks, UntriagedTasksLive } from "./task/untriaged-tasks.query
 import { WaitingByPerson, WaitingByPersonLive } from "./task/waiting-by-person.query.ts";
 import { CreatingSource } from "./source/creating-source.decision.ts";
 import { LinkingSourceToProject } from "./source/linking-source-to-project.decision.ts";
+import { LoggingRead } from "./source/logging-read.decision.ts";
 import { GetProjectReads, GetProjectReadsLive } from "./source/get-project-reads.query.ts";
 import { GetSource, GetSourceLive } from "./source/get-source.query.ts";
 import { ListSources, ListSourcesLive } from "./source/list-sources.query.ts";
@@ -39,7 +40,13 @@ import { WhoAmI, WhoAmILive } from "./user/who-am-i.query.ts";
 
 export class Noteit extends Domain.Model("Noteit", {
   aggregates: [Project, PeopleDirectory, Source, LoginIdentity, RejectedWrites],
-  decisions: [AddingRelatesTo, RemovingRelatesTo, CreatingSource, LinkingSourceToProject],
+  decisions: [
+    AddingRelatesTo,
+    RemovingRelatesTo,
+    CreatingSource,
+    LinkingSourceToProject,
+    LoggingRead,
+  ],
   views: [
     ProjectList,
     PeopleList,

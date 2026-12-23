@@ -28,6 +28,7 @@ Agents do intake: they read a chat, a meeting or what the owner tells them, and 
 - **Reads and cursors are per source and per project.** If two projects do intake on the same chat, each reads it separately, and neither project's view shows the other's reads. A chat often mixes several projects' work, and one project reading it says nothing about whether another project's messages were picked out.
 - **The cursor is the furthest point read with no gaps.** After a read of 12/15–12/20, the next intake resumes at 12/20. A later read that leaves a gap doesn't move the cursor past it.
 - **Only kinds with reads take them**, which today means `whatsapp`.
+- **A read can be for one task** ([#87](https://github.com/clakr/noteit/issues/87)). It is logged with the task's id and shown with the project's reads, but doesn't move the cursor, since it didn't look for every kind of task.
 
 ## Provenance
 

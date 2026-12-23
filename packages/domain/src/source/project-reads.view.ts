@@ -3,12 +3,14 @@ import * as Schema from "effect/Schema";
 import { provenanceOf, RecordedProvenance } from "../activity/provenance.ts";
 import { Actor } from "../current-actor.context.ts";
 import { ProjectKey, projectKey } from "../project/project.id.ts";
+import { TaskId } from "../task/task.id.ts";
 import { ReadSpan } from "./read-span.ts";
 import { Source } from "./source.aggregate.ts";
 import { SourceId, sourceIdOf, spaceOfSource } from "./source.id.ts";
 
 export const LoggedRead = Schema.Struct({
   ...ReadSpan,
+  forTaskId: Schema.optionalKey(TaskId),
   at: Schema.DateTimeUtc,
   commandId: Schema.String,
   actor: Actor,
@@ -36,6 +38,7 @@ export class ProjectReads extends Domain.View("ProjectReads", {
           sourceId: sourceIdOf(source.id),
           from: e.from,
           to: e.to,
+          ...(e.forTaskId === undefined ? {} : { forTaskId: e.forTaskId }),
           at,
           commandId: envelope.commandId,
           actor: e.actor,
