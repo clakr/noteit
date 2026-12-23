@@ -21,7 +21,7 @@ export interface UploadGrant {
 export class UploadStorage extends Context.Service<
   UploadStorage,
   {
-    readonly presignUpload: (grant: UploadGrant) => Effect.Effect<string>;
+    readonly presignUpload: (grant: UploadGrant) => Effect.Effect<string, never, RuntimeContext>;
     readonly head: (key: string) => Effect.Effect<StoredFile | null, never, RuntimeContext>;
     readonly discard: (key: string) => Effect.Effect<void, never, RuntimeContext>;
   }

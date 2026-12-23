@@ -1,4 +1,5 @@
 import { BrowserSignInPath, BrowserSignOutPath } from "./auth/browser-sign-in.ts";
+import { LocalUploadPath } from "./local-uploads.ts";
 
 export const WebAppDirectory = "packages/web/dist";
 
@@ -12,4 +13,5 @@ export const WorkerFirstRoutes = [
   "/register",
   BrowserSignInPath,
   BrowserSignOutPath,
+  `${LocalUploadPath}/*`,
 ];
