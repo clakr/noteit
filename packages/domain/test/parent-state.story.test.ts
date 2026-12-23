@@ -118,7 +118,9 @@ describe("CompleteTask on a task with subtasks", () => {
         new BlockerAdded({ ...cites, taskId: hero, blockerId: footer, actor }),
       ),
       Story.when(new CompleteTask({ ...cites, ...at, taskId: hero })),
-      Story.rejected(new TaskIsBlocked({ taskId: hero, openBlockers: [footer] })),
+      Story.rejected(
+        new TaskIsBlocked({ taskId: hero, openBlockers: [footer], openSubtasks: [heroCopy] }),
+      ),
       Story.when(new CompleteTask({ ...cites, ...at, taskId: hero, force: true })),
       Story.rejected(
         new ForceNeedsReason({ taskId: hero, openBlockers: [footer], openSubtasks: [heroCopy] }),

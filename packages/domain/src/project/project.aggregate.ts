@@ -271,15 +271,14 @@ const forcedPast = Effect.fnUntraced(function* (
   blockers: ReadonlyArray<TaskId>,
   subtasks: ReadonlyArray<TaskId> = [],
 ) {
-  if (blockers.length > 0 && write.force !== true)
-    return yield* new TaskIsBlocked({ taskId, openBlockers: blockers });
+  const open = {
+    taskId,
+    openBlockers: blockers,
+    ...(subtasks.length === 0 ? {} : { openSubtasks: subtasks }),
+  };
+  if (blockers.length > 0 && write.force !== true) return yield* new TaskIsBlocked(open);
   if (blockers.length === 0 && subtasks.length === 0) return {};
-  if (write.reason === undefined)
-    return yield* new ForceNeedsReason({
-      taskId,
-      openBlockers: blockers,
-      ...(subtasks.length === 0 ? {} : { openSubtasks: subtasks }),
-    });
+  if (write.reason === undefined) return yield* new ForceNeedsReason(open);
   return {
     ...(blockers.length === 0 ? {} : { overrodeBlockers: blockers }),
     ...(subtasks.length === 0 ? {} : { overrodeOpenSubtasks: subtasks }),
