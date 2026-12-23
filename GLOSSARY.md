@@ -29,7 +29,7 @@ Where a task stands: open, in progress or completed.
 _Avoid_: State, stage, column
 
 **In progress**:
-The status of a task someone has started and not yet stopped or completed.
+The status of a task someone has started and not yet stopped or completed. A started task stays in progress, even while its work is parked; stop is for a task started by mistake.
 _Avoid_: Doing, active, started
 
 **Start**:

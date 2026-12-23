@@ -124,7 +124,7 @@ To do intake on a chat for a project:
 2. Read the chat from the cursor, and make the project's tasks from what you find. Each task cites the chat with the range of the messages it came from: \`"source": { "sourceId": "<chat id>", "from": "<first message>", "to": "<last message>" }\`.
 3. Log the read with \`LogRead\`: \`from\` is the cursor, \`to\` the last message you saw. Log it even when you found nothing for the project, with \`to\` as far as you read: an empty read still moves the cursor, and shows the chat was checked. The read itself cites your \`session\` or \`agent\` source.
 
-A read done for one task alone, such as a search for one detail, is logged with that task's \`forTaskId\`. It shows in \`GetProjectReads\` with the rest but doesn't move the cursor, so intake still starts there. \`TaskContext\` lists a task's reads.
+A read done for one task alone, such as a search for one detail, is logged with that task's \`forTaskId\`. It shows in \`GetProjectReads\` with the rest but doesn't move the cursor, so intake still starts there. \`TaskContext\` lists a task's reads. If the task is open, the read also starts it as \`StartTask\` would, unless it or an ancestor it would start is blocked.
 
 \`\`\`sh
 noteit api get-project-reads --space-id <your userId> --project-id <project id>
@@ -231,7 +231,7 @@ Send a \`command\` as \`AgentApi_<Call>_send\` and a \`query\` as \`AgentApi_<Ca
 | \`EditTask\` | command | Change the \`title\`, the \`description\`, or both. The previous description is kept. For a small change to the description, use \`ReplaceInDescription\`. |
 | \`ReplaceInDescription\` | command | Replace \`find\` with \`replace\` in a task's \`description\`, without sending all of it: see "Notes, attachments and FYIs". The previous description is kept. |
 | \`MoveTask\` | command | Change the task's \`sectionId\` or \`parentId\` within its project. Leave out what stays the same; \`null\` removes the section or the parent. |
-| \`StartTask\`, \`StopTask\` | command | Move a task from \`open\` to \`in progress\`, and back. Starting a subtask starts its ancestors. Starting a blocked task needs \`force\` and a \`reason\`. |
+| \`StartTask\`, \`StopTask\` | command | Move a task from \`open\` to \`in progress\`, and back. Starting a subtask starts its ancestors. Starting a blocked task needs \`force\` and a \`reason\`. A started task stays in progress while parked, so \`StopTask\` needs a \`reason\` and is for a task started by mistake. |
 | \`CompleteTask\` | command | Complete a task that is \`open\` or \`in progress\`, with an optional \`outcome\` (Markdown saying what came of it) and an optional \`revisitOn\` (\`YYYY-MM-DD\`, the day to check it again), both shown in \`TaskContext\` as \`completion\`. Completing a blocked task, or one with open subtasks, needs \`force\` and a \`reason\`. |
 | \`ReopenTask\` | command | Move a completed task back to \`open\`. A completed task can't be changed until it is reopened. Reopening clears its completion, \`revisitOn\` included. |
 | \`SetRevisit\` | command | Set a completed task's \`revisitOn\` (\`YYYY-MM-DD\`), or clear it with \`null\`. It is a late note. A task that isn't completed is rejected (\`TaskNotCompleted\`); sending the date it has changes nothing. |

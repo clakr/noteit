@@ -6,6 +6,8 @@ import { NoAccess } from "../project/no-access.rejection.ts";
 import { ProjectId } from "../project/project.id.ts";
 import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import { NoSuchTask } from "../task/no-such-task.rejection.ts";
+import { TaskReopened } from "../task/reopen-task.command.ts";
+import { TaskStarted } from "../task/start-task.command.ts";
 import { TaskId } from "../task/task.id.ts";
 import { toolDescription } from "../tool-description.ts";
 import { ReadSpan } from "./read-span.ts";
@@ -46,7 +48,7 @@ export class LogRead extends Domain.Command(
       ),
       ...Provenance,
     },
-    events: [ReadLogged],
+    events: [ReadLogged, TaskStarted, TaskReopened],
     rejects: [
       NoAccess,
       SourceNotLinkedToProject,
@@ -59,7 +61,8 @@ export class LogRead extends Domain.Command(
     description: toolDescription(
       "Log a read of a source for one of the projects it is linked to: from when, up to the last message you actually saw. " +
         "Log every read, including one that found nothing. GetProjectReads then answers the project's cursor, where the next read starts. " +
-        "For a read done for one task alone, pass its forTaskId: it is logged but doesn't move the cursor.",
+        "For a read done for one task alone, pass its forTaskId: it is logged but doesn't move the cursor. " +
+        "If that task is open, the read also starts it as StartTask would, unless it or an ancestor it would start is blocked.",
       {
         spaceId: "<your userId>",
         sourceId: "<source id>",

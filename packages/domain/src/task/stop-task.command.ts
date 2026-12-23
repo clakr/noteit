@@ -1,4 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
+import * as Schema from "effect/Schema";
 import { CitationRejections, Provenance, RecordedProvenance } from "../activity/provenance.ts";
 import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import { Actor } from "../current-actor.context.ts";
@@ -30,7 +31,14 @@ export class StopTask extends Domain.Command(
   "StopTask",
   {
     middleware: WriteMiddleware,
-    input: { ...InProject, taskId: TaskId, ...Provenance },
+    input: {
+      ...InProject,
+      taskId: TaskId,
+      ...Provenance,
+      reason: Schema.NonEmptyString.annotate({
+        description: "Why the task is stopped, such as that it was started by mistake.",
+      }),
+    },
     events: [TaskStopped],
     rejects: [
       NoAccess,
@@ -43,11 +51,13 @@ export class StopTask extends Domain.Command(
   },
   {
     description: toolDescription(
-      "Stop an in-progress task without completing it: it moves back to open. Its ancestors stay in progress.",
+      "Stop an in-progress task without completing it: it moves back to open. Its ancestors stay in progress. " +
+        "A started task stays in progress while parked, so stop one only when it was started by mistake, and say why in reason.",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",
         taskId: "<task id>",
+        reason: "Started by mistake",
         source: { sourceId: "<source id>" },
       },
     ),

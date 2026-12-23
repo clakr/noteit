@@ -157,11 +157,6 @@ export const taskIn = Effect.fnUntraced(function* (project: Active, taskId: Task
   return task;
 });
 
-export const taskInProject = Effect.fnUntraced(function* (project: ProjectState, taskId: TaskId) {
-  if (project._tag !== "Active") return yield* new NoSuchTask({ taskId });
-  return yield* taskIn(project, taskId);
-});
-
 export const changeableTask = Effect.fnUntraced(function* (project: Active, taskId: TaskId) {
   const task = yield* taskIn(project, taskId);
   if (task.status === "completed") return yield* new TaskIsCompleted({ taskId });
@@ -324,23 +319,35 @@ const pastBlockersAndSubtasks = Effect.fnUntraced(function* (
   return yield* forcedOverride(task.taskId, override, { blockers, subtasks });
 });
 
-const startedTask = Effect.fnUntraced(function* (
+type PastBlockers<E> = (
+  project: Active,
+  task: Task,
+) => Effect.Effect<{ readonly overrodeBlockers?: ReadonlyArray<TaskId> }, E>;
+
+const forced =
+  (override: Override): PastBlockers<TaskIsBlocked | ForceNeedsReason> =>
+  (project, task) =>
+    pastBlockers(project, task, override);
+
+const unblocked: PastBlockers<never> = () => Effect.succeed({});
+
+const startedTask = Effect.fnUntraced(function* <E>(
   reopened: AncestorsReopened,
   task: Task,
-  override: Override,
+  past: PastBlockers<E>,
   attributed: Attribution,
 ) {
   return new TaskStarted({
     taskId: task.taskId,
-    ...(yield* pastBlockers(reopened.project, task, override)),
+    ...(yield* past(reopened.project, task)),
     ...attributed,
   });
 });
 
-const startedAncestors = Effect.fnUntraced(function* (
+const startedAncestors = Effect.fnUntraced(function* <E>(
   reopened: AncestorsReopened,
   subtaskId: TaskId,
-  override: Override,
+  past: PastBlockers<E>,
   attributed: Attribution,
 ) {
   const viaSubtask = { viaSubtaskId: subtaskId };
@@ -353,12 +360,33 @@ const startedAncestors = Effect.fnUntraced(function* (
         new TaskStarted({
           taskId: ancestor.taskId,
           ...viaSubtask,
-          ...(yield* pastBlockers(reopened.project, ancestor, override)),
+          ...(yield* past(reopened.project, ancestor)),
           ...attributed,
         }),
       );
   }
   return events;
+});
+
+const startIsBlocked = (reopened: AncestorsReopened, task: Task): boolean =>
+  [task, ...reopened.ancestors.filter((ancestor) => ancestor.status === "open")].some(
+    (starting) => openBlockers(reopened.project, starting).length > 0,
+  );
+
+export const startedOnRead = Effect.fnUntraced(function* (
+  project: ProjectState,
+  taskId: TaskId,
+  attributed: Attribution,
+) {
+  if (project._tag !== "Active") return yield* new NoSuchTask({ taskId });
+  const task = yield* taskIn(project, taskId);
+  if (task.status !== "open") return [];
+  const reopened = reopenAncestors(project, task.parentId);
+  if (startIsBlocked(reopened, task)) return [];
+  return [
+    yield* startedTask(reopened, task, unblocked, attributed),
+    ...(yield* startedAncestors(reopened, task.taskId, unblocked, attributed)),
+  ];
 });
 
 const noteIn = Effect.fnUntraced(function* (task: Task, noteId: NoteId) {
@@ -580,8 +608,8 @@ export class Project extends Domain.Aggregate("Project", {
       const attributed = yield* attribution(cmd);
       const reopened = reopenAncestors(project, task.parentId);
       return [
-        yield* startedTask(reopened, task, cmd, attributed),
-        ...(yield* startedAncestors(reopened, task.taskId, cmd, attributed)),
+        yield* startedTask(reopened, task, forced(cmd), attributed),
+        ...(yield* startedAncestors(reopened, task.taskId, forced(cmd), attributed)),
       ];
     }),
     StopTask: Effect.fn(function* (state, cmd) {
