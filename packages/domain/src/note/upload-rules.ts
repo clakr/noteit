@@ -9,13 +9,12 @@ export const MaxUploadBytes = 25 * 1024 * 1024;
 
 export const UploadUrlLifetime = Duration.minutes(15);
 
-export const AllowedContentTypes = [
-  "image/png",
-  "image/jpeg",
-  "image/gif",
-  "image/webp",
-  "application/pdf",
-] as const;
+export const ImageContentTypes = ["image/png", "image/jpeg", "image/gif", "image/webp"] as const;
+
+export const AllowedContentTypes = [...ImageContentTypes, "application/pdf"] as const;
+
+export const isImage = (contentType: string): boolean =>
+  ImageContentTypes.some((image) => image === contentType);
 
 export const FileSize = Schema.Int.pipe(Schema.check(Schema.isGreaterThan(0))).annotate({
   description: "The file's size in bytes.",

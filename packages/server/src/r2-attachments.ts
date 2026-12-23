@@ -5,6 +5,7 @@ import { PendingPrefix, UploadStorage } from "@noteit/domain/note/upload-storage
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Config from "effect/Config";
+import { AttachmentBodies } from "./attachment-route.ts";
 
 const PendingUploadLifetimeSeconds = 24 * 60 * 60;
 
@@ -83,4 +84,21 @@ export const attachmentFilesOn = (
 
 export const R2AttachmentFiles = AttachmentFiles.toLayer(
   Effect.map(Cloudflare.R2.ReadWriteBucket(Attachments), attachmentFilesOn),
+);
+
+export const R2AttachmentBodies = Layer.effect(
+  AttachmentBodies,
+  Effect.map(Cloudflare.R2.ReadWriteBucket(Attachments), (bucket) =>
+    AttachmentBodies.of({
+      open: (key) =>
+        bucket.get(key).pipe(
+          Effect.map((object) =>
+            object === null || object.readable === undefined
+              ? null
+              : { body: object.readable, size: object.size },
+          ),
+          Effect.orDie,
+        ),
+    }),
+  ),
 );

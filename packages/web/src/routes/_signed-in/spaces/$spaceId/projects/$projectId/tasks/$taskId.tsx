@@ -5,6 +5,7 @@ import { IconCheck, IconCopy } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { NoteAttachments } from "@/components/note-attachments.tsx";
 import { ReadError } from "@/components/read-error.tsx";
 import { StatusIcon } from "@/components/task-state.tsx";
 import { Badge } from "@/components/ui/badge";
@@ -49,9 +50,12 @@ function CopyTaskId({ taskId }: { taskId: string }) {
 function Task() {
   const { reads } = Route.useRouteContext();
   const { spaceId, projectId, taskId } = Route.useParams();
-  const context = useQuery(
-    taskContext(reads, UserId.make(spaceId), ProjectId.make(projectId), TaskId.make(taskId)),
-  );
+  const at = {
+    spaceId: UserId.make(spaceId),
+    projectId: ProjectId.make(projectId),
+    taskId: TaskId.make(taskId),
+  };
+  const context = useQuery(taskContext(reads, at.spaceId, at.projectId, at.taskId));
   if (context.isPending) return <Skeleton aria-label="Loading task" className="h-48" />;
   if (context.isError)
     return <ReadError error={context.error} onRetry={() => void context.refetch()} />;
@@ -95,15 +99,7 @@ function Task() {
                       </div>
                     )}
                     <p className="text-sm whitespace-pre-wrap">{note.body}</p>
-                    {note.attachments.length > 0 && (
-                      <ul className="text-xs text-muted-foreground">
-                        {note.attachments
-                          .filter((attachment) => !attachment.deleted)
-                          .map((attachment) => (
-                            <li key={attachment.attachmentId}>{attachment.fileName}</li>
-                          ))}
-                      </ul>
-                    )}
+                    <NoteAttachments at={at} attachments={note.attachments} />
                   </CardContent>
                 </Card>
               </li>

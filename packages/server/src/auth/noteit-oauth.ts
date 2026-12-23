@@ -8,6 +8,7 @@ import {
 import type { KVNamespace } from "@cloudflare/workers-types";
 import { Actor } from "@noteit/domain/current-actor.context";
 import { HttpStatus } from "@noteit/domain/http-status";
+import { AttachmentPathPrefix } from "@noteit/domain/note/attachment-path";
 import { type LoginIdentityId, loginIdentityId } from "@noteit/domain/user/login-identity.id";
 import type { Profile } from "@noteit/domain/user/profile";
 import type { UserId } from "@noteit/domain/user/user.id";
@@ -24,6 +25,7 @@ export interface NoteitOAuthOptions {
   readonly signIn: (loginIdentity: LoginIdentityId, profile: Profile) => Promise<UserId>;
   readonly api: (request: Request) => Promise<Response>;
   readonly rateLimit: (key: string) => Promise<boolean>;
+  readonly attachment: (actor: Actor, request: Request) => Promise<Response>;
   readonly now?: () => number;
 }
 
@@ -240,6 +242,12 @@ export const makeNoteitOAuth = (options: NoteitOAuthOptions) => {
       if (url.pathname === "/callback" && request.method === "GET") {
         const pending = await browserSignIn.pendingFor(request, kv);
         if (Option.isSome(pending)) return browserSignIn.finish(request, kv, pending.value);
+      }
+      if (url.pathname.startsWith(AttachmentPathPrefix) && request.method === "GET") {
+        const actor = await browserSignIn.actorFor(request, kv);
+        return Option.isSome(actor)
+          ? options.attachment(actor.value, request)
+          : new Response("Unauthorized", { status: HttpStatus.Unauthorized });
       }
       if (url.pathname.startsWith(RpcPath) && !request.headers.has("authorization")) {
         const actor = await browserSignIn.actorFor(request, kv);

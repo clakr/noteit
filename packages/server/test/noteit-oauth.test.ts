@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import * as Domain from "@alchemy.run/domain";
 import { AgentApi } from "@noteit/domain/agent-api.api";
+import type { Actor } from "@noteit/domain/current-actor.context";
+import { AttachmentId } from "@noteit/domain/note/attachment.id";
+import { attachmentPath } from "@noteit/domain/note/attachment-path";
+import { NoteId } from "@noteit/domain/note/note.id";
+import { attachmentKey, memoryUploadStorage, pendingKey } from "@noteit/domain/note/upload-storage";
+import { TaskId } from "@noteit/domain/task/task.id";
+import { RuntimeContext } from "alchemy/RuntimeContext";
 import { ProjectId } from "@noteit/domain/project/project.id";
 import { SourceId } from "@noteit/domain/source/source.id";
 import type { Profile } from "@noteit/domain/user/profile";
@@ -15,8 +22,9 @@ import * as Schema from "effect/Schema";
 import { ActorHeader } from "../src/actor-header.ts";
 import { type LoginProvider, LoginProviderId } from "../src/auth/login-provider.ts";
 import { makeNoteitOAuth } from "../src/auth/noteit-oauth.ts";
+import { memoryAttachmentBodies, serveAttachment } from "../src/attachment-route.ts";
 import { MemoryKV } from "./memory-kv.ts";
-import { World } from "./noteit-in-memory.ts";
+import { World, worldWith } from "./noteit-in-memory.ts";
 
 const origin = "http://localhost:8787";
 const resource = `${origin}/mcp`;
@@ -50,6 +58,7 @@ const setup = (
   options: {
     readonly rateLimit?: (key: string) => Promise<boolean>;
     readonly api?: (request: Request) => Promise<Response>;
+    readonly attachment?: (actor: Actor, request: Request) => Promise<Response>;
   } = {},
 ) => {
   const users = new Map<string, UserId>();
@@ -68,6 +77,7 @@ const setup = (
     },
     api: options.api ?? echoApi,
     rateLimit: options.rateLimit ?? (async () => true),
+    attachment: options.attachment ?? (async () => new Response(null, { status: 404 })),
     now: () => clock.now,
   });
   const send = (path: string, init?: RequestInit) =>
@@ -526,9 +536,9 @@ describe("browser sign-in", () => {
   });
 });
 
-describe("browser sign-in against the real Api", () => {
-  const runtime = ManagedRuntime.make(World);
-  const realApi = (request: Request) =>
+const realApiOn =
+  (runtime: ManagedRuntime.ManagedRuntime<Layer.Success<typeof World>, never>) =>
+  (request: Request) =>
     runtime.runPromise(
       Effect.gen(function* () {
         const { fetch } = yield* AgentApi;
@@ -542,21 +552,24 @@ describe("browser sign-in against the real Api", () => {
       }).pipe(Effect.scoped),
     );
 
-  const asBrowser = (visit: Visit) =>
-    Domain.protocolHttp(`${origin}/mcp/rpc`).pipe(
-      Layer.provide(FetchHttpClient.layer),
-      Layer.provide(
-        Layer.succeed(FetchHttpClient.Fetch, async (input, init) => {
-          const request = new Request(input, init);
-          const url = new URL(request.url);
-          return visit(`${url.pathname}${url.search}`, {
-            method: request.method,
-            headers: request.headers,
-            body: await request.text(),
-          });
-        }),
-      ),
-    );
+const asBrowser = (visit: Visit) =>
+  Domain.protocolHttp(`${origin}/mcp/rpc`).pipe(
+    Layer.provide(FetchHttpClient.layer),
+    Layer.provide(
+      Layer.succeed(FetchHttpClient.Fetch, async (input, init) => {
+        const request = new Request(input, init);
+        const url = new URL(request.url);
+        return visit(`${url.pathname}${url.search}`, {
+          method: request.method,
+          headers: request.headers,
+          body: await request.text(),
+        });
+      }),
+    ),
+  );
+
+describe("browser sign-in against the real Api", () => {
+  const realApi = realApiOn(ManagedRuntime.make(World));
 
   it("answers WhoAmI as the web app", async () => {
     const { send } = setup({ api: realApi });
@@ -604,5 +617,171 @@ describe("browser sign-in against the real Api", () => {
       }).pipe(Effect.scoped, Effect.provide(asBrowser(other))),
     );
     expect(refused).toMatchObject({ _tag: "NoAccess", spaceId, yourUserId: "user-2" });
+  });
+});
+
+describe("attachments", () => {
+  const spaceId = UserId.make("user-1");
+  const projectId = ProjectId.make("p-website");
+  const taskId = TaskId.make("t-homepage");
+  const sourceId = SourceId.make("s-session");
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+  const pdf = new TextEncoder().encode("%PDF-1.7\n%%EOF\n");
+  const files = [
+    { attachmentId: AttachmentId.make("a-shot"), fileName: "home (v2).png", bytes: png },
+    { attachmentId: AttachmentId.make("a-quote"), fileName: "quote.pdf", bytes: pdf },
+    { attachmentId: AttachmentId.make("a-gone"), fileName: "old.png", bytes: png },
+  ] as const;
+  const [shot, quote, gone] = files;
+  const contentTypeOf = (fileName: string) =>
+    fileName.endsWith(".pdf") ? "application/pdf" : "image/png";
+
+  const runtime = ManagedRuntime.make(
+    worldWith(
+      memoryUploadStorage(
+        Object.fromEntries(
+          files.map(({ attachmentId, fileName, bytes }) => [
+            pendingKey(spaceId, projectId, attachmentId),
+            { size: bytes.length, contentType: contentTypeOf(fileName) },
+          ]),
+        ),
+      ),
+    ),
+  );
+  const bodies = memoryAttachmentBodies(
+    new Map(
+      files.map(({ attachmentId, bytes }) => [
+        attachmentKey(spaceId, projectId, attachmentId),
+        bytes,
+      ]),
+    ),
+  );
+  const inWorker = Effect.provideService(RuntimeContext, {
+    Type: "test",
+    id: "test",
+    env: {},
+    get: () => Effect.undefined,
+    set: (id) => Effect.succeed(id),
+  });
+  const attachment = (actor: Actor, request: Request) =>
+    runtime.runPromise(
+      serveAttachment(actor, new URL(request.url).pathname).pipe(
+        Effect.scoped,
+        Effect.provide(bodies),
+        inWorker,
+      ),
+    );
+
+  const signedIn = async () => {
+    const { send } = setup({ api: realApiOn(runtime), attachment });
+    const owner = browser(send);
+    const other = browser(send);
+    await browserSignIn(owner, "1001");
+    await browserSignIn(other, "2002");
+    return { send, owner, other };
+  };
+
+  let seeded: Promise<Awaited<ReturnType<typeof signedIn>>> | undefined;
+  const seed = () => {
+    seeded ??= signedIn().then(async (browsers) => {
+      const source = { sourceId };
+      await Effect.runPromise(
+        Effect.gen(function* () {
+          const noteit = yield* AgentApi.client;
+          yield* noteit.CreateSource({
+            spaceId,
+            sourceId,
+            name: "This session",
+            kind: { _tag: "session", harness: "<harness>", sessionId: "<session id>" },
+          });
+          yield* noteit.CreateProject({ spaceId, projectId, name: "Website", source });
+          yield* noteit.CreateTask({ spaceId, projectId, taskId, title: "Homepage", source });
+          yield* noteit.AddNote({
+            spaceId,
+            projectId,
+            taskId,
+            noteId: NoteId.make("n-1"),
+            body: "Screenshots and the quote",
+            attachments: files.map(({ attachmentId, fileName }) => ({ attachmentId, fileName })),
+            source,
+          });
+          yield* noteit.DeleteAttachment({
+            spaceId,
+            projectId,
+            taskId,
+            noteId: NoteId.make("n-1"),
+            attachmentId: gone.attachmentId,
+            source,
+          });
+        }).pipe(Effect.scoped, Effect.provide(asBrowser(browsers.owner))),
+      );
+      return browsers;
+    });
+    return seeded;
+  };
+
+  const pathOf = (attachmentId: AttachmentId, at: { readonly taskId?: TaskId } = {}) =>
+    attachmentPath({ spaceId, projectId, taskId: at.taskId ?? taskId, attachmentId });
+
+  it("streams an image to its owner with its stored content type", async () => {
+    const { owner } = await seed();
+    const response = await owner(pathOf(shot.attachmentId));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/png");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("content-disposition")).toBe(
+      "inline; filename*=UTF-8''home%20%28v2%29.png",
+    );
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(png);
+  });
+
+  it("streams a PDF to its owner", async () => {
+    const { owner } = await seed();
+    const response = await owner(pathOf(quote.attachmentId));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/pdf");
+    expect(await response.text()).toBe("%PDF-1.7\n%%EOF\n");
+  });
+
+  it("gives a signed-out browser nothing", async () => {
+    const { send } = await seed();
+    const response = await send(pathOf(shot.attachmentId));
+    expect(response.status).toBe(401);
+    expect(await response.text()).toBe("Unauthorized");
+  });
+
+  it("gives a bearer token nothing, since only the browser sign-in reaches files", async () => {
+    const { send } = await seed();
+    const response = await send(pathOf(shot.attachmentId), {
+      headers: { authorization: "Bearer made-up" },
+    });
+    expect(response.status).toBe(401);
+  });
+
+  it("gives another user nothing from the owner's space", async () => {
+    const { other } = await seed();
+    const response = await other(pathOf(shot.attachmentId));
+    expect(response.status).toBe(404);
+    expect(await response.text()).toBe("Not Found");
+  });
+
+  it("gives nothing for a deleted attachment, even while its file is still stored", async () => {
+    const { owner } = await seed();
+    const response = await owner(pathOf(gone.attachmentId));
+    expect(response.status).toBe(404);
+    expect(await response.text()).toBe("Not Found");
+  });
+
+  it("gives nothing for an unknown attachment, task or path", async () => {
+    const { owner } = await seed();
+    for (const path of [
+      pathOf(AttachmentId.make("a-made-up")),
+      pathOf(shot.attachmentId, { taskId: TaskId.make("t-made-up") }),
+      `/attachments/${spaceId}/${projectId}/${shot.attachmentId}`,
+      "/attachments/%E0%A4%A",
+    ]) {
+      const response = await owner(path);
+      expect(response.status, path).toBe(404);
+    }
   });
 });
