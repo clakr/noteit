@@ -5,6 +5,13 @@ import { PendingPrefix, UploadStorage } from "@noteit/domain/note/upload-storage
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Config from "effect/Config";
+import type * as Redacted from "effect/Redacted";
+import {
+  generateSigningKey,
+  isLocalBucket,
+  localUploadsOn,
+  LocalUploads,
+} from "./local-uploads.ts";
 import { AttachmentBodies } from "./attachment-route.ts";
 
 const PendingUploadLifetimeSeconds = 24 * 60 * 60;
@@ -21,46 +28,82 @@ export const Attachments = Cloudflare.R2.Bucket("Attachments", {
   ],
 });
 
+export const uploadStorageOn = (options: {
+  readonly bucket: Pick<Cloudflare.R2.ReadWriteBucketClient, "head" | "delete">;
+  readonly bucketName: Effect.Effect<string>;
+  readonly accountId: Effect.Effect<string>;
+  readonly accessKeyId: string;
+  readonly secretAccessKey: Redacted.Redacted;
+  readonly localUploads: LocalUploads["Service"];
+}) =>
+  UploadStorage.of({
+    presignUpload: (grant) =>
+      Effect.gen(function* () {
+        const bucketName = yield* options.bucketName;
+        if (isLocalBucket(bucketName)) return yield* options.localUploads.sign(grant);
+        const { key, contentType, size, expiresInSeconds } = grant;
+        const path = key.split("/").map(encodeURIComponent).join("/");
+        const url = new URL(
+          `https://${yield* options.accountId}.r2.cloudflarestorage.com/${encodeURIComponent(bucketName)}/${path}`,
+        );
+        url.searchParams.set("X-Amz-Expires", String(expiresInSeconds));
+        const signed = yield* SigV4.sign({
+          method: "PUT",
+          url: url.toString(),
+          headers: { "content-type": contentType, "content-length": String(size) },
+          accessKeyId: options.accessKeyId,
+          secretAccessKey: options.secretAccessKey,
+          service: "s3",
+          region: "auto",
+          signQuery: true,
+          allHeaders: true,
+        });
+        return signed.url;
+      }).pipe(Effect.orDie),
+    head: (key) =>
+      options.bucket.head(key).pipe(
+        Effect.map((object) =>
+          object === null
+            ? null
+            : { size: object.size, contentType: object.httpMetadata?.contentType ?? null },
+        ),
+        Effect.orDie,
+      ),
+    discard: (key) => options.bucket.delete(key).pipe(Effect.orDie),
+  });
+
+export const R2LocalUploads = Layer.effect(
+  LocalUploads,
+  Effect.gen(function* () {
+    const bucket = yield* Cloudflare.R2.ReadWriteBucket(Attachments);
+    const bucketName = yield* (yield* Attachments).bucketName;
+    const uploads = localUploadsOn({
+      signingKey: yield* generateSigningKey,
+      origin: yield* Cloudflare.Workers.URL,
+      bucket,
+    });
+    return LocalUploads.of({
+      sign: uploads.sign,
+      receive: (request) =>
+        Effect.gen(function* () {
+          if (!isLocalBucket(yield* bucketName)) return new Response(null, { status: 404 });
+          return yield* uploads.receive(request);
+        }),
+    });
+  }),
+);
+
 export const R2UploadStorage = Layer.effect(
   UploadStorage,
   Effect.gen(function* () {
-    const bucket = yield* Cloudflare.R2.ReadWriteBucket(Attachments);
     const resource = yield* Attachments;
-    const bucketName = yield* resource.bucketName;
-    const accountId = yield* resource.accountId;
-    const accessKeyId = yield* Config.String("R2_ACCESS_KEY_ID");
-    const secretAccessKey = yield* Config.Redacted("R2_SECRET_ACCESS_KEY");
-    return UploadStorage.of({
-      presignUpload: ({ key, contentType, size, expiresInSeconds }) =>
-        Effect.gen(function* () {
-          const path = key.split("/").map(encodeURIComponent).join("/");
-          const url = new URL(
-            `https://${yield* accountId}.r2.cloudflarestorage.com/${encodeURIComponent(yield* bucketName)}/${path}`,
-          );
-          url.searchParams.set("X-Amz-Expires", String(expiresInSeconds));
-          const signed = yield* SigV4.sign({
-            method: "PUT",
-            url: url.toString(),
-            headers: { "content-type": contentType, "content-length": String(size) },
-            accessKeyId,
-            secretAccessKey,
-            service: "s3",
-            region: "auto",
-            signQuery: true,
-            allHeaders: true,
-          });
-          return signed.url;
-        }).pipe(Effect.orDie),
-      head: (key) =>
-        bucket.head(key).pipe(
-          Effect.map((object) =>
-            object === null
-              ? null
-              : { size: object.size, contentType: object.httpMetadata?.contentType ?? null },
-          ),
-          Effect.orDie,
-        ),
-      discard: (key) => bucket.delete(key).pipe(Effect.orDie),
+    return uploadStorageOn({
+      bucket: yield* Cloudflare.R2.ReadWriteBucket(Attachments),
+      bucketName: yield* resource.bucketName,
+      accountId: yield* resource.accountId,
+      accessKeyId: yield* Config.String("R2_ACCESS_KEY_ID"),
+      secretAccessKey: yield* Config.Redacted("R2_SECRET_ACCESS_KEY"),
+      localUploads: yield* LocalUploads,
     });
   }),
 );
