@@ -511,6 +511,68 @@ describe("project tree", () => {
     expect(await screen.findByRole("heading", { name: "Draw mockups" })).toBeTruthy();
   });
 
+  const projectAt = (path: string) => {
+    const history = createMemoryHistory({ initialEntries: [path] });
+    render(<App reads={fakeReads()} history={history} />);
+    return history;
+  };
+
+  const toggle = async (user: ReturnType<typeof userEvent.setup>, name: string) =>
+    user.click(treeItem(name)!.querySelector("[data-slot=tree-indicator]")!);
+
+  it("restores expanded and collapsed tasks when going back from a task", async () => {
+    const user = userEvent.setup();
+    const history = projectAt("/spaces/u-ana/projects/p-website");
+    await screen.findByRole("tree");
+    await toggle(user, "Draw mockups");
+    await waitFor(() => expect(treeItem("Pick colours")).toBeDefined());
+    await toggle(user, "Launch");
+    await waitFor(() => expect(treeItem("Ship v1")).toBeUndefined());
+
+    await user.click(screen.getByText("Triage the inbox"));
+    await waitFor(() => expect(screen.queryByRole("tree")).toBeNull());
+    act(() => history.back());
+
+    await screen.findByRole("tree");
+    expect(treeItem("Pick colours")).toBeDefined();
+    expect(treeItem("Ship v1")).toBeUndefined();
+    expect(treeItem("Draw mockups")).toBeDefined();
+  });
+
+  it("starts a new visit with only the sections expanded", async () => {
+    const user = userEvent.setup();
+    projectAt("/spaces/u-ana/projects/p-website");
+    await screen.findByRole("tree");
+    await toggle(user, "Draw mockups");
+    await waitFor(() => expect(treeItem("Pick colours")).toBeDefined());
+    await toggle(user, "Launch");
+    await waitFor(() => expect(treeItem("Ship v1")).toBeUndefined());
+
+    await user.click((await sidebar()).getByRole("link", { name: "Website" }));
+    await waitFor(() => expect(treeItem("Ship v1")).toBeDefined());
+    expect(treeItem("Pick colours")).toBeUndefined();
+  });
+
+  it("keeps expanded tasks when showing completed tasks, and going back", async () => {
+    const user = userEvent.setup();
+    const history = projectAt("/spaces/u-ana/projects/p-website");
+    await screen.findByRole("tree");
+    await toggle(user, "Draw mockups");
+    await waitFor(() => expect(treeItem("Pick colours")).toBeDefined());
+
+    await user.click(screen.getByRole("button", { name: "View options" }));
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: "Show completed tasks" }));
+    await waitFor(() => expect(treeItem("Book the venue")).toBeDefined());
+    expect(treeItem("Pick colours")).toBeDefined();
+
+    await user.keyboard("{Escape}");
+    await toggle(user, "Draw mockups");
+    await waitFor(() => expect(treeItem("Pick colours")).toBeUndefined());
+    act(() => history.back());
+    await waitFor(() => expect(treeItem("Book the venue")).toBeUndefined());
+    expect(treeItem("Pick colours")).toBeDefined();
+  });
+
   it("says when a project has nothing in it", async () => {
     open(
       "/spaces/u-ana/projects/p-website",
