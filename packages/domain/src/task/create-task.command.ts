@@ -10,6 +10,7 @@ import { InProject } from "../project/project.id.ts";
 import { SectionId } from "../project/section.id.ts";
 import { toolDescription } from "../tool-description.ts";
 import { NoSuchParentTask } from "./no-such-parent-task.rejection.ts";
+import { TaskReopened } from "./reopen-task.command.ts";
 import { TaskId } from "./task.id.ts";
 
 export class TaskCreated extends Domain.Event("TaskCreated", {
@@ -43,7 +44,7 @@ export class CreateTask extends Domain.Command(
       sectionId: Schema.optionalKey(SectionId),
       parentId: Schema.optionalKey(TaskId),
     },
-    events: [TaskCreated],
+    events: [TaskCreated, TaskReopened],
     rejects: [
       NoAccess,
       NoSuchProject,
@@ -56,7 +57,7 @@ export class CreateTask extends Domain.Command(
   {
     description: toolDescription(
       "Create an open, untriaged task in a project. description is Markdown. " +
-        "Give a parentId to make it a subtask of another task in the same project, at any depth. " +
+        "Give a parentId to make it a subtask of another task in the same project, at any depth; completed ancestors are reopened, each logged with viaSubtaskId. " +
         "sectionId is optional and independent of the parent's section. " +
         "For a task made from chat messages, source cites the chat with from and to, the first and last message it came from. " +
         "Choose a new taskId and reuse it, with the same commandId, when you retry.",

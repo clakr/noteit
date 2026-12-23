@@ -9,9 +9,11 @@ import { toolDescription } from "../tool-description.ts";
 import { NoSuchTask } from "./no-such-task.rejection.ts";
 import { TaskStatus } from "./task-status.ts";
 import { TaskId } from "./task.id.ts";
+import { ViaSubtask } from "./via-subtask.ts";
 
 export class TaskReopened extends Domain.Event("TaskReopened", {
   taskId: TaskId,
+  ...ViaSubtask,
   actor: Actor,
   ...RecordedProvenance,
 }) {}
@@ -35,7 +37,7 @@ export class ReopenTask extends Domain.Command(
   },
   {
     description: toolDescription(
-      "Reopen a completed task: it moves back to open, and can be changed again.",
+      "Reopen a completed task: it moves back to open, and can be changed again. Its completed ancestors are reopened too, each logged with viaSubtaskId.",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

@@ -275,10 +275,14 @@ describe("RevisitsDue", () => {
   it.effect("drops a task once it is reopened or its date is cleared", () =>
     story(
       ...revisits,
-      Story.when(new ReopenTask({ ...cites, ...at, taskId: hero })),
-      Story.then(anasWebsite, new TaskReopened({ ...cites, taskId: hero, actor })),
       Story.when(new SetRevisit({ ...cites, ...at, taskId: homepage, revisitOn: null })),
       Story.then(anasWebsite, revisitSet(homepage, null)),
+      Story.when(new ReopenTask({ ...cites, ...at, taskId: hero })),
+      Story.then(
+        anasWebsite,
+        new TaskReopened({ ...cites, taskId: hero, actor }),
+        new TaskReopened({ ...cites, taskId: homepage, viaSubtaskId: hero, actor }),
+      ),
       Story.query(RevisitsDue, { spaceId: ana, on: june15 }, (result) => {
         expect(result).toEqual({
           tasks: [due(shop, cart, june1), due(shop, checkout, june15)],

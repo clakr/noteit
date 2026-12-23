@@ -12,6 +12,7 @@ import { toolDescription } from "../tool-description.ts";
 import { NoSuchParentTask } from "./no-such-parent-task.rejection.ts";
 import { NoSuchTask } from "./no-such-task.rejection.ts";
 import { TaskIsCompleted } from "./task-is-completed.rejection.ts";
+import { TaskReopened } from "./reopen-task.command.ts";
 import { TaskId } from "./task.id.ts";
 
 export class TaskMoved extends Domain.Event("TaskMoved", {
@@ -42,7 +43,7 @@ export class MoveTask extends Domain.Command(
       sectionId: Schema.optionalKey(Schema.NullOr(SectionId)),
       parentId: Schema.optionalKey(Schema.NullOr(TaskId)),
     },
-    events: [TaskMoved],
+    events: [TaskMoved, TaskReopened],
     rejects: [
       NoAccess,
       NoSuchProject,
@@ -57,7 +58,8 @@ export class MoveTask extends Domain.Command(
   {
     description: toolDescription(
       "Move a task to another section or another parent within its project. " +
-        "Leave out what stays the same; null takes the task out of its section, or makes it a top-level task.",
+        "Leave out what stays the same; null takes the task out of its section, or makes it a top-level task. " +
+        "Completed ancestors of its new place are reopened, each logged with viaSubtaskId.",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

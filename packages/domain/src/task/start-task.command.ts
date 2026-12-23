@@ -12,10 +12,13 @@ import { NoSuchTask } from "./no-such-task.rejection.ts";
 import { TaskIsBlocked } from "./task-is-blocked.rejection.ts";
 import { TaskIsCompleted } from "./task-is-completed.rejection.ts";
 import { TaskStatus } from "./task-status.ts";
+import { TaskReopened } from "./reopen-task.command.ts";
 import { TaskId } from "./task.id.ts";
+import { ViaSubtask } from "./via-subtask.ts";
 
 export class TaskStarted extends Domain.Event("TaskStarted", {
   taskId: TaskId,
+  ...ViaSubtask,
   ...OverrodeBlockers,
   actor: Actor,
   ...RecordedProvenance,
@@ -35,7 +38,7 @@ export class StartTask extends Domain.Command(
   {
     middleware: WriteMiddleware,
     input: { ...InProject, taskId: TaskId, ...ForceInput, ...Provenance },
-    events: [TaskStarted],
+    events: [TaskStarted, TaskReopened],
     rejects: [
       NoAccess,
       NoSuchProject,
@@ -49,7 +52,7 @@ export class StartTask extends Domain.Command(
   },
   {
     description: toolDescription(
-      "Start an open task: it moves to in progress. A task with an open blocker can't be started unless forced with a reason.",
+      "Start an open task: it moves to in progress, and so do its open ancestors (completed ones are reopened first). An open blocker on any of them needs force and a reason.",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",
