@@ -14,6 +14,7 @@ import { TaskCompleted } from "../src/task/complete-task.command.ts";
 import { NoSuchTask } from "../src/task/no-such-task.rejection.ts";
 import { TaskCreated } from "../src/task/create-task.command.ts";
 import { TaskContext } from "../src/task/task-context.query.ts";
+import { TaskStarted } from "../src/task/start-task.command.ts";
 import { TaskId } from "../src/task/task.id.ts";
 import {
   anaInClaudeCode,
@@ -86,6 +87,7 @@ describe("LogRead for one task", () => {
       citing,
       Story.when(new LogRead({ ...cites, ...ofChat, from: dec10, to: dec20, forTaskId: prices })),
       Story.then(anasChat, read(dec10, dec20, prices)),
+      Story.then(anasWebsite, new TaskStarted({ ...cites, taskId: prices, actor })),
     ),
   );
 

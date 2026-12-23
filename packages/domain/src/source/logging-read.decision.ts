@@ -2,7 +2,7 @@ import * as Domain from "@alchemy.run/domain";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { attribution } from "../activity/provenance.ts";
-import { Project, taskInProject } from "../project/project.aggregate.ts";
+import { Project, startedOnRead, taskInProject } from "../project/project.aggregate.ts";
 import { projectKey } from "../project/project.id.ts";
 import { LogRead, ReadLogged, SourceKindHasNoReads } from "./log-read.command.ts";
 import { ReadEndsBeforeItStarts } from "./read-ends-before-it-starts.rejection.ts";
@@ -29,7 +29,10 @@ export class LoggingRead extends Domain.Decision(LogRead, {
       return yield* new SourceKindHasNoReads({ sourceId: cmd.sourceId, kind: active.kind });
     if (DateTime.isGreaterThan(cmd.from, cmd.to))
       return yield* new ReadEndsBeforeItStarts({ from: cmd.from, to: cmd.to });
-    if (cmd.forTaskId !== undefined) yield* taskInProject(project.state, cmd.forTaskId);
+    const forTask =
+      cmd.forTaskId === undefined ? undefined : yield* taskInProject(project.state, cmd.forTaskId);
+    const attributed = yield* attribution(cmd);
+    const started = forTask === undefined ? [] : yield* startedOnRead(forTask, attributed);
     return [
       source.record(
         new ReadLogged({
@@ -37,9 +40,10 @@ export class LoggingRead extends Domain.Decision(LogRead, {
           from: cmd.from,
           to: cmd.to,
           ...(cmd.forTaskId === undefined ? {} : { forTaskId: cmd.forTaskId }),
-          ...(yield* attribution(cmd)),
+          ...attributed,
         }),
       ),
+      ...started.map((event) => project.record(event)),
     ];
   }),
 }) {}
