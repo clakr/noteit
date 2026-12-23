@@ -822,7 +822,8 @@ describe("note times", () => {
     expect(added.getAttribute("datetime")).toBe("2026-06-10T09:00:00.000Z");
     expect(added.closest("[data-slot=card]")).toBeNull();
     expect(added.parentElement?.textContent).toBe("3 hours ago·edited 20 minutes ago");
-    expect(added.parentElement?.nextElementSibling?.getAttribute("data-slot")).toBe("card");
+    expect(added.parentElement?.previousElementSibling?.getAttribute("data-slot")).toBe("card");
+    expect(added.parentElement?.classList).toContain("justify-end");
     expect(main.getByText("20 minutes ago").parentElement?.textContent).toBe(
       "edited 20 minutes ago",
     );
@@ -926,6 +927,9 @@ describe("out-of-date notes", () => {
       "2026-06-01T09:00:00.000Z",
     ]);
     expect(times.map((time) => time?.closest("[data-slot=card]"))).toEqual([null, null]);
+    expect(
+      times.map((time) => time?.parentElement?.previousElementSibling?.getAttribute("data-slot")),
+    ).toEqual(["card", "card"]);
     expect(cardOf(main.getByText("Use the green palette"))?.classList).not.toContain(
       "text-muted-foreground",
     );

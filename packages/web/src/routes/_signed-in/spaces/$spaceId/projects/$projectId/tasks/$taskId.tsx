@@ -100,7 +100,7 @@ const earlierVersions = (
 function NoteTimes({ note, now }: { note: ShownNote; now: number }) {
   if (note.addedAt === null && note.editedAt === null) return null;
   return (
-    <p className="flex gap-1 text-xs text-muted-foreground">
+    <p className="flex justify-end gap-1 text-xs text-muted-foreground">
       {note.addedAt !== null && <NoteTime at={note.addedAt} now={now} />}
       {note.addedAt !== null && note.editedAt !== null && <span aria-hidden>·</span>}
       {note.editedAt !== null && (
@@ -123,7 +123,6 @@ function NoteEntry({
 }) {
   return (
     <>
-      <NoteTimes note={note} now={now} />
       <Card className={note.replacedBy === null ? undefined : "text-muted-foreground"}>
         <CardContent className="flex flex-col gap-2">
           {(note.fyi !== null || note.late) && (
@@ -136,6 +135,7 @@ function NoteEntry({
           <NoteAttachments at={at} attachments={note.attachments} />
         </CardContent>
       </Card>
+      <NoteTimes note={note} now={now} />
     </>
   );
 }
