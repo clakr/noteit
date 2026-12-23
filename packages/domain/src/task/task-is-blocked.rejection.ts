@@ -11,9 +11,7 @@ export class TaskIsBlocked extends Domain.Rejection(
   },
   {
     description:
-      "This task is blocked: openBlockers lists the tasks blocking it that aren't completed yet. " +
-      "When completing, openSubtasks lists its subtasks that aren't completed, which a force would also go past. " +
-      "When starting a subtask, taskId may be an ancestor the start would start too. " +
-      "Complete those first, or, if it really must go ahead, send the write again with force: true and a reason.",
+      "taskId, the task or an ancestor the start would start, has open blockers (openBlockers); on completion, openSubtasks lists its open subtasks too. " +
+      "Complete them first, or send the write again with force: true and a reason.",
   },
 ) {}

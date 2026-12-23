@@ -11,4 +11,4 @@ A rule never changes data itself. A write that would break a rule is rejected wi
 
 A rule can't be activated while any open task breaks it. Reopening a task that breaks a rule is rejected unless the reopen includes the fix.
 
-A parent's status following its subtasks isn't a rule: see [ADR 0011](0011-parent-state-follows-subtasks.md).
+A parent's status following its subtasks isn't a rule: see [ADR 0011](0011-parent-status-follows-subtasks.md).

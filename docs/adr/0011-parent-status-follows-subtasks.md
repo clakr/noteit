@@ -1,8 +1,8 @@
-# A parent's state follows its subtasks
+# A parent's status follows its subtasks
 
 A completed task could have subtasks that weren't completed: the parent was completed first, or a subtask was reopened, created or moved under it afterwards. And starting work on a subtask left its parent `open`, so agents had to start the parent by hand ([#76](https://github.com/clakr/noteit/issues/76), [#89](https://github.com/clakr/noteit/issues/89)).
 
-Now a parent's state follows its subtasks, within the project's aggregate ([ADR 0001](0001-one-aggregate-per-project.md)):
+Now a parent's status follows its subtasks, within the project's aggregate ([ADR 0001](0001-one-aggregate-per-project.md)):
 
 - `CompleteTask` is rejected while the task has a subtask, at any depth, that isn't completed (`TaskHasOpenSubtasks`). A forced override with a reason gets past it, as with open blockers, and `TaskCompleted` records the subtasks it went past in `overrodeOpenSubtasks`.
 - Starting a subtask starts every open ancestor, up to the top. If an ancestor it would start has an open blocker, the start needs a forced override, as starting that ancestor would.

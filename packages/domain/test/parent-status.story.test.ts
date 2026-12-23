@@ -11,6 +11,8 @@ import { CompleteTask, TaskCompleted } from "../src/task/complete-task.command.t
 import { BlockerAdded } from "../src/task/add-blocker.command.ts";
 import { CreateTask, TaskCreated } from "../src/task/create-task.command.ts";
 import { MoveTask, TaskMoved } from "../src/task/move-task.command.ts";
+import { SectionCreated } from "../src/project/create-section.command.ts";
+import { SectionId } from "../src/project/section.id.ts";
 import { ForceNeedsReason } from "../src/task/force-needs-reason.rejection.ts";
 import { TaskIsBlocked } from "../src/task/task-is-blocked.rejection.ts";
 import { TaskHasOpenSubtasks } from "../src/task/task-has-open-subtasks.rejection.ts";
@@ -34,6 +36,7 @@ const homepage = TaskId.make("t-homepage");
 const hero = TaskId.make("t-hero");
 const heroCopy = TaskId.make("t-hero-copy");
 const footer = TaskId.make("t-footer");
+const design = SectionId.make("s-design");
 
 const at = { spaceId: ana, projectId: website };
 const actor = anaInClaudeCode;
@@ -202,6 +205,22 @@ describe("A new or moved subtask under a completed ancestor", () => {
     ),
   );
 
+  it.effect("reopens a completed ancestor when a task under it only changes section", () =>
+    story(
+      ...homepageTree,
+      Story.given(
+        anasWebsite,
+        new SectionCreated({ ...cites, sectionId: design, name: "Design", actor }),
+        completed(homepage),
+      ),
+      Story.when(new MoveTask({ ...why, ...at, taskId: footer, sectionId: design })),
+      ...thenOnly(
+        new TaskMoved({ ...why, taskId: footer, sectionId: design, parentId: homepage, actor }),
+        reopenedVia(homepage, footer),
+      ),
+    ),
+  );
+
   it.effect("reopens nothing when the new parent's chain has no completed task", () =>
     story(
       ...homepageTree,
@@ -280,6 +299,45 @@ describe("StartTask on a subtask", () => {
         started(heroCopy),
         startedVia(hero),
         startedVia(homepage, { overrodeBlockers: [footer] }),
+      ),
+    ),
+  );
+
+  it.effect("names the task itself when both it and an ancestor are blocked", () =>
+    story(
+      ...homepageTree,
+      Story.given(
+        anasWebsite,
+        new BlockerAdded({ ...cites, taskId: heroCopy, blockerId: footer, actor }),
+        new BlockerAdded({ ...cites, taskId: homepage, blockerId: footer, actor }),
+      ),
+      startHeroCopy(),
+      Story.rejected(new TaskIsBlocked({ taskId: heroCopy, openBlockers: [footer] })),
+      Story.then(anasWebsite),
+      startHeroCopy({ force: true }),
+      ...thenOnly(
+        started(heroCopy, { overrodeBlockers: [footer] }),
+        startedVia(hero),
+        startedVia(homepage, { overrodeBlockers: [footer] }),
+      ),
+    ),
+  );
+
+  it.effect("needs a forced override when a parent is blocked by the subtask being started", () =>
+    story(
+      ...homepageTree,
+      Story.given(
+        anasWebsite,
+        new BlockerAdded({ ...cites, taskId: hero, blockerId: heroCopy, actor }),
+      ),
+      startHeroCopy(),
+      Story.rejected(new TaskIsBlocked({ taskId: hero, openBlockers: [heroCopy] })),
+      Story.then(anasWebsite),
+      startHeroCopy({ force: true }),
+      ...thenOnly(
+        started(heroCopy),
+        startedVia(hero, { overrodeBlockers: [heroCopy] }),
+        startedVia(homepage),
       ),
     ),
   );

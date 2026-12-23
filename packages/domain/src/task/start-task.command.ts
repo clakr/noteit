@@ -52,8 +52,7 @@ export class StartTask extends Domain.Command(
   },
   {
     description: toolDescription(
-      "Start an open task: it moves to in progress. Its open ancestors start too, and completed ones are reopened and started, each logged with viaSubtaskId. " +
-        "A task, or an ancestor it starts, with an open blocker can't be started unless forced with a reason.",
+      "Start an open task: it moves to in progress, and so do its open ancestors (completed ones are reopened first). An open blocker on any of them needs force and a reason.",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",
