@@ -233,7 +233,7 @@ What sort of thing a source is, from a fixed list: `whatsapp`, `meeting`, `sessi
 _Avoid_: Source type, channel
 
 **Read**:
-One intake pass over a source for a project, from one time to the last message the agent actually saw. A read that finds nothing is still a read.
+One intake pass over a source for a project, from one time to the last message the agent actually saw. A read that finds nothing is still a read. A read can be for one task, and then it doesn't move the cursor.
 _Avoid_: Sync, scan, intake run
 
 **Cursor**:

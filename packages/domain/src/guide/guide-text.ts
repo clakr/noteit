@@ -124,6 +124,8 @@ To do intake on a chat for a project:
 2. Read the chat from the cursor, and make the project's tasks from what you find. Each task cites the chat with the range of the messages it came from: \`"source": { "sourceId": "<chat id>", "from": "<first message>", "to": "<last message>" }\`.
 3. Log the read with \`LogRead\`: \`from\` is the cursor, \`to\` the last message you saw. Log it even when you found nothing for the project, with \`to\` as far as you read: an empty read still moves the cursor, and shows the chat was checked. The read itself cites your \`session\` or \`agent\` source.
 
+A read done for one task alone, such as a search for one detail, is logged with that task's \`forTaskId\`. It shows in \`GetProjectReads\` with the rest but doesn't move the cursor, so intake still starts there. \`TaskContext\` lists a task's reads.
+
 \`\`\`sh
 noteit api get-project-reads --space-id <your userId> --project-id <project id>
 noteit api create-task --json '{"input":{"spaceId":"<your userId>","projectId":"<project id>","taskId":"<new id>","title":"Send the client the quote","source":{"sourceId":"<chat id>","from":"2027-06-02T10:15:00Z","to":"2027-06-02T10:40:00Z"}}}'
@@ -190,7 +192,7 @@ noteit api resolve-fyi --space-id <your userId> --project-id <project id> --task
 noteit api task-context --json '{"input":{"spaceId":"<your userId>","projectId":"<project id>","taskId":"<task id>"}}'
 \`\`\`
 
-It answers \`{ project, task, ancestors, subtree, relations, notes, openFyis, activity }\`:
+It answers \`{ project, task, ancestors, subtree, relations, notes, openFyis, reads, activity }\`:
 
 - \`project\` is \`{ projectId, name }\`.
 - \`task\` is \`{ taskId, title, description, status, priority, sectionId, parentId, requestedBy, blocked, completion }\`. \`blocked\` is \`true\` while any task blocking it is still open.
@@ -198,6 +200,7 @@ It answers \`{ project, task, ancestors, subtree, relations, notes, openFyis, ac
 - \`ancestors\` run from the top-level task down to its parent; \`subtree\` lists every subtask at any depth, flat, with \`parentId\`, in creation order. Each is \`{ taskId, title, status, priority, sectionId, parentId }\`.
 - \`relations\` is \`{ blockedBy, blocks, followUpOf, followedUpBy, relatesTo, waitingOn }\`. Each related task comes with its \`title\` and \`status\`, so you can tell an open blocker from a completed one; follow-ups also have their \`kind\`, and \`relatesTo\` entries their \`projectId\`. \`waitingOn\` lists \`{ on, followUpOn }\`.
 - \`notes\` are all its notes, as \`TaskNotes\` gives them, each with \`addedAt\` and \`editedAt\`; \`openFyis\` are the ones that are FYIs still open.
+- \`reads\` are the reads logged for this task, each \`{ sourceId, from, to, at }\`, ordered by \`from\`.
 - \`activity\` is the first page of \`TaskActivityLog\` (50 entries, oldest first) as \`{ entries, cursor }\`. If \`cursor\` isn't \`null\`, pass it as \`after\` to \`TaskActivityLog\` for the rest.
 
 ## Activity log
@@ -258,7 +261,7 @@ Send a \`command\` as \`AgentApi_<Call>_send\` and a \`query\` as \`AgentApi_<Ca
 | \`AddFyi\` | command | Write an FYI note (\`body\`) for the people in \`to\`, open until resolved. |
 | \`ResolveFyi\` | command | Resolve an FYI. Resolving one already resolved changes nothing. |
 | \`TaskNotes\` | query | A task's notes, oldest first, as \`{ notes }\`, each \`{ noteId, body, late, attachments, fyi, replacedBy, addedAt, editedAt }\`; each attachment is \`{ attachmentId, fileName, contentType, size, deleted }\`; \`fyi\` is \`null\` for a plain note, else \`{ to, status }\` with status \`open\` or \`resolved\`; \`replacedBy\` is \`null\` for a current note, else the id of the note that replaces it; \`addedAt\` is when the note was added and \`editedAt\` when its body was last edited, or \`null\`, as ISO-8601 UTC date-times. |
-| \`TaskContext\` | query | Everything about one task in one read, as \`{ project, task, ancestors, subtree, relations, notes, openFyis, activity }\`, with how a completed task ended, and when to revisit it, in \`task.completion\`: see "Catch up on a task". |
+| \`TaskContext\` | query | Everything about one task in one read, as \`{ project, task, ancestors, subtree, relations, notes, openFyis, reads, activity }\`, with how a completed task ended, and when to revisit it, in \`task.completion\`: see "Catch up on a task". |
 | \`OpenFyis\` | query | A person's open FYIs across your projects, as \`{ personId, name, fyis }\`, each \`{ projectId, taskId, taskTitle, taskStatus, noteId, body, to, late, replacedBy }\`. |
 | \`CreateSource\` | command | Add a source to your space, with a \`sourceId\` you choose, a \`name\`, a \`kind\`, and optional \`projectIds\` and \`personIds\`: see "Sources". |
 | \`LinkSourceToProject\`, \`UnlinkSourceFromProject\` | command | Link a source to one of your projects (\`projectId\`), or unlink it. |
@@ -266,8 +269,8 @@ Send a \`command\` as \`AgentApi_<Call>_send\` and a \`query\` as \`AgentApi_<Ca
 | \`ChangeSourceKind\` | command | Reclassify a source as another \`kind\`, with all of its fields. Sending the kind it already has changes nothing. |
 | \`ListSources\` | query | Your sources, oldest first, as \`{ sources }\`, each \`{ sourceId, name, kind, projectIds, personIds }\`. |
 | \`GetSource\` | query | One source as \`{ sourceId, name, kind, projectIds, personIds, kindHistory }\`. \`kindHistory\` lists every kind it has had, oldest first, each \`{ at, commandId, kind, actor, reason?, source?, session? }\`; the last is its kind now. |
-| \`LogRead\` | command | Log a read of a \`whatsapp\` source (\`sourceId\`) for a project it is linked to (\`projectId\`), \`{ from, to }\`: see "Reads and the intake loop". |
-| \`GetProjectReads\` | query | Each source linked to a project, oldest first, as \`{ sources }\`, each \`{ sourceId, name, kind, cursor, reads }\`. \`cursor\` is where the project's next read starts, or \`null\` before its first; \`reads\` are only this project's, ordered by \`from\`, each \`{ from, to, at, commandId, actor, reason?, source?, session? }\`. |
+| \`LogRead\` | command | Log a read of a \`whatsapp\` source (\`sourceId\`) for a project it is linked to (\`projectId\`), \`{ from, to }\`, with \`forTaskId\` for a read done for one task: see "Reads and the intake loop". |
+| \`GetProjectReads\` | query | Each source linked to a project, oldest first, as \`{ sources }\`, each \`{ sourceId, name, kind, cursor, reads }\`. \`cursor\` is where the project's next read starts, or \`null\` before its first; \`reads\` are only this project's, ordered by \`from\`, each \`{ from, to, forTaskId?, at, commandId, actor, reason?, source?, session? }\`. A read with \`forTaskId\` doesn't move \`cursor\`. |
 
 ## Rejections
 

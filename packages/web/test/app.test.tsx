@@ -120,6 +120,7 @@ const mockupsContext = (
   },
   notes,
   openFyis: [],
+  reads: [],
   activity: { entries: [], cursor: null },
 });
 

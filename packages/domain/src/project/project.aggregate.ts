@@ -157,6 +157,11 @@ export const taskIn = Effect.fnUntraced(function* (project: Active, taskId: Task
   return task;
 });
 
+export const taskInProject = Effect.fnUntraced(function* (project: ProjectState, taskId: TaskId) {
+  if (project._tag !== "Active") return yield* new NoSuchTask({ taskId });
+  return yield* taskIn(project, taskId);
+});
+
 export const changeableTask = Effect.fnUntraced(function* (project: Active, taskId: TaskId) {
   const task = yield* taskIn(project, taskId);
   if (task.status === "completed") return yield* new TaskIsCompleted({ taskId });

@@ -1,6 +1,8 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 import {
   activityPage,
   DefaultActivityPageSize,
@@ -24,6 +26,7 @@ import { InProject, ProjectId, projectKey } from "../project/project.id.ts";
 import { checkProjectAccess } from "../project/project-access.ts";
 import { SectionId } from "../project/section.id.ts";
 import { Session } from "../session.middleware.ts";
+import { ProjectRead, ProjectReads, readsForTask } from "../source/project-reads.view.ts";
 import { SourceList } from "../source/source-list.view.ts";
 import { toolDescription } from "../tool-description.ts";
 import { FollowUpKind } from "./follow-up.ts";
@@ -85,6 +88,7 @@ export const TaskContextResult = Schema.Struct({
   }),
   notes: Schema.Array(ShownNote),
   openFyis: Schema.Array(ShownNote),
+  reads: Schema.Array(ProjectRead.mapFields(Struct.pick(["sourceId", "from", "to", "at"]))),
   activity: Schema.Struct({
     entries: Schema.Array(ShownActivityEntry),
     cursor: Schema.NullOr(Schema.String),
@@ -97,19 +101,20 @@ export class TaskContext extends Domain.Query(
   {
     input: { ...InProject, taskId: TaskId },
     success: TaskContextResult,
-    waitsFor: [TaskActivity, SourceList],
+    waitsFor: [TaskActivity, SourceList, ProjectReads],
     middleware: [Session],
     rejects: [NoAccess, NoSuchProject, NoSuchTask],
   },
   {
     description: toolDescription(
       "Everything about one task in a single read, to catch up before working on it: " +
-        "{ project, task, ancestors, subtree, relations, notes, openFyis, activity }. " +
+        "{ project, task, ancestors, subtree, relations, notes, openFyis, reads, activity }. " +
         "task includes its description, requestedBy, whether it is blocked, and completion: { at, outcome, revisitOn } while it is completed, else null. ancestors run from the top-level task down to its parent; " +
         "subtree lists every subtask at any depth, flat with parentId. " +
         "relations has blockedBy, blocks, followUpOf and followedUpBy (each task with its status, and kind for follow-ups), " +
         "relatesTo (with projectId, in any of your projects) and waitingOn. " +
         "notes are all its notes, as TaskNotes gives them; openFyis are those that are FYIs still open. " +
+        "reads are the reads of sources logged for this task, each { sourceId, from, to, at }, ordered by from. " +
         `activity is the first page of TaskActivityLog (${DefaultActivityPageSize} entries, oldest first): ` +
         "if its cursor isn't null, pass it as after to TaskActivityLog for the rest.",
       { spaceId: "<your userId>", projectId: "<project id>", taskId: "<task id>" },
@@ -162,6 +167,7 @@ export const TaskContextLive = TaskContext.toLayer(
     const projects = yield* Project;
     const logs = yield* TaskActivity;
     const lists = yield* SourceList;
+    const projectReads = yield* ProjectReads;
     return Effect.fn(function* ({ spaceId, projectId, taskId }) {
       yield* checkProjectAccess(spaceId);
       const project = yield* projects.get(projectKey(spaceId, projectId));
@@ -183,6 +189,15 @@ export const TaskContextLive = TaskContext.toLayer(
       const sources = yield* lists.get(spaceId).pipe(Effect.orDie);
       const activity = activityPage(log, sources, 0, DefaultActivityPageSize);
       const notes = showNotes(task.notes, log);
+      const logged = yield* projectReads.get(projectKey(spaceId, projectId)).pipe(Effect.orDie);
+      const linked = new Set(
+        Option.match(sources, { onNone: () => [], onSome: (l) => l.sources })
+          .filter((source) => source.projectIds.includes(projectId))
+          .map((source) => source.sourceId),
+      );
+      const reads = readsForTask(logged, taskId)
+        .filter((read) => linked.has(read.sourceId))
+        .map(({ sourceId, from, to, at }) => ({ sourceId, from, to, at }));
 
       return {
         project: { projectId, name: project.name },
@@ -220,6 +235,7 @@ export const TaskContextLive = TaskContext.toLayer(
         },
         notes,
         openFyis: notes.filter((note) => note.fyi?.status === "open"),
+        reads,
         activity,
       };
     });
