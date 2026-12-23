@@ -455,33 +455,47 @@ describe("project tree", () => {
     await waitFor(() => expect(treeItem("Write release notes")).toBeDefined());
   });
 
-  it("shows completed tasks with the toggle, remembering it in the URL", async () => {
+  it("shows completed tasks from the view menu, remembering it in the URL", async () => {
     const user = userEvent.setup();
     const history = createMemoryHistory({ initialEntries: ["/spaces/u-ana/projects/p-website"] });
     render(<App reads={fakeReads()} history={history} />);
     await screen.findByRole("tree");
-    const toggle = screen.getByRole("button", { name: "Show completed (2)" });
-    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByRole("button", { name: /Show completed/ })).toBeNull();
 
-    await user.click(toggle);
+    await user.hover(screen.getByRole("button", { name: "View options" }));
+    expect((await screen.findByRole("tooltip")).textContent).toBe("View options");
+    await user.click(screen.getByRole("button", { name: "View options" }));
+    const showCompleted = await screen.findByRole("menuitemcheckbox", {
+      name: "Show completed tasks",
+    });
+    expect(showCompleted.getAttribute("aria-checked")).toBe("false");
+    await user.click(showCompleted);
     await waitFor(() => expect(treeItem("Book the venue")).toBeDefined());
     expect(history.location.search).toBe("?completed=show");
-    expect(toggle.getAttribute("aria-pressed")).toBe("true");
-    const venueRow = treeItem("Book the venue")!;
-    expect(within(venueRow).getByText("Book the venue").classList).toContain("line-through");
-    expect(within(venueRow).getByText("Book the venue").classList).toContain(
-      "text-muted-foreground",
-    );
+    const venueTitle = within(treeItem("Book the venue")!).getByText("Book the venue");
+    expect(venueTitle.classList).toContain("line-through");
+    expect(venueTitle.classList).toContain("text-muted-foreground");
 
-    await user.click(toggle);
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "View options" }));
+    const checked = await screen.findByRole("menuitemcheckbox", { name: "Show completed tasks" });
+    expect(checked.getAttribute("aria-checked")).toBe("true");
+    await user.click(checked);
     await waitFor(() => expect(treeItem("Book the venue")).toBeUndefined());
     expect(history.location.search).toBe("");
   });
 
-  it("shows completed tasks when the URL asks for them", async () => {
+  it("shows completed tasks, checked in the view menu, when the URL asks for them", async () => {
+    const user = userEvent.setup();
     open("/spaces/u-ana/projects/p-website?completed=show", fakeReads());
     await screen.findByRole("tree");
     expect(treeItem("Book the venue")).toBeDefined();
+    await user.click(screen.getByRole("button", { name: "View options" }));
+    expect(
+      (await screen.findByRole("menuitemcheckbox", { name: "Show completed tasks" })).getAttribute(
+        "aria-checked",
+      ),
+    ).toBe("true");
   });
 
   it("opens a task from the tree", async () => {
@@ -501,6 +515,7 @@ describe("project tree", () => {
       }),
     );
     expect(await screen.findByText("No sections or tasks yet")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "View options" })).toBeNull();
   });
 
   it("refuses another user's project", async () => {
