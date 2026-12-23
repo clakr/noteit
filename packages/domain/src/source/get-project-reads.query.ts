@@ -76,7 +76,7 @@ export const GetProjectReadsLive = GetProjectReads.toLayer(
             sourceId: source.sourceId,
             name: source.name,
             kind: source.kind,
-            cursor: cursorOf(reads),
+            cursor: cursorOf(reads.filter((read) => read.forTaskId === undefined)),
             reads,
           };
         }),

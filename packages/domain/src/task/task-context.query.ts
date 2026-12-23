@@ -2,6 +2,7 @@ import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 import {
   activityPage,
   DefaultActivityPageSize,
@@ -25,10 +26,7 @@ import { InProject, ProjectId, projectKey } from "../project/project.id.ts";
 import { checkProjectAccess } from "../project/project-access.ts";
 import { SectionId } from "../project/section.id.ts";
 import { Session } from "../session.middleware.ts";
-import { ProjectReads } from "../source/project-reads.view.ts";
-import { ReadSpan } from "../source/read-span.ts";
-import { byStart } from "../source/read-cursor.ts";
-import { SourceId } from "../source/source.id.ts";
+import { ProjectRead, ProjectReads, readsForTask } from "../source/project-reads.view.ts";
 import { SourceList } from "../source/source-list.view.ts";
 import { toolDescription } from "../tool-description.ts";
 import { FollowUpKind } from "./follow-up.ts";
@@ -90,7 +88,7 @@ export const TaskContextResult = Schema.Struct({
   }),
   notes: Schema.Array(ShownNote),
   openFyis: Schema.Array(ShownNote),
-  reads: Schema.Array(Schema.Struct({ sourceId: SourceId, ...ReadSpan, at: Schema.DateTimeUtc })),
+  reads: Schema.Array(ProjectRead.mapFields(Struct.pick(["sourceId", "from", "to", "at"]))),
   activity: Schema.Struct({
     entries: Schema.Array(ShownActivityEntry),
     cursor: Schema.NullOr(Schema.String),
@@ -192,11 +190,14 @@ export const TaskContextLive = TaskContext.toLayer(
       const activity = activityPage(log, sources, 0, DefaultActivityPageSize);
       const notes = showNotes(task.notes, log);
       const logged = yield* projectReads.get(projectKey(spaceId, projectId)).pipe(Effect.orDie);
-      const reads = byStart(
-        Option.match(logged, { onNone: () => [], onSome: (r) => r.reads }).filter(
-          (read) => read.forTaskId === taskId,
-        ),
-      ).map(({ sourceId, from, to, at }) => ({ sourceId, from, to, at }));
+      const linked = new Set(
+        Option.match(sources, { onNone: () => [], onSome: (l) => l.sources })
+          .filter((source) => source.projectIds.includes(projectId))
+          .map((source) => source.sourceId),
+      );
+      const reads = readsForTask(logged, taskId)
+        .filter((read) => linked.has(read.sourceId))
+        .map(({ sourceId, from, to, at }) => ({ sourceId, from, to, at }));
 
       return {
         project: { projectId, name: project.name },
