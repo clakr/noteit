@@ -5,6 +5,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { AgentApi, AgentCalls } from "@noteit/domain/agent-api.api";
 import { GuideIndex, GuidePages } from "@noteit/domain/guide/guide-text";
+import { GuideTopics } from "@noteit/domain/guide/guide-topic";
 import { memoryUploadStorage } from "@noteit/domain/note/upload-storage";
 import { AgentMcp } from "@noteit/server/agent-mcp";
 import { McpProtocol, McpTest } from "effect/ai";
@@ -474,8 +475,7 @@ it.effect("the CLI refuses an unknown guide topic, naming the topics there are",
   Effect.gen(function* () {
     const flag = yield* guideViaCli(["--topic", "billing"]);
     const json = yield* guideViaCli(["--json", JSON.stringify({ input: { topic: "billing" } })]);
-    const topics =
-      '"people" | "sources" | "relations" | "notes" | "catch-up" | "activity" | "rejections"';
+    const topics = GuideTopics.map((topic) => `"${topic}"`).join(" | ");
     expect(flag.out.join("\n")).toContain(
       `Invalid value for flag --topic: "billing". Expected: ${topics}`,
     );

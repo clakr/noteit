@@ -85,10 +85,8 @@ Call \`Guide\` with a \`topic\` to read its page: \`{ "input": { "topic": "sourc
 
 One line per call. Send a command as \`AgentApi_<Call>_send\` and a query as \`AgentApi_<Call>_ask\`; each tool's description has the rest.
 
-- \`Guide\`: this index, or a topic's page.
-- \`WhoAmI\`: your \`userId\` and profile.
-- \`ListProjects\`: your projects.
-- \`ProjectOutline\`: a project's sections and tasks, with their ids.
+### Commands
+
 - \`CreateProject\`: create a project.
 - \`RenameProject\`: rename a project.
 - \`CreateSection\`: add a section to a project.
@@ -102,32 +100,24 @@ One line per call. Send a command as \`AgentApi_<Call>_send\` and a query as \`A
 - \`CompleteTask\`: complete a task.
 - \`ReopenTask\`: reopen a completed task.
 - \`SetRevisit\`: set or clear the day to check a completed task again.
-- \`RevisitsDue\`: completed tasks due to be checked again.
 - \`SetTaskPriority\`: set a task's priority.
-- \`UntriagedTasks\`: a project's tasks with no priority yet.
 
 People (read topic \`people\`):
 
 - \`CreatePerson\`: add a person to your directory.
-- \`ListPeople\`: your people.
-- \`FindPeople\`: your people by part of their name.
 - \`SetRequestedBy\`: set who a task is for.
 - \`AddWaitingOn\`: mark a task as waiting on someone or something.
 - \`ClearWaitingOn\`: remove a wait from a task.
-- \`WaitingByPerson\`: waiting tasks, by person.
 
 Sources (read topic \`sources\`):
 
 - \`CreateSource\`: add a source.
-- \`ListSources\`: your sources.
-- \`GetSource\`: one source, with every kind it has had.
 - \`LinkSourceToProject\`: link a source to a project.
 - \`UnlinkSourceFromProject\`: unlink a source from a project.
 - \`LinkSourceToPerson\`: link a source to a person.
 - \`UnlinkSourceFromPerson\`: unlink a source from a person.
 - \`ChangeSourceKind\`: reclassify a source.
 - \`LogRead\`: log a read of a chat for a project.
-- \`GetProjectReads\`: a project's reads and cursors.
 
 Relations (read topic \`relations\`):
 
@@ -137,8 +127,6 @@ Relations (read topic \`relations\`):
 - \`RemoveFollowUpOf\`: remove a follow-up.
 - \`AddRelatesTo\`: link two tasks for context.
 - \`RemoveRelatesTo\`: remove that link.
-- \`ReadyTasks\`: a project's tasks that can move now.
-- \`BlockedTasks\`: a project's blocked tasks, with their blockers.
 
 Notes (read topic \`notes\`):
 
@@ -147,11 +135,40 @@ Notes (read topic \`notes\`):
 - \`ReplaceInNote\`: find and replace in a note.
 - \`ReplaceInDescription\`: find and replace in a task's description.
 - \`ReplaceNote\`: mark a note as replaced by a newer one.
-- \`UploadUrl\`: a URL to upload a file.
 - \`AttachFiles\`: attach uploaded files to a note.
 - \`DeleteAttachment\`: delete an attachment's file.
 - \`AddFyi\`: write an FYI for people.
 - \`ResolveFyi\`: resolve an FYI once they've been told.
+
+### Queries
+
+- \`Guide\`: this index, or a topic's page.
+- \`WhoAmI\`: your \`userId\` and profile.
+- \`ListProjects\`: your projects.
+- \`ProjectOutline\`: a project's sections and tasks, with their ids.
+- \`RevisitsDue\`: completed tasks due to be checked again.
+- \`UntriagedTasks\`: a project's tasks with no priority yet.
+
+People (read topic \`people\`):
+
+- \`ListPeople\`: your people.
+- \`FindPeople\`: your people by part of their name.
+- \`WaitingByPerson\`: waiting tasks, by person.
+
+Sources (read topic \`sources\`):
+
+- \`ListSources\`: your sources.
+- \`GetSource\`: one source, with every kind it has had.
+- \`GetProjectReads\`: a project's reads and cursors.
+
+Relations (read topic \`relations\`):
+
+- \`ReadyTasks\`: a project's tasks that can move now.
+- \`BlockedTasks\`: a project's blocked tasks, with their blockers.
+
+Notes (read topic \`notes\`):
+
+- \`UploadUrl\`: a URL to upload a file.
 - \`TaskNotes\`: a task's notes.
 - \`OpenFyis\`: a person's open FYIs.
 
@@ -314,12 +331,6 @@ It answers \`{ project, task, ancestors, subtree, relations, notes, openFyis, re
 - \`notes\` are all its notes, as \`TaskNotes\` gives them, each with \`addedAt\` and \`editedAt\`; \`openFyis\` are the ones that are FYIs still open.
 - \`reads\` are the reads logged for this task, each \`{ sourceId, from, to, at }\`, ordered by \`from\`.
 - \`activity\` is the first page of \`TaskActivityLog\` (50 entries, oldest first) as \`{ entries, cursor }\`. If \`cursor\` isn't \`null\`, pass it as \`after\` to \`TaskActivityLog\` for the rest.
-
-## Calls
-
-- \`ProjectOutline\` answers \`{ project, sections, tasks }\`: \`project\` is \`{ id, name }\`; \`sections\` are \`{ id, name }\` in order; each task is \`{ id, title, status, priority, sectionId, parentId, requestedBy, waitingOn, blockedBy, followUpOf, relatesTo, revisitOn }\`. \`waitingOn\` lists \`{ on, followUpOn }\`; \`followUpOf\` lists \`{ taskId, kind }\`; \`relatesTo\` lists \`{ projectId, taskId }\`. Descriptions aren't included.
-- \`RevisitsDue\` answers \`{ tasks }\`, each \`{ projectId, taskId, title, parentId, revisitOn, outcome }\`.
-- \`SetRevisit\`: sending the date it has changes nothing.
 `,
   activity: `# Activity log
 

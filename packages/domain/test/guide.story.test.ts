@@ -35,13 +35,34 @@ describe("Guide", () => {
     expect(GuideIndex.length).toBeLessThanOrEqual(12_000);
   });
 
+  const sectionOf = (heading: string) => {
+    const start = GuideIndex.indexOf(`\n${heading}\n`);
+    const end = GuideIndex.indexOf("\n## ", start + 1);
+    return GuideIndex.slice(start, end === -1 ? undefined : end);
+  };
+  const listedIn = (text: string) =>
+    Array.from(text.matchAll(/^- `([\w-]+)`: /gm), ([, name]) => name);
+
   it("lists every topic on the index with when to read it", () => {
-    const listed = [...GuideIndex.matchAll(/^- `([\w-]+)`: /gm)].map(([, topic]) => topic);
+    const listed = listedIn(sectionOf("## Topics"));
     expect(GuideTopics.filter((topic) => !listed.includes(topic))).toEqual([]);
   });
 
   it("names every call agents can make on the index", () => {
     expect(AgentCalls.filter((call) => !GuideIndex.includes(`\`${call}\``))).toEqual([]);
+  });
+
+  it("lists each call once, under Commands or Queries as it is one", () => {
+    const calls = sectionOf("## Calls");
+    const split = calls.indexOf("\n### Queries\n");
+    const queryNames = new Set<string>(Noteit.queries.map((query) => query.queryName));
+    expect({
+      commands: listedIn(calls.slice(0, split)).toSorted(),
+      queries: listedIn(calls.slice(split)).toSorted(),
+    }).toEqual({
+      commands: AgentCalls.filter((call) => !queryNames.has(call)).toSorted(),
+      queries: AgentCalls.filter((call) => queryNames.has(call)).toSorted(),
+    });
   });
 
   it("points only to topics there are", () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { AgentApi } from "@noteit/domain/agent-api.api";
 import type { Actor } from "@noteit/domain/current-actor.context";
 import { GuideIndex, GuidePages } from "@noteit/domain/guide/guide-text";
+import { GuideTopics } from "@noteit/domain/guide/guide-topic";
 import { ProjectId } from "@noteit/domain/project/project.id";
 import { SignInApi } from "@noteit/domain/sign-in-api.api";
 import { SourceId } from "@noteit/domain/source/source.id";
@@ -143,9 +144,8 @@ describe("AgentApi over HTTP, as the CLI reaches it", () => {
       const refused = yield* post(
         `${JSON.stringify({ _tag: "Request", id: "1", tag: "Guide", payload: { input: { topic: "billing" } }, headers: [] })}\n`,
       );
-      expect(refused).toContain(
-        String.raw`Expected \"people\" | \"sources\" | \"relations\" | \"notes\" | \"catch-up\" | \"activity\" | \"rejections\"`,
-      );
+      const topics = GuideTopics.map((topic) => `"${topic}"`).join(" | ");
+      expect(refused).toContain(JSON.stringify(`Expected ${topics}`).slice(1, -1));
     }).pipe(Effect.scoped, Effect.provide(World)),
   );
 

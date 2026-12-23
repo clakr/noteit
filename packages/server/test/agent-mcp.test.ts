@@ -13,6 +13,7 @@ import { AgentCalls } from "@noteit/domain/agent-api.api";
 import { HttpStatus } from "@noteit/domain/http-status";
 import type { Actor } from "@noteit/domain/current-actor.context";
 import { GuideIndex, GuidePages } from "@noteit/domain/guide/guide-text";
+import { GuideTopics } from "@noteit/domain/guide/guide-topic";
 import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
 import { noAttachmentFiles } from "@noteit/domain/note/attachment-files.external";
 import { memoryUploadStorage } from "@noteit/domain/note/upload-storage";
@@ -275,7 +276,7 @@ describe("the MCP endpoint", () => {
           });
           expect(refusal).toContain("Invalid parameters for tool 'AgentApi_Guide_ask'");
           expect(refusal).toContain(
-            'Expected "people" | "sources" | "relations" | "notes" | "catch-up" | "activity" | "rejections"',
+            `Expected ${GuideTopics.map((topic) => `"${topic}"`).join(" | ")}`,
           );
         }
       }),

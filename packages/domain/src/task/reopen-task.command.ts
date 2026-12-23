@@ -37,7 +37,8 @@ export class ReopenTask extends Domain.Command(
   },
   {
     description: toolDescription(
-      "Reopen a completed task: it moves back to open, and can be changed again. Its completed ancestors are reopened too, each logged with viaSubtaskId.",
+      "Reopen a completed task: it moves back to open, and can be changed again. Its completed ancestors are reopened too, each logged with viaSubtaskId. " +
+        "Reopening clears its completion, revisitOn included.",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",
