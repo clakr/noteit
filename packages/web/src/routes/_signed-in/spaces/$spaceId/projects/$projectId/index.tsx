@@ -2,7 +2,7 @@ import { ProjectId } from "@noteit/domain/project/project.id";
 import { UserId } from "@noteit/domain/user/user.id";
 import { IconAdjustmentsHorizontal } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useLocation } from "@tanstack/react-router";
 import { ProjectTree } from "@/components/project-tree.tsx";
 import { ReadError } from "@/components/read-error.tsx";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { projectOutline } from "@/queries.ts";
 
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    projectTreeExpanded?: string[];
+  }
+}
+
 export const Route = createFileRoute("/_signed-in/spaces/$spaceId/projects/$projectId/")({
   validateSearch: (search: Record<string, unknown>): { completed?: "show" } =>
     search["completed"] === "show" ? { completed: "show" } : {},
@@ -28,6 +34,7 @@ function Project() {
   const { spaceId, projectId } = Route.useParams();
   const { completed } = Route.useSearch();
   const navigate = Route.useNavigate();
+  const treeExpanded = useLocation({ select: (location) => location.state.projectTreeExpanded });
   const outline = useQuery(projectOutline(reads, UserId.make(spaceId), ProjectId.make(projectId)));
   if (outline.isPending) return <Skeleton aria-label="Loading project" className="h-48" />;
   if (outline.isError)
@@ -57,7 +64,7 @@ function Project() {
               <DropdownMenuCheckboxItem
                 checked={showCompleted}
                 onCheckedChange={(checked) =>
-                  void navigate({ search: checked ? { completed: "show" } : {} })
+                  void navigate({ search: checked ? { completed: "show" } : {}, state: true })
                 }
               >
                 Show completed tasks
@@ -76,6 +83,15 @@ function Project() {
         <ProjectTree
           outline={outline.data}
           showCompleted={showCompleted}
+          expanded={treeExpanded}
+          onExpandedChange={(expanded) =>
+            void navigate({
+              search: true,
+              state: (state) => ({ ...state, projectTreeExpanded: expanded }),
+              replace: true,
+              resetScroll: false,
+            })
+          }
           onOpenTask={(taskId) =>
             void navigate({
               to: "/spaces/$spaceId/projects/$projectId/tasks/$taskId",

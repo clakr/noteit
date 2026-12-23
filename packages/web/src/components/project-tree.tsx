@@ -125,10 +125,14 @@ function Items({ nodes }: { nodes: ReadonlyArray<Node> }) {
 export function ProjectTree({
   outline,
   showCompleted,
+  expanded,
+  onExpandedChange,
   onOpenTask,
 }: {
   outline: typeof Outline.Type;
   showCompleted: boolean;
+  expanded: string[] | undefined;
+  onExpandedChange: (expanded: string[]) => void;
   onOpenTask: (taskId: string) => void;
 }) {
   const nodes = buildNodes(outline, showCompleted);
@@ -138,7 +142,8 @@ export function ProjectTree({
       items={toData(nodes)}
       mode="none"
       expandOnPress={false}
-      defaultExpanded={outline.sections.map((section) => sectionValue(section.id))}
+      expanded={expanded ?? outline.sections.map((section) => sectionValue(section.id))}
+      onExpandedChange={onExpandedChange}
       onAction={(value) => {
         if (value.startsWith(TaskPrefix)) onOpenTask(value.slice(TaskPrefix.length));
       }}
