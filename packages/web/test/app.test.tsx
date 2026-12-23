@@ -655,6 +655,49 @@ describe("task page", () => {
     );
   });
 
+  it("puts the title on the left and the copy id and view options buttons together on the right", async () => {
+    open(
+      "/spaces/u-ana/projects/p-website/tasks/t-mockups",
+      fakeReads({
+        TaskContext: () =>
+          Effect.succeed(
+            mockupsContext("", [
+              {
+                noteId: NoteId.make("n-old"),
+                body: "Old",
+                late: false,
+                attachments: [],
+                fyi: null,
+                replacedBy: NoteId.make("n-new"),
+                addedAt: null,
+                editedAt: null,
+              },
+              {
+                noteId: NoteId.make("n-new"),
+                body: "New",
+                late: false,
+                attachments: [],
+                fyi: null,
+                replacedBy: null,
+                addedAt: null,
+                editedAt: null,
+              },
+            ]),
+          ),
+      }),
+    );
+    const title = await screen.findByRole("heading", { name: "Draw mockups" });
+    const header = title.closest("header");
+    expect(header?.classList).toContain("justify-between");
+    expect(header?.firstElementChild?.contains(title)).toBe(true);
+    const right = header?.querySelector<HTMLElement>(":scope > :last-child");
+    expect(
+      within(right!)
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["Copy task id", "View options"]);
+  });
+
   it("copies the task id", async () => {
     const user = userEvent.setup();
     open("/spaces/u-ana/projects/p-website/tasks/t-mockups", fakeReads());
@@ -777,6 +820,9 @@ describe("note times", () => {
     const added = main.getByText("3 hours ago");
     expect(added.tagName).toBe("TIME");
     expect(added.getAttribute("datetime")).toBe("2026-06-10T09:00:00.000Z");
+    expect(added.closest("[data-slot=card]")).toBeNull();
+    expect(added.parentElement?.textContent).toBe("3 hours ago·edited 20 minutes ago");
+    expect(added.parentElement?.nextElementSibling?.getAttribute("data-slot")).toBe("card");
     expect(main.getByText("20 minutes ago").parentElement?.textContent).toBe(
       "edited 20 minutes ago",
     );
@@ -806,32 +852,40 @@ describe("note times", () => {
 });
 
 describe("out-of-date notes", () => {
-  const current = NoteId.make("n-current");
+  const blue = NoteId.make("n-blue");
+  const teal = NoteId.make("n-teal");
+  const green = NoteId.make("n-green");
+  const added = (iso: string) => DateTime.makeUnsafe(iso);
+  const version = (
+    noteId: NoteId,
+    body: string,
+    replacedBy: NoteId | null,
+    addedAt: string,
+  ): TaskContextResult["notes"][number] => ({
+    noteId,
+    body,
+    late: false,
+    attachments: [],
+    fyi: null,
+    replacedBy,
+    addedAt: added(addedAt),
+    editedAt: null,
+  });
   const notes: TaskContextResult["notes"] = [
-    {
-      noteId: NoteId.make("n-old"),
-      body: "Use the blue palette",
-      late: false,
-      attachments: [],
-      fyi: null,
-      replacedBy: current,
-      addedAt: null,
-      editedAt: null,
-    },
-    {
-      noteId: current,
-      body: "Use the green palette",
-      late: false,
-      attachments: [],
-      fyi: null,
-      replacedBy: null,
-      addedAt: null,
-      editedAt: null,
-    },
+    version(blue, "Use the blue palette", teal, "2026-06-01T09:00:00.000Z"),
+    version(NoteId.make("n-fonts"), "Fonts are settled", null, "2026-06-02T09:00:00.000Z"),
+    version(teal, "Use the teal palette", green, "2026-06-03T09:00:00.000Z"),
+    version(green, "Use the green palette", null, "2026-06-04T09:00:00.000Z"),
   ];
   const reads = () => fakeReads({ TaskContext: () => Effect.succeed(mockupsContext("", notes)) });
+  const cardOf = (body: HTMLElement) => body.closest<HTMLElement>("[data-slot=card]");
+  const topLevelBodies = (main: ReturnType<typeof within>) =>
+    within(main.getByRole("list", { name: "Notes" }))
+      .getAllByText(/palette|settled/)
+      .filter((body) => body.closest("[aria-label='Earlier versions']") === null)
+      .map((body) => body.textContent);
 
-  it("hides them by default, and shows them muted from the view menu, remembering it in the URL", async () => {
+  it("hides them by default, and nests them muted under their current note from the view menu, remembering it in the URL", async () => {
     const user = userEvent.setup();
     const history = createMemoryHistory({
       initialEntries: ["/spaces/u-ana/projects/p-website/tasks/t-mockups"],
@@ -840,7 +894,8 @@ describe("out-of-date notes", () => {
     const main = await page();
     await main.findByText("Use the green palette");
     expect(main.queryByText("Use the blue palette")).toBeNull();
-    expect(main.queryByText("out of date")).toBeNull();
+    expect(main.queryByText("Use the teal palette")).toBeNull();
+    expect(main.queryByRole("list", { name: "Earlier versions" })).toBeNull();
 
     await user.hover(screen.getByRole("button", { name: "View options" }));
     expect((await screen.findByRole("tooltip")).textContent).toBe("View options");
@@ -850,13 +905,31 @@ describe("out-of-date notes", () => {
     });
     expect(showOutdated.getAttribute("aria-checked")).toBe("false");
     await user.click(showOutdated);
-    const old = await main.findByText("Use the blue palette");
+    const earlier = await main.findByRole("list", { name: "Earlier versions" });
     expect(history.location.search).toBe("?outdated=show");
-    const card = old.closest<HTMLElement>("[data-slot=card]");
-    expect(card?.classList).toContain("text-muted-foreground");
-    expect(within(card!).getByText("out of date")).toBeTruthy();
-    const currentCard = main.getByText("Use the green palette").closest("[data-slot=card]");
-    expect(currentCard?.classList).not.toContain("text-muted-foreground");
+
+    expect(topLevelBodies(main)).toEqual(["Fonts are settled", "Use the green palette"]);
+    const greenItem = main.getByText("Use the green palette").closest("li");
+    expect(greenItem?.contains(earlier)).toBe(true);
+    const versions = within(earlier).getAllByRole("listitem");
+    expect(versions.map((item) => within(item).getByText(/palette/).textContent)).toEqual([
+      "Use the teal palette",
+      "Use the blue palette",
+    ]);
+    for (const item of versions)
+      expect(cardOf(within(item).getByText(/palette/))?.classList).toContain(
+        "text-muted-foreground",
+      );
+    const times = versions.map((item) => item.querySelector("time"));
+    expect(times.map((time) => time?.getAttribute("datetime"))).toEqual([
+      "2026-06-03T09:00:00.000Z",
+      "2026-06-01T09:00:00.000Z",
+    ]);
+    expect(times.map((time) => time?.closest("[data-slot=card]"))).toEqual([null, null]);
+    expect(cardOf(main.getByText("Use the green palette"))?.classList).not.toContain(
+      "text-muted-foreground",
+    );
+    expect(main.queryByText("out of date")).toBeNull();
 
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "View options" }));
@@ -864,6 +937,7 @@ describe("out-of-date notes", () => {
     expect(checked.getAttribute("aria-checked")).toBe("true");
     await user.click(checked);
     await waitFor(() => expect(main.queryByText("Use the blue palette")).toBeNull());
+    expect(main.queryByText("Use the teal palette")).toBeNull();
     expect(history.location.search).toBe("");
   });
 
@@ -871,7 +945,8 @@ describe("out-of-date notes", () => {
     const user = userEvent.setup();
     open("/spaces/u-ana/projects/p-website/tasks/t-mockups?outdated=show", reads());
     const main = await page();
-    expect(await main.findByText("Use the blue palette")).toBeTruthy();
+    const earlier = await main.findByRole("list", { name: "Earlier versions" });
+    expect(within(earlier).getByText("Use the blue palette")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "View options" }));
     expect(
       (

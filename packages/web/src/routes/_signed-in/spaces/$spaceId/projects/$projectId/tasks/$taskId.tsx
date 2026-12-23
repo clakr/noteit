@@ -1,3 +1,5 @@
+import type { AttachmentRef } from "@noteit/domain/note/attachment-path";
+import type { ShownNote } from "@noteit/domain/note/shown-note";
 import { ProjectId } from "@noteit/domain/project/project.id";
 import { TaskId } from "@noteit/domain/task/task.id";
 import { UserId } from "@noteit/domain/user/user.id";
@@ -86,6 +88,58 @@ function ViewOptions({
   );
 }
 
+const earlierVersions = (
+  notes: ReadonlyArray<ShownNote>,
+  noteId: ShownNote["noteId"],
+): ReadonlyArray<ShownNote> =>
+  notes
+    .filter((note) => note.replacedBy === noteId)
+    .toReversed()
+    .flatMap((note) => [note, ...earlierVersions(notes, note.noteId)]);
+
+function NoteTimes({ note, now }: { note: ShownNote; now: number }) {
+  if (note.addedAt === null && note.editedAt === null) return null;
+  return (
+    <p className="flex gap-1 text-xs text-muted-foreground">
+      {note.addedAt !== null && <NoteTime at={note.addedAt} now={now} />}
+      {note.addedAt !== null && note.editedAt !== null && <span aria-hidden>·</span>}
+      {note.editedAt !== null && (
+        <span>
+          edited <NoteTime at={note.editedAt} now={now} />
+        </span>
+      )}
+    </p>
+  );
+}
+
+function NoteEntry({
+  note,
+  at,
+  now,
+}: {
+  note: ShownNote;
+  at: Omit<AttachmentRef, "attachmentId">;
+  now: number;
+}) {
+  return (
+    <>
+      <NoteTimes note={note} now={now} />
+      <Card className={note.replacedBy === null ? undefined : "text-muted-foreground"}>
+        <CardContent className="flex flex-col gap-2">
+          {(note.fyi !== null || note.late) && (
+            <div className="flex gap-1">
+              {note.fyi !== null && <Badge variant="secondary">FYI {note.fyi.status}</Badge>}
+              {note.late && <Badge variant="secondary">after completion</Badge>}
+            </div>
+          )}
+          <p className="text-sm whitespace-pre-wrap">{note.body}</p>
+          <NoteAttachments at={at} attachments={note.attachments} />
+        </CardContent>
+      </Card>
+    </>
+  );
+}
+
 function Task() {
   const { reads } = Route.useRouteContext();
   const { spaceId, projectId, taskId } = Route.useParams();
@@ -104,19 +158,22 @@ function Task() {
   const { task, notes } = context.data;
   const showOutdated = outdated === "show";
   const hasOutdated = notes.some((note) => note.replacedBy !== null);
-  const shown = showOutdated ? notes : notes.filter((note) => note.replacedBy === null);
   return (
     <>
-      <header className="flex items-center gap-2">
-        <StatusIcon status={task.status} />
-        <h1 className="font-heading text-lg font-medium">{task.title}</h1>
-        <CopyTaskId taskId={task.taskId} />
-        {hasOutdated && (
-          <ViewOptions
-            showOutdated={showOutdated}
-            onShowOutdated={(show) => void navigate({ search: show ? { outdated: "show" } : {} })}
-          />
-        )}
+      <header className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <StatusIcon status={task.status} />
+          <h1 className="font-heading text-lg font-medium">{task.title}</h1>
+        </div>
+        <div className="flex items-center gap-1">
+          <CopyTaskId taskId={task.taskId} />
+          {hasOutdated && (
+            <ViewOptions
+              showOutdated={showOutdated}
+              onShowOutdated={(show) => void navigate({ search: show ? { outdated: "show" } : {} })}
+            />
+          )}
+        </div>
       </header>
       <section aria-labelledby="description" className="flex flex-col gap-2">
         <h2 id="description" className="font-medium">
@@ -135,39 +192,29 @@ function Task() {
         {notes.length === 0 ? (
           <p className="text-sm text-muted-foreground">No notes yet.</p>
         ) : (
-          <ol className="flex flex-col gap-2">
-            {shown.map((note) => (
-              <li key={note.noteId}>
-                <Card className={note.replacedBy === null ? undefined : "text-muted-foreground"}>
-                  <CardContent className="flex flex-col gap-2">
-                    {(note.fyi !== null || note.late || note.replacedBy !== null) && (
-                      <div className="flex gap-1">
-                        {note.fyi !== null && (
-                          <Badge variant="secondary">FYI {note.fyi.status}</Badge>
-                        )}
-                        {note.late && <Badge variant="secondary">after completion</Badge>}
-                        {note.replacedBy !== null && <Badge variant="secondary">out of date</Badge>}
-                      </div>
+          <ol aria-labelledby="notes" className="flex flex-col gap-4">
+            {notes
+              .filter((note) => note.replacedBy === null)
+              .map((note) => {
+                const earlier = showOutdated ? earlierVersions(notes, note.noteId) : [];
+                return (
+                  <li key={note.noteId} className="flex flex-col gap-2">
+                    <NoteEntry note={note} at={at} now={now} />
+                    {earlier.length > 0 && (
+                      <ol
+                        aria-label="Earlier versions"
+                        className="ml-2 flex flex-col gap-2 border-l-2 pl-4"
+                      >
+                        {earlier.map((version) => (
+                          <li key={version.noteId} className="flex flex-col gap-1">
+                            <NoteEntry note={version} at={at} now={now} />
+                          </li>
+                        ))}
+                      </ol>
                     )}
-                    <p className="text-sm whitespace-pre-wrap">{note.body}</p>
-                    {(note.addedAt !== null || note.editedAt !== null) && (
-                      <p className="flex gap-1 text-xs text-muted-foreground">
-                        {note.addedAt !== null && <NoteTime at={note.addedAt} now={now} />}
-                        {note.addedAt !== null && note.editedAt !== null && (
-                          <span aria-hidden>·</span>
-                        )}
-                        {note.editedAt !== null && (
-                          <span>
-                            edited <NoteTime at={note.editedAt} now={now} />
-                          </span>
-                        )}
-                      </p>
-                    )}
-                    <NoteAttachments at={at} attachments={note.attachments} />
-                  </CardContent>
-                </Card>
-              </li>
-            ))}
+                  </li>
+                );
+              })}
           </ol>
         )}
       </section>
