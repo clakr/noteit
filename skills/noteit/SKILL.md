@@ -5,7 +5,7 @@ description: Track work in noteit, an agent-first task tracker, through its MCP 
 
 # noteit
 
-noteit holds your projects, tasks, notes and people. This skill only covers connecting. Once connected, call `Guide`: it answers with noteit's guide for agents, which explains every call, how arguments nest under `input`, ids and retries, consistency, file uploads and rejections. Read it before your first other call.
+noteit holds your projects, tasks, notes and people. This skill only covers connecting. Once connected, call `Guide`: it answers with the index of noteit's guide for agents, which explains how arguments nest under `input`, ids and retries and citing a source, lists every call, and names the topic pages to read when you need them, such as `rejections` after a call is rejected. Read the index before your first other call.
 
 ## Over MCP
 
@@ -15,7 +15,8 @@ Add noteit as a remote MCP server at `<server url>/mcp`, and sign in through OAu
 
 ```sh
 noteit login --url <server url>                         # once per machine; opens the browser
-noteit api guide --json '{"input":{}}' | jq -r .guide   # the guide, as Markdown
+noteit api guide --json '{"input":{}}' | jq -r .guide   # the index, as Markdown
+noteit api guide --topic sources | jq -r .guide         # one topic's page
 ```
 
 The CLI prints each reply as JSON, so the guide comes back as `{ "guide": "<Markdown>" }`.

@@ -136,7 +136,7 @@ export class AgentApi extends Domain.Api(
   {
     description:
       'noteit for agents: your projects, sections, tasks, notes, people and sources. Arguments go under "input". ' +
-      "Call Guide first: it explains every call. Then call WhoAmI to learn your userId, which is the spaceId every other call takes. " +
+      "Call Guide first: its index lists every call and the topics to read when you need them. Then call WhoAmI to learn your userId, which is the spaceId every other call takes. " +
       "Before working on a task, read TaskContext to catch up on it in one call.",
   },
 ) {}

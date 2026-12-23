@@ -8,46 +8,53 @@ import { Noteit } from "../src/noteit.model.ts";
 import { storyOptions } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
-import { Guide } from "../src/guide/guide.query.ts";
-import { GuideText } from "../src/guide/guide-text.ts";
+import { Guide, GuideInput } from "../src/guide/guide.query.ts";
+import { GuideIndex, GuidePages } from "../src/guide/guide-text.ts";
+import { GuideTopics } from "../src/guide/guide-topic.ts";
 
 describe("Guide", () => {
-  it.effect("answers with the guide", () => story(Story.query(Guide, {}, { guide: GuideText })));
+  it.effect("answers the index with no topic", () =>
+    story(Story.query(Guide, {}, { guide: GuideIndex })),
+  );
 
-  it("mentions every call agents can make", () => {
-    expect(AgentCalls.filter((call) => !GuideText.includes(`\`${call}\``))).toEqual([]);
+  it.effect("answers each topic with its page", () =>
+    story(
+      ...GuideTopics.map((topic) => Story.query(Guide, { topic }, { guide: GuidePages[topic] })),
+    ),
+  );
+
+  it("refuses an unknown topic, naming the topics there are", () => {
+    const decode = Schema.decodeUnknownExit(Schema.Struct(GuideInput));
+    const refused = decode({ topic: "billing" });
+    expect(refused._tag).toBe("Failure");
+    const message = String(refused);
+    expect(GuideTopics.filter((topic) => !message.includes(`"${topic}"`))).toEqual([]);
   });
 
-  describe("Calls table", () => {
-    const section = GuideText.slice(
-      GuideText.indexOf("## Calls\n"),
-      GuideText.indexOf("## Rejections"),
+  it("keeps the index within 12,000 characters", () => {
+    expect(GuideIndex.length).toBeLessThanOrEqual(12_000);
+  });
+
+  it("lists every topic on the index with when to read it", () => {
+    const listed = [...GuideIndex.matchAll(/^- `([\w-]+)`: /gm)].map(([, topic]) => topic);
+    expect(GuideTopics.filter((topic) => !listed.includes(topic))).toEqual([]);
+  });
+
+  it("names every call agents can make on the index", () => {
+    expect(AgentCalls.filter((call) => !GuideIndex.includes(`\`${call}\``))).toEqual([]);
+  });
+
+  it("points only to topics there are", () => {
+    const pages = [GuideIndex, ...Object.values(GuidePages)];
+    const pointed = pages.flatMap((page) =>
+      Array.from(page.matchAll(/read topic `([^`]+)`/g), ([, topic]) => topic),
     );
-    const rows = [...section.matchAll(/^\| `\w+`(?:, `\w+`)* \| (\w+) \|/gm)].map((row) => ({
-      calls: Array.from(row[0].matchAll(/(?<=`)\w+(?=`)/g), ([call]) => call),
-      kind: row[1],
-    }));
-    const tabled = rows.flatMap((row) => row.calls);
-    const queryNames = new Set<string>(Noteit.queries.map((query) => query.queryName));
-
-    it("lists every call agents can make exactly once", () => {
-      expect(tabled.toSorted()).toEqual(AgentCalls.toSorted());
-    });
-
-    it("marks each row a query when all its calls are queries, else a command", () => {
-      expect(rows).toEqual(
-        rows.map(({ calls }) => ({
-          calls,
-          kind: calls.every((call) => queryNames.has(call)) ? "query" : "command",
-        })),
-      );
-    });
+    expect(pointed.length).toBeGreaterThan(0);
+    expect(pointed.filter((topic) => !GuideTopics.some((known) => known === topic))).toEqual([]);
   });
 
   describe("Rejections table", () => {
-    const start = GuideText.indexOf("## Rejections\n");
-    const end = GuideText.indexOf("\n## ", start + 1);
-    const section = GuideText.slice(start, end === -1 ? undefined : end);
+    const section = GuidePages.rejections;
     const tabled = [...section.matchAll(/^\| `\w+`(?:, `\w+`)* \|/gm)].flatMap(([row]) =>
       Array.from(row.matchAll(/(?<=`)\w+(?=`)/g), ([tag]) => tag),
     );

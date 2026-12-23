@@ -25,7 +25,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 - a **CLI**, for coding agents in any harness
 - **HTTP/OpenAPI**
 
-**Guide.** How to use noteit (every call, how arguments nest under `input`, ids and retries, consistency, uploads, rejections) is answered by a read-only `Guide` query on the same Api, so it is an MCP tool, `noteit api guide` and an HTTP route from one source in the domain package. Both MCP paths tell an agent on connect to call it first. A test fails if a call isn't mentioned in it.
+**Guide.** How to use noteit is answered by a read-only `Guide` query on the same Api, so it is an MCP tool, `noteit api guide` and an HTTP route from one source in the domain package. With no `topic` it answers an index (how arguments nest under `input`, ids and retries, citing a source, a line per call, and the topics); with a `topic`, such as `sources` or `rejections`, it answers that page ([#92](https://github.com/clakr/noteit/issues/92)). Both MCP paths tell an agent on connect to call it first. A test fails if a call isn't named on the index, or the index grows past 12,000 characters.
 
 **Auth.**
 - OAuth, with a separate client for each agent, so that the actor is known on every write. A grant covers all of the signed-in user's projects.
