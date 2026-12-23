@@ -329,38 +329,31 @@ const forced =
   (project, task) =>
     pastBlockers(project, task, override);
 
-const unblocked: PastBlockers<never> = () => Effect.succeed({});
+const skipBlockerCheck: PastBlockers<never> = () => Effect.succeed({});
 
-const startedTask = Effect.fnUntraced(function* <E>(
+const tasksToStart = (reopened: AncestorsReopened, task: Task): ReadonlyArray<Task> => [
+  task,
+  ...reopened.ancestors.filter((ancestor) => ancestor.status === "open"),
+];
+
+const startWithAncestors = Effect.fnUntraced(function* <E>(
   reopened: AncestorsReopened,
   task: Task,
   past: PastBlockers<E>,
   attributed: Attribution,
 ) {
-  return new TaskStarted({
-    taskId: task.taskId,
-    ...(yield* past(reopened.project, task)),
-    ...attributed,
-  });
-});
-
-const startedAncestors = Effect.fnUntraced(function* <E>(
-  reopened: AncestorsReopened,
-  subtaskId: TaskId,
-  past: PastBlockers<E>,
-  attributed: Attribution,
-) {
-  const viaSubtask = { viaSubtaskId: subtaskId };
+  const starting = tasksToStart(reopened, task).map((t) => t.taskId);
   const events: Array<TaskStarted | TaskReopened> = [];
-  for (const ancestor of reopened.ancestors) {
-    if (reopened.reopenedIds.includes(ancestor.taskId))
-      events.push(new TaskReopened({ taskId: ancestor.taskId, ...viaSubtask, ...attributed }));
-    if (ancestor.status === "open")
+  for (const t of [task, ...reopened.ancestors]) {
+    const via = t.taskId === task.taskId ? {} : { viaSubtaskId: task.taskId };
+    if (reopened.reopenedIds.includes(t.taskId))
+      events.push(new TaskReopened({ taskId: t.taskId, ...via, ...attributed }));
+    if (starting.includes(t.taskId))
       events.push(
         new TaskStarted({
-          taskId: ancestor.taskId,
-          ...viaSubtask,
-          ...(yield* past(reopened.project, ancestor)),
+          taskId: t.taskId,
+          ...via,
+          ...(yield* past(reopened.project, t)),
           ...attributed,
         }),
       );
@@ -368,25 +361,30 @@ const startedAncestors = Effect.fnUntraced(function* <E>(
   return events;
 });
 
-const startIsBlocked = (reopened: AncestorsReopened, task: Task): boolean =>
-  [task, ...reopened.ancestors.filter((ancestor) => ancestor.status === "open")].some(
-    (starting) => openBlockers(reopened.project, starting).length > 0,
-  );
+export interface TaskInProject {
+  readonly project: Active;
+  readonly task: Task;
+}
 
-export const startedOnRead = Effect.fnUntraced(function* (
+export const taskInProject = Effect.fnUntraced(function* (
   project: ProjectState,
   taskId: TaskId,
+): Effect.fn.Return<TaskInProject, NoSuchTask> {
+  if (project._tag !== "Active") return yield* new NoSuchTask({ taskId });
+  return { project, task: yield* taskIn(project, taskId) };
+});
+
+export const startedOnRead = Effect.fnUntraced(function* (
+  { project, task }: TaskInProject,
   attributed: Attribution,
 ) {
-  if (project._tag !== "Active") return yield* new NoSuchTask({ taskId });
-  const task = yield* taskIn(project, taskId);
   if (task.status !== "open") return [];
   const reopened = reopenAncestors(project, task.parentId);
-  if (startIsBlocked(reopened, task)) return [];
-  return [
-    yield* startedTask(reopened, task, unblocked, attributed),
-    ...(yield* startedAncestors(reopened, task.taskId, unblocked, attributed)),
-  ];
+  const blocked = tasksToStart(reopened, task).some(
+    (starting) => openBlockers(reopened.project, starting).length > 0,
+  );
+  if (blocked) return [];
+  return yield* startWithAncestors(reopened, task, skipBlockerCheck, attributed);
 });
 
 const noteIn = Effect.fnUntraced(function* (task: Task, noteId: NoteId) {
@@ -607,10 +605,7 @@ export class Project extends Domain.Aggregate("Project", {
         return yield* new TaskNotOpen({ taskId: cmd.taskId, status: task.status });
       const attributed = yield* attribution(cmd);
       const reopened = reopenAncestors(project, task.parentId);
-      return [
-        yield* startedTask(reopened, task, forced(cmd), attributed),
-        ...(yield* startedAncestors(reopened, task.taskId, forced(cmd), attributed)),
-      ];
+      return yield* startWithAncestors(reopened, task, forced(cmd), attributed);
     }),
     StopTask: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);

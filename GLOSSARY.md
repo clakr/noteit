@@ -33,11 +33,11 @@ The status of a task someone has started and not yet stopped or completed. A sta
 _Avoid_: Doing, active, started
 
 **Start**:
-Moving an open task to in progress. Starting a subtask also starts its open ancestors, each as its own start. Starting a task, or an ancestor it starts, with an open blocker needs a forced override.
+Moving an open task to in progress. Starting a subtask also starts its open ancestors, each as its own start. Starting a task, or an ancestor it starts, with an open blocker needs a forced override, but a start on a read skips a blocked task instead.
 _Avoid_: Begin, pick up
 
 **Stop**:
-Moving an in-progress task back to open without completing it. Its ancestors stay in progress.
+Moving an in-progress task back to open without completing it, with a reason. Its ancestors stay in progress.
 _Avoid_: Pause, unstart
 
 **Reopen**:
@@ -233,7 +233,7 @@ What sort of thing a source is, from a fixed list: `whatsapp`, `meeting`, `sessi
 _Avoid_: Source type, channel
 
 **Read**:
-One intake pass over a source for a project, from one time to the last message the agent actually saw. A read that finds nothing is still a read. A read can be for one task, and then it doesn't move the cursor.
+One intake pass over a source for a project, from one time to the last message the agent actually saw. A read that finds nothing is still a read. A read can be for one task, and then it doesn't move the cursor; a read for an open task starts it.
 _Avoid_: Sync, scan, intake run
 
 **Cursor**:
