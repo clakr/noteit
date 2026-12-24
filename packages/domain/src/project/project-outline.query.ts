@@ -52,7 +52,11 @@ export class ProjectOutline extends Domain.Query(
       "A project's structure: its name, its sections in order, and every task, completed ones too, in the order they were created. " +
         "Tasks are flat: a subtask names its parent in parentId. Each task lists its requestedBy people, what it is waitingOn, the tasks it is blockedBy (completed ones too), " +
         "the tasks it is a followUpOf, the tasks it relatesTo (with their projectId), and revisitOn, the day to check a completed task again (else null). " +
-        "Use it to find the ids of sections and tasks.",
+        "Use it to find the ids of sections and tasks. " +
+        "It answers { project, sections, tasks }: project is { id, name }; sections are { id, name }; each task is " +
+        "{ id, title, status, priority, sectionId, parentId, requestedBy, waitingOn, blockedBy, followUpOf, relatesTo, revisitOn }. " +
+        "requestedBy lists person ids; waitingOn lists { on, followUpOn }; followUpOf lists { taskId, kind }; relatesTo lists { projectId, taskId }. " +
+        "Descriptions aren't included.",
       { spaceId: "<your userId>", projectId: "<project id>" },
     ),
   },

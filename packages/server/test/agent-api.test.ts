@@ -1,7 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
 import { AgentApi } from "@noteit/domain/agent-api.api";
 import type { Actor } from "@noteit/domain/current-actor.context";
-import { GuideText } from "@noteit/domain/guide/guide-text";
+import { GuideIndex, GuidePages } from "@noteit/domain/guide/guide-text";
+import { GuideTopics } from "@noteit/domain/guide/guide-topic";
 import { ProjectId } from "@noteit/domain/project/project.id";
 import { SignInApi } from "@noteit/domain/sign-in-api.api";
 import { SourceId } from "@noteit/domain/source/source.id";
@@ -58,7 +59,10 @@ describe("AgentApi behind the session middleware", () => {
   it.live("gives a signed-in agent the guide, and no one else", () =>
     Effect.gen(function* () {
       const noteit = yield* AgentApi.clientInProcess;
-      expect(yield* noteit.Guide({}, as(anaInClaudeCode))).toEqual({ guide: GuideText });
+      expect(yield* noteit.Guide({}, as(anaInClaudeCode))).toEqual({ guide: GuideIndex });
+      expect(yield* noteit.Guide({ topic: "sources" }, as(anaInClaudeCode))).toEqual({
+        guide: GuidePages.sources,
+      });
       expect((yield* noteit.Guide({}).pipe(Effect.flip))._tag).toBe("Unauthorized");
     }).pipe(Effect.scoped, Effect.provide(World)),
   );
@@ -134,6 +138,16 @@ describe("AgentApi over HTTP, as the CLI reaches it", () => {
       );
       return yield* Effect.promise(() => HttpServerResponse.toWeb(response).text());
     });
+
+  it.live("refuses an unknown guide topic, naming the topics there are", () =>
+    Effect.gen(function* () {
+      const refused = yield* post(
+        `${JSON.stringify({ _tag: "Request", id: "1", tag: "Guide", payload: { input: { topic: "billing" } }, headers: [] })}\n`,
+      );
+      const topics = GuideTopics.map((topic) => `"${topic}"`).join(" | ");
+      expect(refused).toContain(JSON.stringify(`Expected ${topics}`).slice(1, -1));
+    }).pipe(Effect.scoped, Effect.provide(World)),
+  );
 
   it.live("answers as the actor the OAuth layer set", () =>
     Effect.gen(function* () {

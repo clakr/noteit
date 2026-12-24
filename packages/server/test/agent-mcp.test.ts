@@ -12,7 +12,8 @@ import {
 import { AgentCalls } from "@noteit/domain/agent-api.api";
 import { HttpStatus } from "@noteit/domain/http-status";
 import type { Actor } from "@noteit/domain/current-actor.context";
-import { GuideText } from "@noteit/domain/guide/guide-text";
+import { GuideIndex, GuidePages } from "@noteit/domain/guide/guide-text";
+import { GuideTopics } from "@noteit/domain/guide/guide-topic";
 import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
 import { noAttachmentFiles } from "@noteit/domain/note/attachment-files.external";
 import { memoryUploadStorage } from "@noteit/domain/note/upload-storage";
@@ -236,8 +237,48 @@ describe("the MCP endpoint", () => {
         );
         expect(legacy.guide).toMatchObject({
           isError: false,
-          content: [{ type: "text", text: { guide: GuideText } }],
+          content: [{ type: "text", text: { guide: GuideIndex } }],
         });
+      }),
+  );
+
+  it.live(
+    "answers a guide topic, and refuses an unknown one naming the topics, on both protocols",
+    () =>
+      Effect.gen(function* () {
+        const guideTool = DomainAi.toolName({ api: "AgentApi", name: "Guide", operation: "ask" });
+        const ask = (protocol: VersionNegotiationMode) =>
+          inFreshWorld(
+            Effect.gen(function* () {
+              const client = yield* connect(protocol, anaInAgent);
+              const [page] = yield* callAll(client, [
+                ["Guide", "ask", { input: { topic: "sources" } }],
+              ]);
+              const refusal = yield* Effect.promise(() =>
+                client
+                  .callTool({ name: guideTool, arguments: { input: { topic: "billing" } } })
+                  .then(
+                    (result) =>
+                      result.content
+                        .map((part) => (part.type === "text" ? part.text : ""))
+                        .join(""),
+                    (error: unknown) => (error instanceof ProtocolError ? error.message : ""),
+                  ),
+              );
+              return { page, refusal };
+            }),
+          );
+        for (const protocol of [protocols.legacy, protocols.modern]) {
+          const { page, refusal } = yield* ask(protocol);
+          expect(page).toMatchObject({
+            isError: false,
+            content: [{ type: "text", text: { guide: GuidePages.sources } }],
+          });
+          expect(refusal).toContain("Invalid parameters for tool 'AgentApi_Guide_ask'");
+          expect(refusal).toContain(
+            `Expected ${GuideTopics.map((topic) => `"${topic}"`).join(" | ")}`,
+          );
+        }
       }),
   );
 

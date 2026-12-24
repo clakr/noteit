@@ -4,7 +4,8 @@ import { kebab } from "@alchemy.run/domain/Cli";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { AgentApi, AgentCalls } from "@noteit/domain/agent-api.api";
-import { GuideText } from "@noteit/domain/guide/guide-text";
+import { GuideIndex, GuidePages } from "@noteit/domain/guide/guide-text";
+import { GuideTopics } from "@noteit/domain/guide/guide-topic";
 import { memoryUploadStorage } from "@noteit/domain/note/upload-storage";
 import { AgentMcp } from "@noteit/server/agent-mcp";
 import { McpProtocol, McpTest } from "effect/ai";
@@ -372,7 +373,7 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
       openFyis: [{ noteId: "n-2" }],
       activity: { cursor: null },
     });
-    expect(mcp.out.at(21)).toEqual({ guide: GuideText });
+    expect(mcp.out.at(21)).toEqual({ guide: GuideIndex });
     const teamChat = {
       sourceId: "s-1",
       name: "Team chat",
@@ -444,5 +445,40 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
       level: "high",
       scale: ["p1", "p2", "p3"],
     });
+  }),
+);
+
+const guideViaCli = (args: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const run = Command.runWith(apiCommand, { version: "0.0.0" });
+    const out: Array<string> = [];
+    const push = (text: string) => void out.push(text);
+    const capture = Effect.provideService(Console.Console, { ...console, log: push, error: push });
+    const exit = yield* run(["guide", ...args]).pipe(capture, Effect.exit);
+    return { out, exit: String(exit) };
+  }).pipe(
+    Effect.provide(Domain.protocolInProcess(AgentApi)),
+    Effect.provide(World),
+    Effect.provide(NodeServices.layer),
+  );
+
+it.effect("the CLI answers a guide topic from --topic, and the index with no flags", () =>
+  Effect.gen(function* () {
+    const page = yield* guideViaCli(["--topic", "sources"]);
+    expect(page.out.map((text) => JSON.parse(text))).toEqual([{ guide: GuidePages.sources }]);
+    const index = yield* guideViaCli([]);
+    expect(index.out.map((text) => JSON.parse(text))).toEqual([{ guide: GuideIndex }]);
+  }),
+);
+
+it.effect("the CLI refuses an unknown guide topic, naming the topics there are", () =>
+  Effect.gen(function* () {
+    const flag = yield* guideViaCli(["--topic", "billing"]);
+    const json = yield* guideViaCli(["--json", JSON.stringify({ input: { topic: "billing" } })]);
+    const topics = GuideTopics.map((topic) => `"${topic}"`).join(" | ");
+    expect(flag.out.join("\n")).toContain(
+      `Invalid value for flag --topic: "billing". Expected: ${topics}`,
+    );
+    expect(json.exit).toContain(`Invalid input for guide: Expected ${topics}`);
   }),
 );

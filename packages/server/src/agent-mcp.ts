@@ -16,7 +16,8 @@ const GuideTool = DomainAi.toolName({ api: "AgentApi", name: "Guide", operation:
 
 export const McpInstructions =
   `noteit tracks your projects, tasks, notes, people and sources. Call ${GuideTool} with {"input":{}} first: ` +
-  "it explains every tool, how arguments nest under input, ids and retries, consistency and file uploads.";
+  "its index explains how arguments nest under input, ids and retries and citing a source, lists every tool, " +
+  'and names the topics to read when you need them, such as {"input":{"topic":"rejections"}} after a call is rejected.';
 
 const ServerInfo = { name: "noteit", version: "0.0.0", instructions: McpInstructions };
 export const McpPath = "/mcp";
