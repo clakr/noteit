@@ -31,7 +31,7 @@ export class RevisitsDue extends Domain.Query(
   {
     input: {
       spaceId: UserId,
-      on: FollowUpDate.annotate({
+      on: FollowUpDate.annotateKey({
         description: "Today, as YYYY-MM-DD in the user's timezone.",
       }),
     },

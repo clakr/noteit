@@ -141,6 +141,27 @@ const callAll = (client: Client, calls: ReadonlyArray<Call>) =>
     ).pipe(Effect.map(comparable)),
   );
 
+const descriptionsIn = (
+  schema: unknown,
+  path = "",
+): ReadonlyArray<{ readonly path: string; readonly description: string }> => {
+  if (!Predicate.isObject(schema)) return [];
+  const own =
+    "description" in schema && typeof schema.description === "string" && path !== ""
+      ? [{ path, description: schema.description }]
+      : [];
+  const nested = Object.entries(schema).flatMap(([key, value]) => {
+    if (key === "properties" && Predicate.isObject(value))
+      return Object.entries(value).flatMap(([field, child]) =>
+        descriptionsIn(child, path === "" ? field : `${path}.${field}`),
+      );
+    if (Array.isArray(value)) return value.flatMap((child) => descriptionsIn(child, path));
+    if (key === "items" || key === "additionalProperties") return descriptionsIn(value, path);
+    return [];
+  });
+  return [...own, ...nested];
+};
+
 const inFreshWorld = <A, E>(
   effect: Effect.Effect<A, E, Layer.Success<typeof World> | Scope.Scope>,
 ) => effect.pipe(Effect.scoped, Effect.provide(World));
@@ -280,6 +301,83 @@ describe("the MCP endpoint", () => {
           );
         }
       }),
+  );
+
+  it.live("keeps every input field description within 100 characters", () =>
+    Effect.gen(function* () {
+      const tools = yield* inFreshWorld(
+        connect(protocols.modern, anaInAgent).pipe(
+          Effect.flatMap((client) => Effect.promise(() => client.listTools())),
+          Effect.map(({ tools }) => tools),
+        ),
+      );
+      const long = tools.flatMap(({ name, inputSchema }) =>
+        descriptionsIn(inputSchema)
+          .filter(({ description }) => description.length > 100)
+          .map(({ path, description }) => `${name} ${path}: ${description.length}`),
+      );
+      expect(long).toEqual([]);
+    }),
+  );
+
+  it.live("leaves optional to the schema's required list, never to a description", () =>
+    Effect.gen(function* () {
+      const tools = yield* inFreshWorld(
+        connect(protocols.modern, anaInAgent).pipe(
+          Effect.flatMap((client) => Effect.promise(() => client.listTools())),
+          Effect.map(({ tools }) => tools),
+        ),
+      );
+      const optional = tools.flatMap(({ name, inputSchema }) =>
+        descriptionsIn(inputSchema)
+          .filter(({ description }) => description.startsWith("Optional"))
+          .map(({ path }) => `${name} ${path}`),
+      );
+      expect(optional).toEqual([]);
+    }),
+  );
+
+  it.live("describes the source a write cites, and its from and to", () =>
+    Effect.gen(function* () {
+      const tools = yield* inFreshWorld(
+        connect(protocols.modern, anaInAgent).pipe(
+          Effect.flatMap((client) => Effect.promise(() => client.listTools())),
+          Effect.map(({ tools }) => tools),
+        ),
+      );
+      const createTask = tools.find(({ name }) => name === "AgentApi_CreateTask_send");
+      const described = descriptionsIn(createTask?.inputSchema).map(({ path }) => path);
+      expect(described).toEqual(
+        expect.arrayContaining(["input.source", "input.source.from", "input.source.to"]),
+      );
+    }),
+  );
+
+  it.live("describes the day fields, which are checked strings", () =>
+    Effect.gen(function* () {
+      const tools = yield* inFreshWorld(
+        connect(protocols.modern, anaInAgent).pipe(
+          Effect.flatMap((client) => Effect.promise(() => client.listTools())),
+          Effect.map(({ tools }) => tools),
+        ),
+      );
+      const described = tools.flatMap(({ name, inputSchema }) =>
+        descriptionsIn(inputSchema).map(
+          ({ path, description }) => `${name} ${path}: ${description}`,
+        ),
+      );
+      expect(described).toEqual(
+        expect.arrayContaining([
+          "AgentApi_CompleteTask_send input.revisitOn: The day to check the task again, as YYYY-MM-DD. RevisitsDue lists it then; nothing reminds anyone.",
+          "AgentApi_AddWaitingOn_send input.followUpOn: A day as YYYY-MM-DD, such as 2027-06-01.",
+          "AgentApi_RevisitsDue_ask input.on: Today, as YYYY-MM-DD in the user's timezone.",
+          "AgentApi_CreateSource_send input.kind.date: The day of the meeting, as YYYY-MM-DD.",
+          "AgentApi_CreateSource_send input.kind.date: The day the owner relayed it, as YYYY-MM-DD.",
+          "AgentApi_ChangeSourceKind_send input.kind.date: The day of the meeting, as YYYY-MM-DD.",
+          "AgentApi_ChangeSourceKind_send input.kind.date: The day the owner relayed it, as YYYY-MM-DD.",
+        ]),
+      );
+    }),
   );
 
   it.live("refuses a call to an unknown tool with the same error on both protocols", () =>

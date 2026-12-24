@@ -49,7 +49,7 @@ Every write (each call except \`Guide\`, \`WhoAmI\` and the queries) takes these
 
 The CLI fills \`session\` for you when it runs inside OpenCode: it sends \`{ "harness": "opencode", "sessionId": "<OpenCode session id>" }\` with every write that has no \`session\` of its own. It never fills \`parentSessionId\`. A \`session\` you send, with \`--session\` or in \`--json\`, replaces it whole, so a subagent sends its own session with \`parentSessionId\` rather than adding to the filled one. Over MCP nothing is filled: send \`session\` yourself.
 
-\`source\` is optional only on \`CreateSource\`, \`LinkSourceToProject\`, \`UnlinkSourceFromProject\`, \`LinkSourceToPerson\`, \`UnlinkSourceFromPerson\` and \`ChangeSourceKind\`, so you can create your first source. A write without a source is refused, and so is one citing a source that isn't in your space (\`NoSuchSource\`), even when the write would change nothing. You can cite a source as soon as \`CreateSource\` answers.
+\`source\` is optional only on the six source calls named under "Calls", so you can create your first source. A write without a source is refused, and so is one citing a source that isn't in your space (\`NoSuchSource\`), even when the write would change nothing. You can cite a source as soon as \`CreateSource\` answers.
 
 Cite the source the instruction came from:
 
@@ -83,99 +83,101 @@ Call \`Guide\` with a \`topic\` to read its page: \`{ "input": { "topic": "sourc
 
 ## Calls
 
-One line per call. Send a command as \`AgentApi_<Call>_send\` and a query as \`AgentApi_<Call>_ask\`; each tool's description has the rest.
+Send a command as \`AgentApi_<Call>_send\` and a query as \`AgentApi_<Call>_ask\`. Every call but \`Guide\` and \`WhoAmI\` takes \`spaceId\`, calls about a project take \`projectId\`, and writes take \`source\` (see "Say why"), optional only on \`CreateSource\`, \`LinkSourceToProject\`, \`UnlinkSourceFromProject\`, \`LinkSourceToPerson\`, \`UnlinkSourceFromPerson\` and \`ChangeSourceKind\`. Each line names a call's other required fields.
+
+There is no \`RenameTask\`, \`UpdateTask\`, \`GetTask\` or \`ListTasks\`: rename or update a task with \`EditTask\`, get one with \`TaskContext\`, and list them with \`ProjectOutline\`.
 
 ### Commands
 
-- \`CreateProject\`: create a project.
-- \`RenameProject\`: rename a project.
-- \`CreateSection\`: add a section to a project.
-- \`RenameSection\`: rename a section.
-- \`ReorderSections\`: put a project's sections in a new order.
-- \`CreateTask\`: create a task or subtask.
-- \`EditTask\`: change a task's title or description.
-- \`MoveTask\`: change a task's section or parent.
-- \`StartTask\`: start a task.
-- \`StopTask\`: stop a task started by mistake.
-- \`CompleteTask\`: complete a task.
-- \`ReopenTask\`: reopen a completed task.
-- \`SetRevisit\`: set or clear the day to check a completed task again.
-- \`SetTaskPriority\`: set a task's priority.
+- \`CreateProject\` (\`name\`): create a project.
+- \`RenameProject\` (\`name\`): rename it.
+- \`CreateSection\` (\`sectionId\`, \`name\`): add a section.
+- \`RenameSection\` (\`sectionId\`, \`name\`): rename it.
+- \`ReorderSections\` (\`sectionIds\`): reorder the sections.
+- \`CreateTask\` (\`taskId\`, \`title\`): create a task or subtask.
+- \`EditTask\` (\`taskId\`): change its title or description.
+- \`MoveTask\` (\`taskId\`): change its section or parent.
+- \`StartTask\` (\`taskId\`): start it.
+- \`StopTask\` (\`taskId\`, \`reason\`): stop one started by mistake.
+- \`CompleteTask\` (\`taskId\`): complete it.
+- \`ReopenTask\` (\`taskId\`): reopen it.
+- \`SetRevisit\` (\`taskId\`, \`revisitOn\`): when to check it again.
+- \`SetTaskPriority\` (\`taskId\`, \`level\`): set its priority.
 
 People (read topic \`people\`):
 
-- \`CreatePerson\`: add a person to your directory.
-- \`SetRequestedBy\`: set who a task is for.
-- \`AddWaitingOn\`: mark a task as waiting on someone or something.
-- \`ClearWaitingOn\`: remove a wait from a task.
+- \`CreatePerson\` (\`personId\`, \`name\`): add a person.
+- \`SetRequestedBy\` (\`taskId\`, \`requestedBy\`): who a task is for.
+- \`AddWaitingOn\` (\`taskId\`, \`on\`): mark a task as waiting.
+- \`ClearWaitingOn\` (\`taskId\`, \`on\`): remove a wait.
 
 Sources (read topic \`sources\`):
 
-- \`CreateSource\`: add a source.
-- \`LinkSourceToProject\`: link a source to a project.
-- \`UnlinkSourceFromProject\`: unlink a source from a project.
-- \`LinkSourceToPerson\`: link a source to a person.
-- \`UnlinkSourceFromPerson\`: unlink a source from a person.
-- \`ChangeSourceKind\`: reclassify a source.
-- \`LogRead\`: log a read of a chat for a project.
+- \`CreateSource\` (\`sourceId\`, \`name\`, \`kind\`): add a source.
+- \`LinkSourceToProject\` (\`sourceId\`): link it to a project.
+- \`UnlinkSourceFromProject\` (\`sourceId\`): unlink it.
+- \`LinkSourceToPerson\` (\`sourceId\`, \`personId\`): link it to a person.
+- \`UnlinkSourceFromPerson\` (\`sourceId\`, \`personId\`): unlink them.
+- \`ChangeSourceKind\` (\`sourceId\`, \`kind\`): reclassify it.
+- \`LogRead\` (\`sourceId\`, \`from\`, \`to\`): log a read of a chat.
 
 Relations (read topic \`relations\`):
 
-- \`AddBlocker\`: record that one task blocks another.
-- \`RemoveBlocker\`: remove a blocker.
-- \`AddFollowUpOf\`: record that a task follows up another.
-- \`RemoveFollowUpOf\`: remove a follow-up.
-- \`AddRelatesTo\`: link two tasks for context.
-- \`RemoveRelatesTo\`: remove that link.
+- \`AddBlocker\` (\`taskId\`, \`blockerId\`): one task blocks another.
+- \`RemoveBlocker\` (\`taskId\`, \`blockerId\`): remove it.
+- \`AddFollowUpOf\` (\`taskId\`, \`of\`, \`kind\`): a task follows up another.
+- \`RemoveFollowUpOf\` (\`taskId\`, \`of\`): remove it.
+- \`AddRelatesTo\` (\`taskId\`, \`related\`): link two tasks for context.
+- \`RemoveRelatesTo\` (\`taskId\`, \`related\`): remove it.
 
 Notes (read topic \`notes\`):
 
-- \`AddNote\`: write a note on a task.
-- \`EditNote\`: replace a note's body.
-- \`ReplaceInNote\`: find and replace in a note.
-- \`ReplaceInDescription\`: find and replace in a task's description.
-- \`ReplaceNote\`: mark a note as replaced by a newer one.
-- \`AttachFiles\`: attach uploaded files to a note.
-- \`DeleteAttachment\`: delete an attachment's file.
-- \`AddFyi\`: write an FYI for people.
-- \`ResolveFyi\`: resolve an FYI once they've been told.
+- \`AddNote\` (\`taskId\`, \`noteId\`, \`body\`): write a note.
+- \`EditNote\` (\`taskId\`, \`noteId\`, \`body\`): replace its body.
+- \`ReplaceInNote\` (\`taskId\`, \`noteId\`, \`find\`, \`replace\`): find and replace in it.
+- \`ReplaceInDescription\` (\`taskId\`, \`find\`, \`replace\`): the same in a description.
+- \`ReplaceNote\` (\`taskId\`, \`noteId\`, \`replacedBy\`): mark it replaced.
+- \`AttachFiles\` (\`taskId\`, \`noteId\`, \`attachments\`): attach uploads to it.
+- \`DeleteAttachment\` (\`taskId\`, \`noteId\`, \`attachmentId\`): delete a file.
+- \`AddFyi\` (\`taskId\`, \`noteId\`, \`body\`, \`to\`): write an FYI.
+- \`ResolveFyi\` (\`taskId\`, \`noteId\`): resolve it.
 
 ### Queries
 
-- \`Guide\`: this index, or a topic's page.
-- \`WhoAmI\`: your \`userId\` and profile.
+- \`Guide\`: this index, or a topic.
+- \`WhoAmI\`: your userId and profile.
 - \`ListProjects\`: your projects.
-- \`ProjectOutline\`: a project's sections and tasks, with their ids.
-- \`RevisitsDue\`: completed tasks due to be checked again.
-- \`UntriagedTasks\`: a project's tasks with no priority yet.
+- \`ProjectOutline\`: sections and tasks, with ids.
+- \`RevisitsDue\` (\`on\`): tasks to check again.
+- \`UntriagedTasks\`: tasks with no priority.
 
 People (read topic \`people\`):
 
 - \`ListPeople\`: your people.
-- \`FindPeople\`: your people by part of their name.
-- \`WaitingByPerson\`: waiting tasks, by person.
+- \`FindPeople\` (\`name\`): people by name.
+- \`WaitingByPerson\`: waiting tasks by person.
 
 Sources (read topic \`sources\`):
 
 - \`ListSources\`: your sources.
-- \`GetSource\`: one source, with every kind it has had.
-- \`GetProjectReads\`: a project's reads and cursors.
+- \`GetSource\` (\`sourceId\`): one source and its kinds.
+- \`GetProjectReads\`: reads and cursors.
 
 Relations (read topic \`relations\`):
 
-- \`ReadyTasks\`: a project's tasks that can move now.
-- \`BlockedTasks\`: a project's blocked tasks, with their blockers.
+- \`ReadyTasks\`: tasks that can move now.
+- \`BlockedTasks\`: blocked tasks and blockers.
 
 Notes (read topic \`notes\`):
 
-- \`UploadUrl\`: a URL to upload a file.
-- \`TaskNotes\`: a task's notes.
-- \`OpenFyis\`: a person's open FYIs.
+- \`UploadUrl\` (\`attachmentId\`, \`contentType\`, \`size\`): a URL to upload a file.
+- \`TaskNotes\` (\`taskId\`): a task's notes.
+- \`OpenFyis\` (\`personId\`): a person's open FYIs.
 
-Catching up (read topic \`catch-up\`, or \`activity\` for the log):
+Catching up (read topic \`catch-up\` or \`activity\`):
 
-- \`TaskContext\`: everything about one task.
-- \`TaskActivityLog\`: a task's activity log, a page at a time.
+- \`TaskContext\` (\`taskId\`): everything about a task.
+- \`TaskActivityLog\` (\`taskId\`): a task's log.
 `;
 
 export const GuidePages: { readonly [T in GuideTopic]: string } = {

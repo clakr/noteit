@@ -4,32 +4,25 @@ import { SourceId } from "./source.id.ts";
 import { SourceKind } from "./source-kind.ts";
 
 const CitedRange = {
-  from: Schema.optionalKey(
-    Schema.DateTimeUtc.annotate({
-      description:
-        "Optional, with to. The first message this write came from, as an ISO-8601 UTC date-time. Only for a whatsapp source.",
-    }),
-  ),
-  to: Schema.optionalKey(
-    Schema.DateTimeUtc.annotate({
-      description:
-        "Optional, with from. The last message this write came from, as an ISO-8601 UTC date-time. Only for a whatsapp source.",
-    }),
-  ),
+  from: Schema.optionalKey(Schema.DateTimeUtc).annotateKey({
+    description: "With to: the first message cited, in ISO-8601 UTC. whatsapp only.",
+  }),
+  to: Schema.optionalKey(Schema.DateTimeUtc).annotateKey({
+    description: "With from: the last message cited, in ISO-8601 UTC. whatsapp only.",
+  }),
 };
 
 export const Citation = Schema.Struct({ sourceId: SourceId, ...CitedRange })
+  .annotate({
+    description: "Where this write came from; read the guide's Say why.",
+  })
   .check(
     Schema.makeFilter(
       (citation) =>
         (citation.from === undefined) === (citation.to === undefined) ||
         "Send both from and to, or neither.",
     ),
-  )
-  .annotate({
-    description:
-      "The source this write came from, by sourceId. For a whatsapp source, from and to give the range of messages it came from.",
-  });
+  );
 export type Citation = typeof Citation.Type;
 
 export const RelayedText = Schema.TaggedStruct("Relayed", { text: Schema.String }).annotate({

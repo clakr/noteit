@@ -20,15 +20,13 @@ const Completion = {
   outcome: Schema.optionalKey(
     Schema.NonEmptyString.annotate({
       description:
-        "Optional. Markdown saying what came of the task: what was done, what was decided. It can't be edited later; add a late note instead.",
+        "Markdown on what was done or decided. It can't be edited later; add a late note instead.",
     }),
   ),
-  revisitOn: Schema.optionalKey(
-    FollowUpDate.annotate({
-      description:
-        "Optional. The day to check the task again, as YYYY-MM-DD. RevisitsDue lists it then; nothing reminds anyone.",
-    }),
-  ),
+  revisitOn: Schema.optionalKey(FollowUpDate).annotateKey({
+    description:
+      "The day to check the task again, as YYYY-MM-DD. RevisitsDue lists it then; nothing reminds anyone.",
+  }),
 };
 
 export class TaskCompleted extends Domain.Event("TaskCompleted", {

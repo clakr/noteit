@@ -5,7 +5,7 @@ export const ForceInput = {
   force: Schema.optionalKey(
     Schema.Boolean.annotate({
       description:
-        "Optional. true to go ahead even though a blocker, or for a completion a subtask, is still open. Needs a reason, and the override is logged.",
+        "true to go past an open blocker, or open subtasks on completion. Needs a reason.",
     }),
   ),
 };
