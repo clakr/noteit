@@ -29,8 +29,8 @@ import {
   storyOptions,
   website,
   websiteCreated,
-  agentSession,
-  agentSessionKind,
+  relayedSource,
+  relayedSourceKind,
   cites,
   citing,
 } from "./fixtures.ts";
@@ -43,10 +43,10 @@ const at = { spaceId: ana, projectId: website };
 const onHomepage = { ...at, taskId: homepage };
 
 const session = { harness: "<harness>", sessionId: "<session id>" };
-const anasSession = Source.ref(sourceKey(ana, agentSession));
-const sessionCreated = new SourceCreated({
-  name: "This session",
-  kind: agentSessionKind,
+const anasRelayed = Source.ref(sourceKey(ana, relayedSource));
+const relayedCreated = new SourceCreated({
+  name: "A phone call",
+  kind: relayedSourceKind,
   projectIds: [],
   personIds: [],
   actor: anaInClaudeCode,
@@ -69,7 +69,7 @@ describe("TaskActivityLog", () => {
   it.effect("logs each write with its actor, and the reason, source and session sent with it", () =>
     story(
       Story.given(anasWebsite, websiteCreated),
-      Story.given(anasSession, sessionCreated),
+      Story.given(anasRelayed, relayedCreated),
       Story.provide(CurrentActor, anaInClaudeCode),
       citing,
       Story.when(
@@ -108,9 +108,9 @@ describe("TaskActivityLog", () => {
           reason: "Asked for",
           source: {
             _tag: "Cited",
-            sourceId: agentSession,
-            name: "This session",
-            kind: agentSessionKind,
+            sourceId: relayedSource,
+            name: "A phone call",
+            kind: relayedSourceKind,
           },
           session,
           outcome: {

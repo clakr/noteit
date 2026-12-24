@@ -16,8 +16,8 @@ import { SourceLookupLive } from "../src/source-lookup.ts";
 import { Session } from "../src/session.middleware.ts";
 import { TaskId } from "../src/task/task.id.ts";
 import {
-  agentSession,
-  agentSessionKind,
+  relayedSource,
+  relayedSourceKind,
   ana,
   anaInClaudeCode,
   ben,
@@ -61,11 +61,11 @@ describe("PeopleLookup", () => {
         Effect.provideService(Domain.DefaultConsistency, "strong"),
       );
       yield* noteit.CreateSource(
-        { spaceId: ana, sourceId: agentSession, name: "This session", kind: agentSessionKind },
+        { spaceId: ana, sourceId: relayedSource, name: "A phone call", kind: relayedSourceKind },
         as("anaInClaudeCode"),
       );
       yield* noteit.CreateSource(
-        { spaceId: ben, sourceId: agentSession, name: "This session", kind: agentSessionKind },
+        { spaceId: ben, sourceId: relayedSource, name: "A phone call", kind: relayedSourceKind },
         as("benInClaudeCode"),
       );
       yield* noteit.CreateProject(
@@ -130,11 +130,11 @@ describe("PeopleLookup", () => {
         Effect.provideService(Domain.DefaultConsistency, "strong"),
       );
       yield* noteit.CreateSource(
-        { spaceId: ana, sourceId: agentSession, name: "This session", kind: agentSessionKind },
+        { spaceId: ana, sourceId: relayedSource, name: "A phone call", kind: relayedSourceKind },
         as("anaInClaudeCode"),
       );
       yield* noteit.CreateSource(
-        { spaceId: ben, sourceId: agentSession, name: "This session", kind: agentSessionKind },
+        { spaceId: ben, sourceId: relayedSource, name: "A phone call", kind: relayedSourceKind },
         as("benInClaudeCode"),
       );
       const refused = yield* noteit

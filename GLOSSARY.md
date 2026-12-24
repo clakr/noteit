@@ -211,7 +211,7 @@ An optional explanation on a write, given when the why isn't obvious from the ch
 _Avoid_: Justification, commit message
 
 **Session reference**:
-The agent harness and session that made a write, and for a subagent the session that started it (its parent session). It records who made the write, while the write's source records where it came from. The CLI fills it from the harness when the write sends none; one the write sends replaces it whole.
+The agent harness and session that made a write, and for a subagent the session that started it (its parent session). It records who made the write, while the write's source records where it came from. When the write sends none, the CLI fills it from the harness, or else it comes from a cited `session` or `agent` source; one the write sends replaces it whole.
 _Avoid_: Trace id; "session" for a browser's sign-in (that's a browser sign-in)
 
 **Context**:

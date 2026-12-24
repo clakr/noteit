@@ -18,8 +18,8 @@ import { SourceLookupLive } from "../src/source-lookup.ts";
 import { Session } from "../src/session.middleware.ts";
 import { TaskId } from "../src/task/task.id.ts";
 import {
-  agentSession,
-  agentSessionKind,
+  relayedSource,
+  relayedSourceKind,
   ana,
   anaInClaudeCode,
   cites,
@@ -87,9 +87,9 @@ describe("UploadCheck", () => {
       );
       yield* noteit.CreateSource({
         spaceId: ana,
-        sourceId: agentSession,
-        name: "This session",
-        kind: agentSessionKind,
+        sourceId: relayedSource,
+        name: "A phone call",
+        kind: relayedSourceKind,
       });
       yield* noteit.CreateProject({ ...cites, spaceId: ana, projectId: website, name: "Website" });
       yield* noteit.CreateTask({ ...cites, ...onHomepage, title: "Homepage" });
@@ -154,9 +154,9 @@ describe("UploadCheck", () => {
       );
       yield* noteit.CreateSource({
         spaceId: ana,
-        sourceId: agentSession,
-        name: "This session",
-        kind: agentSessionKind,
+        sourceId: relayedSource,
+        name: "A phone call",
+        kind: relayedSourceKind,
       });
       yield* noteit.CreateProject({ ...cites, spaceId: ana, projectId: website, name: "Website" });
       yield* noteit.CreateTask({ ...cites, ...onHomepage, title: "Homepage" });

@@ -31,16 +31,12 @@ export const benInClaudeCode: Actor = {
   client: { id: "c-ben", name: "Claude Code" },
 };
 
-export const agentSession = SourceId.make("s-session");
-export const agentSessionKind: SourceKind = {
-  _tag: "session",
-  harness: "<harness>",
-  sessionId: "<session id>",
-};
-export const cites = { source: { sourceId: agentSession } };
+export const relayedSource = SourceId.make("s-relayed");
+export const relayedSourceKind: SourceKind = { _tag: "relayed", date: "2027-06-01" };
+export const cites = { source: { sourceId: relayedSource } };
 export const citing = Story.provide(CitedSource, {
-  sourceId: agentSession,
-  kind: agentSessionKind,
+  sourceId: relayedSource,
+  kind: relayedSourceKind,
 });
 
 export const anasWebsite = Project.ref(projectKey(ana, website));

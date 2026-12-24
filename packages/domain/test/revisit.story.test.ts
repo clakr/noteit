@@ -21,8 +21,8 @@ import { SetRevisit, TaskRevisitSet } from "../src/task/set-revisit.command.ts";
 import { TaskContext } from "../src/task/task-context.query.ts";
 import { TaskId } from "../src/task/task.id.ts";
 import {
-  agentSession,
-  agentSessionKind,
+  relayedSource,
+  relayedSourceKind,
   ana,
   anaInClaudeCode,
   anasShop,
@@ -189,7 +189,7 @@ describe("SetRevisit", () => {
       Story.given(anasWebsite, completedAt(homepage, { revisitOn: june1 })),
       Story.provide(CitedSource, null),
       Story.when(new SetRevisit({ ...cites, ...onHomepage, revisitOn: june1 })),
-      Story.rejected(new NoSuchSource({ sourceId: agentSession })),
+      Story.rejected(new NoSuchSource({ sourceId: relayedSource })),
       Story.then(anasWebsite),
     ),
   );
@@ -345,7 +345,7 @@ describe("a stored completion", () => {
       {
         now: storyStart,
         context: Context.make(CurrentActor, actor).pipe(
-          Context.add(CitedSource, { sourceId: agentSession, kind: agentSessionKind }),
+          Context.add(CitedSource, { sourceId: relayedSource, kind: relayedSourceKind }),
         ),
       },
     );
