@@ -55,6 +55,17 @@ This page records what the owner settled for each and what came up along the way
   - Describe those fields on the input fields only, so replies stop carrying advice meant for calls.
   - Shrink the `session` description in #91, which rewrites it anyway.
 
+## Input-only descriptions (follow-up to #90)
+PR #98, merged as `clakr/noteit@4df9642`, was deployed later the same day.
+- **What moved:** the descriptions restored in #90 now sit on the input fields, and the shared types carry none:
+  - `annotateKey` at the input site stores the description on a copy of the field's schema (`effect/src/SchemaAST.ts`).
+  - Source kinds use a separate `SourceKindInput` for `CreateSource` and `ChangeSourceKind`.
+- **`session`:** its description showed in replies even before #90, and now sits on the input field only. The owner accepted this.
+- **Guard:** a test fails if any output schema description over MCP contains "read topic" or "read the guide", or equals a description meant only for inputs.
+- **Size:** measured on prod's live `tools/list` after the deploy, output schemas came to 62,520 characters, down from 65.9K and below the 63.9K from before #90. Input schemas were 80,938, unchanged by #98, and no output schema carried call advice.
+- **Deploy:** the plan showed one update and no replacements, and all 39 assets were served with the right type.
+- **Stale catalog:** the Code Mode tool catalog in the chief of staff's session lagged behind the deploy, so the check went to prod's MCP endpoint directly, using the CLI's sign-in.
+
 ## Review
 For #92, the chief of staff first ran the review by hand instead of loading the `code-review` skill. The owner pointed this out. From #92 on, the skill is loaded for every review.
 
