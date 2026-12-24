@@ -23,8 +23,8 @@ import {
   ben,
   benInClaudeCode,
   cites,
-  agentSession,
-  agentSessionKind,
+  relayedSource,
+  relayedSourceKind,
   shop,
   website,
 } from "./fixtures.ts";
@@ -80,7 +80,7 @@ describe("RejectionRecorder", () => {
         Effect.provideService(Domain.DefaultConsistency, "strong"),
       );
       yield* noteit.CreateSource(
-        { spaceId: ana, sourceId: agentSession, name: "This session", kind: agentSessionKind },
+        { spaceId: ana, sourceId: relayedSource, name: "A phone call", kind: relayedSourceKind },
         as("anaInClaudeCode"),
       );
       yield* noteit.CreateProject(
@@ -125,7 +125,7 @@ describe("RejectionRecorder", () => {
         Effect.provideService(Domain.DefaultConsistency, "strong"),
       );
       yield* noteit.CreateSource(
-        { spaceId: ana, sourceId: agentSession, name: "This session", kind: agentSessionKind },
+        { spaceId: ana, sourceId: relayedSource, name: "A phone call", kind: relayedSourceKind },
         as("anaInClaudeCode"),
       );
       yield* noteit.CreateProject(
@@ -152,7 +152,7 @@ describe("RejectionRecorder", () => {
         Effect.provideService(Domain.DefaultConsistency, "strong"),
       );
       yield* noteit.CreateSource(
-        { spaceId: ana, sourceId: agentSession, name: "This session", kind: agentSessionKind },
+        { spaceId: ana, sourceId: relayedSource, name: "A phone call", kind: relayedSourceKind },
         as("anaInClaudeCode"),
       );
       const me = as("anaInClaudeCode");
@@ -207,7 +207,7 @@ describe("RejectionRecorder", () => {
         Effect.provideService(Domain.DefaultConsistency, "strong"),
       );
       yield* noteit.CreateSource(
-        { spaceId: ana, sourceId: agentSession, name: "This session", kind: agentSessionKind },
+        { spaceId: ana, sourceId: relayedSource, name: "A phone call", kind: relayedSourceKind },
         as("anaInClaudeCode"),
       );
       const me = as("anaInClaudeCode");
@@ -258,7 +258,7 @@ describe("RejectionRecorder", () => {
       const me = as("anaInClaudeCode");
       const draft = NoteId.make("n-draft");
       yield* noteit.CreateSource(
-        { spaceId: ana, sourceId: agentSession, name: "This session", kind: agentSessionKind },
+        { spaceId: ana, sourceId: relayedSource, name: "A phone call", kind: relayedSourceKind },
         me,
       );
       yield* noteit.CreateProject(
@@ -289,7 +289,7 @@ describe("RejectionRecorder", () => {
         Effect.provideService(Domain.DefaultConsistency, "strong"),
       );
       yield* noteit.CreateSource(
-        { spaceId: ana, sourceId: agentSession, name: "This session", kind: agentSessionKind },
+        { spaceId: ana, sourceId: relayedSource, name: "A phone call", kind: relayedSourceKind },
         as("anaInClaudeCode"),
       );
       const refused = yield* noteit

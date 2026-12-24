@@ -404,6 +404,7 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
           actor,
           reason: "<reason>",
           source: citedSession,
+          session,
         },
       ],
     });
@@ -435,6 +436,7 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
               actor,
               reason: "<reason>",
               source: citedSession,
+              session,
             },
           ],
         },

@@ -23,7 +23,7 @@ import { TaskId } from "../src/task/task.id.ts";
 import { ManyMatches } from "../src/text/many-matches.rejection.ts";
 import { NoMatch } from "../src/text/no-match.rejection.ts";
 import {
-  agentSession,
+  relayedSource,
   ana,
   anaInClaudeCode,
   anasWebsite,
@@ -202,7 +202,7 @@ describe("ReplaceInDescription", () => {
       Story.then(anasWebsite),
       Story.provide(CitedSource, null),
       Story.when(inDescription("Hero copy", "Hero copy")),
-      Story.rejected(new NoSuchSource({ sourceId: agentSession })),
+      Story.rejected(new NoSuchSource({ sourceId: relayedSource })),
       Story.then(anasWebsite),
     ),
   );
@@ -300,7 +300,7 @@ describe("ReplaceInNote", () => {
       Story.then(anasWebsite),
       Story.provide(CitedSource, null),
       Story.when(inNote("draft", "draft", true)),
-      Story.rejected(new NoSuchSource({ sourceId: agentSession })),
+      Story.rejected(new NoSuchSource({ sourceId: relayedSource })),
       Story.then(anasWebsite),
     ),
   );

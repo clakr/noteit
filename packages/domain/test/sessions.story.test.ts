@@ -4,6 +4,8 @@ import * as Schema from "effect/Schema";
 import { HarnessSession } from "../src/activity/harness-session.context.ts";
 import { TaskActivityLog } from "../src/activity/task-activity-log.query.ts";
 import { CurrentActor } from "../src/current-actor.context.ts";
+import { CitedSource } from "../src/source/cited-source.context.ts";
+import { SourceId } from "../src/source/source.id.ts";
 import { Noteit } from "../src/noteit.model.ts";
 import { CreateTask, TaskCreated } from "../src/task/create-task.command.ts";
 import { StartTask, TaskStarted } from "../src/task/start-task.command.ts";
@@ -68,6 +70,24 @@ describe("the session a write is logged with", () => {
       ),
     ),
   );
+
+  it.effect("is the cited agent source's session when the write and the harness give none", () => {
+    const agentSource = SourceId.make("s-agent");
+    const citesAgent = { source: { sourceId: agentSource } };
+    return story(
+      Story.given(anasWebsite, websiteCreated),
+      Story.provide(CurrentActor, actor),
+      Story.provide(CitedSource, {
+        sourceId: agentSource,
+        kind: { _tag: "agent", ...sentByAgent },
+      }),
+      Story.when(new CreateTask({ ...onHomepage, title: "Homepage", ...citesAgent })),
+      Story.then(
+        anasWebsite,
+        new TaskCreated({ ...homepageCreated, ...citesAgent, session: sentByAgent }),
+      ),
+    );
+  });
 
   it.effect("is left out when neither the write nor the harness gives one", () =>
     story(

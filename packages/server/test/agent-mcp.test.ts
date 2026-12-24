@@ -11,6 +11,7 @@ import {
 } from "@modelcontextprotocol/client";
 import { AgentCalls } from "@noteit/domain/agent-api.api";
 import { HttpStatus } from "@noteit/domain/http-status";
+import type { SessionReference } from "@noteit/domain/activity/session-reference";
 import type { Actor } from "@noteit/domain/current-actor.context";
 import { GuideIndex, GuidePages } from "@noteit/domain/guide/guide-text";
 import { GuideTopics } from "@noteit/domain/guide/guide-topic";
@@ -19,7 +20,11 @@ import { noAttachmentFiles } from "@noteit/domain/note/attachment-files.external
 import { memoryUploadStorage } from "@noteit/domain/note/upload-storage";
 import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";
 import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder";
-import { HarnessSessionLookupLive } from "@noteit/domain/harness-session.middleware";
+import {
+  encodeSessionHeader,
+  HarnessSessionLookupLive,
+  SessionHeader,
+} from "@noteit/domain/harness-session.middleware";
 import { SourceLookupLive } from "@noteit/domain/source-lookup";
 import { UploadCheckLive } from "@noteit/domain/upload-check.middleware";
 import { UserId } from "@noteit/domain/user/user.id";
@@ -108,7 +113,11 @@ const comparable = (result: unknown): unknown =>
           : value,
   );
 
-const connect = (protocol: VersionNegotiationMode, actor: Actor | null) =>
+const connect = (
+  protocol: VersionNegotiationMode,
+  actor: Actor | null,
+  session?: SessionReference,
+) =>
   Effect.gen(function* () {
     const endpoint = yield* AgentMcpEndpoint;
     const run = Effect.runPromiseWith(yield* Effect.context<never>());
@@ -116,6 +125,7 @@ const connect = (protocol: VersionNegotiationMode, actor: Actor | null) =>
       fetch: (input, init) => {
         const request = new Request(input, init);
         if (actor !== null) request.headers.set(ActorHeader, encodeActor(actor));
+        if (session !== undefined) request.headers.set(SessionHeader, encodeSessionHeader(session));
         request.headers.set("host", Endpoint.host);
         return run(Effect.scoped(endpoint(request)));
       },
@@ -410,6 +420,110 @@ describe("the MCP endpoint", () => {
       expect({ inputOnly: inputOnly.size, inReplies }).toEqual({ inputOnly: 6, inReplies: [] });
     }),
   );
+
+  describe("fills a write's session", () => {
+    const fromHeader = { harness: "opencode", sessionId: "<header session id>" };
+    const sent = {
+      harness: "<harness>",
+      sessionId: "<sent session id>",
+      parentSessionId: "<parent session id>",
+    };
+    const loggedSession = (
+      kind: Record<string, unknown>,
+      write: Record<string, unknown> = {},
+      header?: SessionReference,
+    ) =>
+      inFreshWorld(
+        Effect.gen(function* () {
+          const client = yield* connect(protocols.modern, anaInAgent, header);
+          const results = yield* callAll(client, [
+            [
+              "CreateSource",
+              "send",
+              { input: { spaceId: ana, sourceId: source.sourceId, name: "Cited", kind } },
+            ],
+            ["CreateProject", "send", { input: { ...at, name: "Website", source } }],
+            [
+              "CreateTask",
+              "send",
+              {
+                input: { ...at, taskId: "t-1", title: "Homepage", source, ...write },
+                consistency: "strong",
+              },
+            ],
+            ["TaskActivityLog", "ask", { input: { ...at, taskId: "t-1" } }],
+          ]);
+          return results.at(-1);
+        }),
+      ).pipe(
+        Effect.map(
+          (log) =>
+            Schema.decodeUnknownSync(
+              Schema.Struct({
+                content: Schema.Tuple([
+                  Schema.Struct({
+                    text: Schema.Struct({
+                      entries: Schema.Tuple([
+                        Schema.Struct({ session: Schema.optionalKey(Schema.Unknown) }),
+                      ]),
+                    }),
+                  }),
+                ]),
+              }),
+            )(log).content[0].text.entries[0].session,
+        ),
+      );
+
+    it.live("from a cited session source, without its parent", () =>
+      Effect.gen(function* () {
+        const session = yield* loggedSession({
+          _tag: "session",
+          harness: "<harness>",
+          sessionId: "<session id>",
+        });
+        expect(session).toStrictEqual({ harness: "<harness>", sessionId: "<session id>" });
+      }),
+    );
+
+    it.live("from a cited agent source", () =>
+      Effect.gen(function* () {
+        const session = yield* loggedSession({
+          _tag: "agent",
+          harness: "<harness>",
+          sessionId: "<agent session id>",
+        });
+        expect(session).toStrictEqual({ harness: "<harness>", sessionId: "<agent session id>" });
+      }),
+    );
+
+    it.live("with nothing when the cited source is a whatsapp chat", () =>
+      Effect.gen(function* () {
+        expect(yield* loggedSession({ _tag: "whatsapp" })).toBeUndefined();
+      }),
+    );
+
+    it.live("never over the session the write sends", () =>
+      Effect.gen(function* () {
+        const session = yield* loggedSession(
+          { _tag: "session", harness: "<harness>", sessionId: "<session id>" },
+          { session: sent },
+          fromHeader,
+        );
+        expect(session).toStrictEqual(sent);
+      }),
+    );
+
+    it.live("from the session header before the cited source", () =>
+      Effect.gen(function* () {
+        const session = yield* loggedSession(
+          { _tag: "session", harness: "<harness>", sessionId: "<session id>" },
+          {},
+          fromHeader,
+        );
+        expect(session).toStrictEqual(fromHeader);
+      }),
+    );
+  });
 
   it.live("refuses a call to an unknown tool with the same error on both protocols", () =>
     Effect.gen(function* () {

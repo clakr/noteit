@@ -18,7 +18,10 @@ const reason = Schema.optionalKey(
   }),
 );
 const session = Schema.optionalKey(
-  SessionReference.annotate({ description: "Who makes this write; read the guide's Say why." }),
+  SessionReference.annotate({
+    description:
+      "Who makes this write. Filled from a cited session or agent source; yours replaces it whole.",
+  }),
 );
 
 export const Provenance = {
@@ -72,11 +75,23 @@ export const checkCitation = Effect.fnUntraced(function* (citation: Citation | u
   if (DateTime.isGreaterThan(from, to)) return yield* new ReadEndsBeforeItStarts({ from, to });
 });
 
+const citedSession = Effect.fnUntraced(function* (citation: RecordedCitation | undefined) {
+  const cited = Option.getOrNull(yield* Effect.serviceOption(CitedSource));
+  if (cited === null || citation === undefined || !("sourceId" in citation)) return Option.none();
+  if (cited.sourceId !== citation.sourceId) return Option.none();
+  const { kind } = cited;
+  return kind._tag === "session" || kind._tag === "agent"
+    ? Option.some({ harness: kind.harness, sessionId: kind.sessionId })
+    : Option.none();
+});
+
 export const withHarnessSession = Effect.fnUntraced(function* <C extends RecordedCitation>(
   write: ProvenanceOf<C>,
 ) {
   if (write.session !== undefined) return write;
-  return Option.match(yield* Effect.serviceOption(HarnessSession), {
+  const harness = yield* Effect.serviceOption(HarnessSession);
+  const session = Option.isSome(harness) ? harness : yield* citedSession(write.source);
+  return Option.match(session, {
     onNone: () => write,
     onSome: (session): ProvenanceOf<C> => ({ ...write, session }),
   });

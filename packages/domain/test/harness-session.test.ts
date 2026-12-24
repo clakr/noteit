@@ -18,7 +18,14 @@ import { Session } from "../src/session.middleware.ts";
 import { SourceLookupLive } from "../src/source-lookup.ts";
 import { TaskId } from "../src/task/task.id.ts";
 import { UploadCheckLive } from "../src/upload-check.middleware.ts";
-import { agentSession, agentSessionKind, ana, anaInOpenCode, cites, website } from "./fixtures.ts";
+import {
+  relayedSource,
+  relayedSourceKind,
+  ana,
+  anaInOpenCode,
+  cites,
+  website,
+} from "./fixtures.ts";
 
 const World = Layer.mergeAll(
   Layer.succeed(Session, (effect) => Effect.provideService(effect, CurrentActor, anaInOpenCode)),
@@ -44,9 +51,9 @@ const setUp = Effect.gen(function* () {
   );
   yield* noteit.CreateSource({
     spaceId: ana,
-    sourceId: agentSession,
-    name: "This session",
-    kind: agentSessionKind,
+    sourceId: relayedSource,
+    name: "A phone call",
+    kind: relayedSourceKind,
   });
   yield* noteit.CreateProject({ spaceId: ana, projectId: website, name: "Website", ...cites });
   return noteit;
