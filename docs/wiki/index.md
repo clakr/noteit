@@ -11,6 +11,7 @@ The chief of staff's memory. These pages are a historical record: every claim is
 - [The callable guide, checked live (2026-12-20)](guide-2026-12-20.md): #29's `Guide` query over the CLI and both MCP protocols, and the server instructions that tell agents to call it first.
 - [The read-only web app and browser sign-in (2026-12-22)](web-app-2026-12-22.md): #60's stack, the browser sign-in cookie, the judgement calls accepted at merge, and what was checked live; then the signed-out fix (#62), the sidebar (#63), the theme toggle (#65), profiles (#68), the handle and public email (#70), the breadcrumb with local dev (#73), hidden completed tasks with status icons (#75), image attachments with local uploads (#78, #82), note times with hidden out-of-date notes (#79), and tree state across Back and Forward (#80).
 - [A parent's status follows its subtasks (2026-12-23)](parent-status-2026-12-23.md): #76 and #89 together; open subtasks block completion, starting a subtask starts and reopens its ancestors, ADR 0011 next to ADR 0002, and what the code review caught.
+- [Task reads, start on read, and a shorter guide (2026-12-24)](reads-and-guide-2026-12-24.md): #87, #88, #92 and #90 deployed together; reads for a task, a read starting its task, the guide split into an index and topics, field descriptions capped at 100, and the Effect annotation bug that hid descriptions over MCP.
 
 ## Research
 - [Alchemy v2 and Alchemy Domain](alchemy-v2.md): version, building blocks, one Api served as MCP, CLI and HTTP, and its gaps.
