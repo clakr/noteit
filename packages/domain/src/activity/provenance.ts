@@ -14,28 +14,20 @@ import { SessionReference } from "./session-reference.ts";
 
 const reason = Schema.optionalKey(
   Schema.NonEmptyString.annotate({
-    description: "Optional. Why this write is made, when that isn't obvious from the change.",
+    description: "Why this write is made.",
   }),
 );
 const session = Schema.optionalKey(SessionReference);
 
 export const Provenance = {
   reason,
-  source: Citation.annotate({
-    description:
-      "Required. The source this write came from, as { sourceId, from?, to? }. For a whatsapp source, from and to give the range of messages it came from.",
-  }),
+  source: Citation,
   session,
 };
 
 export const OptionalProvenance = {
   reason,
-  source: Schema.optionalKey(
-    Citation.annotate({
-      description:
-        "Optional. The source this write came from, as { sourceId, from?, to? }. For a whatsapp source, from and to give the range of messages it came from.",
-    }),
-  ),
+  source: Schema.optionalKey(Citation),
   session,
 };
 

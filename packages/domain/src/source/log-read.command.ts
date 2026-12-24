@@ -43,7 +43,7 @@ export class LogRead extends Domain.Command(
       forTaskId: Schema.optionalKey(
         TaskId.annotate({
           description:
-            "A task in the project this read was done for alone, such as a search for one detail. It doesn't move the cursor.",
+            "Optional. A task in the project this read was done for alone. It doesn't move the cursor.",
         }),
       ),
       ...Provenance,

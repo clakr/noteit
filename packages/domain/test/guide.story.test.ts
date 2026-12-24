@@ -40,8 +40,12 @@ describe("Guide", () => {
     const end = GuideIndex.indexOf("\n## ", start + 1);
     return GuideIndex.slice(start, end === -1 ? undefined : end);
   };
-  const listedIn = (text: string) =>
-    Array.from(text.matchAll(/^- `([\w-]+)`: /gm), ([, name]) => name);
+  const linesIn = (text: string) =>
+    Array.from(text.matchAll(/^- `([\w-]+)`(?: \(([^)]*)\))?: /gm), ([, name, fields]) => ({
+      name,
+      fields: Array.from((fields ?? "").matchAll(/`(\w+)`/g), ([, field]) => field),
+    }));
+  const listedIn = (text: string) => linesIn(text).map(({ name }) => name);
 
   it("lists every topic on the index with when to read it", () => {
     const listed = listedIn(sectionOf("## Topics"));
@@ -63,6 +67,30 @@ describe("Guide", () => {
       commands: AgentCalls.filter((call) => !queryNames.has(call)).toSorted(),
       queries: AgentCalls.filter((call) => queryNames.has(call)).toSorted(),
     });
+  });
+
+  it("names each call's required input fields, past those every call shares", () => {
+    const shared = new Set(["spaceId", "projectId", "source"]);
+    const propertiesOf = (ast: SchemaAST.AST) =>
+      SchemaAST.isObjects(ast) ? ast.propertySignatures : [];
+    const required = Object.fromEntries(
+      AgentApi.serves
+        .filter((entry) => AgentCalls.some((call) => call === entry.rpc._tag))
+        .map((entry) => {
+          const payload = "payloadSchema" in entry.rpc ? entry.rpc.payloadSchema : undefined;
+          const payloadAst = Schema.isSchema(payload) ? payload.ast : undefined;
+          const input = payloadAst && propertiesOf(payloadAst).find((p) => p.name === "input");
+          const fields = (input ? propertiesOf(input.type) : [])
+            .filter((p) => !SchemaAST.isOptional(p.type))
+            .map((p) => String(p.name))
+            .filter((name) => !shared.has(name));
+          return [entry.rpc._tag, fields.toSorted()];
+        }),
+    );
+    const named = Object.fromEntries(
+      linesIn(sectionOf("## Calls")).map(({ name, fields }) => [name, fields.toSorted()]),
+    );
+    expect(named).toEqual(required);
   });
 
   it("points only to topics there are", () => {

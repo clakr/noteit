@@ -5,12 +5,10 @@ export const SessionReference = Schema.Struct({
   sessionId: Schema.NonEmptyString,
   parentSessionId: Schema.optionalKey(
     Schema.NonEmptyString.annotate({
-      description: "Optional. For a subagent, the session id of the session that started it.",
+      description: "For a subagent, the session that started it.",
     }),
   ),
 }).annotate({
-  description:
-    "Optional. The agent harness and session making this write, for the activity log, as { harness, sessionId, parentSessionId? }. " +
-    "The noteit CLI fills it from the harness when it can; send it to override that, or to give parentSessionId.",
+  description: "Who makes this write; read the guide's Say why.",
 });
 export type SessionReference = typeof SessionReference.Type;

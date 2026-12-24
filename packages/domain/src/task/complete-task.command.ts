@@ -19,8 +19,7 @@ import { TaskId } from "./task.id.ts";
 const Completion = {
   outcome: Schema.optionalKey(
     Schema.NonEmptyString.annotate({
-      description:
-        "Optional. Markdown saying what came of the task: what was done, what was decided. It can't be edited later; add a late note instead.",
+      description: "Optional. Markdown on what was done or decided. It can't be edited later.",
     }),
   ),
   revisitOn: Schema.optionalKey(
