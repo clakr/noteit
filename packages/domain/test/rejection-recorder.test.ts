@@ -15,6 +15,7 @@ import { RejectionRecorderLive } from "../src/rejection-recorder.ts";
 import { HarnessSessionLookupLive } from "../src/harness-session.middleware.ts";
 import { SourceLookupLive } from "../src/source-lookup.ts";
 import { Session } from "../src/session.middleware.ts";
+import { SourceId } from "../src/source/source.id.ts";
 import { TaskId } from "../src/task/task.id.ts";
 import {
   ana,
@@ -116,6 +117,47 @@ describe("RejectionRecorder", () => {
           },
         },
       ]);
+    }).pipe(Effect.scoped, Effect.provide(World)),
+  );
+
+  it.live("logs a rejected write with the session of the agent source it cites", () =>
+    Effect.gen(function* () {
+      const noteit = yield* AgentApi.clientInProcess.pipe(
+        Effect.provideService(Domain.DefaultConsistency, "strong"),
+      );
+      const agentSource = SourceId.make("s-agent");
+      const citesAgent = { source: { sourceId: agentSource } };
+      const agentSession = { harness: "<harness>", sessionId: "<agent session id>" };
+      yield* noteit.CreateSource(
+        {
+          spaceId: ana,
+          sourceId: agentSource,
+          name: "Acting alone",
+          kind: { _tag: "agent", ...agentSession },
+        },
+        as("anaInClaudeCode"),
+      );
+      yield* noteit.CreateProject(
+        { ...citesAgent, spaceId: ana, projectId: website, name: "Website" },
+        as("anaInClaudeCode"),
+      );
+      yield* noteit.CreateTask(
+        { ...citesAgent, ...onHomepage, title: "Homepage" },
+        as("anaInClaudeCode"),
+      );
+      yield* noteit.CompleteTask({ ...onHomepage, ...citesAgent }, as("anaInClaudeCode"));
+      const rejected = yield* noteit
+        .StopTask(
+          { ...onHomepage, ...citesAgent, reason: "Started by mistake" },
+          as("anaInClaudeCode"),
+        )
+        .pipe(Effect.flip);
+      expect(rejected._tag).toBe("TaskIsCompleted");
+
+      const page = yield* noteit.TaskActivityLog(onHomepage, as("anaInClaudeCode"));
+      const logged = page.entries.at(-1);
+      expect(logged?.outcome).toMatchObject({ _tag: "Rejected", command: "StopTask" });
+      expect(logged?.session).toStrictEqual(agentSession);
     }).pipe(Effect.scoped, Effect.provide(World)),
   );
 

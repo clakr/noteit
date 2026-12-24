@@ -11,7 +11,9 @@ import {
 } from "@modelcontextprotocol/client";
 import { AgentCalls } from "@noteit/domain/agent-api.api";
 import { HttpStatus } from "@noteit/domain/http-status";
-import type { SessionReference } from "@noteit/domain/activity/session-reference";
+import type { Provenance } from "@noteit/domain/activity/provenance";
+import { SessionReference } from "@noteit/domain/activity/session-reference";
+import type { SourceKindInput } from "@noteit/domain/source/source-kind";
 import type { Actor } from "@noteit/domain/current-actor.context";
 import { GuideIndex, GuidePages } from "@noteit/domain/guide/guide-text";
 import { GuideTopics } from "@noteit/domain/guide/guide-topic";
@@ -428,9 +430,32 @@ describe("the MCP endpoint", () => {
       sessionId: "<sent session id>",
       parentSessionId: "<parent session id>",
     };
+    const OneEntryLog = Schema.Struct({
+      content: Schema.Tuple([
+        Schema.Struct({
+          text: Schema.Struct({
+            entries: Schema.Tuple([
+              Schema.Struct({ session: Schema.optionalKey(SessionReference) }),
+            ]),
+          }),
+        }),
+      ]),
+    });
+    const sessionLoggedIn = (log: unknown) => {
+      const {
+        content: [
+          {
+            text: {
+              entries: [entry],
+            },
+          },
+        ],
+      } = Schema.decodeUnknownSync(OneEntryLog)(log);
+      return entry.session;
+    };
     const loggedSession = (
-      kind: Record<string, unknown>,
-      write: Record<string, unknown> = {},
+      kind: typeof SourceKindInput.Type,
+      write: Omit<Provenance, "source"> = {},
       header?: SessionReference,
     ) =>
       inFreshWorld(
@@ -455,24 +480,7 @@ describe("the MCP endpoint", () => {
           ]);
           return results.at(-1);
         }),
-      ).pipe(
-        Effect.map(
-          (log) =>
-            Schema.decodeUnknownSync(
-              Schema.Struct({
-                content: Schema.Tuple([
-                  Schema.Struct({
-                    text: Schema.Struct({
-                      entries: Schema.Tuple([
-                        Schema.Struct({ session: Schema.optionalKey(Schema.Unknown) }),
-                      ]),
-                    }),
-                  }),
-                ]),
-              }),
-            )(log).content[0].text.entries[0].session,
-        ),
-      );
+      ).pipe(Effect.map(sessionLoggedIn));
 
     it.live("from a cited session source, without its parent", () =>
       Effect.gen(function* () {

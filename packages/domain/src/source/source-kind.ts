@@ -1,4 +1,6 @@
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import type { SessionReference } from "../activity/session-reference.ts";
 import { CalendarDay } from "../calendar-day.ts";
 
 const HarnessSessionFields = {
@@ -39,3 +41,8 @@ export const SourceKindInput = sourceKinds({
 export const sameKind = Schema.toEquivalence(SourceKind);
 
 export const hasReads = (kind: SourceKind): boolean => kind._tag === "whatsapp";
+
+export const sessionOf = (kind: SourceKind): Option.Option<SessionReference> =>
+  kind._tag === "session" || kind._tag === "agent"
+    ? Option.some({ harness: kind.harness, sessionId: kind.sessionId })
+    : Option.none();
