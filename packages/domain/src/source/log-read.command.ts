@@ -39,7 +39,14 @@ export class LogRead extends Domain.Command(
     input: {
       ...OfSource,
       projectId: ProjectId,
-      ...ReadSpan,
+      from: ReadSpan.from.annotateKey({
+        description:
+          "Where the read started, as an ISO-8601 UTC date-time such as 2027-06-01T09:00:00Z.",
+      }),
+      to: ReadSpan.to.annotateKey({
+        description:
+          "The last message you actually saw, as an ISO-8601 UTC date-time; read topic sources.",
+      }),
       forTaskId: Schema.optionalKey(
         TaskId.annotate({
           description:

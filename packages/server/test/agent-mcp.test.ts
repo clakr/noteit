@@ -380,6 +380,37 @@ describe("the MCP endpoint", () => {
     }),
   );
 
+  it.live("keeps advice for calling out of replies", () =>
+    Effect.gen(function* () {
+      const tools = yield* inFreshWorld(
+        connect(protocols.modern, anaInAgent).pipe(
+          Effect.flatMap((client) => Effect.promise(() => client.listTools())),
+          Effect.map(({ tools }) => tools),
+        ),
+      );
+      const inputOf = (tool: string, path: string) =>
+        descriptionsIn(tools.find(({ name }) => name === tool)?.inputSchema)
+          .filter((described) => described.path === path)
+          .map(({ description }) => description);
+      const inputOnly = new Set([
+        ...inputOf("AgentApi_LogRead_send", "input.from"),
+        ...inputOf("AgentApi_LogRead_send", "input.to"),
+        ...inputOf("AgentApi_CreateTask_send", "input.source.from"),
+        ...inputOf("AgentApi_CreateTask_send", "input.source.to"),
+        ...inputOf("AgentApi_CreateSource_send", "input.kind.date"),
+      ]);
+      const inReplies = tools.flatMap(({ name, outputSchema }) =>
+        descriptionsIn(outputSchema)
+          .filter(
+            ({ description }) =>
+              inputOnly.has(description) || /read topic|read the guide/.test(description),
+          )
+          .map(({ path, description }) => `${name} ${path}: ${description}`),
+      );
+      expect({ inputOnly: inputOnly.size, inReplies }).toEqual({ inputOnly: 6, inReplies: [] });
+    }),
+  );
+
   it.live("refuses a call to an unknown tool with the same error on both protocols", () =>
     Effect.gen(function* () {
       const refuse = (protocol: VersionNegotiationMode) =>

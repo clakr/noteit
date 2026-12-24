@@ -14,7 +14,7 @@ import { NoSuchProject } from "../project/no-such-project.rejection.ts";
 import { ProjectId } from "../project/project.id.ts";
 import { toolDescription } from "../tool-description.ts";
 import { OfSource, SourceId } from "./source.id.ts";
-import { SourceKind } from "./source-kind.ts";
+import { SourceKind, SourceKindInput } from "./source-kind.ts";
 
 export class SourceCreated extends Domain.Event("SourceCreated", {
   name: Schema.NonEmptyString,
@@ -41,7 +41,7 @@ export class CreateSource extends Domain.Command(
     input: {
       ...OfSource,
       name: Schema.NonEmptyString,
-      kind: SourceKind,
+      kind: SourceKindInput,
       projectIds: Schema.optionalKey(Schema.Array(ProjectId)),
       personIds: Schema.optionalKey(Schema.Array(PersonId)),
       ...OptionalProvenance,
