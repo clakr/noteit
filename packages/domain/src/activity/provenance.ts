@@ -17,7 +17,9 @@ const reason = Schema.optionalKey(
     description: "Why this write is made.",
   }),
 );
-const session = Schema.optionalKey(SessionReference);
+const session = Schema.optionalKey(
+  SessionReference.annotate({ description: "Who makes this write; read the guide's Say why." }),
+);
 
 export const Provenance = {
   reason,
@@ -34,7 +36,7 @@ export const OptionalProvenance = {
 export const RecordedProvenance = {
   reason,
   source: Schema.optionalKey(RecordedCitation),
-  session,
+  session: Schema.optionalKey(SessionReference),
 };
 
 export const CitationRejections = [

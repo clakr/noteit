@@ -4,15 +4,19 @@ import { SourceId } from "./source.id.ts";
 import { SourceKind } from "./source-kind.ts";
 
 const CitedRange = {
-  from: Schema.optionalKey(Schema.DateTimeUtc).annotateKey({
-    description: "With to: the first message cited, in ISO-8601 UTC. whatsapp only.",
-  }),
-  to: Schema.optionalKey(Schema.DateTimeUtc).annotateKey({
-    description: "With from: the last message cited, in ISO-8601 UTC. whatsapp only.",
-  }),
+  from: Schema.optionalKey(Schema.DateTimeUtc),
+  to: Schema.optionalKey(Schema.DateTimeUtc),
 };
 
-export const Citation = Schema.Struct({ sourceId: SourceId, ...CitedRange })
+export const Citation = Schema.Struct({
+  sourceId: SourceId,
+  from: CitedRange.from.annotateKey({
+    description: "With to: the first message cited, in ISO-8601 UTC. whatsapp only.",
+  }),
+  to: CitedRange.to.annotateKey({
+    description: "With from: the last message cited, in ISO-8601 UTC. whatsapp only.",
+  }),
+})
   .annotate({
     description: "Where this write came from; read the guide's Say why.",
   })

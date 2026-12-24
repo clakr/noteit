@@ -8,7 +8,5 @@ export const SessionReference = Schema.Struct({
       description: "For a subagent, the session that started it.",
     }),
   ),
-}).annotate({
-  description: "Who makes this write; read the guide's Say why.",
 });
 export type SessionReference = typeof SessionReference.Type;

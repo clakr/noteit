@@ -9,7 +9,7 @@ import { NoAccess } from "../project/no-access.rejection.ts";
 import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import { toolDescription } from "../tool-description.ts";
 import { OfSource } from "./source.id.ts";
-import { SourceKind } from "./source-kind.ts";
+import { SourceKind, SourceKindInput } from "./source-kind.ts";
 
 export class SourceKindChanged extends Domain.Event("SourceKindChanged", {
   kind: SourceKind,
@@ -22,7 +22,7 @@ export class ChangeSourceKind extends Domain.Command(
   "ChangeSourceKind",
   {
     middleware: WriteMiddleware,
-    input: { ...OfSource, kind: SourceKind, ...OptionalProvenance },
+    input: { ...OfSource, kind: SourceKindInput, ...OptionalProvenance },
     events: [SourceKindChanged],
     rejects: [NoAccess, ...CitationRejections],
   },
