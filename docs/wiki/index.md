@@ -22,3 +22,4 @@ The chief of staff's memory. These pages are a historical record: every claim is
 - [Serving legacy MCP clients, checked live (2026-12-19)](legacy-mcp-2026-12-19.md): #10's fallback deployed; Claude.ai and OpenCode connect and create projects; Claude Code skipped at the owner's request.
 - [OAuth sign-in and the actor (2026-12-17)](oauth-2026-12-17.md): the OAuth provider, GitHub sign-in, open signup with per-user spaces, the CLI's sign-in, and what was checked locally.
 - [Todoist usage survey (2026-12-17)](todoist-survey-2026-12-17.md): counts and patterns that back each pain point.
+- [Session filled from the cited source (2026-12-24)](session-from-source-2026-12-24.md): #91; a write with no `session` gets the CLI's, else a cited `session` or `agent` source's, over every transport.
