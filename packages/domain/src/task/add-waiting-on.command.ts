@@ -30,7 +30,9 @@ export class AddWaitingOn extends Domain.Command(
       ...InProject,
       taskId: TaskId,
       on: WaitTarget,
-      followUpOn: Schema.optionalKey(FollowUpDate),
+      followUpOn: Schema.optionalKey(FollowUpDate).annotateKey({
+        description: "A day as YYYY-MM-DD, such as 2027-06-01.",
+      }),
       ...Provenance,
     },
     events: [WaitingOnAdded],

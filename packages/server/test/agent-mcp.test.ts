@@ -353,6 +353,33 @@ describe("the MCP endpoint", () => {
     }),
   );
 
+  it.live("describes the day fields, which are checked strings", () =>
+    Effect.gen(function* () {
+      const tools = yield* inFreshWorld(
+        connect(protocols.modern, anaInAgent).pipe(
+          Effect.flatMap((client) => Effect.promise(() => client.listTools())),
+          Effect.map(({ tools }) => tools),
+        ),
+      );
+      const described = tools.flatMap(({ name, inputSchema }) =>
+        descriptionsIn(inputSchema).map(
+          ({ path, description }) => `${name} ${path}: ${description}`,
+        ),
+      );
+      expect(described).toEqual(
+        expect.arrayContaining([
+          "AgentApi_CompleteTask_send input.revisitOn: The day to check the task again, as YYYY-MM-DD. RevisitsDue lists it then; nothing reminds anyone.",
+          "AgentApi_AddWaitingOn_send input.followUpOn: A day as YYYY-MM-DD, such as 2027-06-01.",
+          "AgentApi_RevisitsDue_ask input.on: Today, as YYYY-MM-DD in the user's timezone.",
+          "AgentApi_CreateSource_send input.kind.date: The day of the meeting, as YYYY-MM-DD.",
+          "AgentApi_CreateSource_send input.kind.date: The day the owner relayed it, as YYYY-MM-DD.",
+          "AgentApi_ChangeSourceKind_send input.kind.date: The day of the meeting, as YYYY-MM-DD.",
+          "AgentApi_ChangeSourceKind_send input.kind.date: The day the owner relayed it, as YYYY-MM-DD.",
+        ]),
+      );
+    }),
+  );
+
   it.live("refuses a call to an unknown tool with the same error on both protocols", () =>
     Effect.gen(function* () {
       const refuse = (protocol: VersionNegotiationMode) =>
