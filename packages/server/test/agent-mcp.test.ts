@@ -320,6 +320,23 @@ describe("the MCP endpoint", () => {
     }),
   );
 
+  it.live("leaves optional to the schema's required list, never to a description", () =>
+    Effect.gen(function* () {
+      const tools = yield* inFreshWorld(
+        connect(protocols.modern, anaInAgent).pipe(
+          Effect.flatMap((client) => Effect.promise(() => client.listTools())),
+          Effect.map(({ tools }) => tools),
+        ),
+      );
+      const optional = tools.flatMap(({ name, inputSchema }) =>
+        descriptionsIn(inputSchema)
+          .filter(({ description }) => description.startsWith("Optional"))
+          .map(({ path }) => `${name} ${path}`),
+      );
+      expect(optional).toEqual([]);
+    }),
+  );
+
   it.live("describes the source a write cites, and its from and to", () =>
     Effect.gen(function* () {
       const tools = yield* inFreshWorld(

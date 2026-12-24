@@ -19,13 +19,14 @@ import { TaskId } from "./task.id.ts";
 const Completion = {
   outcome: Schema.optionalKey(
     Schema.NonEmptyString.annotate({
-      description: "Optional. Markdown on what was done or decided. It can't be edited later.",
+      description:
+        "Markdown on what was done or decided. It can't be edited later; add a late note instead.",
     }),
   ),
   revisitOn: Schema.optionalKey(
     FollowUpDate.annotate({
       description:
-        "Optional. The day to check the task again, as YYYY-MM-DD. RevisitsDue lists it then; nothing reminds anyone.",
+        "The day to check the task again, as YYYY-MM-DD. RevisitsDue lists it then; nothing reminds anyone.",
     }),
   ),
 };

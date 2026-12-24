@@ -69,28 +69,74 @@ describe("Guide", () => {
     });
   });
 
+  const propertiesOf = (ast: SchemaAST.AST) =>
+    SchemaAST.isObjects(ast) ? ast.propertySignatures : [];
+  const inputs = new Map(
+    AgentApi.serves
+      .filter((entry) => AgentCalls.some((call) => call === entry.rpc._tag))
+      .map((entry) => {
+        const payload = "payloadSchema" in entry.rpc ? entry.rpc.payloadSchema : undefined;
+        const payloadAst = Schema.isSchema(payload) ? payload.ast : undefined;
+        const input = payloadAst && propertiesOf(payloadAst).find((p) => p.name === "input");
+        const fields = input ? propertiesOf(input.type) : [];
+        const named = (optional: boolean) =>
+          fields
+            .filter((p) => SchemaAST.isOptional(p.type) === optional)
+            .map((p) => String(p.name));
+        return [entry.rpc._tag, { required: named(false), optional: named(true) }];
+      }),
+  );
+  const callsWhere = (holds: (input: { required: string[]; optional: string[] }) => boolean) =>
+    [...inputs]
+      .filter(([, input]) => holds(input))
+      .map(([call]) => call)
+      .toSorted();
+
   it("names each call's required input fields, past those every call shares", () => {
     const shared = new Set(["spaceId", "projectId", "source"]);
-    const propertiesOf = (ast: SchemaAST.AST) =>
-      SchemaAST.isObjects(ast) ? ast.propertySignatures : [];
     const required = Object.fromEntries(
-      AgentApi.serves
-        .filter((entry) => AgentCalls.some((call) => call === entry.rpc._tag))
-        .map((entry) => {
-          const payload = "payloadSchema" in entry.rpc ? entry.rpc.payloadSchema : undefined;
-          const payloadAst = Schema.isSchema(payload) ? payload.ast : undefined;
-          const input = payloadAst && propertiesOf(payloadAst).find((p) => p.name === "input");
-          const fields = (input ? propertiesOf(input.type) : [])
-            .filter((p) => !SchemaAST.isOptional(p.type))
-            .map((p) => String(p.name))
-            .filter((name) => !shared.has(name));
-          return [entry.rpc._tag, fields.toSorted()];
-        }),
+      [...inputs].map(([call, input]) => [
+        call,
+        input.required.filter((name) => !shared.has(name)).toSorted(),
+      ]),
     );
     const named = Object.fromEntries(
       linesIn(sectionOf("## Calls")).map(({ name, fields }) => [name, fields.toSorted()]),
     );
     expect(named).toEqual(required);
+  });
+
+  it("holds what the index says every call shares", () => {
+    const line =
+      sectionOf("## Calls")
+        .split("\n")
+        .find((text) => text.includes("takes `spaceId`")) ?? "";
+    const namesBetween = (from: string, to: string) => {
+      const start = line.indexOf(from);
+      const end = line.indexOf(to, start);
+      return start === -1 || end === -1
+        ? []
+        : Array.from(line.slice(start, end).matchAll(/`(\w+)`/g), ([, name]) => name).toSorted();
+    };
+    const queryNames = new Set<string>(Noteit.queries.map((query) => query.queryName));
+    const isCommand = (call: string) => !queryNames.has(call);
+    expect({
+      withoutSpaceId: callsWhere((input) => !input.required.includes("spaceId")),
+      optionalProjectId: callsWhere((input) => input.optional.includes("projectId")),
+      commandsWithoutSource: callsWhere((input) => !input.required.includes("source")).filter(
+        isCommand,
+      ),
+      optionalSource: callsWhere((input) => input.optional.includes("source")),
+      queriesWithSource: callsWhere(
+        (input) => input.required.includes("source") || input.optional.includes("source"),
+      ).filter((call) => !isCommand(call)),
+    }).toEqual({
+      withoutSpaceId: namesBetween("Every call but", "takes `spaceId`"),
+      optionalProjectId: [],
+      commandsWithoutSource: namesBetween("optional only on", "."),
+      optionalSource: namesBetween("optional only on", "."),
+      queriesWithSource: [],
+    });
   });
 
   it("points only to topics there are", () => {

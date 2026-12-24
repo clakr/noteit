@@ -3,7 +3,7 @@ import { TaskId } from "./task.id.ts";
 
 export const FollowUpKind = Schema.Literals(["split", "side effect", "replaces"]).annotate({
   description:
-    'Why it follows up: "split" (split out), "side effect" (raised by doing it) or "replaces".',
+    '"split": split out of it; "side effect": raised by doing it; "replaces": takes its place.',
 });
 export type FollowUpKind = typeof FollowUpKind.Type;
 

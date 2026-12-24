@@ -49,7 +49,7 @@ Every write (each call except \`Guide\`, \`WhoAmI\` and the queries) takes these
 
 The CLI fills \`session\` for you when it runs inside OpenCode: it sends \`{ "harness": "opencode", "sessionId": "<OpenCode session id>" }\` with every write that has no \`session\` of its own. It never fills \`parentSessionId\`. A \`session\` you send, with \`--session\` or in \`--json\`, replaces it whole, so a subagent sends its own session with \`parentSessionId\` rather than adding to the filled one. Over MCP nothing is filled: send \`session\` yourself.
 
-\`source\` is optional only on \`CreateSource\`, \`LinkSourceToProject\`, \`UnlinkSourceFromProject\`, \`LinkSourceToPerson\`, \`UnlinkSourceFromPerson\` and \`ChangeSourceKind\`, so you can create your first source. A write without a source is refused, and so is one citing a source that isn't in your space (\`NoSuchSource\`), even when the write would change nothing. You can cite a source as soon as \`CreateSource\` answers.
+\`source\` is optional only on the six source calls named under "Calls", so you can create your first source. A write without a source is refused, and so is one citing a source that isn't in your space (\`NoSuchSource\`), even when the write would change nothing. You can cite a source as soon as \`CreateSource\` answers.
 
 Cite the source the instruction came from:
 
@@ -83,7 +83,7 @@ Call \`Guide\` with a \`topic\` to read its page: \`{ "input": { "topic": "sourc
 
 ## Calls
 
-Send a command as \`AgentApi_<Call>_send\` and a query as \`AgentApi_<Call>_ask\`. Every call but \`Guide\` and \`WhoAmI\` takes \`spaceId\`, calls about a project take \`projectId\`, and writes take \`source\` (see "Say why"). Each line names a call's other required fields; its description has the rest.
+Send a command as \`AgentApi_<Call>_send\` and a query as \`AgentApi_<Call>_ask\`. Every call but \`Guide\` and \`WhoAmI\` takes \`spaceId\`, calls about a project take \`projectId\`, and writes take \`source\` (see "Say why"), optional only on \`CreateSource\`, \`LinkSourceToProject\`, \`UnlinkSourceFromProject\`, \`LinkSourceToPerson\`, \`UnlinkSourceFromPerson\` and \`ChangeSourceKind\`. Each line names a call's other required fields.
 
 There is no \`RenameTask\`, \`UpdateTask\`, \`GetTask\` or \`ListTasks\`: rename or update a task with \`EditTask\`, get one with \`TaskContext\`, and list them with \`ProjectOutline\`.
 
@@ -101,7 +101,7 @@ There is no \`RenameTask\`, \`UpdateTask\`, \`GetTask\` or \`ListTasks\`: rename
 - \`StopTask\` (\`taskId\`, \`reason\`): stop one started by mistake.
 - \`CompleteTask\` (\`taskId\`): complete it.
 - \`ReopenTask\` (\`taskId\`): reopen it.
-- \`SetRevisit\` (\`taskId\`, \`revisitOn\`): when to check a completed task again.
+- \`SetRevisit\` (\`taskId\`, \`revisitOn\`): when to check it again.
 - \`SetTaskPriority\` (\`taskId\`, \`level\`): set its priority.
 
 People (read topic \`people\`):
@@ -148,7 +148,7 @@ Notes (read topic \`notes\`):
 - \`WhoAmI\`: your userId and profile.
 - \`ListProjects\`: your projects.
 - \`ProjectOutline\`: sections and tasks, with ids.
-- \`RevisitsDue\` (\`on\`): completed tasks to check again.
+- \`RevisitsDue\` (\`on\`): tasks to check again.
 - \`UntriagedTasks\`: tasks with no priority.
 
 People (read topic \`people\`):

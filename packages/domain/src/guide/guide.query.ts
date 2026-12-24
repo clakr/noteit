@@ -9,7 +9,7 @@ import { GuideTopic } from "./guide-topic.ts";
 export const GuideInput = {
   topic: Schema.optionalKey(
     GuideTopic.annotate({
-      description: "Optional. The topic page to read; leave it out for the index.",
+      description: "The topic page to read; leave it out for the index.",
     }),
   ),
 };

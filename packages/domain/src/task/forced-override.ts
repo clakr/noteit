@@ -5,7 +5,7 @@ export const ForceInput = {
   force: Schema.optionalKey(
     Schema.Boolean.annotate({
       description:
-        "Optional. true to go past an open blocker, or open subtasks on completion. Needs a reason.",
+        "true to go past an open blocker, or open subtasks on completion. Needs a reason.",
     }),
   ),
 };
