@@ -94,7 +94,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 
 ### Notes
 - A note is Markdown on one task, with an id the client chooses. Editing it keeps the previous body in the activity log.
-- Queries show when each note was added and when its body was last edited, read from the commit times of its events in the task's activity log. Agents don't write the date into a note's body.
+- Queries show when each note was added and when its body was last edited, read from the commit times of its events in the task's activity log. Agents never write the date they wrote or edited a text into a note, a task's title or description, or an outcome; dates about other things still belong in it.
 - A note that is out of date can be marked as replaced by a newer note on the same task (`ReplaceNote`). The old note keeps its body and its place, and shows `replacedBy`. Only a current note can replace one, and a replaced note can't be pointed at another, so replacements form chains without cycles.
 - Plain notes can hold several attachments in one note. Files are attached when the note is written or later, and only after they were uploaded ([ADR 0006](adr/0006-attachments-uploaded-to-r2-through-presigned-urls.md)).
 - Deleting an attachment removes its file; the note keeps the attachment, marked deleted.
