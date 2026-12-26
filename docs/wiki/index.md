@@ -14,6 +14,7 @@ The chief of staff's memory. These pages are a historical record: every claim is
 - [Task reads, start on read, and a shorter guide (2026-12-24)](reads-and-guide-2026-12-24.md): #87, #88, #92 and #90 deployed together; reads for a task, a read starting its task, the guide split into an index and topics, field descriptions capped at 100, the Effect annotation bug that hid descriptions over MCP, and the follow-up (#98) that keeps input-only descriptions out of replies.
 - [Session filled from the cited source (2026-12-24)](session-from-source-2026-12-24.md): #91; a write with no `session` gets the CLI's, else a cited `session` or `agent` source's, over every transport.
 - [Copy task (2026-12-26)](copy-task-2026-12-26.md): the task page copies the title, project name and both ids instead of a bare task id.
+- [Refetch on focus (2026-12-26)](refetch-on-focus-2026-12-26.md): the web app reads again when its window gets focus back, not only when its tab becomes visible.
 
 ## Research
 - [Alchemy v2 and Alchemy Domain](alchemy-v2.md): version, building blocks, one Api served as MCP, CLI and HTTP, and its gaps.
