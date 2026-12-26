@@ -157,8 +157,14 @@ describe("Guide", () => {
         : Array.from(line.slice(start, end).matchAll(/`(\w+)`/g), ([, name]) => name).toSorted();
     };
     const isCommand = (call: string) => kindOf(call) === "command";
+    expect(line).toContain("Every write takes `spaceId` and no read does");
     expect({
-      withoutSpaceId: callsWhere((input) => !input.required.includes("spaceId")),
+      commandsWithoutSpaceId: callsWhere((input) => !input.required.includes("spaceId")).filter(
+        isCommand,
+      ),
+      queriesWithSpaceId: callsWhere(
+        (input) => input.required.includes("spaceId") || input.optional.includes("spaceId"),
+      ).filter((call) => !isCommand(call)),
       optionalProjectId: callsWhere((input) => input.optional.includes("projectId")),
       commandsWithoutSource: callsWhere((input) => !input.required.includes("source")).filter(
         isCommand,
@@ -168,7 +174,8 @@ describe("Guide", () => {
         (input) => input.required.includes("source") || input.optional.includes("source"),
       ).filter((call) => !isCommand(call)),
     }).toEqual({
-      withoutSpaceId: namesBetween("Every call but", "takes `spaceId`"),
+      commandsWithoutSpaceId: [],
+      queriesWithSpaceId: [],
       optionalProjectId: [],
       commandsWithoutSource: namesBetween("optional only on", "."),
       optionalSource: namesBetween("optional only on", "."),

@@ -3,19 +3,17 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { NoSuchPerson } from "../people/no-such-person.rejection.ts";
-import { checkPeopleAccess } from "../people/people-access.ts";
 import { PeopleList } from "../people/people-list.view.ts";
 import { PersonId } from "../people/person.id.ts";
-import { NoAccess } from "../project/no-access.rejection.ts";
 import { Project } from "../project/project.aggregate.ts";
 import { ProjectId, projectKey } from "../project/project.id.ts";
 import { ProjectList } from "../project/project-list.view.ts";
 import { Session } from "../session.middleware.ts";
 import { toolDescription } from "../tool-description.ts";
-import { UserId } from "../user/user.id.ts";
 import { FollowUpDate } from "./follow-up-date.ts";
 import { TaskStatus } from "./task-status.ts";
 import { TaskId } from "./task.id.ts";
+import { currentSpace } from "../current-actor.context.ts";
 
 export const WaitingTask = Schema.Struct({
   projectId: ProjectId,
@@ -47,18 +45,18 @@ const byFollowUp = (a: WaitingTask, b: WaitingTask): number =>
 export class WaitingByPerson extends Domain.Query(
   "WaitingByPerson",
   {
-    input: { spaceId: UserId, personId: Schema.optionalKey(PersonId) },
+    input: { personId: Schema.optionalKey(PersonId) },
     success: Schema.Struct({ people: Schema.Array(PersonWaits) }),
     waitsFor: [PeopleList, ProjectList],
     middleware: [Session],
-    rejects: [NoAccess, NoSuchPerson],
+    rejects: [NoSuchPerson],
   },
   {
     description: toolDescription(
       "The tasks waiting on each person, across all your projects, so you know whom to chase and when. " +
         "Lists each person with at least one waiting task that isn't completed, in your directory's order, with their tasks soonest followUpOn first and those with none last. " +
         "Give a personId for just that person. Waits on text aren't included: ProjectOutline shows every task's waitingOn.",
-      { spaceId: "<your userId>", personId: "<person id, optional>" },
+      { personId: "<person id, optional>" },
     ),
   },
 ) {}
@@ -68,8 +66,8 @@ export const WaitingByPersonLive = WaitingByPerson.toLayer(
     const peopleLists = yield* PeopleList;
     const projectLists = yield* ProjectList;
     const projects = yield* Project;
-    return Effect.fn(function* ({ spaceId, personId }) {
-      yield* checkPeopleAccess(spaceId);
+    return Effect.fn(function* ({ personId }) {
+      const spaceId = yield* currentSpace;
       const people = Option.match(yield* peopleLists.get(spaceId).pipe(Effect.orDie), {
         onNone: () => [],
         onSome: (l) => l.people,

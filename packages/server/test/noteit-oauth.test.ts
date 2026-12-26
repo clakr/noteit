@@ -28,6 +28,7 @@ import {
   madeUpAttachment,
   madeUpTask,
   note1,
+  project2,
   quoteAttachment,
   sessionSource,
   shotAttachment,
@@ -592,7 +593,7 @@ describe("browser sign-in against the real Api", () => {
     expect(actor).toEqual({ userId: "user-1", client: WebApp });
   });
 
-  it("refuses another user's project with NoAccess", async () => {
+  it("answers another user's project as one that doesn't exist", async () => {
     const { send } = setup({ api: realApi });
     const owner = browser(send);
     const other = browser(send);
@@ -621,15 +622,16 @@ describe("browser sign-in against the real Api", () => {
     const refused = await Effect.runPromise(
       Effect.gen(function* () {
         const noteit = yield* AgentApi.client;
-        return yield* noteit.ProjectOutline({ spaceId, projectId }).pipe(Effect.flip);
+        return yield* noteit.ProjectOutline({ projectId }).pipe(Effect.flip);
       }).pipe(Effect.scoped, Effect.provide(asBrowser(other))),
     );
-    expect(refused).toMatchObject({ _tag: "NoAccess", spaceId, yourUserId: "user-2" });
+    expect(refused).toMatchObject({ _tag: "NoSuchProject", projectId });
   });
 });
 
 describe("attachments", () => {
   const spaceId = UserId.make("user-1");
+  const otherSpace = UserId.make("user-2");
   const projectId = website;
   const taskId = homepage;
   const sourceId = sessionSource;
@@ -641,28 +643,35 @@ describe("attachments", () => {
     { attachmentId: goneAttachment, fileName: "old.png", bytes: png },
   ] as const;
   const [shot, quote, gone] = files;
+  const othersShot = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9, 9]);
   const contentTypeOf = (fileName: string) =>
     fileName.endsWith(".pdf") ? "application/pdf" : "image/png";
 
   const runtime = ManagedRuntime.make(
     worldWith(
       memoryUploadStorage(
-        Object.fromEntries(
-          files.map(({ attachmentId, fileName, bytes }) => [
+        Object.fromEntries([
+          ...files.map(({ attachmentId, fileName, bytes }) => [
             pendingKey(spaceId, projectId, attachmentId),
             { size: bytes.length, contentType: contentTypeOf(fileName) },
           ]),
-        ),
+          [
+            pendingKey(otherSpace, projectId, shot.attachmentId),
+            { size: othersShot.length, contentType: "image/png" },
+          ],
+        ]),
       ),
     ),
   );
   const bodies = memoryAttachmentBodies(
-    new Map(
-      files.map(({ attachmentId, bytes }) => [
-        attachmentKey(spaceId, projectId, attachmentId),
-        bytes,
-      ]),
-    ),
+    new Map([
+      ...files.map(
+        ({ attachmentId, bytes }) =>
+          [attachmentKey(spaceId, projectId, attachmentId), bytes] as const,
+      ),
+      [attachmentKey(otherSpace, projectId, shot.attachmentId), othersShot],
+      [attachmentKey(spaceId, project2, shot.attachmentId), othersShot],
+    ]),
   );
   const inWorker = Effect.provideService(RuntimeContext, {
     Type: "test",
@@ -771,6 +780,58 @@ describe("attachments", () => {
     const response = await other(pathOf(shot.attachmentId));
     expect(response.status).toBe(404);
     expect(await response.text()).toBe("Not Found");
+  });
+
+  it("gives nothing from another space's path to a user who attached the same ids", async () => {
+    const { other } = await seed();
+    const source = { sourceId };
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const noteit = yield* AgentApi.client;
+        const at = { spaceId: otherSpace, projectId };
+        yield* noteit.CreateSource({
+          spaceId: otherSpace,
+          sourceId,
+          name: "This session",
+          kind: { _tag: "session", harness: "<harness>", sessionId: "<session id>" },
+        });
+        yield* noteit.CreateProject({ ...at, name: "Website", source });
+        yield* noteit.CreateTask({ ...at, taskId, title: "Homepage", source });
+        yield* noteit.AddNote({
+          ...at,
+          taskId,
+          noteId: note1,
+          body: "My own screenshot",
+          attachments: [{ attachmentId: shot.attachmentId, fileName: "mine.png" }],
+          source,
+        });
+      }).pipe(Effect.scoped, Effect.provide(asBrowser(other))),
+    );
+    const own = await other(
+      attachmentPath({ spaceId: otherSpace, projectId, taskId, attachmentId: shot.attachmentId }),
+    );
+    expect(new Uint8Array(await own.arrayBuffer())).toEqual(othersShot);
+    const owners = await other(pathOf(shot.attachmentId));
+    expect(owners.status).toBe(404);
+  });
+
+  it("gives nothing from a path naming another project of the task's space", async () => {
+    const { owner } = await seed();
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const noteit = yield* AgentApi.client;
+        yield* noteit.CreateProject({
+          spaceId,
+          projectId: project2,
+          name: "Shop",
+          source: { sourceId },
+        });
+      }).pipe(Effect.scoped, Effect.provide(asBrowser(owner))),
+    );
+    const response = await owner(
+      attachmentPath({ spaceId, projectId: project2, taskId, attachmentId: shot.attachmentId }),
+    );
+    expect(response.status).toBe(404);
   });
 
   it("gives nothing for a deleted attachment, even while its file is still stored", async () => {

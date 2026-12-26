@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { ReadFailed } from "@/noteit-reads.ts";
 
 const messages: Record<string, string> = {
-  NoAccess: "You don't have access to this project.",
   NoSuchProject: "This project doesn't exist.",
   NoSuchTask: "This task doesn't exist.",
 };

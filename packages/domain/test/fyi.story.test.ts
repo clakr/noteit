@@ -22,6 +22,7 @@ import {
   ana,
   anaInClaudeCode,
   anasShop,
+  anasTaskIndex,
   anasWebsite,
   ben,
   benInClaudeCode,
@@ -33,6 +34,7 @@ import {
   dan,
   eve,
   homepage,
+  indexed,
   launchNote,
   plainNote,
   shop,
@@ -84,6 +86,7 @@ const copyFyi = new FyiAdded({
 describe("AddFyi", () => {
   it.effect("writes an open FYI to one or more people", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageWithPeople,
       Story.when(
         new AddFyi({
@@ -95,20 +98,24 @@ describe("AddFyi", () => {
         }),
       ),
       Story.then(anasWebsite, copyFyi),
-      Story.query(TaskNotes, onHomepage, {
-        notes: [
-          {
-            noteId: copyNote,
-            body: "The hero copy is final",
-            late: false,
-            attachments: [],
-            fyi: { to: [carla, dan], status: "open" },
-            replacedBy: null,
-            addedAt: storyStart,
-            editedAt: null,
-          },
-        ],
-      }),
+      Story.query(
+        TaskNotes,
+        { taskId: homepage },
+        {
+          notes: [
+            {
+              noteId: copyNote,
+              body: "The hero copy is final",
+              late: false,
+              attachments: [],
+              fyi: { to: [carla, dan], status: "open" },
+              replacedBy: null,
+              addedAt: storyStart,
+              editedAt: null,
+            },
+          ],
+        },
+      ),
     ),
   );
 
@@ -186,6 +193,7 @@ describe("AddFyi", () => {
 describe("ResolveFyi", () => {
   it.effect("resolves an FYI once its people have been told", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageWithPeople,
       Story.given(anasWebsite, copyFyi),
       Story.when(
@@ -201,7 +209,7 @@ describe("ResolveFyi", () => {
           reason: "Told them",
         }),
       ),
-      Story.query(TaskNotes, onHomepage, (result) => {
+      Story.query(TaskNotes, { taskId: homepage }, (result) => {
         expect(result.notes[0]?.fyi).toEqual({ to: [carla, dan], status: "resolved" });
       }),
       Story.when(new ResolveFyi({ ...cites, ...onHomepage, noteId: copyNote })),
@@ -297,7 +305,7 @@ describe("OpenFyis", () => {
       ),
       Story.query(
         OpenFyis,
-        { spaceId: ana, personId: carla },
+        { personId: carla },
         {
           personId: carla,
           name: "Carla Diaz",
@@ -327,7 +335,7 @@ describe("OpenFyis", () => {
           ],
         },
       ),
-      Story.query(OpenFyis, { spaceId: ana, personId: dan }, (result) => {
+      Story.query(OpenFyis, { personId: dan }, (result) => {
         expect(result.fyis.map((f) => f.noteId)).toEqual([copyNote, launchNote]);
       }),
     ),
@@ -336,12 +344,12 @@ describe("OpenFyis", () => {
   it.effect("rejects a person not in the directory, and another user's space", () =>
     story(
       ...fyisAcrossProjects,
-      Story.query(OpenFyis, { spaceId: ana, personId: eve }),
+      Story.query(OpenFyis, { personId: eve }),
       Story.rejected(new NoSuchPerson({ personId: eve })),
       Story.provide(CurrentActor, benInClaudeCode),
       citing,
-      Story.query(OpenFyis, { spaceId: ana, personId: carla }),
-      Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
+      Story.query(OpenFyis, { personId: carla }),
+      Story.rejected(new NoSuchPerson({ personId: carla })),
     ),
   );
 });

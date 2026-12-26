@@ -21,7 +21,7 @@ export class WhoAmI extends Domain.Query(
     description: toolDescription(
       "Who you are signed in as: your userId, your agent client and, when known, your profile " +
         "(display name, handle, public email and avatar URL from your login provider). " +
-        "Your userId is the spaceId every other call takes.",
+        "Your userId is the spaceId every write takes.",
       {},
     ),
   },

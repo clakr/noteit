@@ -104,7 +104,7 @@ describe("PeopleLookup", () => {
         .pipe(Effect.flip);
       expect(nobody).toMatchObject({ _tag: "NoSuchPerson", personId: nobodyPerson });
 
-      const page = yield* noteit.TaskActivityLog(onHomepage, as("anaInClaudeCode"));
+      const page = yield* noteit.TaskActivityLog({ taskId: homepage }, as("anaInClaudeCode"));
       expect(page.entries.map((entry) => entry.outcome)).toMatchObject([
         { _tag: "Applied", event: { _tag: "TaskCreated" } },
         { _tag: "Applied", event: { _tag: "RequestedBySet", requestedBy: [carla] } },
@@ -143,7 +143,7 @@ describe("PeopleLookup", () => {
         )
         .pipe(Effect.flip);
       expect(refused).toMatchObject({ _tag: "NoAccess", spaceId: ana, yourUserId: ben });
-      expect(yield* noteit.ListPeople({ spaceId: ana }, as("anaInClaudeCode"))).toEqual({
+      expect(yield* noteit.ListPeople({}, as("anaInClaudeCode"))).toEqual({
         people: [],
       });
     }).pipe(Effect.scoped, Effect.provide(World)),

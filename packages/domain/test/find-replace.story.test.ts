@@ -23,6 +23,7 @@ import { NoMatch } from "../src/text/no-match.rejection.ts";
 import {
   ana,
   anaInClaudeCode,
+  anasTaskIndex,
   anasWebsite,
   ben,
   benInClaudeCode,
@@ -31,6 +32,7 @@ import {
   evidence,
   footer,
   homepage,
+  indexed,
   missingNote,
   relayedSource,
   storyOptions,
@@ -107,13 +109,14 @@ const noteEdited = (body: string, late?: true) =>
 describe("ReplaceInDescription", () => {
   it.effect("replaces a unique match, keeping the previous description", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageTask,
       Story.when(inDescription("Hero copy: draft", "Hero copy: final")),
       Story.then(anasWebsite, descriptionEdited("Hero copy: final. Footer copy: draft.")),
-      Story.query(TaskContext, onHomepage, (context) => {
+      Story.query(TaskContext, { taskId: homepage }, (context) => {
         expect(context.task.description).toBe("Hero copy: final. Footer copy: draft.");
       }),
-      Story.query(TaskActivityLog, onHomepage, (page) => {
+      Story.query(TaskActivityLog, { taskId: homepage }, (page) => {
         expect(page.entries.at(-1)?.outcome).toMatchObject({
           _tag: "Applied",
           event: {
@@ -228,13 +231,14 @@ describe("ReplaceInDescription", () => {
 describe("ReplaceInNote", () => {
   it.effect("replaces a unique match, keeping the previous body in the activity log", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageTask,
       Story.when(inNote("Footer copy: draft", "Footer copy: final")),
       Story.then(anasWebsite, noteEdited("Hero copy: draft. Footer copy: final.")),
-      Story.query(TaskNotes, onHomepage, (result) => {
+      Story.query(TaskNotes, { taskId: homepage }, (result) => {
         expect(result.notes.map((n) => n.body)).toEqual(["Hero copy: draft. Footer copy: final."]);
       }),
-      Story.query(TaskActivityLog, onHomepage, (page) => {
+      Story.query(TaskActivityLog, { taskId: homepage }, (page) => {
         expect(page.entries.at(-1)?.outcome).toMatchObject({
           _tag: "Applied",
           event: {

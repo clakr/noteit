@@ -21,10 +21,10 @@ Send it as `{ "_tag": "<kind>", ...fields }`, such as `{ "_tag": "meeting", "dat
 - `ChangeSourceKind` reclassifies a source, with all of the new kind's fields. The change is logged, and `GetSource` lists every kind the source has had in `kindHistory`. Every write that cites the source shows its new kind.
 
 ```sh
-noteit api list-sources --space-id <your userId>
+noteit api list-sources --json '{"input":{}}'
 noteit api create-source --json '{"input":{"spaceId":"<your userId>","sourceId":"<new id>","name":"<harness name> session <session id>","kind":{"_tag":"session","harness":"<harness name>","sessionId":"<session id>"},"projectIds":["<project id>"]}}'
 noteit api change-source-kind --json '{"input":{"spaceId":"<your userId>","sourceId":"<source id>","kind":{"_tag":"meeting","date":"2027-06-01"},"reason":"<why>","source":{"sourceId":"<your session source id>"}}}'
-noteit api get-source --space-id <your userId> --source-id <source id>
+noteit api get-source --source-id <source id>
 ```
 
 ## Reads and the intake loop
@@ -42,7 +42,7 @@ To do intake on a chat for a project:
 A read done for one task alone, such as a search for one detail, is logged with that task's `forTaskId`. It shows in `GetProjectReads` with the rest but doesn't move the cursor, so intake still starts there. `TaskContext` lists a task's reads. If the task is open, the read also starts it as `StartTask` would, unless it or an ancestor it would start is blocked.
 
 ```sh
-noteit api get-project-reads --space-id <your userId> --project-id <project id>
+noteit api get-project-reads --project-id <project id>
 noteit api create-task --json '{"input":{"spaceId":"<your userId>","projectId":"<project id>","taskId":"<new id>","title":"Send the client the quote","source":{"sourceId":"<chat id>","from":"2027-06-02T10:15:00Z","to":"2027-06-02T10:40:00Z"}}}'
 noteit api log-read --json '{"input":{"spaceId":"<your userId>","sourceId":"<chat id>","projectId":"<project id>","from":"2027-06-01T09:00:00Z","to":"2027-06-03T17:45:00Z","source":{"sourceId":"<your agent source id>"}}}'
 ```

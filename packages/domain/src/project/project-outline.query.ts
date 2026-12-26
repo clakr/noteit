@@ -11,12 +11,10 @@ import { FollowUpDate } from "../task/follow-up-date.ts";
 import { TaskRef } from "../task/task-ref.ts";
 import { Wait } from "../task/wait.ts";
 import { toolDescription } from "../tool-description.ts";
-import { NoAccess } from "./no-access.rejection.ts";
 import { NoSuchProject } from "./no-such-project.rejection.ts";
-import { Project } from "./project.aggregate.ts";
-import { InProject, ProjectId, projectKey } from "./project.id.ts";
-import { checkProjectAccess } from "./project-access.ts";
+import { ProjectId } from "./project.id.ts";
 import { SectionId } from "./section.id.ts";
+import { projectReader } from "./project-reader.ts";
 
 export const Outline = Schema.Struct({
   project: Schema.Struct({ id: ProjectId, name: Schema.NonEmptyString }),
@@ -42,10 +40,10 @@ export const Outline = Schema.Struct({
 export class ProjectOutline extends Domain.Query(
   "ProjectOutline",
   {
-    input: InProject,
+    input: { projectId: ProjectId },
     success: Outline,
     middleware: [Session],
-    rejects: [NoAccess, NoSuchProject],
+    rejects: [NoSuchProject],
   },
   {
     description: toolDescription(
@@ -57,18 +55,16 @@ export class ProjectOutline extends Domain.Query(
         "{ id, title, status, priority, sectionId, parentId, requestedBy, waitingOn, blockedBy, followUpOf, relatesTo, revisitOn }. " +
         "requestedBy lists person ids; waitingOn lists { on, followUpOn }; followUpOf lists { taskId, kind }; relatesTo lists { projectId, taskId }. " +
         "Descriptions aren't included.",
-      { spaceId: "<your userId>", projectId: "<project id>" },
+      { projectId: "<project id>" },
     ),
   },
 ) {}
 
 export const ProjectOutlineLive = ProjectOutline.toLayer(
   Effect.gen(function* () {
-    const projects = yield* Project;
-    return Effect.fn(function* ({ spaceId, projectId }) {
-      yield* checkProjectAccess(spaceId);
-      const project = yield* projects.get(projectKey(spaceId, projectId));
-      if (project._tag !== "Active") return yield* new NoSuchProject({ projectId });
+    const readProject = yield* projectReader;
+    return Effect.fn(function* ({ projectId }) {
+      const { project } = yield* readProject(projectId);
       return {
         project: { id: projectId, name: project.name },
         sections: project.sections.map((section) => ({

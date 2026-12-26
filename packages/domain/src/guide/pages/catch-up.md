@@ -3,7 +3,7 @@
 `TaskContext` gives everything about one task in a single read. Call it before you start working on a task, and again after a break.
 
 ```sh
-noteit api task-context --json '{"input":{"spaceId":"<your userId>","projectId":"<project id>","taskId":"<task id>"}}'
+noteit api task-context --json '{"input":{"taskId":"<task id>"}}'
 ```
 
 It answers `{ project, task, ancestors, subtree, relations, notes, openFyis, reads, activity }`:

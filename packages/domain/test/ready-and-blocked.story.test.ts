@@ -5,7 +5,6 @@ import { CurrentActor } from "../src/current-actor.context.ts";
 import { KnownPeople } from "../src/known-people.context.ts";
 import { PersonCreated } from "../src/people/create-person.command.ts";
 import { PeopleDirectory } from "../src/people/people-directory.aggregate.ts";
-import { NoAccess } from "../src/project/no-access.rejection.ts";
 import { NoSuchProject } from "../src/project/no-such-project.rejection.ts";
 import { BlockedTasks, type BlockedTasksResult } from "../src/task/blocked-tasks.query.ts";
 import { BlockerAdded } from "../src/task/add-blocker.command.ts";
@@ -22,7 +21,6 @@ import {
   ana,
   anaInClaudeCode,
   anasWebsite,
-  ben,
   benInClaudeCode,
   buildTask,
   carla,
@@ -90,7 +88,7 @@ describe("ReadyTasks", () => {
   it.effect("lists open tasks with no open blocker and nothing to wait on", () =>
     story(
       ...launchPlan,
-      Story.query(ReadyTasks, at, (result) => {
+      Story.query(ReadyTasks, { projectId: website }, (result) => {
         expect(result).toEqual({
           tasks: [
             {
@@ -111,7 +109,7 @@ describe("ReadyTasks", () => {
       ...launchPlan,
       Story.when(new StartTask({ ...cites, ...at, taskId: designTask })),
       Story.then(anasWebsite, new TaskStarted({ ...cites, taskId: designTask, actor })),
-      Story.query(ReadyTasks, at, (result) => {
+      Story.query(ReadyTasks, { projectId: website }, (result) => {
         expect(readyIds(result)).toEqual([]);
       }),
       Story.when(new CompleteTask({ ...cites, ...at, taskId: designTask })),
@@ -119,21 +117,21 @@ describe("ReadyTasks", () => {
         anasWebsite,
         new TaskCompleted({ ...cites, taskId: designTask, completedAt: storyStart, actor }),
       ),
-      Story.query(ReadyTasks, at, (result) => {
+      Story.query(ReadyTasks, { projectId: website }, (result) => {
         expect(readyIds(result)).toEqual([buildTask]);
       }),
     ),
   );
 
-  it.effect("rejects another user's space and a missing project", () =>
+  it.effect("rejects another user's project and a missing project", () =>
     story(
       ...launchPlan,
-      Story.query(ReadyTasks, { ...at, projectId: shop }),
+      Story.query(ReadyTasks, { projectId: shop }),
       Story.rejected(new NoSuchProject({ projectId: shop })),
       Story.provide(CurrentActor, benInClaudeCode),
       citing,
-      Story.query(ReadyTasks, at),
-      Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
+      Story.query(ReadyTasks, { projectId: website }),
+      Story.rejected(new NoSuchProject({ projectId: website })),
     ),
   );
 });
@@ -142,7 +140,7 @@ describe("BlockedTasks", () => {
   it.effect("lists blocked tasks with their open blockers", () =>
     story(
       ...launchPlan,
-      Story.query(BlockedTasks, at, (result) => {
+      Story.query(BlockedTasks, { projectId: website }, (result) => {
         expect(result).toEqual({
           tasks: [
             {
@@ -170,15 +168,15 @@ describe("BlockedTasks", () => {
     ),
   );
 
-  it.effect("rejects another user's space and a missing project", () =>
+  it.effect("rejects another user's project and a missing project", () =>
     story(
       ...launchPlan,
-      Story.query(BlockedTasks, { ...at, projectId: shop }),
+      Story.query(BlockedTasks, { projectId: shop }),
       Story.rejected(new NoSuchProject({ projectId: shop })),
       Story.provide(CurrentActor, benInClaudeCode),
       citing,
-      Story.query(BlockedTasks, at),
-      Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
+      Story.query(BlockedTasks, { projectId: website }),
+      Story.rejected(new NoSuchProject({ projectId: website })),
     ),
   );
 });
@@ -187,15 +185,19 @@ describe("Ready and blocked as the work moves", () => {
   it.effect("change as blockers complete and waits clear", () =>
     story(
       ...launchPlan,
-      Story.query(ReadyTasks, at, (result) => expect(readyIds(result)).toEqual([designTask])),
+      Story.query(ReadyTasks, { projectId: website }, (result) =>
+        expect(readyIds(result)).toEqual([designTask]),
+      ),
 
       Story.when(new CompleteTask({ ...cites, ...at, taskId: designTask })),
       Story.then(
         anasWebsite,
         new TaskCompleted({ ...cites, taskId: designTask, completedAt: storyStart, actor }),
       ),
-      Story.query(ReadyTasks, at, (result) => expect(readyIds(result)).toEqual([buildTask])),
-      Story.query(BlockedTasks, at, (result) =>
+      Story.query(ReadyTasks, { projectId: website }, (result) =>
+        expect(readyIds(result)).toEqual([buildTask]),
+      ),
+      Story.query(BlockedTasks, { projectId: website }, (result) =>
         expect(blockedIds(result)).toEqual([
           { taskId: launchTask, openBlockers: [buildTask, copyTask] },
         ]),
@@ -206,7 +208,7 @@ describe("Ready and blocked as the work moves", () => {
         anasWebsite,
         new WaitingOnCleared({ ...cites, taskId: copyTask, on: onCarla, actor }),
       ),
-      Story.query(ReadyTasks, at, (result) =>
+      Story.query(ReadyTasks, { projectId: website }, (result) =>
         expect(readyIds(result)).toEqual([buildTask, copyTask]),
       ),
 
@@ -220,13 +222,19 @@ describe("Ready and blocked as the work moves", () => {
         anasWebsite,
         new TaskCompleted({ ...cites, taskId: copyTask, completedAt: storyStart, actor }),
       ),
-      Story.query(ReadyTasks, at, (result) => expect(readyIds(result)).toEqual([launchTask])),
-      Story.query(BlockedTasks, at, (result) => expect(blockedIds(result)).toEqual([])),
+      Story.query(ReadyTasks, { projectId: website }, (result) =>
+        expect(readyIds(result)).toEqual([launchTask]),
+      ),
+      Story.query(BlockedTasks, { projectId: website }, (result) =>
+        expect(blockedIds(result)).toEqual([]),
+      ),
 
       Story.when(new ReopenTask({ ...cites, ...at, taskId: buildTask })),
       Story.then(anasWebsite, new TaskReopened({ ...cites, taskId: buildTask, actor })),
-      Story.query(ReadyTasks, at, (result) => expect(readyIds(result)).toEqual([buildTask])),
-      Story.query(BlockedTasks, at, (result) =>
+      Story.query(ReadyTasks, { projectId: website }, (result) =>
+        expect(readyIds(result)).toEqual([buildTask]),
+      ),
+      Story.query(BlockedTasks, { projectId: website }, (result) =>
         expect(blockedIds(result)).toEqual([{ taskId: launchTask, openBlockers: [buildTask] }]),
       ),
 
@@ -235,7 +243,9 @@ describe("Ready and blocked as the work moves", () => {
         anasWebsite,
         new WaitingOnAdded({ ...cites, taskId: buildTask, on: onCarla, followUpOn: null, actor }),
       ),
-      Story.query(ReadyTasks, at, (result) => expect(readyIds(result)).toEqual([])),
+      Story.query(ReadyTasks, { projectId: website }, (result) =>
+        expect(readyIds(result)).toEqual([]),
+      ),
     ),
   );
 });

@@ -3,10 +3,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { NoSuchPerson } from "../people/no-such-person.rejection.ts";
-import { checkPeopleAccess } from "../people/people-access.ts";
 import { PeopleList } from "../people/people-list.view.ts";
 import { PersonId } from "../people/person.id.ts";
-import { NoAccess } from "../project/no-access.rejection.ts";
 import { Project } from "../project/project.aggregate.ts";
 import { ProjectId, projectKey } from "../project/project.id.ts";
 import { ProjectList } from "../project/project-list.view.ts";
@@ -14,8 +12,8 @@ import { Session } from "../session.middleware.ts";
 import { TaskStatus } from "../task/task-status.ts";
 import { TaskId } from "../task/task.id.ts";
 import { toolDescription } from "../tool-description.ts";
-import { UserId } from "../user/user.id.ts";
 import { NoteId } from "./note.id.ts";
+import { currentSpace } from "../current-actor.context.ts";
 
 export const OpenFyi = Schema.Struct({
   projectId: ProjectId,
@@ -33,7 +31,7 @@ type OpenFyi = typeof OpenFyi.Type;
 export class OpenFyis extends Domain.Query(
   "OpenFyis",
   {
-    input: { spaceId: UserId, personId: PersonId },
+    input: { personId: PersonId },
     success: Schema.Struct({
       personId: PersonId,
       name: Schema.NonEmptyString,
@@ -41,7 +39,7 @@ export class OpenFyis extends Domain.Query(
     }),
     waitsFor: [PeopleList, ProjectList],
     middleware: [Session],
-    rejects: [NoAccess, NoSuchPerson],
+    rejects: [NoSuchPerson],
   },
   {
     description: toolDescription(
@@ -49,7 +47,7 @@ export class OpenFyis extends Domain.Query(
         "Each names its task and note; resolve one with ResolveFyi once they have been told. " +
         "replacedBy is the note that replaces it, or null while it is current. " +
         "In your projects' order, then in the order they were written.",
-      { spaceId: "<your userId>", personId: "<person id>" },
+      { personId: "<person id>" },
     ),
   },
 ) {}
@@ -59,8 +57,8 @@ export const OpenFyisLive = OpenFyis.toLayer(
     const peopleLists = yield* PeopleList;
     const projectLists = yield* ProjectList;
     const projects = yield* Project;
-    return Effect.fn(function* ({ spaceId, personId }) {
-      yield* checkPeopleAccess(spaceId);
+    return Effect.fn(function* ({ personId }) {
+      const spaceId = yield* currentSpace;
       const people = Option.match(yield* peopleLists.get(spaceId).pipe(Effect.orDie), {
         onNone: () => [],
         onSome: (l) => l.people,

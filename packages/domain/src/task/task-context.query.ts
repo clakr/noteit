@@ -11,8 +11,6 @@ import {
 import { TaskActivity, taskActivityKey } from "../activity/task-activity.view.ts";
 import { ShownNote, showNotes } from "../note/shown-note.ts";
 import { PersonId } from "../people/person.id.ts";
-import { NoAccess } from "../project/no-access.rejection.ts";
-import { NoSuchProject } from "../project/no-such-project.rejection.ts";
 import {
   type Active,
   findTask,
@@ -20,16 +18,15 @@ import {
   openBlockers,
   Project,
   type Task,
-  taskIn,
 } from "../project/project.aggregate.ts";
-import { InProject, ProjectId, projectKey } from "../project/project.id.ts";
-import { checkProjectAccess } from "../project/project-access.ts";
+import { ProjectId, projectKey } from "../project/project.id.ts";
 import { SectionId } from "../project/section.id.ts";
 import { Session } from "../session.middleware.ts";
 import { ProjectRead, ProjectReads, readsForTask } from "../source/project-reads.view.ts";
 import { SourceList } from "../source/source-list.view.ts";
 import { toolDescription } from "../tool-description.ts";
 import { FollowUpKind } from "./follow-up.ts";
+import { taskReader } from "./locate-task.ts";
 import { FollowUpDate } from "./follow-up-date.ts";
 import { PriorityLevel } from "./priority-level.ts";
 import { TaskStatus } from "./task-status.ts";
@@ -99,11 +96,11 @@ export type TaskContextResult = typeof TaskContextResult.Type;
 export class TaskContext extends Domain.Query(
   "TaskContext",
   {
-    input: { ...InProject, taskId: TaskId },
+    input: { taskId: TaskId },
     success: TaskContextResult,
     waitsFor: [TaskActivity, SourceList, ProjectReads],
     middleware: [Session],
-    rejects: [NoAccess, NoSuchProject, NoSuchTask],
+    rejects: [NoSuchTask],
   },
   {
     description: toolDescription(
@@ -117,7 +114,7 @@ export class TaskContext extends Domain.Query(
         "reads are the reads of sources logged for this task, each { sourceId, from, to, at }, ordered by from. " +
         `activity is the first page of TaskActivityLog (${DefaultActivityPageSize} entries, oldest first): ` +
         "if its cursor isn't null, pass it as after to TaskActivityLog for the rest.",
-      { spaceId: "<your userId>", projectId: "<project id>", taskId: "<task id>" },
+      { taskId: "<task id>" },
     ),
   },
 ) {}
@@ -168,11 +165,9 @@ export const TaskContextLive = TaskContext.toLayer(
     const logs = yield* TaskActivity;
     const lists = yield* SourceList;
     const projectReads = yield* ProjectReads;
-    return Effect.fn(function* ({ spaceId, projectId, taskId }) {
-      yield* checkProjectAccess(spaceId);
-      const project = yield* projects.get(projectKey(spaceId, projectId));
-      if (project._tag !== "Active") return yield* new NoSuchProject({ projectId });
-      const task = yield* taskIn(project, taskId);
+    const readTask = yield* taskReader;
+    return Effect.fn(function* ({ taskId }) {
+      const { spaceId, projectId, project, task } = yield* readTask(taskId);
 
       const relatesTo: Array<typeof RelatedElsewhere.Type> = [];
       for (const ref of task.relatesTo) {

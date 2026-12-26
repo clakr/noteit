@@ -139,7 +139,7 @@ const attach = Effect.fn("attach")(function* (request: AttachRequest) {
           Effect.mapError(invalidInput),
           Effect.map((payload) => ({ _tag: "AttachFiles" as const, payload })),
         );
-  const { spaceId, projectId } = write.payload.input;
+  const { projectId } = write.payload.input;
   const checked = (write.payload.input.attachments ?? []).map(({ attachmentId }, i) => ({
     attachmentId,
     file: files[i]!,
@@ -152,7 +152,6 @@ const attach = Effect.fn("attach")(function* (request: AttachRequest) {
   for (const { attachmentId, file } of checked) {
     const grant = yield* client
       .UploadUrl({
-        spaceId,
         projectId,
         attachmentId,
         contentType: contentTypeOf(file),

@@ -24,6 +24,7 @@ import {
   ana,
   anaInClaudeCode,
   anasShop,
+  anasTaskIndex,
   anasWebsite,
   ben,
   benInClaudeCode,
@@ -34,6 +35,7 @@ import {
   footer,
   hero,
   homepage,
+  indexed,
   relayedSource,
   relayedSourceKind,
   shop,
@@ -79,22 +81,23 @@ const revisitSet = (taskId: TaskId, revisitOn: FollowUpDate | null) =>
 describe("CompleteTask with revisitOn", () => {
   it.effect("keeps the revisit date with the completion, in TaskContext and ProjectOutline", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageTask,
       Story.when(
         new CompleteTask({ ...cites, ...onHomepage, outcome: "Shipped", revisitOn: june1 }),
       ),
       Story.then(anasWebsite, completedAt(homepage, { outcome: "Shipped", revisitOn: june1 })),
-      Story.query(TaskContext, onHomepage, (context) => {
+      Story.query(TaskContext, { taskId: homepage }, (context) => {
         expect(context.task.completion).toEqual({
           at: storyStart,
           outcome: "Shipped",
           revisitOn: june1,
         });
       }),
-      Story.query(ProjectOutline, at, (outline) => {
+      Story.query(ProjectOutline, { projectId: website }, (outline) => {
         expect(outline.tasks[0]?.revisitOn).toBe(june1);
       }),
-      Story.query(TaskActivityLog, onHomepage, [
+      Story.query(TaskActivityLog, { taskId: homepage }, [
         { outcome: { _tag: "Applied", event: { _tag: "TaskCreated" } } },
         {
           outcome: {
@@ -108,13 +111,14 @@ describe("CompleteTask with revisitOn", () => {
 
   it.effect("has a null revisitOn when completed without one", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageTask,
       Story.when(new CompleteTask({ ...cites, ...onHomepage })),
       Story.then(anasWebsite, completedAt(homepage)),
-      Story.query(TaskContext, onHomepage, (context) => {
+      Story.query(TaskContext, { taskId: homepage }, (context) => {
         expect(context.task.completion?.revisitOn).toBeNull();
       }),
-      Story.query(ProjectOutline, at, (outline) => {
+      Story.query(ProjectOutline, { projectId: website }, (outline) => {
         expect(outline.tasks[0]?.revisitOn).toBeNull();
       }),
     ),
@@ -122,17 +126,18 @@ describe("CompleteTask with revisitOn", () => {
 
   it.effect("is cleared by reopening, and the log keeps it", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageTask,
       Story.given(anasWebsite, completedAt(homepage, { revisitOn: june1 })),
       Story.when(new ReopenTask({ ...cites, ...onHomepage })),
       Story.then(anasWebsite, new TaskReopened({ ...cites, taskId: homepage, actor })),
-      Story.query(TaskContext, onHomepage, (context) => {
+      Story.query(TaskContext, { taskId: homepage }, (context) => {
         expect(context.task.completion).toBeNull();
       }),
-      Story.query(ProjectOutline, at, (outline) => {
+      Story.query(ProjectOutline, { projectId: website }, (outline) => {
         expect(outline.tasks[0]?.revisitOn).toBeNull();
       }),
-      Story.query(TaskActivityLog, onHomepage, [
+      Story.query(TaskActivityLog, { taskId: homepage }, [
         { outcome: { _tag: "Applied", event: { _tag: "TaskCreated" } } },
         { outcome: { _tag: "Applied", event: { _tag: "TaskCompleted", revisitOn: june1 } } },
         { outcome: { _tag: "Applied", event: { _tag: "TaskReopened" } } },
@@ -144,18 +149,19 @@ describe("CompleteTask with revisitOn", () => {
 describe("SetRevisit", () => {
   it.effect("sets a revisit date on a completed task, as a late note", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageTask,
       Story.given(anasWebsite, completedAt(homepage, { outcome: "Shipped" })),
       Story.when(new SetRevisit({ ...cites, ...onHomepage, revisitOn: june1 })),
       Story.then(anasWebsite, revisitSet(homepage, june1)),
-      Story.query(TaskContext, onHomepage, (context) => {
+      Story.query(TaskContext, { taskId: homepage }, (context) => {
         expect(context.task.completion).toEqual({
           at: storyStart,
           outcome: "Shipped",
           revisitOn: june1,
         });
       }),
-      Story.query(TaskActivityLog, onHomepage, (page) => {
+      Story.query(TaskActivityLog, { taskId: homepage }, (page) => {
         expect(page.entries.at(-1)?.outcome).toEqual({
           _tag: "Applied",
           event: { _tag: "TaskRevisitSet", taskId: homepage, revisitOn: june1, late: true },
@@ -167,6 +173,7 @@ describe("SetRevisit", () => {
 
   it.effect("changes or clears the date, and records nothing for the date it has", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageTask,
       Story.given(anasWebsite, completedAt(homepage, { revisitOn: june1 })),
       Story.when(new SetRevisit({ ...cites, ...onHomepage, revisitOn: june1 })),
@@ -177,7 +184,7 @@ describe("SetRevisit", () => {
       Story.then(anasWebsite, revisitSet(homepage, null)),
       Story.when(new SetRevisit({ ...cites, ...onHomepage, revisitOn: null })),
       Story.then(anasWebsite),
-      Story.query(TaskContext, onHomepage, (context) => {
+      Story.query(TaskContext, { taskId: homepage }, (context) => {
         expect(context.task.completion?.revisitOn).toBeNull();
       }),
     ),
@@ -211,11 +218,12 @@ describe("SetRevisit", () => {
 
   it.effect("sets a date on a task completed before completions were kept", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageTask,
       Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
       Story.when(new SetRevisit({ ...cites, ...onHomepage, revisitOn: june1 })),
       Story.then(anasWebsite, revisitSet(homepage, june1)),
-      Story.query(TaskContext, onHomepage, (context) => {
+      Story.query(TaskContext, { taskId: homepage }, (context) => {
         expect(context.task.completion).toEqual({ at: null, outcome: null, revisitOn: june1 });
       }),
     ),
@@ -257,7 +265,7 @@ describe("RevisitsDue", () => {
   it.effect("lists completed tasks across projects due on or before the day, earliest first", () =>
     story(
       ...revisits,
-      Story.query(RevisitsDue, { spaceId: ana, on: june8 }, (result) => {
+      Story.query(RevisitsDue, { on: june8 }, (result) => {
         expect(result).toEqual({
           tasks: [
             due(website, hero, june1, null, homepage),
@@ -266,7 +274,7 @@ describe("RevisitsDue", () => {
           ],
         });
       }),
-      Story.query(RevisitsDue, { spaceId: ana, on: FollowUpDate.make("2027-05-31") }, (result) => {
+      Story.query(RevisitsDue, { on: FollowUpDate.make("2027-05-31") }, (result) => {
         expect(result).toEqual({ tasks: [] });
       }),
     ),
@@ -283,7 +291,7 @@ describe("RevisitsDue", () => {
         new TaskReopened({ ...cites, taskId: hero, actor }),
         new TaskReopened({ ...cites, taskId: homepage, viaSubtaskId: hero, actor }),
       ),
-      Story.query(RevisitsDue, { spaceId: ana, on: june15 }, (result) => {
+      Story.query(RevisitsDue, { on: june15 }, (result) => {
         expect(result).toEqual({
           tasks: [due(shop, cart, june1), due(shop, checkout, june15)],
         });
@@ -291,14 +299,13 @@ describe("RevisitsDue", () => {
     ),
   );
 
-  it.effect("rejects another user's space", () =>
+  it.effect("shows none of another user's revisits", () =>
     story(
       ...revisits,
       Story.provide(CurrentActor, benInClaudeCode),
       citing,
-      Story.query(RevisitsDue, { spaceId: ana, on: june15 }),
-      Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
-      Story.query(RevisitsDue, { spaceId: ben, on: june15 }, (result) => {
+      Story.query(RevisitsDue, { on: june15 }, { tasks: [] }),
+      Story.query(RevisitsDue, { on: june15 }, (result) => {
         expect(result).toEqual({ tasks: [] });
       }),
     ),

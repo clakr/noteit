@@ -102,7 +102,7 @@ describe("RejectionRecorder", () => {
         .pipe(Effect.flip);
       expect(rejected._tag).toBe("TaskNotOpen");
 
-      const page = yield* noteit.TaskActivityLog(onHomepage, as("anaInClaudeCode"));
+      const page = yield* noteit.TaskActivityLog({ taskId: homepage }, as("anaInClaudeCode"));
       expect(page.cursor).toBeNull();
       expect(page.entries).toMatchObject([
         { actor: anaInClaudeCode, outcome: { _tag: "Applied", event: { _tag: "TaskCreated" } } },
@@ -154,7 +154,7 @@ describe("RejectionRecorder", () => {
         .pipe(Effect.flip);
       expect(rejected._tag).toBe("TaskIsCompleted");
 
-      const page = yield* noteit.TaskActivityLog(onHomepage, as("anaInClaudeCode"));
+      const page = yield* noteit.TaskActivityLog({ taskId: homepage }, as("anaInClaudeCode"));
       const logged = page.entries.at(-1);
       expect(logged?.outcome).toMatchObject({ _tag: "Rejected", command: "StopTask" });
       expect(logged?.session).toStrictEqual(agentSession);
@@ -183,7 +183,7 @@ describe("RejectionRecorder", () => {
         .pipe(Effect.flip);
       expect(refused).toMatchObject({ _tag: "NoAccess", spaceId: ana, yourUserId: ben });
 
-      const page = yield* noteit.TaskActivityLog(onHomepage, as("anaInClaudeCode"));
+      const page = yield* noteit.TaskActivityLog({ taskId: homepage }, as("anaInClaudeCode"));
       expect(page.entries).toMatchObject([{ outcome: { _tag: "Applied" } }]);
     }).pipe(Effect.scoped, Effect.provide(World)),
   );
@@ -215,7 +215,7 @@ describe("RejectionRecorder", () => {
         me,
       );
 
-      const page = yield* noteit.TaskActivityLog(onHomepage, me);
+      const page = yield* noteit.TaskActivityLog({ taskId: homepage }, me);
       expect(page.entries.slice(2)).toMatchObject([
         {
           outcome: {
@@ -233,7 +233,7 @@ describe("RejectionRecorder", () => {
         },
       ]);
 
-      const blockerPage = yield* noteit.TaskActivityLog({ ...onHomepage, taskId: designTask }, me);
+      const blockerPage = yield* noteit.TaskActivityLog({ taskId: designTask }, me);
       expect(blockerPage.entries.map((entry) => entry.outcome)).toMatchObject([
         { _tag: "Applied", event: { _tag: "TaskCreated" } },
         {
@@ -267,7 +267,7 @@ describe("RejectionRecorder", () => {
         { ...cites, ...onHomepage, related: { projectId: shop, taskId: checkout } },
         me,
       );
-      const shopOutline = yield* noteit.ProjectOutline({ spaceId: ana, projectId: shop }, me);
+      const shopOutline = yield* noteit.ProjectOutline({ projectId: shop }, me);
       expect(shopOutline.tasks[0]?.relatesTo).toEqual([{ projectId: website, taskId: homepage }]);
 
       const refused = yield* noteit
@@ -277,7 +277,7 @@ describe("RejectionRecorder", () => {
         )
         .pipe(Effect.flip);
       expect(refused._tag).toBe("RelatedToItself");
-      const page = yield* noteit.TaskActivityLog(onHomepage, me);
+      const page = yield* noteit.TaskActivityLog({ taskId: homepage }, me);
       expect(page.entries.slice(1)).toMatchObject([
         { outcome: { _tag: "Applied", event: { _tag: "RelatesToAdded" } } },
         { outcome: { _tag: "Rejected", command: "AddRelatesTo" } },
@@ -314,7 +314,7 @@ describe("RejectionRecorder", () => {
         .pipe(Effect.flip);
       expect(refused._tag).toBe("NoteReplacesItself");
 
-      const page = yield* noteit.TaskActivityLog(onHomepage, me);
+      const page = yield* noteit.TaskActivityLog({ taskId: homepage }, me);
       expect(page.entries.at(-1)).toMatchObject({
         outcome: {
           _tag: "Rejected",

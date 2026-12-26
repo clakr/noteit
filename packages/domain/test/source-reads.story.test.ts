@@ -37,7 +37,6 @@ const story = Story.make(Noteit, storyOptions);
 const actor = anaInClaudeCode;
 const anasChat = Source.ref(sourceKey(ana, chat));
 const ofChat = { spaceId: ana, sourceId: chat };
-const ofWebsite = { spaceId: ana, projectId: website };
 const chatCreated = new SourceCreated({
   name: "Website team chat",
   kind: { _tag: "whatsapp" },
@@ -173,7 +172,7 @@ describe("GetProjectReads", () => {
       Story.given(anasChat, chatCreated),
       Story.provide(CurrentActor, actor),
       citing,
-      Story.query(GetProjectReads, ofWebsite, (result) =>
+      Story.query(GetProjectReads, { projectId: website }, (result) =>
         expectEqual(result, {
           sources: [
             {
@@ -205,7 +204,7 @@ describe("GetProjectReads", () => {
       ),
       Story.provide(CurrentActor, actor),
       citing,
-      Story.query(GetProjectReads, ofWebsite, (result) => {
+      Story.query(GetProjectReads, { projectId: website }, (result) => {
         expectEqual(spansOf(result), [
           {
             sourceId: chat,
@@ -229,7 +228,7 @@ describe("GetProjectReads", () => {
       Story.given(anasChat, chatCreated, read(dec15, dec20), read(dec22, dec25)),
       Story.provide(CurrentActor, actor),
       citing,
-      Story.query(GetProjectReads, ofWebsite, (result) =>
+      Story.query(GetProjectReads, { projectId: website }, (result) =>
         expectEqual(spansOf(result), [
           {
             sourceId: chat,
@@ -243,7 +242,7 @@ describe("GetProjectReads", () => {
       ),
       Story.when(new LogRead({ ...cites, ...ofChat, projectId: website, from: dec20, to: dec22 })),
       Story.then(anasChat, read(dec20, dec22)),
-      Story.query(GetProjectReads, ofWebsite, (result) =>
+      Story.query(GetProjectReads, { projectId: website }, (result) =>
         expectEqual(spansOf(result), [
           {
             sourceId: chat,
@@ -272,7 +271,7 @@ describe("GetProjectReads", () => {
       ),
       Story.provide(CurrentActor, actor),
       citing,
-      Story.query(GetProjectReads, ofWebsite, (result) =>
+      Story.query(GetProjectReads, { projectId: website }, (result) =>
         expectEqual(spansOf(result), [
           {
             sourceId: chat,
@@ -316,7 +315,7 @@ describe("GetProjectReads", () => {
           reason: "Nothing new",
         }),
       ),
-      Story.query(GetProjectReads, ofWebsite, (result) =>
+      Story.query(GetProjectReads, { projectId: website }, (result) =>
         expectEqual(spansOf(result), [
           {
             sourceId: chat,
@@ -348,7 +347,7 @@ describe("GetProjectReads", () => {
       ),
       Story.provide(CurrentActor, actor),
       citing,
-      Story.query(GetProjectReads, ofWebsite, (result) =>
+      Story.query(GetProjectReads, { projectId: website }, (result) =>
         expectEqual(spansOf(result), [
           {
             sourceId: chat,
@@ -357,7 +356,7 @@ describe("GetProjectReads", () => {
           },
         ]),
       ),
-      Story.query(GetProjectReads, { spaceId: ana, projectId: shop }, (result) =>
+      Story.query(GetProjectReads, { projectId: shop }, (result) =>
         expectEqual(spansOf(result), [
           {
             sourceId: chat,
@@ -378,7 +377,7 @@ describe("GetProjectReads", () => {
     story(
       Story.provide(CurrentActor, actor),
       citing,
-      Story.query(GetProjectReads, ofWebsite),
+      Story.query(GetProjectReads, { projectId: website }),
       Story.rejected(new NoSuchProject({ projectId: website })),
     ),
   );
@@ -389,8 +388,8 @@ describe("GetProjectReads", () => {
       Story.given(anasChat, chatCreated, read(dec15, dec20)),
       Story.provide(CurrentActor, benInClaudeCode),
       citing,
-      Story.query(GetProjectReads, ofWebsite),
-      Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
+      Story.query(GetProjectReads, { projectId: website }),
+      Story.rejected(new NoSuchProject({ projectId: website })),
     ),
   );
 });

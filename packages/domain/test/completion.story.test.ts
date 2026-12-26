@@ -17,10 +17,12 @@ import {
 import {
   ana,
   anaInClaudeCode,
+  anasTaskIndex,
   anasWebsite,
   cites,
   citing,
   homepage,
+  indexed,
   oldTask,
   storyOptions,
   website,
@@ -82,11 +84,12 @@ const completion = (context: TaskContextResult) => {
 describe("a task's completion", () => {
   it.effect("shows in TaskContext with when it was completed and its outcome", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...givenHomepage,
       Story.clock(firstDone),
       Story.when(new CompleteTask({ ...cites, ...onHomepage, outcome: shipped })),
       completed(firstDone, shipped),
-      Story.query(TaskContext, onHomepage, (context) => {
+      Story.query(TaskContext, { taskId: homepage }, (context) => {
         expect(completion(context)).toEqual({ at: firstDone, outcome: shipped });
       }),
     ),
@@ -94,11 +97,12 @@ describe("a task's completion", () => {
 
   it.effect("has a null outcome when completed without one", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...givenHomepage,
       Story.clock(firstDone),
       Story.when(new CompleteTask({ ...cites, ...onHomepage })),
       completed(firstDone),
-      Story.query(TaskContext, onHomepage, (context) => {
+      Story.query(TaskContext, { taskId: homepage }, (context) => {
         expect(completion(context)).toEqual({ at: firstDone, outcome: null });
       }),
     ),
@@ -106,8 +110,9 @@ describe("a task's completion", () => {
 
   it.effect("is null while the task isn't completed", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...givenHomepage,
-      Story.query(TaskContext, onHomepage, (context) => {
+      Story.query(TaskContext, { taskId: homepage }, (context) => {
         expect(context.task.completion).toBeNull();
       }),
     ),
@@ -115,17 +120,18 @@ describe("a task's completion", () => {
 
   it.effect("is cleared by reopening, and the log keeps the outcome", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...givenHomepage,
       Story.clock(firstDone),
       Story.when(new CompleteTask({ ...cites, ...onHomepage, outcome: shipped })),
       completed(firstDone, shipped),
       Story.when(new ReopenTask({ ...cites, ...onHomepage })),
       reopened,
-      Story.query(TaskContext, onHomepage, (context) => {
+      Story.query(TaskContext, { taskId: homepage }, (context) => {
         expect(context.task.status).toBe("open");
         expect(context.task.completion).toBeNull();
       }),
-      Story.query(TaskActivityLog, onHomepage, [
+      Story.query(TaskActivityLog, { taskId: homepage }, [
         { outcome: { _tag: "Applied", event: { _tag: "TaskCreated" } } },
         { outcome: { _tag: "Applied", event: { _tag: "TaskCompleted", outcome: shipped } } },
         { outcome: { _tag: "Applied", event: { _tag: "TaskReopened" } } },
@@ -135,6 +141,7 @@ describe("a task's completion", () => {
 
   it.effect("shows the latest completion after completing again", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...givenHomepage,
       Story.clock(firstDone),
       Story.when(new CompleteTask({ ...cites, ...onHomepage, outcome: "First try" })),
@@ -144,7 +151,7 @@ describe("a task's completion", () => {
       Story.clock(secondDone),
       Story.when(new CompleteTask({ ...cites, ...onHomepage, outcome: shipped })),
       completed(secondDone, shipped),
-      Story.query(TaskContext, onHomepage, (context) => {
+      Story.query(TaskContext, { taskId: homepage }, (context) => {
         expect(completion(context)).toEqual({ at: secondDone, outcome: shipped });
       }),
     ),
@@ -154,9 +161,10 @@ describe("a task's completion", () => {
     "has a null at, outcome and revisitOn for a task completed before completions were kept",
     () =>
       story(
+        Story.given(anasTaskIndex, indexed(homepage)),
         ...givenHomepage,
         Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
-        Story.query(TaskContext, onHomepage, (context) => {
+        Story.query(TaskContext, { taskId: homepage }, (context) => {
           expect(context.task.completion).toEqual({ at: null, outcome: null, revisitOn: null });
         }),
       ),

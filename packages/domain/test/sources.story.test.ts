@@ -382,7 +382,6 @@ describe("ChangeSourceKind", () => {
 });
 
 const anasCall = Source.ref(sourceKey(ana, callSource));
-const ofCall = { spaceId: ana, sourceId: callSource };
 
 describe("ListSources", () => {
   it.effect("lists the user's sources, oldest first, with their kind and links", () =>
@@ -400,7 +399,7 @@ describe("ListSources", () => {
       ),
       Story.provide(CurrentActor, actor),
       citing,
-      Story.query(ListSources, { spaceId: ana }, (result) =>
+      Story.query(ListSources, {}, (result) =>
         expectEqual(result.sources, [
           {
             sourceId: chat,
@@ -426,9 +425,8 @@ describe("ListSources", () => {
       Story.given(anasChat, chatCreated),
       Story.provide(CurrentActor, benInClaudeCode),
       citing,
-      Story.query(ListSources, { spaceId: ana }),
-      Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
-      Story.query(ListSources, { spaceId: ben }, (result) => expectEqual(result.sources, [])),
+      Story.query(ListSources, {}, { sources: [] }),
+      Story.query(ListSources, {}, (result) => expectEqual(result.sources, [])),
     ),
   );
 });
@@ -449,7 +447,7 @@ describe("GetSource", () => {
       ),
       Story.provide(CurrentActor, actor),
       citing,
-      Story.query(GetSource, ofCall, (result) => {
+      Story.query(GetSource, { sourceId: callSource }, (result) => {
         const { kindHistory, ...current } = result;
         expectEqual(current, {
           sourceId: callSource,
@@ -473,7 +471,7 @@ describe("GetSource", () => {
     story(
       Story.provide(CurrentActor, actor),
       citing,
-      Story.query(GetSource, ofCall),
+      Story.query(GetSource, { sourceId: callSource }),
       Story.rejected(new NoSuchSource({ sourceId: callSource })),
     ),
   );
@@ -483,8 +481,8 @@ describe("GetSource", () => {
       Story.given(anasCall, relayedCall),
       Story.provide(CurrentActor, benInClaudeCode),
       citing,
-      Story.query(GetSource, ofCall),
-      Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
+      Story.query(GetSource, { sourceId: callSource }),
+      Story.rejected(new NoSuchSource({ sourceId: callSource })),
     ),
   );
 });

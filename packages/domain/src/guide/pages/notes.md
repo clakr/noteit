@@ -16,7 +16,7 @@
 ```sh
 noteit attach --space-id <your userId> --project-id <project id> --task-id <task id> --file shot.png --file quote.pdf --body "Hero copy updated on the live site" --source-id <source id>
 noteit attach --space-id <your userId> --project-id <project id> --task-id <task id> --file shot.png --note-id <note id> --source-id <source id>
-noteit api upload-url --space-id <your userId> --project-id <project id> --attachment-id <new id> --content-type image/png --size 48213
+noteit api upload-url --project-id <project id> --attachment-id <new id> --content-type image/png --size 48213
 curl -X PUT -H "content-type: image/png" --data-binary @shot.png "<url from upload-url>"
 noteit api add-note --json '{"input":{"spaceId":"<your userId>","projectId":"<project id>","taskId":"<task id>","noteId":"<new id>","body":"Hero copy updated on the live site","attachments":[{"attachmentId":"<same id>","fileName":"shot.png"}],"source":{"sourceId":"<source id>"}}}'
 noteit api add-fyi --json '{"input":{"spaceId":"<your userId>","projectId":"<project id>","taskId":"<task id>","noteId":"<new id>","body":"The hero copy is final","to":["<person id>"],"source":{"sourceId":"<source id>"}}}'
