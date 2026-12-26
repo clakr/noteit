@@ -1,7 +1,13 @@
 import type { AttachmentRef } from "@noteit/domain/note/attachment-path";
 import type { ShownNote } from "@noteit/domain/note/shown-note";
 import { TaskId } from "@noteit/domain/task/task.id";
-import { IconAdjustmentsHorizontal, IconCheck, IconCopy } from "@tabler/icons-react";
+import {
+  IconAdjustmentsHorizontal,
+  IconCheck,
+  IconCopy,
+  IconMarkdown,
+  IconRobot,
+} from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -16,6 +22,7 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -34,29 +41,43 @@ const taskForAgent = (
 ): string =>
   `Task "${task.title}" in project "${project.name}"\n(projectId: ${project.projectId}, taskId: ${task.taskId})`;
 
-function CopyTask({ text }: { text: string }) {
+const taskAsMarkdown = (task: { taskId: string; title: string }): string =>
+  `[${task.title.replace(/[\\[\]]/g, (char) => `\\${char}`)}](${window.location.origin}/tasks/${task.taskId})`;
+
+function CopyTask({ forAgent, inMarkdown }: { forAgent: string; inMarkdown: string }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
     const timer = window.setTimeout(() => setCopied(false), 1500);
     return () => window.clearTimeout(timer);
   }, [copied]);
+  const copy = (text: string) =>
+    void navigator.clipboard.writeText(text).then(() => setCopied(true));
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Copy task"
-            onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}
-          />
-        }
-      >
-        {copied ? <IconCheck aria-hidden /> : <IconCopy aria-hidden />}
-      </TooltipTrigger>
-      <TooltipContent>Copy task</TooltipContent>
-    </Tooltip>
+    <DropdownMenu>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <DropdownMenuTrigger
+              render={<Button variant="ghost" size="icon-sm" aria-label="Copy task" />}
+            />
+          }
+        >
+          {copied ? <IconCheck aria-hidden /> : <IconCopy aria-hidden />}
+        </TooltipTrigger>
+        <TooltipContent>Copy task</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent align="end" className="w-auto">
+        <DropdownMenuItem onClick={() => copy(forAgent)}>
+          <IconRobot aria-hidden />
+          For an agent
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => copy(inMarkdown)}>
+          <IconMarkdown aria-hidden />
+          In Markdown
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -164,7 +185,7 @@ function Task() {
           <h1 className="font-heading text-lg font-medium">{task.title}</h1>
         </div>
         <div className="flex items-center gap-1">
-          <CopyTask text={taskForAgent(project, task)} />
+          <CopyTask forAgent={taskForAgent(project, task)} inMarkdown={taskAsMarkdown(task)} />
           {hasOutdated && (
             <ViewOptions
               showOutdated={showOutdated}

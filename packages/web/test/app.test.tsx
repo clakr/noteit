@@ -802,14 +802,39 @@ describe("task page", () => {
     ).toEqual(["Copy task", "View options"]);
   });
 
-  it("copies the task with its title, project and ids", async () => {
+  it("copies the task for an agent or as a Markdown link, from the Copy task menu", async () => {
     const user = userEvent.setup();
-    open(`/tasks/${mockups}`, fakeReads());
+    open(
+      `/tasks/${mockups}`,
+      fakeReads({
+        TaskContext: () => {
+          const context = mockupsContext("", []);
+          return Effect.succeed({
+            ...context,
+            task: { ...context.task, title: String.raw`Fix [beta] C:\temp` },
+          });
+        },
+      }),
+    );
     const copy = await screen.findByRole("button", { name: "Copy task" });
     await user.click(copy);
+    const menu = within(await screen.findByRole("menu"));
+    expect(menu.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "For an agent",
+      "In Markdown",
+    ]);
+    await user.click(menu.getByRole("menuitem", { name: "In Markdown" }));
     expect(await navigator.clipboard.readText()).toBe(
-      `Task "Draw mockups" in project "Website"\n(projectId: ${website}, taskId: ${mockups})`,
+      String.raw`[Fix \[beta\] C:\\temp]` + `(${window.location.origin}/tasks/${mockups})`,
     );
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await user.click(copy);
+    await user.click(await screen.findByRole("menuitem", { name: "For an agent" }));
+    expect(await navigator.clipboard.readText()).toBe(
+      String.raw`Task "Fix [beta] C:\temp" in project "Website"` +
+        `\n(projectId: ${website}, taskId: ${mockups})`,
+    );
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
   });
 
   it("shows image attachments as thumbnails that open full size, and PDFs as links", async () => {
