@@ -57,7 +57,6 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
   "NoteitWorker",
   {
     main: import.meta.url,
-    rules: [{ type: "Text", globs: ["**/*.md"] }],
     workersDev: { enabled: true, previewsEnabled: false },
     assets: {
       directory: WebAppDirectory,

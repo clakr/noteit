@@ -10,7 +10,8 @@
     "typecheck": "tsc -b",
     "lint": "oxlint",
     "format": "oxfmt",
-    "format:check": "oxfmt --check"
+    "format:check": "oxfmt --check",
+    "guide:build": "node packages/domain/scripts/build-guide-pages.ts"
   },
   "devDependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.88",
