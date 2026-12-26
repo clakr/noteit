@@ -1,6 +1,12 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "ignorePatterns": ["**/*.md", ".agents/**", "docs/**", "packages/web/src/routeTree.gen.ts"],
+  "ignorePatterns": [
+    "**/*.md",
+    ".agents/**",
+    "docs/**",
+    "packages/web/src/routeTree.gen.ts",
+    "packages/domain/src/guide/guide-pages.generated.ts"
+  ],
   "overrides": [
     {
       "files": ["packages/web/**"],
