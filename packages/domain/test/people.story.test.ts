@@ -11,21 +11,20 @@ import {
 import { FindPeople } from "../src/people/find-people.query.ts";
 import { ListPeople } from "../src/people/list-people.query.ts";
 import { PeopleDirectory } from "../src/people/people-directory.aggregate.ts";
-import { PersonId } from "../src/people/person.id.ts";
 import {
   ana,
   anaInClaudeCode,
   ben,
   benInClaudeCode,
-  storyOptions,
+  carla,
   cites,
   citing,
+  dan,
+  storyOptions,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
 
-const carla = PersonId.make("pe-carla");
-const dan = PersonId.make("pe-dan");
 const anasPeople = PeopleDirectory.ref(ana);
 const bensPeople = PeopleDirectory.ref(ben);
 const actor = anaInClaudeCode;

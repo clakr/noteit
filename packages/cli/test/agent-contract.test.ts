@@ -14,8 +14,21 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import { apiCommand } from "../src/api-command.ts";
 import { actor, world } from "./world.ts";
+import {
+  attachment1,
+  design,
+  note1,
+  note2,
+  person1,
+  sessionSource,
+  source1,
+  source2,
+  task1,
+  task2,
+  website,
+} from "./fixtures.ts";
 
-const at = { spaceId: actor.userId, projectId: "p-website" };
+const at = { spaceId: actor.userId, projectId: website };
 
 const World = world(memoryUploadStorage());
 
@@ -46,10 +59,10 @@ const session = { harness: "<harness>", sessionId: "<session id>" };
 const read = { ...at, from: "2027-06-01T09:00:00Z", to: "2027-06-03T17:45:00Z" };
 
 const sessionKind = { _tag: "session", harness: "<harness>", sessionId: "<session id>" };
-const source = { sourceId: "s-session" };
+const source = { sourceId: sessionSource };
 const citedSession = {
   _tag: "Cited",
-  sourceId: "s-session",
+  sourceId: sessionSource,
   name: "This session",
   kind: sessionKind,
 };
@@ -71,18 +84,18 @@ const scenario = [
   [
     "CreateTask",
     {
-      input: { source, ...at, taskId: "t-1", title: "Homepage", reason: "<reason>", session },
+      input: { source, ...at, taskId: task1, title: "Homepage", reason: "<reason>", session },
       commandId: "c-create-task",
       consistency: "strong",
     },
   ],
   ["ProjectOutline", { input: at }],
   ["UntriagedTasks", { input: at }],
-  ["TaskActivityLog", { input: { ...at, taskId: "t-1" }, take: 1 }],
+  ["TaskActivityLog", { input: { ...at, taskId: task1 }, take: 1 }],
   [
     "CreatePerson",
     {
-      input: { source, spaceId: actor.userId, personId: "pe-1", name: "Carla" },
+      input: { source, spaceId: actor.userId, personId: person1, name: "Carla" },
       consistency: "strong",
     },
   ],
@@ -93,63 +106,66 @@ const scenario = [
       input: {
         source,
         ...at,
-        taskId: "t-1",
-        on: { _tag: "Person", personId: "pe-1" },
+        taskId: task1,
+        on: { _tag: "Person", personId: person1 },
         followUpOn: "2027-06-01",
       },
       commandId: "c-add-waiting-on",
     },
   ],
   ["WaitingByPerson", { input: { spaceId: actor.userId } }],
-  ["UploadUrl", { input: { ...at, attachmentId: "a-1", contentType: "image/png", size: 1024 } }],
+  [
+    "UploadUrl",
+    { input: { ...at, attachmentId: attachment1, contentType: "image/png", size: 1024 } },
+  ],
   [
     "AddNote",
     {
-      input: { source, ...at, taskId: "t-1", noteId: "n-1", body: "Shipped the **hero**" },
+      input: { source, ...at, taskId: task1, noteId: note1, body: "Shipped the **hero**" },
       commandId: "c-add-note",
     },
   ],
   [
     "AddFyi",
     {
-      input: { source, ...at, taskId: "t-1", noteId: "n-2", body: "Copy is final", to: ["pe-1"] },
+      input: { source, ...at, taskId: task1, noteId: note2, body: "Copy is final", to: [person1] },
       commandId: "c-add-fyi",
     },
   ],
   [
     "ReplaceNote",
     {
-      input: { source, ...at, taskId: "t-1", noteId: "n-1", replacedBy: "n-2" },
+      input: { source, ...at, taskId: task1, noteId: note1, replacedBy: note2 },
       commandId: "c-replace-note",
     },
   ],
-  ["TaskNotes", { input: { ...at, taskId: "t-1" } }],
-  ["OpenFyis", { input: { spaceId: actor.userId, personId: "pe-1" } }],
-  ["CreateTask", { input: { source, ...at, taskId: "t-2", title: "Launch" } }],
+  ["TaskNotes", { input: { ...at, taskId: task1 } }],
+  ["OpenFyis", { input: { spaceId: actor.userId, personId: person1 } }],
+  ["CreateTask", { input: { source, ...at, taskId: task2, title: "Launch" } }],
   [
     "AddBlocker",
-    { input: { source, ...at, taskId: "t-2", blockerId: "t-1" }, commandId: "c-add-blocker" },
+    { input: { source, ...at, taskId: task2, blockerId: task1 }, commandId: "c-add-blocker" },
   ],
   [
     "AddRelatesTo",
     {
-      input: { source, ...at, taskId: "t-2", related: { projectId: "p-website", taskId: "t-1" } },
+      input: { source, ...at, taskId: task2, related: { projectId: website, taskId: task1 } },
       commandId: "c-add-relates-to",
       consistency: "strong",
     },
   ],
-  ["TaskContext", { input: { ...at, taskId: "t-1" } }],
+  ["TaskContext", { input: { ...at, taskId: task1 } }],
   ["Guide", { input: {} }],
   [
     "CreateSource",
     {
       input: {
         spaceId: actor.userId,
-        sourceId: "s-1",
+        sourceId: source1,
         name: "Team chat",
         kind: { _tag: "whatsapp" },
-        projectIds: ["p-website"],
-        personIds: ["pe-1"],
+        projectIds: [website],
+        personIds: [person1],
       },
       commandId: "c-create-source",
     },
@@ -160,7 +176,7 @@ const scenario = [
       input: {
         source,
         spaceId: actor.userId,
-        sourceId: "s-1",
+        sourceId: source1,
         kind: { _tag: "meeting", date: "2027-06-01" },
         reason: "<reason>",
       },
@@ -169,24 +185,24 @@ const scenario = [
     },
   ],
   ["ListSources", { input: { spaceId: actor.userId } }],
-  ["GetSource", { input: { spaceId: actor.userId, sourceId: "s-1" } }],
-  ["LogRead", { input: { source, ...read, sourceId: "s-1" } }],
+  ["GetSource", { input: { spaceId: actor.userId, sourceId: source1 } }],
+  ["LogRead", { input: { source, ...read, sourceId: source1 } }],
   [
     "CreateSource",
     {
       input: {
         spaceId: actor.userId,
-        sourceId: "s-2",
+        sourceId: source2,
         name: "Client chat",
         kind: { _tag: "whatsapp" },
-        projectIds: ["p-website"],
+        projectIds: [website],
       },
     },
   ],
   [
     "LogRead",
     {
-      input: { source, ...read, sourceId: "s-2", reason: "<reason>" },
+      input: { source, ...read, sourceId: source2, reason: "<reason>" },
       commandId: "c-log-read",
       consistency: "strong",
     },
@@ -194,7 +210,7 @@ const scenario = [
   ["GetProjectReads", { input: at }],
   ["ReadyTasks", { input: at }],
   ["BlockedTasks", { input: at }],
-  ["SetTaskPriority", { input: { source, ...at, taskId: "t-1", level: "high" } }],
+  ["SetTaskPriority", { input: { source, ...at, taskId: task1, level: "high" } }],
 ] as const;
 
 const withoutTimes = (json: string): unknown =>
@@ -254,24 +270,24 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
     expect(mcp.out.at(-2)).toEqual({
       tasks: [
         {
-          taskId: "t-2",
+          taskId: task2,
           title: "Launch",
           status: "open",
           sectionId: null,
           parentId: null,
-          openBlockers: [{ taskId: "t-1", title: "Homepage", status: "open" }],
+          openBlockers: [{ taskId: task1, title: "Homepage", status: "open" }],
         },
       ],
     });
     expect(mcp.out.at(10)).toEqual({
       people: [
         {
-          personId: "pe-1",
+          personId: person1,
           name: "Carla",
           tasks: [
             {
-              projectId: "p-website",
-              taskId: "t-1",
+              projectId: website,
+              taskId: task1,
               title: "Homepage",
               status: "open",
               parentId: null,
@@ -282,8 +298,8 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
       ],
     });
     expect(mcp.out.at(11)).toEqual({
-      attachmentId: "a-1",
-      url: "memory://pending/u-ana/p-website/a-1?type=image%2Fpng&size=1024&expires=900",
+      attachmentId: attachment1,
+      url: `memory://pending/u-ana/${website}/${attachment1}?type=image%2Fpng&size=1024&expires=900`,
       method: "PUT",
       headers: { "content-type": "image/png", "content-length": "1024" },
       expiresAt: "<expiresAt>",
@@ -291,21 +307,21 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
     expect(mcp.out.at(15)).toEqual({
       notes: [
         {
-          noteId: "n-1",
+          noteId: note1,
           body: "Shipped the **hero**",
           late: false,
           attachments: [],
           fyi: null,
-          replacedBy: "n-2",
+          replacedBy: note2,
           addedAt: "<addedAt>",
           editedAt: null,
         },
         {
-          noteId: "n-2",
+          noteId: note2,
           body: "Copy is final",
           late: false,
           attachments: [],
-          fyi: { to: ["pe-1"], status: "open" },
+          fyi: { to: [person1], status: "open" },
           replacedBy: null,
           addedAt: "<addedAt>",
           editedAt: null,
@@ -313,17 +329,17 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
       ],
     });
     expect(mcp.out.at(16)).toEqual({
-      personId: "pe-1",
+      personId: person1,
       name: "Carla",
       fyis: [
         {
-          projectId: "p-website",
-          taskId: "t-1",
+          projectId: website,
+          taskId: task1,
           taskTitle: "Homepage",
           taskStatus: "open",
-          noteId: "n-2",
+          noteId: note2,
           body: "Copy is final",
-          to: ["pe-1"],
+          to: [person1],
           late: false,
           replacedBy: null,
         },
@@ -342,7 +358,7 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
             _tag: "Applied",
             event: {
               _tag: "TaskCreated",
-              taskId: "t-1",
+              taskId: task1,
               title: "Homepage",
               description: "",
               sectionId: null,
@@ -354,37 +370,37 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
       cursor: null,
     });
     expect(mcp.out.at(20)).toMatchObject({
-      project: { projectId: "p-website", name: "Website" },
-      task: { taskId: "t-1", title: "Homepage", status: "open", requestedBy: [], blocked: false },
+      project: { projectId: website, name: "Website" },
+      task: { taskId: task1, title: "Homepage", status: "open", requestedBy: [], blocked: false },
       ancestors: [],
       subtree: [],
       relations: {
         blockedBy: [],
-        blocks: [{ taskId: "t-2", title: "Launch", status: "open" }],
+        blocks: [{ taskId: task2, title: "Launch", status: "open" }],
         followUpOf: [],
         followedUpBy: [],
-        relatesTo: [{ projectId: "p-website", taskId: "t-2", title: "Launch", status: "open" }],
-        waitingOn: [{ on: { _tag: "Person", personId: "pe-1" }, followUpOn: "2027-06-01" }],
+        relatesTo: [{ projectId: website, taskId: task2, title: "Launch", status: "open" }],
+        waitingOn: [{ on: { _tag: "Person", personId: person1 }, followUpOn: "2027-06-01" }],
       },
       notes: [
-        { noteId: "n-1", replacedBy: "n-2" },
-        { noteId: "n-2", replacedBy: null },
+        { noteId: note1, replacedBy: note2 },
+        { noteId: note2, replacedBy: null },
       ],
-      openFyis: [{ noteId: "n-2" }],
+      openFyis: [{ noteId: note2 }],
       activity: { cursor: null },
     });
     expect(mcp.out.at(21)).toEqual({ guide: GuideIndex });
     const teamChat = {
-      sourceId: "s-1",
+      sourceId: source1,
       name: "Team chat",
       kind: { _tag: "meeting", date: "2027-06-01" },
-      projectIds: ["p-website"],
-      personIds: ["pe-1"],
+      projectIds: [website],
+      personIds: [person1],
     };
     expect(mcp.out.at(24)).toEqual({
       sources: [
         {
-          sourceId: "s-session",
+          sourceId: sessionSource,
           name: "This session",
           kind: sessionKind,
           projectIds: [],
@@ -410,20 +426,20 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
     });
     expect(mcp.out.at(26)).toEqual({
       _tag: "SourceKindHasNoReads",
-      sourceId: "s-1",
+      sourceId: source1,
       kind: { _tag: "meeting", date: "2027-06-01" },
     });
     expect(mcp.out.at(29)).toEqual({
       sources: [
         {
-          sourceId: "s-1",
+          sourceId: source1,
           name: "Team chat",
           kind: { _tag: "meeting", date: "2027-06-01" },
           cursor: null,
           reads: [],
         },
         {
-          sourceId: "s-2",
+          sourceId: source2,
           name: "Client chat",
           kind: { _tag: "whatsapp" },
           cursor: "2027-06-03T17:45:00.000Z",
@@ -482,5 +498,98 @@ it.effect("the CLI refuses an unknown guide topic, naming the topics there are",
       `Invalid value for flag --topic: "billing". Expected: ${topics}`,
     );
     expect(json.exit).toContain(`Invalid input for guide: Expected ${topics}`);
+  }),
+);
+
+const idWrites = (id: (uuid: string) => string) => {
+  const at = { spaceId: actor.userId, projectId: id(website) };
+  const source = { sourceId: id(sessionSource) };
+  const onTask = { source, ...at, taskId: id(task1) };
+  return [
+    [
+      "sourceId",
+      "CreateSource",
+      {
+        spaceId: actor.userId,
+        sourceId: id(sessionSource),
+        name: "This session",
+        kind: sessionKind,
+      },
+    ],
+    ["projectId", "CreateProject", { source, ...at, name: "Website" }],
+    ["sectionId", "CreateSection", { source, ...at, sectionId: id(design), name: "Design" }],
+    ["taskId", "CreateTask", { ...onTask, title: "Homepage" }],
+    [
+      "personId",
+      "CreatePerson",
+      { source, spaceId: actor.userId, personId: id(person1), name: "Carla" },
+    ],
+    ["noteId", "AddNote", { ...onTask, noteId: id(note1), body: "Shipped" }],
+    [
+      "attachmentId",
+      "DeleteAttachment",
+      { ...onTask, noteId: id(note1), attachmentId: id(attachment1) },
+    ],
+  ] as const;
+};
+
+const sendViaMcp = (writes: ReadonlyArray<readonly [kind: string, call: string, input: object]>) =>
+  Effect.gen(function* () {
+    const mcp = yield* McpTest.makeClient(AgentMcp, { protocols: [McpProtocol.v2026_07_28] });
+    const out: Record<string, string> = {};
+    for (const [kind, call, input] of writes) {
+      const result = yield* mcp.callTool({
+        name: DomainAi.toolName({ api: "AgentApi", name: call, operation: "send" }),
+        arguments: { input },
+      });
+      const [content] = result.content;
+      out[kind] = content?.type === "text" ? content.text : JSON.stringify(result);
+    }
+    return out;
+  }).pipe(Effect.scoped, Effect.provide(World));
+
+it.effect("refuses each kind of id that isn't a UUID, saying to send one", () =>
+  Effect.gen(function* () {
+    const out = yield* sendViaMcp(idWrites((uuid) => `not-a-uuid-${uuid.slice(0, 4)}`));
+    expect(Object.keys(out)).toHaveLength(7);
+    for (const [kind, text] of Object.entries(out)) {
+      expect(text).toContain(`Send a UUID\n  at ["input"]["${kind}"]`);
+    }
+  }),
+);
+
+it.effect("accepts each kind of id as an uppercase UUID", () =>
+  Effect.gen(function* () {
+    const out = yield* sendViaMcp(idWrites((uuid) => uuid.toUpperCase()));
+    expect(Object.values(out).map((text) => JSON.parse(text)._tag)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      "NoSuchAttachment",
+    ]);
+  }),
+);
+
+it.effect("MCP and the CLI both say to send a UUID", () =>
+  Effect.gen(function* () {
+    const [, call, input] = idWrites((uuid) => (uuid === task1 ? "t-homepage" : uuid))[3];
+    const mcp = yield* sendViaMcp([["taskId", call, input]]);
+    const cli = yield* Command.runWith(apiCommand, { version: "0.0.0" })([
+      kebab(call),
+      "--json",
+      JSON.stringify({ input }),
+    ]).pipe(
+      Effect.exit,
+      Effect.map(String),
+      Effect.provide(Domain.protocolInProcess(AgentApi)),
+      Effect.provide(World),
+      Effect.provide(NodeServices.layer),
+    );
+    const message = `Send a UUID\n  at ["input"]["taskId"]`;
+    expect(mcp["taskId"]).toContain(message);
+    expect(cli).toContain(message);
   }),
 );

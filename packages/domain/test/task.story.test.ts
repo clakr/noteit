@@ -30,33 +30,44 @@ import {
   anaInClaudeCode,
   anaInOpenCode,
   anasShop,
+  anasTaskIndex,
   anasWebsite,
   ben,
   benInClaudeCode,
-  shop,
-  storyOptions,
-  website,
-  websiteCreated,
+  buildSection,
+  checkout,
   cites,
   citing,
+  designSection,
+  footer,
+  hero,
+  heroCopy,
+  homepage,
+  indexed,
+  shop,
+  storyOptions,
   storyStart,
+  website,
+  websiteCreated,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
 
-const design = SectionId.make("s-design");
-const build = SectionId.make("s-build");
-const homepage = TaskId.make("t-homepage");
-const hero = TaskId.make("t-hero");
-const heroCopy = TaskId.make("t-hero-copy");
-const footer = TaskId.make("t-footer");
-const checkout = TaskId.make("t-checkout");
-
 const at = { spaceId: ana, projectId: website };
 const actor = anaInClaudeCode;
 
-const designCreated = new SectionCreated({ ...cites, sectionId: design, name: "Design", actor });
-const buildCreated = new SectionCreated({ ...cites, sectionId: build, name: "Build", actor });
+const designCreated = new SectionCreated({
+  ...cites,
+  sectionId: designSection,
+  name: "Design",
+  actor,
+});
+const buildCreated = new SectionCreated({
+  ...cites,
+  sectionId: buildSection,
+  name: "Build",
+  actor,
+});
 const created = (
   taskId: TaskId,
   placement: { sectionId?: SectionId; parentId?: TaskId; description?: string } = {},
@@ -97,7 +108,7 @@ describe("CreateTask", () => {
           taskId: homepage,
           title: "Homepage",
           description: "Build the **homepage**.",
-          sectionId: design,
+          sectionId: designSection,
         }),
       ),
       Story.then(
@@ -107,18 +118,19 @@ describe("CreateTask", () => {
           taskId: homepage,
           title: "Homepage",
           description: "Build the **homepage**.",
-          sectionId: design,
+          sectionId: designSection,
           parentId: null,
           actor,
         }),
       ),
+      Story.then(anasTaskIndex, indexed(homepage)),
       Story.query(UntriagedTasks, at, {
         tasks: [
           {
             taskId: homepage,
             title: "Homepage",
             status: "open",
-            sectionId: design,
+            sectionId: designSection,
             parentId: null,
           },
         ],
@@ -131,8 +143,9 @@ describe("CreateTask", () => {
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, actor),
       citing,
-      Story.when(new CreateTask({ ...cites, ...at, taskId: homepage, title: "t-homepage" })),
+      Story.when(new CreateTask({ ...cites, ...at, taskId: homepage, title: homepage })),
       Story.then(anasWebsite, created(homepage)),
+      Story.then(anasTaskIndex, indexed(homepage)),
     ),
   );
 
@@ -146,8 +159,8 @@ describe("CreateTask", () => {
           ...cites,
           ...at,
           taskId: homepage,
-          title: "t-homepage",
-          sectionId: build,
+          title: homepage,
+          sectionId: buildSection,
         }),
       ),
       Story.when(
@@ -155,20 +168,21 @@ describe("CreateTask", () => {
           ...cites,
           ...at,
           taskId: hero,
-          title: "t-hero",
+          title: hero,
           parentId: homepage,
-          sectionId: design,
+          sectionId: designSection,
         }),
       ),
       Story.when(
-        new CreateTask({ ...cites, ...at, taskId: heroCopy, title: "t-hero-copy", parentId: hero }),
+        new CreateTask({ ...cites, ...at, taskId: heroCopy, title: heroCopy, parentId: hero }),
       ),
       Story.then(
         anasWebsite,
-        created(homepage, { sectionId: build }),
-        created(hero, { parentId: homepage, sectionId: design }),
+        created(homepage, { sectionId: buildSection }),
+        created(hero, { parentId: homepage, sectionId: designSection }),
         created(heroCopy, { parentId: hero }),
       ),
+      Story.then(anasTaskIndex, indexed(homepage), indexed(hero), indexed(heroCopy)),
     ),
   );
 
@@ -197,9 +211,9 @@ describe("CreateTask", () => {
       Story.provide(CurrentActor, actor),
       citing,
       Story.when(
-        new CreateTask({ ...cites, ...at, taskId: hero, title: "Hero", sectionId: design }),
+        new CreateTask({ ...cites, ...at, taskId: hero, title: "Hero", sectionId: designSection }),
       ),
-      Story.rejected(new NoSuchSection({ sectionId: design })),
+      Story.rejected(new NoSuchSection({ sectionId: designSection })),
       Story.then(anasWebsite),
     ),
   );
@@ -230,11 +244,12 @@ describe("CreateTask", () => {
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, actor),
       citing,
-      Story.when(new CreateTask({ ...cites, ...at, taskId: homepage, title: "t-homepage" }), {
+      Story.when(new CreateTask({ ...cites, ...at, taskId: homepage, title: homepage }), {
         commandId: "c-1",
       }),
       Story.then(anasWebsite, created(homepage)),
-      Story.when(new CreateTask({ ...cites, ...at, taskId: homepage, title: "t-homepage" }), {
+      Story.then(anasTaskIndex, indexed(homepage)),
+      Story.when(new CreateTask({ ...cites, ...at, taskId: homepage, title: homepage }), {
         commandId: "c-1",
       }),
       Story.then(anasWebsite),
@@ -258,18 +273,24 @@ describe("CreateTask", () => {
 describe("MoveTask", () => {
   it.effect("moves a task to another section and another parent within its project", () =>
     story(
-      Story.given(anasWebsite, ...website_, created(hero, { sectionId: design })),
+      Story.given(anasWebsite, ...website_, created(hero, { sectionId: designSection })),
       Story.provide(CurrentActor, actor),
       citing,
-      Story.when(new MoveTask({ ...cites, ...at, taskId: hero, sectionId: build })),
+      Story.when(new MoveTask({ ...cites, ...at, taskId: hero, sectionId: buildSection })),
       Story.then(
         anasWebsite,
-        new TaskMoved({ ...cites, taskId: hero, sectionId: build, parentId: null, actor }),
+        new TaskMoved({ ...cites, taskId: hero, sectionId: buildSection, parentId: null, actor }),
       ),
       Story.when(new MoveTask({ ...cites, ...at, taskId: hero, parentId: homepage })),
       Story.then(
         anasWebsite,
-        new TaskMoved({ ...cites, taskId: hero, sectionId: build, parentId: homepage, actor }),
+        new TaskMoved({
+          ...cites,
+          taskId: hero,
+          sectionId: buildSection,
+          parentId: homepage,
+          actor,
+        }),
       ),
       Story.when(new MoveTask({ ...cites, ...at, taskId: hero, sectionId: null, parentId: null })),
       Story.then(
@@ -291,8 +312,8 @@ describe("MoveTask", () => {
       citing,
       Story.when(new MoveTask({ ...cites, ...at, taskId: hero, parentId: checkout })),
       Story.rejected(new NoSuchParentTask({ parentId: checkout })),
-      Story.when(new MoveTask({ ...cites, ...at, taskId: hero, sectionId: design })),
-      Story.rejected(new NoSuchSection({ sectionId: design })),
+      Story.when(new MoveTask({ ...cites, ...at, taskId: hero, sectionId: designSection })),
+      Story.rejected(new NoSuchSection({ sectionId: designSection })),
       Story.then(anasWebsite),
       Story.then(anasShop),
     ),
@@ -473,7 +494,7 @@ describe("Task status", () => {
       Story.rejected(new TaskIsCompleted({ taskId: homepage })),
       Story.when(new EditTask({ ...cites, ...at, taskId: homepage, description: "Changed" })),
       Story.rejected(new TaskIsCompleted({ taskId: homepage })),
-      Story.when(new MoveTask({ ...cites, ...at, taskId: homepage, sectionId: design })),
+      Story.when(new MoveTask({ ...cites, ...at, taskId: homepage, sectionId: designSection })),
       Story.rejected(new TaskIsCompleted({ taskId: homepage })),
       Story.when(new SetTaskPriority({ ...cites, ...at, taskId: homepage, level: "p1" })),
       Story.rejected(new TaskIsCompleted({ taskId: homepage })),
@@ -525,7 +546,7 @@ describe("Priority", () => {
       Story.given(
         anasWebsite,
         ...website_,
-        created(hero, { parentId: homepage, sectionId: design }),
+        created(hero, { parentId: homepage, sectionId: designSection }),
         created(footer),
         created(heroCopy),
         new TaskCompleted({ ...cites, taskId: heroCopy, actor }),
@@ -535,7 +556,7 @@ describe("Priority", () => {
       Story.query(UntriagedTasks, at, {
         tasks: [
           untriaged(homepage),
-          untriaged(hero, { parentId: homepage, sectionId: design }),
+          untriaged(hero, { parentId: homepage, sectionId: designSection }),
           untriaged(footer),
         ],
       }),
@@ -555,7 +576,7 @@ describe("Priority", () => {
         new TaskPrioritySet({ ...cites, taskId: footer, level: "p2", actor }),
       ),
       Story.query(UntriagedTasks, at, {
-        tasks: [untriaged(hero, { parentId: homepage, sectionId: design })],
+        tasks: [untriaged(hero, { parentId: homepage, sectionId: designSection })],
       }),
     ),
   );

@@ -11,13 +11,21 @@ import { Noteit, NoteitHandlers } from "../src/noteit.model.ts";
 import { PeopleLookupLive } from "../src/people-lookup.middleware.ts";
 import { RejectionRecorderLive } from "../src/rejection-recorder.ts";
 import { Session } from "../src/session.middleware.ts";
-import { SourceId } from "../src/source/source.id.ts";
 import { HarnessSessionLookupLive } from "../src/harness-session.middleware.ts";
 import { SourceLookupLive } from "../src/source-lookup.ts";
 import { CreateTask } from "../src/task/create-task.command.ts";
-import { TaskId } from "../src/task/task.id.ts";
 import { UploadCheckLive } from "../src/upload-check.middleware.ts";
-import { ana, anaInClaudeCode, ben, benInClaudeCode, website } from "./fixtures.ts";
+import {
+  ana,
+  anaInClaudeCode,
+  ben,
+  benInClaudeCode,
+  benSource,
+  homepage,
+  missingSource,
+  sessionSource,
+  website,
+} from "./fixtures.ts";
 
 const actors = { anaInClaudeCode, benInClaudeCode };
 const ActorName = "x-test-actor";
@@ -42,8 +50,6 @@ const World = Layer.mergeAll(
   Layer.provide(Domain.InMemory),
 );
 
-const session = SourceId.make("s-session");
-const homepage = TaskId.make("t-homepage");
 const onHomepage = { spaceId: ana, projectId: website, taskId: homepage };
 const sessionKind = { _tag: "session", harness: "<harness>", sessionId: "<session id>" } as const;
 
@@ -55,21 +61,21 @@ describe("SourceLookup", () => {
       );
       const me = as("anaInClaudeCode");
       yield* noteit.CreateSource(
-        { spaceId: ana, sourceId: session, name: "This session", kind: sessionKind },
+        { spaceId: ana, sourceId: sessionSource, name: "This session", kind: sessionKind },
         me,
       );
       yield* noteit.CreateProject(
-        { spaceId: ana, projectId: website, name: "Website", source: { sourceId: session } },
+        { spaceId: ana, projectId: website, name: "Website", source: { sourceId: sessionSource } },
         me,
       );
       yield* noteit.CreateTask(
-        { ...onHomepage, title: "Homepage", source: { sourceId: session } },
+        { ...onHomepage, title: "Homepage", source: { sourceId: sessionSource } },
         me,
       );
 
       const page = yield* noteit.TaskActivityLog(onHomepage, me);
       expect(page.entries.map((entry) => entry.source)).toEqual([
-        { _tag: "Cited", sourceId: session, name: "This session", kind: sessionKind },
+        { _tag: "Cited", sourceId: sessionSource, name: "This session", kind: sessionKind },
       ]);
     }).pipe(Effect.scoped, Effect.provide(World)),
   );
@@ -80,27 +86,26 @@ describe("SourceLookup", () => {
         Effect.provideService(Domain.DefaultConsistency, "strong"),
       );
       const me = as("anaInClaudeCode");
-      const missing = SourceId.make("s-missing");
       yield* noteit.CreateSource(
-        { spaceId: ana, sourceId: session, name: "This session", kind: sessionKind },
+        { spaceId: ana, sourceId: sessionSource, name: "This session", kind: sessionKind },
         me,
       );
       yield* noteit.CreateProject(
-        { spaceId: ana, projectId: website, name: "Website", source: { sourceId: session } },
+        { spaceId: ana, projectId: website, name: "Website", source: { sourceId: sessionSource } },
         me,
       );
       yield* noteit.CreateTask(
-        { ...onHomepage, title: "Homepage", source: { sourceId: session } },
+        { ...onHomepage, title: "Homepage", source: { sourceId: sessionSource } },
         me,
       );
       const refused = yield* noteit
-        .StartTask({ ...onHomepage, source: { sourceId: missing } }, me)
+        .StartTask({ ...onHomepage, source: { sourceId: missingSource } }, me)
         .pipe(Effect.flip);
-      expect(refused).toMatchObject({ _tag: "NoSuchSource", sourceId: missing });
+      expect(refused).toMatchObject({ _tag: "NoSuchSource", sourceId: missingSource });
 
       const page = yield* noteit.TaskActivityLog(onHomepage, me);
       expect(page.entries.at(-1)).toMatchObject({
-        source: { _tag: "Missing", sourceId: missing },
+        source: { _tag: "Missing", sourceId: missingSource },
         outcome: { _tag: "Rejected", command: "StartTask", rejection: { _tag: "NoSuchSource" } },
       });
     }).pipe(Effect.scoped, Effect.provide(World)),
@@ -111,22 +116,21 @@ describe("SourceLookup", () => {
       const noteit = yield* AgentApi.clientInProcess.pipe(
         Effect.provideService(Domain.DefaultConsistency, "strong"),
       );
-      const bens = SourceId.make("s-ben");
       yield* noteit.CreateSource(
-        { spaceId: ben, sourceId: bens, name: "Ben's session", kind: sessionKind },
+        { spaceId: ben, sourceId: benSource, name: "Ben's session", kind: sessionKind },
         as("benInClaudeCode"),
       );
       const refused = yield* noteit
         .CreateProject(
-          { spaceId: ana, projectId: website, name: "Website", source: { sourceId: bens } },
+          { spaceId: ana, projectId: website, name: "Website", source: { sourceId: benSource } },
           as("anaInClaudeCode"),
         )
         .pipe(Effect.flip);
-      expect(refused).toMatchObject({ _tag: "NoSuchSource", sourceId: bens });
+      expect(refused).toMatchObject({ _tag: "NoSuchSource", sourceId: benSource });
 
       const intoBensSpace = yield* noteit
         .CreateProject(
-          { spaceId: ben, projectId: website, name: "Website", source: { sourceId: bens } },
+          { spaceId: ben, projectId: website, name: "Website", source: { sourceId: benSource } },
           as("anaInClaudeCode"),
         )
         .pipe(Effect.flip);
@@ -140,6 +144,6 @@ describe("a write without a source", () => {
     const decode = Schema.decodeUnknownExit(Schema.toCodecJson(CreateTask));
     const write = { _tag: "CreateTask", ...onHomepage, title: "Homepage" };
     expect(decode(write)._tag).toBe("Failure");
-    expect(decode({ ...write, source: { sourceId: session } })._tag).toBe("Success");
+    expect(decode({ ...write, source: { sourceId: sessionSource } })._tag).toBe("Success");
   });
 });

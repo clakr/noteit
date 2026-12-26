@@ -16,14 +16,14 @@ import { PeopleLookupLive } from "../src/people-lookup.middleware.ts";
 import { RejectionRecorderLive } from "../src/rejection-recorder.ts";
 import { Session } from "../src/session.middleware.ts";
 import { SourceLookupLive } from "../src/source-lookup.ts";
-import { TaskId } from "../src/task/task.id.ts";
 import { UploadCheckLive } from "../src/upload-check.middleware.ts";
 import {
-  relayedSource,
-  relayedSourceKind,
   ana,
   anaInOpenCode,
   cites,
+  homepage,
+  relayedSource,
+  relayedSourceKind,
   website,
 } from "./fixtures.ts";
 
@@ -40,7 +40,6 @@ const World = Layer.mergeAll(
   Layer.provide(Domain.InMemory),
 );
 
-const homepage = TaskId.make("t-homepage");
 const onHomepage = { spaceId: ana, projectId: website, taskId: homepage };
 const fromHarness = { harness: "opencode", sessionId: "<harness session id>" };
 const inHarness = { headers: { [SessionHeader]: encodeSessionHeader(fromHarness) } };

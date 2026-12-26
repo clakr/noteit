@@ -7,7 +7,7 @@ import { SourceCreated } from "../src/source/create-source.command.ts";
 import { LogRead, ReadLogged, SourceKindHasNoReads } from "../src/source/log-read.command.ts";
 import { ReadEndsBeforeItStarts } from "../src/source/read-ends-before-it-starts.rejection.ts";
 import { Source } from "../src/source/source.aggregate.ts";
-import { SourceId, sourceKey } from "../src/source/source.id.ts";
+import { sourceKey } from "../src/source/source.id.ts";
 import type { SourceKind } from "../src/source/source-kind.ts";
 import { ProjectCreated } from "../src/project/create-project.command.ts";
 import { NoAccess } from "../src/project/no-access.rejection.ts";
@@ -22,18 +22,19 @@ import {
   anasWebsite,
   ben,
   benInClaudeCode,
+  chat,
+  cites,
+  citing,
   shop,
+  shopChat,
   storyOptions,
   website,
   websiteCreated,
-  cites,
-  citing,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
 
 const actor = anaInClaudeCode;
-const chat = SourceId.make("s-chat");
 const anasChat = Source.ref(sourceKey(ana, chat));
 const ofChat = { spaceId: ana, sourceId: chat };
 const ofWebsite = { spaceId: ana, projectId: website };
@@ -60,7 +61,6 @@ const dec25 = at("2026-12-25T12:00:00Z");
 const read = (from: DateTime.Utc, to: DateTime.Utc, projectId = website) =>
   new ReadLogged({ ...cites, projectId, from, to, actor });
 
-const shopChat = SourceId.make("s-shop-chat");
 const anasShopChat = Source.ref(sourceKey(ana, shopChat));
 
 describe("LogRead", () => {

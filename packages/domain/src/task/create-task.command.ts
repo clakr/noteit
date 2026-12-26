@@ -11,6 +11,7 @@ import { SectionId } from "../project/section.id.ts";
 import { toolDescription } from "../tool-description.ts";
 import { NoSuchParentTask } from "./no-such-parent-task.rejection.ts";
 import { TaskReopened } from "./reopen-task.command.ts";
+import { TaskIndexed } from "./task-index.aggregate.ts";
 import { TaskId } from "./task.id.ts";
 
 export class TaskCreated extends Domain.Event("TaskCreated", {
@@ -27,7 +28,7 @@ export class TaskAlreadyExists extends Domain.Rejection(
   "TaskAlreadyExists",
   { taskId: TaskId },
   {
-    description: "This project already has a task with this taskId. Pick another taskId.",
+    description: "Your space already has a task with this taskId. Pick another taskId.",
   },
 ) {}
 
@@ -44,7 +45,7 @@ export class CreateTask extends Domain.Command(
       sectionId: Schema.optionalKey(SectionId),
       parentId: Schema.optionalKey(TaskId),
     },
-    events: [TaskCreated, TaskReopened],
+    events: [TaskCreated, TaskReopened, TaskIndexed],
     rejects: [
       NoAccess,
       NoSuchProject,

@@ -26,23 +26,22 @@ import {
   anasWebsite,
   ben,
   benInClaudeCode,
-  storyOptions,
-  website,
-  websiteCreated,
+  buildTask,
+  checkout,
   cites,
   citing,
+  designTask,
+  launchTask,
+  storyOptions,
   storyStart,
+  website,
+  websiteCreated,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
 
-const design = TaskId.make("t-design");
-const build = TaskId.make("t-build");
-const launch = TaskId.make("t-launch");
-const checkout = TaskId.make("t-checkout");
-
 const at = { spaceId: ana, projectId: website };
-const onBuild = { ...at, taskId: build };
+const onBuild = { ...at, taskId: buildTask };
 const actor = anaInClaudeCode;
 
 const created = (taskId: TaskId) =>
@@ -57,7 +56,13 @@ const created = (taskId: TaskId) =>
   });
 
 const threeTasks = [
-  Story.given(anasWebsite, websiteCreated, created(design), created(build), created(launch)),
+  Story.given(
+    anasWebsite,
+    websiteCreated,
+    created(designTask),
+    created(buildTask),
+    created(launchTask),
+  ),
   Story.provide(CurrentActor, actor),
   citing,
 ] as const;
@@ -66,16 +71,16 @@ describe("AddBlocker", () => {
   it.effect("records that one task blocks another in the same project", () =>
     story(
       ...threeTasks,
-      Story.when(new AddBlocker({ ...cites, ...at, taskId: build, blockerId: design })),
+      Story.when(new AddBlocker({ ...cites, ...at, taskId: buildTask, blockerId: designTask })),
       Story.then(
         anasWebsite,
-        new BlockerAdded({ ...cites, taskId: build, blockerId: design, actor }),
+        new BlockerAdded({ ...cites, taskId: buildTask, blockerId: designTask, actor }),
       ),
       Story.query(ProjectOutline, at, (outline) => {
         expect(outline.tasks.map(({ id, blockedBy }) => ({ id, blockedBy }))).toEqual([
-          { id: design, blockedBy: [] },
-          { id: build, blockedBy: [design] },
-          { id: launch, blockedBy: [] },
+          { id: designTask, blockedBy: [] },
+          { id: buildTask, blockedBy: [designTask] },
+          { id: launchTask, blockedBy: [] },
         ]);
       }),
     ),
@@ -86,9 +91,9 @@ describe("AddBlocker", () => {
       ...threeTasks,
       Story.given(
         anasWebsite,
-        new BlockerAdded({ ...cites, taskId: build, blockerId: design, actor }),
+        new BlockerAdded({ ...cites, taskId: buildTask, blockerId: designTask, actor }),
       ),
-      Story.when(new AddBlocker({ ...cites, ...at, taskId: build, blockerId: design })),
+      Story.when(new AddBlocker({ ...cites, ...at, taskId: buildTask, blockerId: designTask })),
       Story.then(anasWebsite),
     ),
   );
@@ -101,7 +106,7 @@ describe("AddBlocker", () => {
         new ProjectCreated({ ...cites, name: "Shop", actor }),
         created(checkout),
       ),
-      Story.when(new AddBlocker({ ...cites, ...at, taskId: build, blockerId: checkout })),
+      Story.when(new AddBlocker({ ...cites, ...at, taskId: buildTask, blockerId: checkout })),
       Story.rejected(new TaskNotInProject({ taskId: checkout, projectId: website })),
       Story.then(anasWebsite),
     ),
@@ -110,8 +115,8 @@ describe("AddBlocker", () => {
   it.effect("rejects a task blocking itself", () =>
     story(
       ...threeTasks,
-      Story.when(new AddBlocker({ ...cites, ...at, taskId: build, blockerId: build })),
-      Story.rejected(new RelatedToItself({ taskId: build })),
+      Story.when(new AddBlocker({ ...cites, ...at, taskId: buildTask, blockerId: buildTask })),
+      Story.rejected(new RelatedToItself({ taskId: buildTask })),
     ),
   );
 
@@ -120,15 +125,25 @@ describe("AddBlocker", () => {
       ...threeTasks,
       Story.given(
         anasWebsite,
-        new BlockerAdded({ ...cites, taskId: build, blockerId: design, actor }),
-        new BlockerAdded({ ...cites, taskId: launch, blockerId: build, actor }),
+        new BlockerAdded({ ...cites, taskId: buildTask, blockerId: designTask, actor }),
+        new BlockerAdded({ ...cites, taskId: launchTask, blockerId: buildTask, actor }),
       ),
-      Story.when(new AddBlocker({ ...cites, ...at, taskId: design, blockerId: launch })),
+      Story.when(new AddBlocker({ ...cites, ...at, taskId: designTask, blockerId: launchTask })),
       Story.rejected(
-        new BlocksCycle({ taskId: design, blockerId: launch, cycle: [design, build, launch] }),
+        new BlocksCycle({
+          taskId: designTask,
+          blockerId: launchTask,
+          cycle: [designTask, buildTask, launchTask],
+        }),
       ),
-      Story.when(new AddBlocker({ ...cites, ...at, taskId: design, blockerId: build })),
-      Story.rejected(new BlocksCycle({ taskId: design, blockerId: build, cycle: [design, build] })),
+      Story.when(new AddBlocker({ ...cites, ...at, taskId: designTask, blockerId: buildTask })),
+      Story.rejected(
+        new BlocksCycle({
+          taskId: designTask,
+          blockerId: buildTask,
+          cycle: [designTask, buildTask],
+        }),
+      ),
       Story.then(anasWebsite),
     ),
   );
@@ -138,11 +153,17 @@ describe("AddBlocker", () => {
       ...threeTasks,
       Story.given(
         anasWebsite,
-        new BlockerAdded({ ...cites, taskId: build, blockerId: design, actor }),
-        new TaskCompleted({ ...cites, taskId: build, actor }),
+        new BlockerAdded({ ...cites, taskId: buildTask, blockerId: designTask, actor }),
+        new TaskCompleted({ ...cites, taskId: buildTask, actor }),
       ),
-      Story.when(new AddBlocker({ ...cites, ...at, taskId: design, blockerId: build })),
-      Story.rejected(new BlocksCycle({ taskId: design, blockerId: build, cycle: [design, build] })),
+      Story.when(new AddBlocker({ ...cites, ...at, taskId: designTask, blockerId: buildTask })),
+      Story.rejected(
+        new BlocksCycle({
+          taskId: designTask,
+          blockerId: buildTask,
+          cycle: [designTask, buildTask],
+        }),
+      ),
     ),
   );
 
@@ -151,34 +172,40 @@ describe("AddBlocker", () => {
     () =>
       story(
         ...threeTasks,
-        Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: design, actor })),
-        Story.when(new AddBlocker({ ...cites, ...at, taskId: build, blockerId: design })),
+        Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: designTask, actor })),
+        Story.when(new AddBlocker({ ...cites, ...at, taskId: buildTask, blockerId: designTask })),
         Story.then(
           anasWebsite,
-          new BlockerAdded({ ...cites, taskId: build, blockerId: design, late: true, actor }),
+          new BlockerAdded({
+            ...cites,
+            taskId: buildTask,
+            blockerId: designTask,
+            late: true,
+            actor,
+          }),
         ),
-        Story.query(TaskActivityLog, { ...at, taskId: design }, (page) => {
+        Story.query(TaskActivityLog, { ...at, taskId: designTask }, (page) => {
           expect(page.entries.at(-1)?.outcome).toMatchObject({
-            link: { relation: "blocks", taskId: build },
+            link: { relation: "blocks", taskId: buildTask },
             late: true,
           });
         }),
         Story.query(TaskActivityLog, onBuild, (page) => {
           expect(page.entries.at(-1)?.outcome).not.toHaveProperty("late");
         }),
-        Story.when(new AddBlocker({ ...cites, ...at, taskId: design, blockerId: launch })),
-        Story.rejected(new TaskIsCompleted({ taskId: design })),
+        Story.when(new AddBlocker({ ...cites, ...at, taskId: designTask, blockerId: launchTask })),
+        Story.rejected(new TaskIsCompleted({ taskId: designTask })),
       ),
   );
 
   it.effect("rejects a missing task and another user's space", () =>
     story(
       ...threeTasks,
-      Story.when(new AddBlocker({ ...cites, ...at, taskId: checkout, blockerId: design })),
+      Story.when(new AddBlocker({ ...cites, ...at, taskId: checkout, blockerId: designTask })),
       Story.rejected(new NoSuchTask({ taskId: checkout })),
       Story.provide(CurrentActor, benInClaudeCode),
       citing,
-      Story.when(new AddBlocker({ ...cites, ...at, taskId: build, blockerId: design })),
+      Story.when(new AddBlocker({ ...cites, ...at, taskId: buildTask, blockerId: designTask })),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
     ),
   );
@@ -189,7 +216,7 @@ describe("Starting or completing a blocked task", () => {
     ...threeTasks,
     Story.given(
       anasWebsite,
-      new BlockerAdded({ ...cites, taskId: build, blockerId: design, actor }),
+      new BlockerAdded({ ...cites, taskId: buildTask, blockerId: designTask, actor }),
     ),
   ] as const;
 
@@ -198,13 +225,17 @@ describe("Starting or completing a blocked task", () => {
       ...buildBlockedByDesign,
       Story.given(
         anasWebsite,
-        new BlockerAdded({ ...cites, taskId: build, blockerId: launch, actor }),
+        new BlockerAdded({ ...cites, taskId: buildTask, blockerId: launchTask, actor }),
       ),
       Story.when(new StartTask({ ...onBuild, ...cites })),
-      Story.rejected(new TaskIsBlocked({ taskId: build, openBlockers: [design, launch] })),
-      Story.given(anasWebsite, new TaskStarted({ ...cites, taskId: design, actor })),
+      Story.rejected(
+        new TaskIsBlocked({ taskId: buildTask, openBlockers: [designTask, launchTask] }),
+      ),
+      Story.given(anasWebsite, new TaskStarted({ ...cites, taskId: designTask, actor })),
       Story.when(new CompleteTask({ ...onBuild, ...cites })),
-      Story.rejected(new TaskIsBlocked({ taskId: build, openBlockers: [design, launch] })),
+      Story.rejected(
+        new TaskIsBlocked({ taskId: buildTask, openBlockers: [designTask, launchTask] }),
+      ),
       Story.then(anasWebsite),
     ),
   );
@@ -212,13 +243,13 @@ describe("Starting or completing a blocked task", () => {
   it.effect("lets it move once every blocker is completed", () =>
     story(
       ...buildBlockedByDesign,
-      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: design, actor })),
+      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: designTask, actor })),
       Story.when(new StartTask({ ...onBuild, ...cites })),
-      Story.then(anasWebsite, new TaskStarted({ ...cites, taskId: build, actor })),
+      Story.then(anasWebsite, new TaskStarted({ ...cites, taskId: buildTask, actor })),
       Story.when(new CompleteTask({ ...onBuild, ...cites })),
       Story.then(
         anasWebsite,
-        new TaskCompleted({ ...cites, taskId: build, completedAt: storyStart, actor }),
+        new TaskCompleted({ ...cites, taskId: buildTask, completedAt: storyStart, actor }),
       ),
     ),
   );
@@ -228,11 +259,11 @@ describe("Starting or completing a blocked task", () => {
       ...buildBlockedByDesign,
       Story.given(
         anasWebsite,
-        new TaskCompleted({ ...cites, taskId: design, actor }),
-        new TaskReopened({ ...cites, taskId: design, actor }),
+        new TaskCompleted({ ...cites, taskId: designTask, actor }),
+        new TaskReopened({ ...cites, taskId: designTask, actor }),
       ),
       Story.when(new StartTask({ ...onBuild, ...cites })),
-      Story.rejected(new TaskIsBlocked({ taskId: build, openBlockers: [design] })),
+      Story.rejected(new TaskIsBlocked({ taskId: buildTask, openBlockers: [designTask] })),
     ),
   );
 
@@ -246,8 +277,8 @@ describe("Starting or completing a blocked task", () => {
         anasWebsite,
         new TaskStarted({
           ...cites,
-          taskId: build,
-          overrodeBlockers: [design],
+          taskId: buildTask,
+          overrodeBlockers: [designTask],
           actor,
           reason: "Design signed off verbally",
         }),
@@ -259,9 +290,9 @@ describe("Starting or completing a blocked task", () => {
         anasWebsite,
         new TaskCompleted({
           ...cites,
-          taskId: build,
+          taskId: buildTask,
           completedAt: storyStart,
-          overrodeBlockers: [design],
+          overrodeBlockers: [designTask],
           actor,
           reason: "Shipped behind a flag",
         }),
@@ -272,14 +303,14 @@ describe("Starting or completing a blocked task", () => {
             reason: "Design signed off verbally",
             outcome: {
               _tag: "Applied",
-              event: { _tag: "TaskStarted", taskId: build, overrodeBlockers: [design] },
+              event: { _tag: "TaskStarted", taskId: buildTask, overrodeBlockers: [designTask] },
             },
           },
           {
             reason: "Shipped behind a flag",
             outcome: {
               _tag: "Applied",
-              event: { _tag: "TaskCompleted", taskId: build, overrodeBlockers: [design] },
+              event: { _tag: "TaskCompleted", taskId: buildTask, overrodeBlockers: [designTask] },
             },
           },
         ]);
@@ -291,9 +322,9 @@ describe("Starting or completing a blocked task", () => {
     story(
       ...buildBlockedByDesign,
       Story.when(new StartTask({ ...cites, ...onBuild, force: true })),
-      Story.rejected(new ForceNeedsReason({ taskId: build, openBlockers: [design] })),
+      Story.rejected(new ForceNeedsReason({ taskId: buildTask, openBlockers: [designTask] })),
       Story.when(new CompleteTask({ ...cites, ...onBuild, force: true })),
-      Story.rejected(new ForceNeedsReason({ taskId: build, openBlockers: [design] })),
+      Story.rejected(new ForceNeedsReason({ taskId: buildTask, openBlockers: [designTask] })),
       Story.then(anasWebsite),
     ),
   );
@@ -302,7 +333,7 @@ describe("Starting or completing a blocked task", () => {
     story(
       ...threeTasks,
       Story.when(new StartTask({ ...cites, ...onBuild, force: true })),
-      Story.then(anasWebsite, new TaskStarted({ ...cites, taskId: build, actor })),
+      Story.then(anasWebsite, new TaskStarted({ ...cites, taskId: buildTask, actor })),
     ),
   );
 });
@@ -315,8 +346,8 @@ describe("A blocks link in the activity log", () => {
         new AddBlocker({
           ...cites,
           ...at,
-          taskId: build,
-          blockerId: design,
+          taskId: buildTask,
+          blockerId: designTask,
           reason: "Needs specs",
         }),
       ),
@@ -324,16 +355,16 @@ describe("A blocks link in the activity log", () => {
         anasWebsite,
         new BlockerAdded({
           ...cites,
-          taskId: build,
-          blockerId: design,
+          taskId: buildTask,
+          blockerId: designTask,
           actor,
           reason: "Needs specs",
         }),
       ),
-      Story.when(new RemoveBlocker({ ...cites, ...at, taskId: build, blockerId: design })),
+      Story.when(new RemoveBlocker({ ...cites, ...at, taskId: buildTask, blockerId: designTask })),
       Story.then(
         anasWebsite,
-        new BlockerRemoved({ ...cites, taskId: build, blockerId: design, actor }),
+        new BlockerRemoved({ ...cites, taskId: buildTask, blockerId: designTask, actor }),
       ),
       Story.query(TaskActivityLog, onBuild, (page) => {
         expect(page.entries.slice(1).map(({ reason, outcome }) => ({ reason, outcome }))).toEqual([
@@ -341,41 +372,41 @@ describe("A blocks link in the activity log", () => {
             reason: "Needs specs",
             outcome: {
               _tag: "Applied",
-              event: { _tag: "BlockerAdded", taskId: build, blockerId: design },
-              link: { relation: "blocked by", taskId: design },
+              event: { _tag: "BlockerAdded", taskId: buildTask, blockerId: designTask },
+              link: { relation: "blocked by", taskId: designTask },
             },
           },
           {
             reason: undefined,
             outcome: {
               _tag: "Applied",
-              event: { _tag: "BlockerRemoved", taskId: build, blockerId: design },
-              link: { relation: "blocked by", taskId: design },
+              event: { _tag: "BlockerRemoved", taskId: buildTask, blockerId: designTask },
+              link: { relation: "blocked by", taskId: designTask },
             },
           },
         ]);
       }),
-      Story.query(TaskActivityLog, { ...at, taskId: design }, (page) => {
+      Story.query(TaskActivityLog, { ...at, taskId: designTask }, (page) => {
         expect(page.entries.slice(1).map(({ reason, outcome }) => ({ reason, outcome }))).toEqual([
           {
             reason: "Needs specs",
             outcome: {
               _tag: "Applied",
-              event: { _tag: "BlockerAdded", taskId: build, blockerId: design },
-              link: { relation: "blocks", taskId: build },
+              event: { _tag: "BlockerAdded", taskId: buildTask, blockerId: designTask },
+              link: { relation: "blocks", taskId: buildTask },
             },
           },
           {
             reason: undefined,
             outcome: {
               _tag: "Applied",
-              event: { _tag: "BlockerRemoved", taskId: build, blockerId: design },
-              link: { relation: "blocks", taskId: build },
+              event: { _tag: "BlockerRemoved", taskId: buildTask, blockerId: designTask },
+              link: { relation: "blocks", taskId: buildTask },
             },
           },
         ]);
       }),
-      Story.query(TaskActivityLog, { ...at, taskId: launch }, (page) => {
+      Story.query(TaskActivityLog, { ...at, taskId: launchTask }, (page) => {
         expect(page.entries).toHaveLength(1);
       }),
     ),
@@ -386,20 +417,20 @@ describe("A blocks link in the activity log", () => {
       ...threeTasks,
       Story.given(
         anasWebsite,
-        new BlockerAdded({ ...cites, taskId: build, blockerId: design, actor }),
+        new BlockerAdded({ ...cites, taskId: buildTask, blockerId: designTask, actor }),
       ),
       Story.when(new StartTask({ ...cites, ...onBuild, force: true, reason: "Agreed on a call" })),
       Story.then(
         anasWebsite,
         new TaskStarted({
           ...cites,
-          taskId: build,
-          overrodeBlockers: [design],
+          taskId: buildTask,
+          overrodeBlockers: [designTask],
           actor,
           reason: "Agreed on a call",
         }),
       ),
-      Story.query(TaskActivityLog, { ...at, taskId: design }, (page) => {
+      Story.query(TaskActivityLog, { ...at, taskId: designTask }, (page) => {
         expect(
           page.entries.map(({ outcome }) =>
             outcome._tag === "Applied" ? outcome.event["_tag"] : outcome.command,
@@ -416,16 +447,16 @@ describe("RemoveBlocker", () => {
       ...threeTasks,
       Story.given(
         anasWebsite,
-        new BlockerAdded({ ...cites, taskId: launch, blockerId: design, actor }),
-        new BlockerAdded({ ...cites, taskId: launch, blockerId: build, actor }),
+        new BlockerAdded({ ...cites, taskId: launchTask, blockerId: designTask, actor }),
+        new BlockerAdded({ ...cites, taskId: launchTask, blockerId: buildTask, actor }),
       ),
-      Story.when(new RemoveBlocker({ ...cites, ...at, taskId: launch, blockerId: design })),
+      Story.when(new RemoveBlocker({ ...cites, ...at, taskId: launchTask, blockerId: designTask })),
       Story.then(
         anasWebsite,
-        new BlockerRemoved({ ...cites, taskId: launch, blockerId: design, actor }),
+        new BlockerRemoved({ ...cites, taskId: launchTask, blockerId: designTask, actor }),
       ),
       Story.query(ProjectOutline, at, (outline) => {
-        expect(outline.tasks[2]?.blockedBy).toEqual([build]);
+        expect(outline.tasks[2]?.blockedBy).toEqual([buildTask]);
       }),
     ),
   );
@@ -435,10 +466,12 @@ describe("RemoveBlocker", () => {
       ...threeTasks,
       Story.given(
         anasWebsite,
-        new BlockerAdded({ ...cites, taskId: launch, blockerId: build, actor }),
+        new BlockerAdded({ ...cites, taskId: launchTask, blockerId: buildTask, actor }),
       ),
-      Story.when(new RemoveBlocker({ ...cites, ...at, taskId: launch, blockerId: design })),
-      Story.rejected(new NotBlockedBy({ taskId: launch, blockerId: design, blockedBy: [build] })),
+      Story.when(new RemoveBlocker({ ...cites, ...at, taskId: launchTask, blockerId: designTask })),
+      Story.rejected(
+        new NotBlockedBy({ taskId: launchTask, blockerId: designTask, blockedBy: [buildTask] }),
+      ),
     ),
   );
 
@@ -447,14 +480,14 @@ describe("RemoveBlocker", () => {
       ...threeTasks,
       Story.given(
         anasWebsite,
-        new BlockerAdded({ ...cites, taskId: launch, blockerId: build, actor }),
-        new TaskCompleted({ ...cites, taskId: launch, actor }),
+        new BlockerAdded({ ...cites, taskId: launchTask, blockerId: buildTask, actor }),
+        new TaskCompleted({ ...cites, taskId: launchTask, actor }),
       ),
-      Story.when(new RemoveBlocker({ ...cites, ...at, taskId: launch, blockerId: build })),
-      Story.rejected(new TaskIsCompleted({ taskId: launch })),
+      Story.when(new RemoveBlocker({ ...cites, ...at, taskId: launchTask, blockerId: buildTask })),
+      Story.rejected(new TaskIsCompleted({ taskId: launchTask })),
       Story.provide(CurrentActor, benInClaudeCode),
       citing,
-      Story.when(new RemoveBlocker({ ...cites, ...at, taskId: launch, blockerId: build })),
+      Story.when(new RemoveBlocker({ ...cites, ...at, taskId: launchTask, blockerId: buildTask })),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
     ),
   );

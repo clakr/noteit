@@ -3,9 +3,7 @@ import { AgentApi } from "@noteit/domain/agent-api.api";
 import type { Actor } from "@noteit/domain/current-actor.context";
 import { GuideIndex, GuidePages } from "@noteit/domain/guide/guide-text";
 import { GuideTopics } from "@noteit/domain/guide/guide-topic";
-import { ProjectId } from "@noteit/domain/project/project.id";
 import { SignInApi } from "@noteit/domain/sign-in-api.api";
-import { SourceId } from "@noteit/domain/source/source.id";
 import { loginIdentityId } from "@noteit/domain/user/login-identity.id";
 import { UserId } from "@noteit/domain/user/user.id";
 import * as Effect from "effect/Effect";
@@ -13,6 +11,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { ActorHeader, encodeActor } from "../src/actor-header.ts";
 import { World } from "./noteit-in-memory.ts";
+import { planted, project1, sessionSource, website } from "./fixtures.ts";
 
 const ana = UserId.make("u-ana");
 const ben = UserId.make("u-ben");
@@ -22,8 +21,7 @@ const anaInClaudeCode: Actor = {
 };
 const benInOpenCode: Actor = { userId: ben, client: { id: "c-opencode", name: "OpenCode" } };
 const as = (actor: Actor) => ({ headers: { [ActorHeader]: encodeActor(actor) } });
-const session = SourceId.make("s-session");
-const cites = { source: { sourceId: session } };
+const cites = { source: { sourceId: sessionSource } };
 const sessionKind = { _tag: "session", harness: "<harness>", sessionId: "<session id>" } as const;
 
 describe("AgentApi behind the session middleware", () => {
@@ -74,7 +72,7 @@ describe("AgentApi behind the session middleware", () => {
         .CreateProject({
           ...cites,
           spaceId: ana,
-          projectId: ProjectId.make("p-1"),
+          projectId: project1,
           name: "Website",
         })
         .pipe(Effect.flip);
@@ -86,13 +84,12 @@ describe("AgentApi behind the session middleware", () => {
   it.live("keeps one user out of another user's space", () =>
     Effect.gen(function* () {
       const noteit = yield* AgentApi.clientInProcess;
-      const website = ProjectId.make("p-website");
       for (const [spaceId, actor] of [
         [ana, anaInClaudeCode],
         [ben, benInOpenCode],
       ] as const)
         yield* noteit.CreateSource(
-          { spaceId, sourceId: session, name: "This session", kind: sessionKind },
+          { spaceId, sourceId: sessionSource, name: "This session", kind: sessionKind },
           as(actor),
         );
       yield* noteit.CreateProject(
@@ -101,7 +98,7 @@ describe("AgentApi behind the session middleware", () => {
       );
       const refused = yield* noteit
         .CreateProject(
-          { ...cites, spaceId: ana, projectId: ProjectId.make("p-planted"), name: "Planted" },
+          { ...cites, spaceId: ana, projectId: planted, name: "Planted" },
           as(benInOpenCode),
         )
         .pipe(Effect.flip);

@@ -14,7 +14,6 @@ import { CreateTask, TaskCreated } from "../src/task/create-task.command.ts";
 import { EditTask, TaskRetitled } from "../src/task/edit-task.command.ts";
 import { NoSuchTask } from "../src/task/no-such-task.rejection.ts";
 import { StartTask, TaskStarted } from "../src/task/start-task.command.ts";
-import { TaskId } from "../src/task/task.id.ts";
 import { SourceCreated } from "../src/source/create-source.command.ts";
 import { Source } from "../src/source/source.aggregate.ts";
 import { sourceKey } from "../src/source/source.id.ts";
@@ -22,23 +21,25 @@ import {
   ana,
   anaInClaudeCode,
   anaInOpenCode,
+  anasTaskIndex,
   anasWebsite,
   ben,
   benInClaudeCode,
+  cites,
+  citing,
+  footer,
+  homepage,
+  indexed,
+  relayedSource,
+  relayedSourceKind,
   shop,
   storyOptions,
   website,
   websiteCreated,
-  relayedSource,
-  relayedSourceKind,
-  cites,
-  citing,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
 
-const homepage = TaskId.make("t-homepage");
-const footer = TaskId.make("t-footer");
 const at = { spaceId: ana, projectId: website };
 const onHomepage = { ...at, taskId: homepage };
 
@@ -95,6 +96,7 @@ describe("TaskActivityLog", () => {
           session,
         }),
       ),
+      Story.then(anasTaskIndex, indexed(homepage)),
       Story.provide(CurrentActor, anaInOpenCode),
       citing,
       Story.when(new StartTask({ ...onHomepage, ...cites })),
@@ -226,6 +228,7 @@ describe("TaskActivityLog", () => {
           actor: anaInClaudeCode,
         }),
       ),
+      Story.then(anasTaskIndex, indexed(footer)),
       Story.query(TaskActivityLog, { ...at, taskId: footer }, [
         { outcome: { _tag: "Applied", event: { _tag: "TaskCreated", taskId: footer } } },
       ]),

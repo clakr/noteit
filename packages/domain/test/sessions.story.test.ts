@@ -5,17 +5,19 @@ import { HarnessSession } from "../src/activity/harness-session.context.ts";
 import { TaskActivityLog } from "../src/activity/task-activity-log.query.ts";
 import { CurrentActor } from "../src/current-actor.context.ts";
 import { CitedSource } from "../src/source/cited-source.context.ts";
-import { SourceId } from "../src/source/source.id.ts";
 import { Noteit } from "../src/noteit.model.ts";
 import { CreateTask, TaskCreated } from "../src/task/create-task.command.ts";
 import { StartTask, TaskStarted } from "../src/task/start-task.command.ts";
-import { TaskId } from "../src/task/task.id.ts";
 import {
+  agentSource,
   ana,
   anaInOpenCode,
+  anasTaskIndex,
   anasWebsite,
   cites,
   citing,
+  homepage,
+  indexed,
   storyOptions,
   website,
   websiteCreated,
@@ -24,7 +26,6 @@ import {
 const story = Story.make(Noteit, storyOptions);
 
 const actor = anaInOpenCode;
-const homepage = TaskId.make("t-homepage");
 const onHomepage = { spaceId: ana, projectId: website, taskId: homepage };
 
 const fromHarness = { harness: "opencode", sessionId: "<harness session id>" };
@@ -54,6 +55,7 @@ describe("the session a write is logged with", () => {
       Story.provide(HarnessSession, fromHarness),
       Story.when(new CreateTask({ ...onHomepage, title: "Homepage", ...cites })),
       Story.then(anasWebsite, new TaskCreated({ ...homepageCreated, session: fromHarness })),
+      Story.then(anasTaskIndex, indexed(homepage)),
     ),
   );
 
@@ -72,7 +74,6 @@ describe("the session a write is logged with", () => {
   );
 
   it.effect("is the cited agent source's session when the write and the harness give none", () => {
-    const agentSource = SourceId.make("s-agent");
     const citesAgent = { source: { sourceId: agentSource } };
     return story(
       Story.given(anasWebsite, websiteCreated),
@@ -86,6 +87,7 @@ describe("the session a write is logged with", () => {
         anasWebsite,
         new TaskCreated({ ...homepageCreated, ...citesAgent, session: sentByAgent }),
       ),
+      Story.then(anasTaskIndex, indexed(homepage)),
     );
   });
 
@@ -96,6 +98,7 @@ describe("the session a write is logged with", () => {
       citing,
       Story.when(new CreateTask({ ...onHomepage, title: "Homepage", ...cites })),
       Story.then(anasWebsite, homepageCreated),
+      Story.then(anasTaskIndex, indexed(homepage)),
     ),
   );
 

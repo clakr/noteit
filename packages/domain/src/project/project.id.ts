@@ -1,7 +1,8 @@
 import * as Schema from "effect/Schema";
+import { Uuid } from "../uuid.ts";
 import { KeySeparator, UserId } from "../user/user.id.ts";
 
-export const ProjectId = Schema.NonEmptyString.pipe(Schema.brand("ProjectId"));
+export const ProjectId = Uuid.pipe(Schema.brand("ProjectId"));
 export type ProjectId = typeof ProjectId.Type;
 
 export const ProjectKey = Schema.NonEmptyString.pipe(Schema.brand("ProjectKey"));
@@ -17,3 +18,4 @@ export const projectIdOf = (key: ProjectKey): ProjectId =>
   ProjectId.make(key.slice(key.indexOf(KeySeparator) + 1));
 
 export const InProject = { spaceId: UserId, projectId: ProjectId };
+export type InProject = Schema.Struct.Type<typeof InProject>;

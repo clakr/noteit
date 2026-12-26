@@ -25,19 +25,18 @@ import {
   anasWebsite,
   ben,
   benInClaudeCode,
+  checkout,
+  cites,
+  citing,
+  footer,
+  hero,
+  homepage,
   storyOptions,
   website,
   websiteCreated,
-  cites,
-  citing,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
-
-const homepage = TaskId.make("t-homepage");
-const hero = TaskId.make("t-hero");
-const footer = TaskId.make("t-footer");
-const checkout = TaskId.make("t-checkout");
 
 const at = { spaceId: ana, projectId: website };
 const onHero = { ...at, taskId: hero };

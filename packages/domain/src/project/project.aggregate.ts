@@ -225,6 +225,26 @@ const reopenedAncestors = (
     (taskId) => new TaskReopened({ taskId, viaSubtaskId, ...attributed }),
   );
 
+export const createTask = Effect.fnUntraced(function* (state: ProjectState, cmd: CreateTask) {
+  const project = yield* activeProject(state, cmd);
+  if (findTask(project, cmd.taskId) !== undefined)
+    return yield* new TaskAlreadyExists({ taskId: cmd.taskId });
+  const sectionId = yield* sectionIn(project, cmd.sectionId ?? null);
+  const parentId = yield* parentIn(project, cmd.parentId ?? null);
+  const attributed = yield* attribution(cmd);
+  return [
+    new TaskCreated({
+      taskId: cmd.taskId,
+      title: cmd.title,
+      description: cmd.description ?? "",
+      sectionId,
+      parentId,
+      ...attributed,
+    }),
+    ...reopenedAncestors(project, parentId, cmd.taskId, attributed),
+  ];
+});
+
 const otherTaskIn = Effect.fnUntraced(function* (
   project: Active,
   cmd: { readonly projectId: ProjectId; readonly taskId: TaskId },
@@ -453,7 +473,6 @@ export class Project extends Domain.Aggregate("Project", {
     CreateSection,
     RenameSection,
     ReorderSections,
-    CreateTask,
     EditTask,
     ReplaceInDescription,
     MoveTask,
@@ -479,7 +498,7 @@ export class Project extends Domain.Aggregate("Project", {
     DeleteAttachment,
     ResolveFyi,
   ],
-  events: [RelatesToAdded, RelatesToRemoved],
+  events: [TaskCreated, RelatesToAdded, RelatesToRemoved],
   keyOf: (cmd) => projectKey(cmd.spaceId, cmd.projectId),
   decide: {
     CreateProject: Effect.fn(function* (project, cmd) {
@@ -524,25 +543,6 @@ export class Project extends Domain.Aggregate("Project", {
       if (!sameMembers(cmd.sectionIds, current))
         return yield* new SectionOrderMismatch({ sectionIds: current });
       return [new SectionsReordered({ sectionIds: cmd.sectionIds, ...(yield* attribution(cmd)) })];
-    }),
-    CreateTask: Effect.fn(function* (state, cmd) {
-      const project = yield* activeProject(state, cmd);
-      if (findTask(project, cmd.taskId) !== undefined)
-        return yield* new TaskAlreadyExists({ taskId: cmd.taskId });
-      const sectionId = yield* sectionIn(project, cmd.sectionId ?? null);
-      const parentId = yield* parentIn(project, cmd.parentId ?? null);
-      const attributed = yield* attribution(cmd);
-      return [
-        new TaskCreated({
-          taskId: cmd.taskId,
-          title: cmd.title,
-          description: cmd.description ?? "",
-          sectionId,
-          parentId,
-          ...attributed,
-        }),
-        ...reopenedAncestors(project, parentId, cmd.taskId, attributed),
-      ];
     }),
     EditTask: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);

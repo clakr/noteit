@@ -3,8 +3,9 @@ import { RuntimeContext } from "alchemy/RuntimeContext";
 import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
 import { generateSigningKey, localUploadsOn } from "../src/local-uploads.ts";
+import { project1, project2, shotAttachment } from "./fixtures.ts";
 
-const key = "pending/u-ana/p-1/a-1";
+const key = `pending/u-ana/${project1}/${shotAttachment}`;
 const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
 const grant = { key, contentType: "image/png", size: png.byteLength, expiresInSeconds: 900 };
 
@@ -90,7 +91,7 @@ describe("local upload URLs", () => {
       const { uploads, stored } = yield* localBucket;
       const url = yield* uploads.sign(grant);
       const tampered = [
-        url.replace("p-1", "p-2"),
+        url.replace(project1, project2),
         url.replace(`size=${png.byteLength}`, "size=9"),
         url.replace("content-type=image%2Fpng", "content-type=image%2Fgif"),
         url.replace(/expires=\d+/, "expires=99999999999"),

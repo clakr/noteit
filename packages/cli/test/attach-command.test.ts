@@ -11,6 +11,7 @@ import {
 } from "@noteit/domain/note/upload-storage";
 import * as Command from "effect/cli/Command";
 import * as Console from "effect/Console";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
@@ -20,13 +21,25 @@ import * as Layer from "effect/Layer";
 import { apiCommand } from "../src/api-command.ts";
 import { attachCommand } from "../src/attach-command.ts";
 import { actor, world } from "./world.ts";
+import { note1, note2, sessionSource, task1, website } from "./fixtures.ts";
 
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4, 5, 6]);
 const pdf = new TextEncoder().encode("%PDF-1.7\n%%EOF\n");
 const text = new TextEncoder().encode("not an image\n");
 
-const at = { spaceId: actor.userId, projectId: "p-website" };
-const source = { sourceId: "s-session" };
+const at = { spaceId: actor.userId, projectId: website };
+const source = { sourceId: sessionSource };
+
+const firstUuid = "01010101-0101-4101-8101-010101010101";
+const secondUuid = "02020202-0202-4202-8202-020202020202";
+
+const countingRandom = () => {
+  let draws = 0;
+  return Layer.succeed(
+    SecureRandom.SecureRandom,
+    SecureRandom.make((size) => new Uint8Array(size).fill(++draws)),
+  );
+};
 
 interface Put {
   readonly key: string;
@@ -64,7 +77,7 @@ const harness = (options: { readonly putStatus?: number } = {}) => {
       }),
     ),
   );
-  const layer = Layer.mergeAll(Domain.protocolInProcess(AgentApi), fakeR2).pipe(
+  const layer = Layer.mergeAll(Domain.protocolInProcess(AgentApi), fakeR2, countingRandom()).pipe(
     Layer.provideMerge(world(storage)),
     Layer.provideMerge(NodeServices.layer),
   );
@@ -111,8 +124,8 @@ const setUp = Effect.gen(function* () {
     kind: { _tag: "session", harness: "<harness>", sessionId: "<session id>" },
   });
   yield* api("CreateProject", { ...at, name: "Website", source });
-  yield* api("CreateTask", { ...at, taskId: "t-1", title: "Homepage", source });
-  yield* api("AddNote", { ...at, taskId: "t-1", noteId: "n-1", body: "Shipped", source });
+  yield* api("CreateTask", { ...at, taskId: task1, title: "Homepage", source });
+  yield* api("AddNote", { ...at, taskId: task1, noteId: note1, body: "Shipped", source });
   const fs = yield* FileSystem.FileSystem;
   const dir = yield* fs.makeTempDirectoryScoped();
   const file = (name: string, content: Uint8Array, size?: number) =>
@@ -136,12 +149,12 @@ const common = [
   "--project-id",
   at.projectId,
   "--task-id",
-  "t-1",
+  task1,
   "--source-id",
   source.sourceId,
 ];
 
-const notes = api("TaskNotes", { ...at, taskId: "t-1" });
+const notes = api("TaskNotes", { ...at, taskId: task1 });
 
 const expectedAttachments = [
   { fileName: "shot.png", contentType: "image/png", size: png.length },
@@ -162,21 +175,19 @@ describe("noteit attach", () => {
         "--body",
         "Evidence",
         "--new-note-id",
-        "n-2",
+        note2,
       ]);
       expect(run.exit, run.stderr.join("\n")).toEqual(Exit.void);
       const out = JSON.parse(run.stdout.join("\n"));
       expect(out).toMatchObject({
-        noteId: "n-2",
+        noteId: note2,
         attachments: expectedAttachments,
         reply: null,
-        stream: "Project/u-ana/p-website",
+        stream: `Project/u-ana/${website}`,
       });
       expect(run.stdout.join("\n")).not.toContain("memory://");
-      const ids: Array<string> = out.attachments.map(
-        (a: { attachmentId: string }) => a.attachmentId,
-      );
-      expect(presigned).toEqual(ids.map((id) => `pending/${actor.userId}/p-website/${id}`));
+      const ids = [firstUuid, secondUuid];
+      expect(presigned).toEqual(ids.map((id) => `pending/${actor.userId}/${website}/${id}`));
       expect(puts).toEqual([
         {
           key: presigned[0],
@@ -188,9 +199,9 @@ describe("noteit attach", () => {
         },
       ]);
       expect((yield* notes).notes).toMatchObject([
-        { noteId: "n-1", attachments: [] },
+        { noteId: note1, attachments: [] },
         {
-          noteId: "n-2",
+          noteId: note2,
           body: "Evidence",
           attachments: expectedAttachments.map((a, i) => ({
             ...a,
@@ -209,9 +220,9 @@ describe("noteit attach", () => {
       const run = yield* attach([...common, "--file", files.png, "--body", "Evidence"]);
       expect(run.exit, run.stderr.join("\n")).toEqual(Exit.void);
       const { noteId } = JSON.parse(run.stdout.join("\n"));
-      expect(noteId).toMatch(/^[0-9a-f-]{36}$/);
+      expect(noteId).toBe(firstUuid);
       expect((yield* notes).notes.map((n: { noteId: string }) => n.noteId)).toEqual([
-        "n-1",
+        note1,
         noteId,
       ]);
     }).pipe(Effect.scoped, Effect.provide(layer));
@@ -228,18 +239,18 @@ describe("noteit attach", () => {
         "--file",
         files.pdf,
         "--note-id",
-        "n-1",
+        note1,
       ]);
       expect(run.exit, run.stderr.join("\n")).toEqual(Exit.void);
       expect(JSON.parse(run.stdout.join("\n"))).toMatchObject({
-        noteId: "n-1",
+        noteId: note1,
         attachments: expectedAttachments,
         reply: null,
-        stream: "Project/u-ana/p-website",
+        stream: `Project/u-ana/${website}`,
       });
       expect(puts).toHaveLength(2);
       expect((yield* notes).notes).toMatchObject([
-        { noteId: "n-1", body: "Shipped", attachments: expectedAttachments },
+        { noteId: note1, body: "Shipped", attachments: expectedAttachments },
       ]);
     }).pipe(Effect.scoped, Effect.provide(layer));
   });
@@ -255,7 +266,7 @@ describe("noteit attach", () => {
         "--file",
         files.text,
         "--note-id",
-        "n-1",
+        note1,
       ]);
       expect(run.exit._tag).toBe("Failure");
       expect(run.stdout).toEqual([]);
@@ -292,19 +303,19 @@ describe("noteit attach", () => {
     const { layer } = harness({ putStatus: 403 });
     return Effect.gen(function* () {
       const files = yield* setUp;
-      const run = yield* attach([...common, "--file", files.png, "--note-id", "n-1"]);
+      const run = yield* attach([...common, "--file", files.png, "--note-id", note1]);
       expect(run.exit._tag).toBe("Failure");
       const shown = [...run.stdout, ...run.stderr, String(run.exit)].join("\n");
       expect(shown).toContain("status 403");
       expect(shown).not.toContain("memory://");
-      expect((yield* notes).notes).toMatchObject([{ noteId: "n-1", attachments: [] }]);
+      expect((yield* notes).notes).toMatchObject([{ noteId: note1, attachments: [] }]);
     }).pipe(Effect.scoped, Effect.provide(layer));
   });
 
   it.effect.each([
     {
       name: "both --note-id and --body",
-      extra: ["--note-id", "n-1", "--body", "Evidence"],
+      extra: ["--note-id", note1, "--body", "Evidence"],
       message: "Pass either --note-id or --body, not both.",
     },
     {
@@ -314,7 +325,7 @@ describe("noteit attach", () => {
     },
     {
       name: "--new-note-id without --body",
-      extra: ["--note-id", "n-1", "--new-note-id", "n-2"],
+      extra: ["--note-id", note1, "--new-note-id", note2],
       message: "--new-note-id needs --body: it names the note --body creates.",
     },
   ])("refuses $name as a usage error", ({ extra, message }) => {

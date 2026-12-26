@@ -9,7 +9,7 @@ import type { Project } from "../src/project/project.aggregate.ts";
 import { SourceCreated } from "../src/source/create-source.command.ts";
 import { LogRead, ReadLogged } from "../src/source/log-read.command.ts";
 import { Source } from "../src/source/source.aggregate.ts";
-import { SourceId, sourceKey } from "../src/source/source.id.ts";
+import { sourceKey } from "../src/source/source.id.ts";
 import { BlockerAdded } from "../src/task/add-blocker.command.ts";
 import { TaskCompleted } from "../src/task/complete-task.command.ts";
 import { TaskCreated } from "../src/task/create-task.command.ts";
@@ -21,8 +21,13 @@ import {
   ana,
   anaInClaudeCode,
   anasWebsite,
+  chat,
   cites,
   citing,
+  footer,
+  hero,
+  heroCopy,
+  homepage,
   storyOptions,
   website,
   websiteCreated,
@@ -33,7 +38,6 @@ const story = Story.make(Noteit, storyOptions);
 const actor = anaInClaudeCode;
 const why = { ...cites, reason: "Checking supplier prices" };
 
-const chat = SourceId.make("s-chat");
 const anasChat = Source.ref(sourceKey(ana, chat));
 const chatCreated = new SourceCreated({
   name: "Supplier chat",
@@ -42,11 +46,6 @@ const chatCreated = new SourceCreated({
   personIds: [],
   actor,
 });
-
-const homepage = TaskId.make("t-homepage");
-const hero = TaskId.make("t-hero");
-const heroCopy = TaskId.make("t-hero-copy");
-const footer = TaskId.make("t-footer");
 
 const created = (taskId: TaskId, title: string, parentId: TaskId | null = null) =>
   new TaskCreated({

@@ -17,7 +17,7 @@ import { NoAccess } from "../src/project/no-access.rejection.ts";
 import { NoSuchProject } from "../src/project/no-such-project.rejection.ts";
 import { NoSuchSection } from "../src/project/no-such-section.rejection.ts";
 import { Project } from "../src/project/project.aggregate.ts";
-import { ProjectId, projectKey } from "../src/project/project.id.ts";
+import { projectKey } from "../src/project/project.id.ts";
 import { ProjectRenamed, RenameProject } from "../src/project/rename-project.command.ts";
 import { RenameSection, SectionRenamed } from "../src/project/rename-section.command.ts";
 import {
@@ -25,7 +25,6 @@ import {
   SectionOrderMismatch,
   SectionsReordered,
 } from "../src/project/reorder-sections.command.ts";
-import { SectionId } from "../src/project/section.id.ts";
 import {
   ana,
   anaInClaudeCode,
@@ -35,19 +34,19 @@ import {
   ben,
   benInClaudeCode,
   bensWebsite,
+  buildSection,
+  cites,
+  citing,
+  designSection,
+  launchSection,
+  newProject,
   shop,
   storyOptions,
   website,
   websiteCreated,
-  cites,
-  citing,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
-
-const design = SectionId.make("s-design");
-const build = SectionId.make("s-build");
-const launch = SectionId.make("s-launch");
 
 describe("CreateProject", () => {
   it.effect("creates a project in the user's space, attributed to the client that sent it", () =>
@@ -114,12 +113,12 @@ describe("CreateProject", () => {
         new CreateProject({
           ...cites,
           spaceId: ana,
-          projectId: ProjectId.make("p-new"),
+          projectId: newProject,
           name: "Planted",
         }),
       ),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
-      Story.then(Project.ref(projectKey(ana, ProjectId.make("p-new")))),
+      Story.then(Project.ref(projectKey(ana, newProject))),
       Story.when(new CreateProject({ ...cites, spaceId: ana, projectId: website, name: "Hijack" })),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
       Story.then(anasWebsite),
@@ -236,13 +235,13 @@ describe("ListProjects", () => {
 describe("Sections", () => {
   const designCreated = new SectionCreated({
     ...cites,
-    sectionId: design,
+    sectionId: designSection,
     name: "Design",
     actor: anaInClaudeCode,
   });
   const buildCreated = new SectionCreated({
     ...cites,
-    sectionId: build,
+    sectionId: buildSection,
     name: "Build",
     actor: anaInClaudeCode,
   });
@@ -257,7 +256,7 @@ describe("Sections", () => {
           ...cites,
           spaceId: ana,
           projectId: website,
-          sectionId: design,
+          sectionId: designSection,
           name: "Design",
         }),
       ),
@@ -274,7 +273,7 @@ describe("Sections", () => {
           ...cites,
           spaceId: ana,
           projectId: website,
-          sectionId: design,
+          sectionId: designSection,
           name: "Design",
         }),
       ),
@@ -293,11 +292,11 @@ describe("Sections", () => {
           ...cites,
           spaceId: ana,
           projectId: website,
-          sectionId: design,
+          sectionId: designSection,
           name: "Again",
         }),
       ),
-      Story.rejected(new SectionAlreadyExists({ sectionId: design })),
+      Story.rejected(new SectionAlreadyExists({ sectionId: designSection })),
       Story.then(anasWebsite),
     ),
   );
@@ -312,7 +311,7 @@ describe("Sections", () => {
           ...cites,
           spaceId: ana,
           projectId: website,
-          sectionId: design,
+          sectionId: designSection,
           name: "Design",
         }),
         { commandId: "c-1" },
@@ -323,7 +322,7 @@ describe("Sections", () => {
           ...cites,
           spaceId: ana,
           projectId: website,
-          sectionId: design,
+          sectionId: designSection,
           name: "Design",
         }),
         { commandId: "c-1" },
@@ -342,7 +341,7 @@ describe("Sections", () => {
           ...cites,
           spaceId: ana,
           projectId: website,
-          sectionId: design,
+          sectionId: designSection,
           name: "Mine",
         }),
       ),
@@ -361,24 +360,29 @@ describe("Sections", () => {
           ...cites,
           spaceId: ana,
           projectId: website,
-          sectionId: design,
+          sectionId: designSection,
           name: "UX",
         }),
       ),
       Story.then(
         anasWebsite,
-        new SectionRenamed({ ...cites, sectionId: design, name: "UX", actor: anaInClaudeCode }),
+        new SectionRenamed({
+          ...cites,
+          sectionId: designSection,
+          name: "UX",
+          actor: anaInClaudeCode,
+        }),
       ),
       Story.when(
         new RenameSection({
           ...cites,
           spaceId: ana,
           projectId: website,
-          sectionId: build,
+          sectionId: buildSection,
           name: "Dev",
         }),
       ),
-      Story.rejected(new NoSuchSection({ sectionId: build })),
+      Story.rejected(new NoSuchSection({ sectionId: buildSection })),
       Story.then(anasWebsite),
     ),
   );
@@ -393,35 +397,44 @@ describe("Sections", () => {
           ...cites,
           spaceId: ana,
           projectId: website,
-          sectionIds: [build, design],
+          sectionIds: [buildSection, designSection],
         }),
       ),
       Story.then(
         anasWebsite,
-        new SectionsReordered({ ...cites, sectionIds: [build, design], actor: anaInClaudeCode }),
+        new SectionsReordered({
+          ...cites,
+          sectionIds: [buildSection, designSection],
+          actor: anaInClaudeCode,
+        }),
       ),
-      Story.when(
-        new ReorderSections({ ...cites, spaceId: ana, projectId: website, sectionIds: [design] }),
-      ),
-      Story.rejected(new SectionOrderMismatch({ sectionIds: [build, design] })),
       Story.when(
         new ReorderSections({
           ...cites,
           spaceId: ana,
           projectId: website,
-          sectionIds: [design, design],
+          sectionIds: [designSection],
         }),
       ),
-      Story.rejected(new SectionOrderMismatch({ sectionIds: [build, design] })),
+      Story.rejected(new SectionOrderMismatch({ sectionIds: [buildSection, designSection] })),
       Story.when(
         new ReorderSections({
           ...cites,
           spaceId: ana,
           projectId: website,
-          sectionIds: [design, launch],
+          sectionIds: [designSection, designSection],
         }),
       ),
-      Story.rejected(new SectionOrderMismatch({ sectionIds: [build, design] })),
+      Story.rejected(new SectionOrderMismatch({ sectionIds: [buildSection, designSection] })),
+      Story.when(
+        new ReorderSections({
+          ...cites,
+          spaceId: ana,
+          projectId: website,
+          sectionIds: [designSection, launchSection],
+        }),
+      ),
+      Story.rejected(new SectionOrderMismatch({ sectionIds: [buildSection, designSection] })),
       Story.then(anasWebsite),
     ),
   );

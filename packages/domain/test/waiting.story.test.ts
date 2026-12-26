@@ -7,7 +7,6 @@ import { KnownPeople } from "../src/known-people.context.ts";
 import { PersonCreated } from "../src/people/create-person.command.ts";
 import { NoSuchPerson } from "../src/people/no-such-person.rejection.ts";
 import { PeopleDirectory } from "../src/people/people-directory.aggregate.ts";
-import { PersonId } from "../src/people/person.id.ts";
 import { ProjectCreated } from "../src/project/create-project.command.ts";
 import { NoAccess } from "../src/project/no-access.rejection.ts";
 import { NoSuchProject } from "../src/project/no-such-project.rejection.ts";
@@ -34,24 +33,23 @@ import {
   anasWebsite,
   ben,
   benInClaudeCode,
-  shop,
-  storyOptions,
-  website,
-  websiteCreated,
+  carla,
+  checkout,
   cites,
   citing,
+  dan,
+  eve,
+  footer,
+  hero,
+  homepage,
+  shop,
+  storyOptions,
   storyStart,
+  website,
+  websiteCreated,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
-
-const carla = PersonId.make("pe-carla");
-const dan = PersonId.make("pe-dan");
-const eve = PersonId.make("pe-eve");
-const homepage = TaskId.make("t-homepage");
-const hero = TaskId.make("t-hero");
-const footer = TaskId.make("t-footer");
-const checkout = TaskId.make("t-checkout");
 
 const at = { spaceId: ana, projectId: website };
 const onHomepage = { ...at, taskId: homepage };

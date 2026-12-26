@@ -33,7 +33,7 @@ The CLI prints the reply as JSON on stdout. A rejection is printed as JSON on st
 
 ## Ids and retries
 
-You choose the id of everything you create: `projectId`, `sectionId`, `taskId`, `personId`, `sourceId`, `noteId`, `attachmentId`. Use a fresh unique value, such as a UUID. To find ids later, call `ProjectOutline`, `ListPeople` and `FindPeople` for people, or `ListSources` for sources.
+You choose the id of everything you create: `projectId`, `sectionId`, `taskId`, `personId`, `sourceId`, `noteId`, `attachmentId`. Each must be a UUID, such as a fresh UUID v4, in upper or lower case. A call with any other id fails with "Send a UUID" and changes nothing. To find ids later, call `ProjectOutline`, `ListPeople` and `FindPeople` for people, or `ListSources` for sources.
 
 To retry a create safely, resend the same `commandId` (the `--command-id` flag, or `commandId` next to `input` over MCP) and the same id. The retry is then the same write, never a duplicate. A new `commandId` with an id that already exists is rejected (`ProjectAlreadyExists`, `SectionAlreadyExists`, `TaskAlreadyExists`, `PersonAlreadyExists`, `SourceAlreadyExists`, `NoteAlreadyExists`).
 
@@ -74,7 +74,7 @@ Call `Guide` with a `topic` to read its page: `{ "input": { "topic": "sources" }
 Send a command as `AgentApi_<Call>_send` and a query as `AgentApi_<Call>_ask`. Every call but `Guide` and `WhoAmI` takes `spaceId`, calls about a project take `projectId`, and writes take `source` (see "Say why"), optional only on `CreateSource`, `LinkSourceToProject`, `UnlinkSourceFromProject`, `LinkSourceToPerson`, `UnlinkSourceFromPerson` and `ChangeSourceKind`. Each topic's page lists its calls, each with its other required fields.
 
 - `projects`: before creating or renaming a project or a section, or finding a project and its tasks. Calls: `CreateProject`, `RenameProject`, `CreateSection`, `RenameSection`, `ReorderSections`, `ListProjects`, `ProjectOutline`.
-- `tasks`: before creating, changing, starting, stopping, completing or reopening a task, setting its priority or revisit date, or working with subtasks. Calls: `CreateTask`, `EditTask`, `MoveTask`, `StartTask`, `StopTask`, `CompleteTask`, `ReopenTask`, `SetRevisit`, `SetTaskPriority`, `RevisitsDue`, `UntriagedTasks`.
+- `tasks`: before creating, changing, starting, stopping, completing or reopening a task, setting its priority or revisit date, working with subtasks, or indexing a project created before the task index. Calls: `CreateTask`, `EditTask`, `MoveTask`, `StartTask`, `StopTask`, `CompleteTask`, `ReopenTask`, `SetRevisit`, `SetTaskPriority`, `IndexProjectTasks`, `RevisitsDue`, `UntriagedTasks`.
 - `people`: before adding a person, or marking a task as waiting on someone. Calls: `CreatePerson`, `SetRequestedBy`, `AddWaitingOn`, `ClearWaitingOn`, `ListPeople`, `FindPeople`, `WaitingByPerson`.
 - `sources`: before creating a source, before intake from a chat, or before logging a read. Calls: `CreateSource`, `LinkSourceToProject`, `UnlinkSourceFromProject`, `LinkSourceToPerson`, `UnlinkSourceFromPerson`, `ChangeSourceKind`, `LogRead`, `ListSources`, `GetSource`, `GetProjectReads`.
 - `relations`: before working with blockers, follow-ups or related tasks, or picking what can move. Calls: `AddBlocker`, `RemoveBlocker`, `AddFollowUpOf`, `RemoveFollowUpOf`, `AddRelatesTo`, `RemoveRelatesTo`, `ReadyTasks`, `BlockedTasks`.

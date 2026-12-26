@@ -1,7 +1,8 @@
 import * as Schema from "effect/Schema";
+import { Uuid } from "../uuid.ts";
 import { KeySeparator, UserId } from "../user/user.id.ts";
 
-export const SourceId = Schema.NonEmptyString.pipe(Schema.brand("SourceId"));
+export const SourceId = Uuid.pipe(Schema.brand("SourceId"));
 export type SourceId = typeof SourceId.Type;
 
 export const SourceKey = Schema.NonEmptyString.pipe(Schema.brand("SourceKey"));

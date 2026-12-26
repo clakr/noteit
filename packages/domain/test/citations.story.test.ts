@@ -8,7 +8,6 @@ import { KnownPeople } from "../src/known-people.context.ts";
 import { Noteit } from "../src/noteit.model.ts";
 import { CreatePerson } from "../src/people/create-person.command.ts";
 import { PeopleDirectory } from "../src/people/people-directory.aggregate.ts";
-import { PersonId } from "../src/people/person.id.ts";
 import { NoAccess } from "../src/project/no-access.rejection.ts";
 import { RenameProject } from "../src/project/rename-project.command.ts";
 import { ChangeSourceKind, SourceKindChanged } from "../src/source/change-source-kind.command.ts";
@@ -22,17 +21,22 @@ import { LogRead, ReadLogged } from "../src/source/log-read.command.ts";
 import { NoSuchSource } from "../src/source/no-such-source.rejection.ts";
 import { ReadEndsBeforeItStarts } from "../src/source/read-ends-before-it-starts.rejection.ts";
 import { Source } from "../src/source/source.aggregate.ts";
-import { SourceId, sourceKey } from "../src/source/source.id.ts";
+import { sourceKey } from "../src/source/source.id.ts";
 import type { SourceKind } from "../src/source/source-kind.ts";
 import { SourceKindHasNoMessages } from "../src/source/source-kind-has-no-messages.rejection.ts";
 import { CreateTask, TaskCreated } from "../src/task/create-task.command.ts";
 import { StartTask, TaskStarted } from "../src/task/start-task.command.ts";
-import { TaskId } from "../src/task/task.id.ts";
 import {
   ana,
   anaInClaudeCode,
+  anasTaskIndex,
   anasWebsite,
   benInClaudeCode,
+  callSource,
+  carla,
+  chat,
+  homepage,
+  indexed,
   storyOptions,
   website,
   websiteCreated,
@@ -41,13 +45,10 @@ import {
 const story = Story.make(Noteit, storyOptions);
 
 const actor = anaInClaudeCode;
-const homepage = TaskId.make("t-homepage");
 const onHomepage = { spaceId: ana, projectId: website, taskId: homepage };
 
-const chat = SourceId.make("s-chat");
-const call = SourceId.make("s-call");
 const anasChat = Source.ref(sourceKey(ana, chat));
-const anasCall = Source.ref(sourceKey(ana, call));
+const anasCall = Source.ref(sourceKey(ana, callSource));
 const whatsapp: SourceKind = { _tag: "whatsapp" };
 const relayed: SourceKind = { _tag: "relayed", date: "2026-12-15" };
 const meeting: SourceKind = { _tag: "meeting", date: "2026-12-15" };
@@ -69,7 +70,7 @@ const callCreated = new SourceCreated({
 
 const citedCall = (kind: SourceKind) => ({
   _tag: "Cited",
-  sourceId: call,
+  sourceId: callSource,
   name: "Call with the client",
   kind,
 });
@@ -107,6 +108,7 @@ describe("citing a source", () => {
         anasWebsite,
         homepageCreated({ source: { sourceId: chat, from: dec15, to: dec20 } }),
       ),
+      Story.then(anasTaskIndex, indexed(homepage)),
       Story.query(TaskActivityLog, onHomepage, [
         {
           actor,
@@ -141,6 +143,7 @@ describe("citing a source", () => {
         anasWebsite,
         homepageCreated({ source: { sourceId: chat, from: dec15, to: dec15 } }),
       ),
+      Story.then(anasTaskIndex, indexed(homepage)),
     ),
   );
 
@@ -149,9 +152,12 @@ describe("citing a source", () => {
       Story.given(anasWebsite, websiteCreated),
       Story.given(anasCall, callCreated),
       Story.provide(CurrentActor, actor),
-      Story.provide(CitedSource, { sourceId: call, kind: relayed }),
-      Story.when(new CreateTask({ ...onHomepage, title: "Homepage", source: { sourceId: call } })),
-      Story.then(anasWebsite, homepageCreated({ source: { sourceId: call } })),
+      Story.provide(CitedSource, { sourceId: callSource, kind: relayed }),
+      Story.when(
+        new CreateTask({ ...onHomepage, title: "Homepage", source: { sourceId: callSource } }),
+      ),
+      Story.then(anasWebsite, homepageCreated({ source: { sourceId: callSource } })),
+      Story.then(anasTaskIndex, indexed(homepage)),
     ),
   );
 
@@ -160,15 +166,15 @@ describe("citing a source", () => {
       Story.given(anasWebsite, websiteCreated),
       Story.given(anasCall, callCreated),
       Story.provide(CurrentActor, actor),
-      Story.provide(CitedSource, { sourceId: call, kind: relayed }),
+      Story.provide(CitedSource, { sourceId: callSource, kind: relayed }),
       Story.when(
         new CreateTask({
           ...onHomepage,
           title: "Homepage",
-          source: { sourceId: call, from: dec15, to: dec20 },
+          source: { sourceId: callSource, from: dec15, to: dec20 },
         }),
       ),
-      Story.rejected(new SourceKindHasNoMessages({ sourceId: call, kind: relayed })),
+      Story.rejected(new SourceKindHasNoMessages({ sourceId: callSource, kind: relayed })),
       Story.then(anasWebsite),
     ),
   );
@@ -214,7 +220,6 @@ describe("citing a source", () => {
   );
 
   it.effect("checks the citation on a person, a read and a source change too", () => {
-    const carla = PersonId.make("pe-carla");
     return story(
       Story.given(anasWebsite, websiteCreated),
       Story.given(anasChat, chatCreated),
@@ -237,19 +242,19 @@ describe("citing a source", () => {
           projectId: website,
           from: dec15,
           to: dec20,
-          source: { sourceId: call },
+          source: { sourceId: callSource },
         }),
       ),
-      Story.rejected(new NoSuchSource({ sourceId: call })),
+      Story.rejected(new NoSuchSource({ sourceId: callSource })),
       Story.when(
         new ChangeSourceKind({
           spaceId: ana,
           sourceId: chat,
           kind: meeting,
-          source: { sourceId: call },
+          source: { sourceId: callSource },
         }),
       ),
-      Story.rejected(new NoSuchSource({ sourceId: call })),
+      Story.rejected(new NoSuchSource({ sourceId: callSource })),
       Story.then(PeopleDirectory.ref(ana)),
       Story.then(anasChat),
     );
@@ -266,28 +271,28 @@ describe("citing a source", () => {
           spaceId: ana,
           projectId: website,
           name: "Website",
-          source: { sourceId: call },
+          source: { sourceId: callSource },
         }),
       ),
-      Story.rejected(new NoSuchSource({ sourceId: call })),
+      Story.rejected(new NoSuchSource({ sourceId: callSource })),
       Story.when(
         new ChangeSourceKind({
           spaceId: ana,
           sourceId: chat,
           kind: whatsapp,
-          source: { sourceId: call },
+          source: { sourceId: callSource },
         }),
       ),
-      Story.rejected(new NoSuchSource({ sourceId: call })),
+      Story.rejected(new NoSuchSource({ sourceId: callSource })),
       Story.when(
         new LinkSourceToProject({
           spaceId: ana,
           sourceId: chat,
           projectId: website,
-          source: { sourceId: call },
+          source: { sourceId: callSource },
         }),
       ),
-      Story.rejected(new NoSuchSource({ sourceId: call })),
+      Story.rejected(new NoSuchSource({ sourceId: callSource })),
       Story.then(anasWebsite),
       Story.then(anasChat),
     ),
@@ -301,12 +306,12 @@ describe("citing a source", () => {
       Story.when(
         new CreateSource({
           spaceId: ana,
-          sourceId: call,
+          sourceId: callSource,
           name: "Call with the client",
           kind: relayed,
         }),
       ),
-      Story.when(new ChangeSourceKind({ spaceId: ana, sourceId: call, kind: meeting })),
+      Story.when(new ChangeSourceKind({ spaceId: ana, sourceId: callSource, kind: meeting })),
       Story.then(
         anasCall,
         callCreated,
@@ -319,24 +324,38 @@ describe("citing a source", () => {
 describe("showing citations", () => {
   it.effect("shows each citation with its source's current name and kind", () =>
     story(
-      Story.given(anasWebsite, websiteCreated, homepageCreated({ source: { sourceId: call } })),
+      Story.given(
+        anasWebsite,
+        websiteCreated,
+        homepageCreated({ source: { sourceId: callSource } }),
+      ),
       Story.given(anasCall, callCreated),
       Story.provide(CurrentActor, actor),
-      Story.provide(CitedSource, { sourceId: call, kind: relayed }),
-      Story.when(new ChangeSourceKind({ spaceId: ana, sourceId: call, kind: meeting })),
+      Story.provide(CitedSource, { sourceId: callSource, kind: relayed }),
+      Story.when(new ChangeSourceKind({ spaceId: ana, sourceId: callSource, kind: meeting })),
       Story.then(anasCall, new SourceKindChanged({ kind: meeting, previousKind: relayed, actor })),
-      Story.when(new StartTask({ ...onHomepage, source: { sourceId: call } })),
+      Story.when(new StartTask({ ...onHomepage, source: { sourceId: callSource } })),
       Story.then(
         anasWebsite,
-        new TaskStarted({ taskId: homepage, actor, source: { sourceId: call } }),
+        new TaskStarted({ taskId: homepage, actor, source: { sourceId: callSource } }),
       ),
       Story.query(TaskActivityLog, onHomepage, [
         {
-          source: { _tag: "Cited", sourceId: call, name: "Call with the client", kind: meeting },
+          source: {
+            _tag: "Cited",
+            sourceId: callSource,
+            name: "Call with the client",
+            kind: meeting,
+          },
           outcome: { _tag: "Applied", event: { _tag: "TaskCreated" } },
         },
         {
-          source: { _tag: "Cited", sourceId: call, name: "Call with the client", kind: meeting },
+          source: {
+            _tag: "Cited",
+            sourceId: callSource,
+            name: "Call with the client",
+            kind: meeting,
+          },
           outcome: { _tag: "Applied", event: { _tag: "TaskStarted" } },
         },
       ]),
@@ -373,13 +392,13 @@ describe("showing citations", () => {
           from: dec15,
           to: dec20,
           actor,
-          source: { sourceId: call },
+          source: { sourceId: callSource },
         }),
         new SourceKindChanged({
           kind: meeting,
           previousKind: whatsapp,
           actor,
-          source: { sourceId: call },
+          source: { sourceId: callSource },
         }),
       ),
       Story.given(anasCall, callCreated),
