@@ -56,3 +56,10 @@ PR [#122](https://github.com/clakr/noteit/pull/122), merged as `clakr/noteit@59f
 - **Rule:** agents never write the date they wrote or edited a text into a note, a task's title or description, or an outcome, such as "Update 2027-06-01:". For an update, they add a note. Dates about other things, such as a deadline or a meeting day, still belong in the text. The rule is in `tasks.md`, `notes.md` and `docs/design.md`.
 - **Guide only:** a check can't tell a writing date from a date about something else, so nothing rejects these. `TaskContext` gets no `createdAt`, because the Created entry in the activity log already holds that time. Existing prod text was left as it is.
 - **Deploy:** the plan showed one update. Assets were served correctly, and the prod guide serves the new wording.
+
+## #113: siblings in TaskContext
+[#113](https://github.com/clakr/noteit/issues/113) shipped as PR #124, merged as `clakr/noteit@dc8a183`. It came out of grilling item 1.
+- **Field:** `TaskContext` returns `siblings`: the other subtasks of the task's parent, as `TaskSummary` items in creation order. A top-level task gets `[]`, so the list is never the whole section.
+- **Docs:** the tool description, the catch-up guide page and `docs/design.md` mention it. Showing siblings on the task page is #64.
+- **Review:** the owner left the three Standards judgement calls (test helper parameters, a repeated filter check, creation order missing from the tool description) as they were.
+- **Deploy:** the plan showed one update, and assets were served correctly.
