@@ -1024,3 +1024,16 @@ describe("out-of-date notes", () => {
     ).toBe("true");
   });
 });
+
+describe("fresh data", () => {
+  it("reads the project again when the window gets focus back", async () => {
+    const outline = vi.fn(fakeReads().ProjectOutline);
+    open("/spaces/u-ana/projects/p-website", fakeReads({ ProjectOutline: outline }));
+    expect(await (await page()).findByText("Draw mockups")).toBeTruthy();
+    const before = outline.mock.calls.length;
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await waitFor(() => expect(outline.mock.calls.length).toBeGreaterThan(before));
+  });
+});
