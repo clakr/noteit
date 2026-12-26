@@ -6,7 +6,6 @@ import { CurrentActor } from "../src/current-actor.context.ts";
 import { NoteAdded } from "../src/note/add-note.command.ts";
 import { NoteEdited } from "../src/note/edit-note.command.ts";
 import { NoSuchNote } from "../src/note/no-such-note.rejection.ts";
-import { NoteId } from "../src/note/note.id.ts";
 import { NoteWouldBeEmpty, ReplaceInNote } from "../src/note/replace-in-note.command.ts";
 import { TaskNotes } from "../src/note/task-notes.query.ts";
 import { NoAccess } from "../src/project/no-access.rejection.ts";
@@ -19,11 +18,9 @@ import { NoSuchTask } from "../src/task/no-such-task.rejection.ts";
 import { ReplaceInDescription } from "../src/task/replace-in-description.command.ts";
 import { TaskContext } from "../src/task/task-context.query.ts";
 import { TaskIsCompleted } from "../src/task/task-is-completed.rejection.ts";
-import { TaskId } from "../src/task/task.id.ts";
 import { ManyMatches } from "../src/text/many-matches.rejection.ts";
 import { NoMatch } from "../src/text/no-match.rejection.ts";
 import {
-  relayedSource,
   ana,
   anaInClaudeCode,
   anasWebsite,
@@ -31,6 +28,11 @@ import {
   benInClaudeCode,
   cites,
   citing,
+  evidence,
+  footer,
+  homepage,
+  missingNote,
+  relayedSource,
   storyOptions,
   website,
   websiteCreated,
@@ -38,9 +40,6 @@ import {
 
 const story = Story.make(Noteit, storyOptions);
 
-const homepage = TaskId.make("t-homepage");
-const footer = TaskId.make("t-footer");
-const evidence = NoteId.make("n-evidence");
 const at = { spaceId: ana, projectId: website };
 const onHomepage = { ...at, taskId: homepage };
 const actor = anaInClaudeCode;
@@ -316,12 +315,12 @@ describe("ReplaceInNote", () => {
         new ReplaceInNote({
           ...cites,
           ...onHomepage,
-          noteId: NoteId.make("n-missing"),
+          noteId: missingNote,
           find: "x",
           replace: "y",
         }),
       ),
-      Story.rejected(new NoSuchNote({ taskId: homepage, noteId: NoteId.make("n-missing") })),
+      Story.rejected(new NoSuchNote({ taskId: homepage, noteId: missingNote })),
       Story.provide(CurrentActor, benInClaudeCode),
       citing,
       Story.when(inNote("Hero", "Planted")),

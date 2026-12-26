@@ -8,21 +8,23 @@ import { Noteit, NoteitHandlers } from "../src/noteit.model.ts";
 import { noAttachmentFiles } from "../src/note/attachment-files.external.ts";
 import { memoryUploadStorage } from "../src/note/upload-storage.ts";
 import { UploadCheckLive } from "../src/upload-check.middleware.ts";
-import { PersonId } from "../src/people/person.id.ts";
 import { PeopleLookupLive } from "../src/people-lookup.middleware.ts";
 import { RejectionRecorderLive } from "../src/rejection-recorder.ts";
 import { HarnessSessionLookupLive } from "../src/harness-session.middleware.ts";
 import { SourceLookupLive } from "../src/source-lookup.ts";
 import { Session } from "../src/session.middleware.ts";
-import { TaskId } from "../src/task/task.id.ts";
 import {
-  relayedSource,
-  relayedSourceKind,
   ana,
   anaInClaudeCode,
   ben,
   benInClaudeCode,
+  carla,
   cites,
+  eve,
+  homepage,
+  nobodyPerson,
+  relayedSource,
+  relayedSourceKind,
   website,
 } from "./fixtures.ts";
 
@@ -49,9 +51,6 @@ const World = Layer.mergeAll(
   Layer.provideMerge(Layer.mergeAll(memoryUploadStorage(), noAttachmentFiles)),
 );
 
-const carla = PersonId.make("pe-carla");
-const eve = PersonId.make("pe-eve");
-const homepage = TaskId.make("t-homepage");
 const onHomepage = { spaceId: ana, projectId: website, taskId: homepage };
 
 describe("PeopleLookup", () => {
@@ -99,11 +98,11 @@ describe("PeopleLookup", () => {
       expect(bensPerson).toMatchObject({ _tag: "NoSuchPerson", personId: eve });
       const nobody = yield* noteit
         .AddWaitingOn(
-          { ...cites, ...onHomepage, on: { _tag: "Person", personId: PersonId.make("pe-nobody") } },
+          { ...cites, ...onHomepage, on: { _tag: "Person", personId: nobodyPerson } },
           as("anaInClaudeCode"),
         )
         .pipe(Effect.flip);
-      expect(nobody).toMatchObject({ _tag: "NoSuchPerson", personId: "pe-nobody" });
+      expect(nobody).toMatchObject({ _tag: "NoSuchPerson", personId: nobodyPerson });
 
       const page = yield* noteit.TaskActivityLog(onHomepage, as("anaInClaudeCode"));
       expect(page.entries.map((entry) => entry.outcome)).toMatchObject([
@@ -118,7 +117,7 @@ describe("PeopleLookup", () => {
         {
           _tag: "Rejected",
           command: "AddWaitingOn",
-          rejection: { _tag: "NoSuchPerson", personId: "pe-nobody" },
+          rejection: { _tag: "NoSuchPerson", personId: nobodyPerson },
         },
       ]);
     }).pipe(Effect.scoped, Effect.provide(World)),

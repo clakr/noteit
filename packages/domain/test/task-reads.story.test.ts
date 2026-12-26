@@ -9,7 +9,7 @@ import { LogRead, ReadLogged, SourceKindHasNoReads } from "../src/source/log-rea
 import { SourceUnlinkedFromProject } from "../src/source/unlink-source-from-project.command.ts";
 import { ProjectCreated } from "../src/project/create-project.command.ts";
 import { Source } from "../src/source/source.aggregate.ts";
-import { SourceId, sourceKey } from "../src/source/source.id.ts";
+import { sourceKey } from "../src/source/source.id.ts";
 import { TaskCompleted } from "../src/task/complete-task.command.ts";
 import { NoSuchTask } from "../src/task/no-such-task.rejection.ts";
 import { TaskCreated } from "../src/task/create-task.command.ts";
@@ -17,14 +17,20 @@ import { TaskContext } from "../src/task/task-context.query.ts";
 import { TaskStarted } from "../src/task/start-task.command.ts";
 import { TaskId } from "../src/task/task.id.ts";
 import {
+  ana,
   anaInClaudeCode,
   anasShop,
   anasWebsite,
-  ana,
+  chat,
   cites,
   citing,
+  delivery,
+  depotSource,
+  prices,
+  shelves,
   storyOptions,
   storyStart,
+  unknownTask,
   website,
   websiteCreated,
 } from "./fixtures.ts";
@@ -32,7 +38,6 @@ import {
 const story = Story.make(Noteit, storyOptions);
 
 const actor = anaInClaudeCode;
-const chat = SourceId.make("s-chat");
 const anasChat = Source.ref(sourceKey(ana, chat));
 const ofChat = { spaceId: ana, sourceId: chat, projectId: website };
 const chatCreated = new SourceCreated({
@@ -43,14 +48,9 @@ const chatCreated = new SourceCreated({
   actor,
 });
 
-const depot = SourceId.make("s-depot");
-const anasDepot = Source.ref(sourceKey(ana, depot));
+const anasDepot = Source.ref(sourceKey(ana, depotSource));
 const depotCreated = new SourceCreated({ ...chatCreated, name: "Depot chat" });
 
-const prices = TaskId.make("t-prices");
-const delivery = TaskId.make("t-delivery");
-const shelves = TaskId.make("t-shelves");
-const unknown = TaskId.make("t-unknown");
 const created = (taskId: TaskId, title: string) =>
   new TaskCreated({
     ...cites,
@@ -114,8 +114,10 @@ describe("LogRead for one task", () => {
       Story.given(anasChat, chatCreated),
       Story.provide(CurrentActor, actor),
       citing,
-      Story.when(new LogRead({ ...cites, ...ofChat, from: dec10, to: dec20, forTaskId: unknown })),
-      Story.rejected(new NoSuchTask({ taskId: unknown })),
+      Story.when(
+        new LogRead({ ...cites, ...ofChat, from: dec10, to: dec20, forTaskId: unknownTask }),
+      ),
+      Story.rejected(new NoSuchTask({ taskId: unknownTask })),
       Story.then(anasChat),
     ),
   );
@@ -129,7 +131,9 @@ describe("LogRead for one task", () => {
       ),
       Story.provide(CurrentActor, actor),
       citing,
-      Story.when(new LogRead({ ...cites, ...ofChat, from: dec10, to: dec20, forTaskId: unknown })),
+      Story.when(
+        new LogRead({ ...cites, ...ofChat, from: dec10, to: dec20, forTaskId: unknownTask }),
+      ),
       Story.rejected(
         new SourceKindHasNoReads({
           sourceId: chat,
@@ -243,9 +247,9 @@ describe("TaskContext reads", () => {
       citing,
       Story.query(TaskContext, { spaceId: ana, projectId: website, taskId: prices }, (result) =>
         expect(result.reads).toEqual([
-          { sourceId: depot, from: dec10, to: dec15, at: storyStart },
+          { sourceId: depotSource, from: dec10, to: dec15, at: storyStart },
           { sourceId: chat, from: dec15, to: dec20, at: storyStart },
-          { sourceId: depot, from: dec20, to: dec25, at: storyStart },
+          { sourceId: depotSource, from: dec20, to: dec25, at: storyStart },
         ]),
       ),
     ),

@@ -14,13 +14,14 @@ import {
   TaskContext,
   type TaskContextResult,
 } from "../src/task/task-context.query.ts";
-import { TaskId } from "../src/task/task.id.ts";
 import {
   ana,
   anaInClaudeCode,
   anasWebsite,
   cites,
   citing,
+  homepage,
+  oldTask,
   storyOptions,
   website,
   websiteCreated,
@@ -28,7 +29,6 @@ import {
 
 const story = Story.make(Noteit, storyOptions);
 
-const homepage = TaskId.make("t-homepage");
 const at = { spaceId: ana, projectId: website };
 const onHomepage = { ...at, taskId: homepage };
 const actor = anaInClaudeCode;
@@ -187,7 +187,7 @@ describe("a stored TaskCompleted", () => {
 
 describe("a stored task", () => {
   const storedTask = (status: string) => ({
-    taskId: "t-old",
+    taskId: oldTask,
     title: "Old task",
     description: "",
     status,

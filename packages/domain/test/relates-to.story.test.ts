@@ -6,7 +6,6 @@ import { CurrentActor } from "../src/current-actor.context.ts";
 import { ProjectCreated } from "../src/project/create-project.command.ts";
 import { NoAccess } from "../src/project/no-access.rejection.ts";
 import { NoSuchProject } from "../src/project/no-such-project.rejection.ts";
-import { ProjectId } from "../src/project/project.id.ts";
 import { ProjectOutline } from "../src/project/project-outline.query.ts";
 import { AddRelatesTo, RelatesToAdded } from "../src/task/add-relates-to.command.ts";
 import { TaskCompleted } from "../src/task/complete-task.command.ts";
@@ -28,19 +27,20 @@ import {
   anasWebsite,
   ben,
   benInClaudeCode,
+  blog,
+  checkout,
+  cites,
+  citing,
+  footer,
+  ghostTask,
+  homepage,
   shop,
   storyOptions,
   website,
   websiteCreated,
-  cites,
-  citing,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
-
-const homepage = TaskId.make("t-homepage");
-const footer = TaskId.make("t-footer");
-const checkout = TaskId.make("t-checkout");
 
 const at = { spaceId: ana, projectId: website };
 const onHomepage = { ...at, taskId: homepage };
@@ -182,8 +182,6 @@ describe("AddRelatesTo", () => {
   it.effect(
     "rejects a task related to itself, and a missing task or project on either side",
     () => {
-      const blog = ProjectId.make("p-blog");
-      const ghost = TaskId.make("t-ghost");
       return story(
         ...twoProjects,
         Story.when(new AddRelatesTo({ ...cites, ...onHomepage, related: toHomepage })),
@@ -192,7 +190,7 @@ describe("AddRelatesTo", () => {
           new AddRelatesTo({
             ...cites,
             ...onHomepage,
-            related: { projectId: blog, taskId: ghost },
+            related: { projectId: blog, taskId: ghostTask },
           }),
         ),
         Story.rejected(new NoSuchProject({ projectId: blog })),
@@ -200,18 +198,18 @@ describe("AddRelatesTo", () => {
           new AddRelatesTo({
             ...cites,
             ...onHomepage,
-            related: { projectId: shop, taskId: ghost },
+            related: { projectId: shop, taskId: ghostTask },
           }),
         ),
-        Story.rejected(new NoSuchTask({ taskId: ghost })),
-        Story.when(new AddRelatesTo({ ...cites, ...at, taskId: ghost, related: toCheckout })),
-        Story.rejected(new NoSuchTask({ taskId: ghost })),
+        Story.rejected(new NoSuchTask({ taskId: ghostTask })),
+        Story.when(new AddRelatesTo({ ...cites, ...at, taskId: ghostTask, related: toCheckout })),
+        Story.rejected(new NoSuchTask({ taskId: ghostTask })),
         Story.when(
           new AddRelatesTo({
             ...cites,
             ...at,
             projectId: blog,
-            taskId: ghost,
+            taskId: ghostTask,
             related: toCheckout,
           }),
         ),

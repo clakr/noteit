@@ -40,6 +40,7 @@ import { ActorHeader, encodeActor } from "../src/actor-header.ts";
 import { AgentMcpEndpoint, McpInstructions, McpPath } from "../src/agent-mcp.ts";
 import { LegacyProtocolVersion } from "../src/legacy-mcp.ts";
 import { SessionLive } from "../src/session.ts";
+import { planted, sessionSource, task1, website } from "./fixtures.ts";
 
 const World = Layer.mergeAll(
   SessionLive,
@@ -61,8 +62,8 @@ const ana = UserId.make("u-ana");
 const ben = UserId.make("u-ben");
 const anaInAgent: Actor = { userId: ana, client: { id: "c-agent", name: "Agent" } };
 const benInAgent: Actor = { userId: ben, client: { id: "c-other", name: "Other agent" } };
-const at = { spaceId: ana, projectId: "p-website" };
-const source = { sourceId: "s-session" };
+const at = { spaceId: ana, projectId: website };
+const source = { sourceId: sessionSource };
 
 const protocols = {
   legacy: "legacy",
@@ -90,13 +91,13 @@ const scenario: ReadonlyArray<Call> = [
     "CreateTask",
     "send",
     {
-      input: { ...at, taskId: "t-1", title: "Homepage", source },
+      input: { ...at, taskId: task1, title: "Homepage", source },
       commandId: "c-create-task",
       consistency: "strong",
     },
   ],
   ["ProjectOutline", "ask", { input: at }],
-  ["SetTaskPriority", "send", { input: { ...at, taskId: "t-1", level: "high", source } }],
+  ["SetTaskPriority", "send", { input: { ...at, taskId: task1, level: "high", source } }],
 ];
 
 const isEmpty = (value: unknown) => Predicate.isObject(value) && Object.keys(value).length === 0;
@@ -472,11 +473,11 @@ describe("the MCP endpoint", () => {
               "CreateTask",
               "send",
               {
-                input: { ...at, taskId: "t-1", title: "Homepage", source, ...write },
+                input: { ...at, taskId: task1, title: "Homepage", source, ...write },
                 consistency: "strong",
               },
             ],
-            ["TaskActivityLog", "ask", { input: { ...at, taskId: "t-1" } }],
+            ["TaskActivityLog", "ask", { input: { ...at, taskId: task1 } }],
           ]);
           return results.at(-1);
         }),
@@ -570,7 +571,7 @@ describe("the MCP endpoint", () => {
                 [
                   "CreateProject",
                   "send",
-                  { input: { ...at, projectId: "p-planted", name: "Planted", source } },
+                  { input: { ...at, projectId: planted, name: "Planted", source } },
                 ],
               ]);
               const anonymous = yield* callAll(yield* connect(protocol, null), [
@@ -584,7 +585,7 @@ describe("the MCP endpoint", () => {
         expect(legacy).toEqual(modern);
         const reply = (text: unknown) => ({ content: [{ type: "text", text }] });
         expect(legacy[0]).toMatchObject({ isError: false, ...reply(anaInAgent) });
-        expect(legacy[4]).toMatchObject(reply({ tasks: [{ id: "t-1", title: "Homepage" }] }));
+        expect(legacy[4]).toMatchObject(reply({ tasks: [{ id: task1, title: "Homepage" }] }));
         expect(legacy[5]).toMatchObject({
           isError: true,
           ...reply({ _tag: "LevelNotInScale", level: "high" }),

@@ -7,6 +7,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { checkFile, inspectFile, sniffContentType } from "../src/local-file.ts";
+import { attachment1 } from "./fixtures.ts";
 
 const bytes = (...parts: ReadonlyArray<string | ReadonlyArray<number>>) =>
   new Uint8Array(
@@ -19,7 +20,7 @@ const png = bytes([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], "rest of the
 const pdf = bytes("%PDF-1.7\n");
 const text = bytes("just some notes\n");
 
-const attachmentId = Schema.decodeSync(AttachmentId)("a-1");
+const attachmentId = Schema.decodeSync(AttachmentId)(attachment1);
 
 describe("sniffContentType", () => {
   it.each([
@@ -82,7 +83,7 @@ describe("checkFile", () => {
     Effect.gen(function* () {
       expect(yield* checked("big.png", png, MaxUploadBytes + 1)).toEqual({
         _tag: "UploadTooLarge",
-        attachmentId: "a-1",
+        attachmentId: attachment1,
         size: MaxUploadBytes + 1,
         maxSize: MaxUploadBytes,
       });
@@ -95,7 +96,7 @@ describe("checkFile", () => {
       Effect.gen(function* () {
         expect(yield* checked(fileName, text)).toEqual({
           _tag: "UnsupportedFileType",
-          attachmentId: "a-1",
+          attachmentId: attachment1,
           contentType: "application/octet-stream",
           allowedTypes: AllowedContentTypes,
         });

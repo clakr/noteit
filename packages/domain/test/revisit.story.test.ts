@@ -21,16 +21,21 @@ import { SetRevisit, TaskRevisitSet } from "../src/task/set-revisit.command.ts";
 import { TaskContext } from "../src/task/task-context.query.ts";
 import { TaskId } from "../src/task/task.id.ts";
 import {
-  relayedSource,
-  relayedSourceKind,
   ana,
   anaInClaudeCode,
   anasShop,
   anasWebsite,
   ben,
   benInClaudeCode,
+  cart,
+  checkout,
   cites,
   citing,
+  footer,
+  hero,
+  homepage,
+  relayedSource,
+  relayedSourceKind,
   shop,
   storyOptions,
   storyStart,
@@ -40,11 +45,6 @@ import {
 
 const story = Story.make(Noteit, storyOptions);
 
-const homepage = TaskId.make("t-homepage");
-const hero = TaskId.make("t-hero");
-const footer = TaskId.make("t-footer");
-const checkout = TaskId.make("t-checkout");
-const cart = TaskId.make("t-cart");
 const at = { spaceId: ana, projectId: website };
 const onHomepage = { ...at, taskId: homepage };
 const actor = anaInClaudeCode;

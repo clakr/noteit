@@ -7,7 +7,6 @@ import { CurrentActor } from "../src/current-actor.context.ts";
 import { Noteit, NoteitHandlers } from "../src/noteit.model.ts";
 import { noAttachmentFiles } from "../src/note/attachment-files.external.ts";
 import { AttachmentId } from "../src/note/attachment.id.ts";
-import { NoteId } from "../src/note/note.id.ts";
 import { MaxUploadBytes } from "../src/note/upload-rules.ts";
 import { memoryUploadStorageOf, UploadStorage } from "../src/note/upload-storage.ts";
 import { UploadCheckLive } from "../src/upload-check.middleware.ts";
@@ -16,26 +15,29 @@ import { RejectionRecorderLive } from "../src/rejection-recorder.ts";
 import { HarnessSessionLookupLive } from "../src/harness-session.middleware.ts";
 import { SourceLookupLive } from "../src/source-lookup.ts";
 import { Session } from "../src/session.middleware.ts";
-import { TaskId } from "../src/task/task.id.ts";
 import {
-  relayedSource,
-  relayedSourceKind,
   ana,
   anaInClaudeCode,
   cites,
+  evidence,
+  homepage,
+  hugeAttachment,
+  missingAttachment,
+  pageAttachment,
+  relayedSource,
+  relayedSourceKind,
+  shot,
   website,
 } from "./fixtures.ts";
 
-const shot = AttachmentId.make("a-shot");
-const huge = AttachmentId.make("a-huge");
-const page = AttachmentId.make("a-page");
-const missing = AttachmentId.make("a-missing");
-
 const stored = new Map([
-  ["pending/u-ana/p-website/a-shot", { size: 1_000, contentType: "image/png" }],
-  ["pending/u-ana/p-website/a-huge", { size: MaxUploadBytes + 1, contentType: "application/pdf" }],
-  ["pending/u-ana/p-website/a-page", { size: 10, contentType: "text/html" }],
-  ["pending/u-ana/p-website/a-later", { size: 10, contentType: "image/png" }],
+  [`pending/u-ana/${website}/${shot}`, { size: 1_000, contentType: "image/png" }],
+  [
+    `pending/u-ana/${website}/${hugeAttachment}`,
+    { size: MaxUploadBytes + 1, contentType: "application/pdf" },
+  ],
+  [`pending/u-ana/${website}/${pageAttachment}`, { size: 10, contentType: "text/html" }],
+  [`pending/u-ana/${website}/a-later`, { size: 10, contentType: "image/png" }],
 ]);
 const Storage = Layer.succeed(UploadStorage, memoryUploadStorageOf(stored));
 
@@ -55,7 +57,7 @@ const StuckStorage = Layer.succeed(UploadStorage, {
   ...memoryUploadStorageOf(
     new Map([
       [
-        "pending/u-ana/p-website/a-huge",
+        `pending/u-ana/${website}/${hugeAttachment}`,
         { size: MaxUploadBytes + 1, contentType: "application/pdf" },
       ],
     ]),
@@ -75,9 +77,7 @@ const WorldWithStuckStorage = Layer.mergeAll(
   Layer.provideMerge(Layer.mergeAll(StuckStorage, noAttachmentFiles)),
 );
 
-const homepage = TaskId.make("t-homepage");
 const onHomepage = { spaceId: ana, projectId: website, taskId: homepage };
-const evidence = NoteId.make("n-evidence");
 
 describe("UploadCheck", () => {
   it.live("attaches an uploaded file as storage has it, and discards an upload it refuses", () =>
@@ -120,13 +120,16 @@ describe("UploadCheck", () => {
             attachments: [{ attachmentId, fileName: "f" }],
           })
           .pipe(Effect.flip);
-      expect(yield* attach(missing)).toMatchObject({ _tag: "NoSuchUpload", attachmentId: missing });
-      expect(yield* attach(huge)).toMatchObject({
+      expect(yield* attach(missingAttachment)).toMatchObject({
+        _tag: "NoSuchUpload",
+        attachmentId: missingAttachment,
+      });
+      expect(yield* attach(hugeAttachment)).toMatchObject({
         _tag: "UploadTooLarge",
         size: MaxUploadBytes + 1,
         maxSize: MaxUploadBytes,
       });
-      expect(yield* attach(page)).toMatchObject({
+      expect(yield* attach(pageAttachment)).toMatchObject({
         _tag: "UnsupportedFileType",
         contentType: "text/html",
       });
@@ -141,8 +144,8 @@ describe("UploadCheck", () => {
         { _tag: "Rejected", command: "AttachFiles", rejection: { _tag: "UnsupportedFileType" } },
       ]);
       expect([...stored.keys()]).toEqual([
-        "pending/u-ana/p-website/a-shot",
-        "pending/u-ana/p-website/a-later",
+        `pending/u-ana/${website}/${shot}`,
+        `pending/u-ana/${website}/a-later`,
       ]);
     }).pipe(Effect.scoped, Effect.provide(World)),
   );
@@ -166,10 +169,10 @@ describe("UploadCheck", () => {
           ...onHomepage,
           noteId: evidence,
           body: "Evidence",
-          attachments: [{ attachmentId: huge, fileName: "huge.pdf" }],
+          attachments: [{ attachmentId: hugeAttachment, fileName: "huge.pdf" }],
         })
         .pipe(Effect.flip);
-      expect(refused).toMatchObject({ _tag: "UploadTooLarge", attachmentId: huge });
+      expect(refused).toMatchObject({ _tag: "UploadTooLarge", attachmentId: hugeAttachment });
     }).pipe(Effect.scoped, Effect.provide(WorldWithStuckStorage)),
   );
 });

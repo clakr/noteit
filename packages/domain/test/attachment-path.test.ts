@@ -1,18 +1,16 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
-import { AttachmentId } from "../src/note/attachment.id.ts";
 import { attachmentPath, attachmentRefOf } from "../src/note/attachment-path.ts";
-import { ProjectId } from "../src/project/project.id.ts";
-import { TaskId } from "../src/task/task.id.ts";
 import { UserId } from "../src/user/user.id.ts";
+import { homepage, shot, website } from "./fixtures.ts";
 
 describe("attachment path", () => {
   it("reads back the attachment it names, whatever characters its ids hold", () => {
     const ref = {
       spaceId: UserId.make("user 1"),
-      projectId: ProjectId.make("p/website"),
-      taskId: TaskId.make("t?home#1"),
-      attachmentId: AttachmentId.make("a-100%.png"),
+      projectId: website,
+      taskId: homepage,
+      attachmentId: shot,
     };
     expect(attachmentRefOf(attachmentPath(ref))).toEqual(Option.some(ref));
   });

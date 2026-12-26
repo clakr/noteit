@@ -9,7 +9,6 @@ import { AddNote, NoteAdded } from "../src/note/add-note.command.ts";
 import { EditNote, NoteEdited } from "../src/note/edit-note.command.ts";
 import { NoSuchNote } from "../src/note/no-such-note.rejection.ts";
 import { NoteAlreadyExists } from "../src/note/note-already-exists.rejection.ts";
-import { NoteId } from "../src/note/note.id.ts";
 import { TaskNotes } from "../src/note/task-notes.query.ts";
 import { ReplaceInNote } from "../src/note/replace-in-note.command.ts";
 import { type ShownNote, showNotes } from "../src/note/shown-note.ts";
@@ -28,20 +27,21 @@ import {
   anasWebsite,
   ben,
   benInClaudeCode,
+  cites,
+  citing,
+  evidence,
+  footer,
+  homepage,
+  note2,
   shop,
   storyOptions,
   storyStart,
   website,
   websiteCreated,
-  cites,
-  citing,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
 
-const homepage = TaskId.make("t-homepage");
-const footer = TaskId.make("t-footer");
-const evidence = NoteId.make("n-evidence");
 const at = { spaceId: ana, projectId: website };
 const onHomepage = { ...at, taskId: homepage };
 const actor = anaInClaudeCode;
@@ -263,13 +263,13 @@ describe("TaskNotes", () => {
         new NoteAdded({
           ...cites,
           taskId: homepage,
-          noteId: NoteId.make("n-2"),
+          noteId: note2,
           body: "Second",
           actor,
         }),
       ),
       Story.query(TaskNotes, onHomepage, (result) => {
-        expect(result.notes.map((n) => n.noteId)).toEqual([evidence, "n-2"]);
+        expect(result.notes.map((n) => n.noteId)).toEqual([evidence, note2]);
       }),
       Story.query(TaskNotes, { ...at, taskId: footer }),
       Story.rejected(new NoSuchTask({ taskId: footer })),
@@ -285,7 +285,6 @@ describe("note times", () => {
   const added = "2026-03-02T09:00:00.000Z";
   const edited = "2026-03-04T15:30:00.000Z";
   const editedAgain = "2026-03-05T08:00:00.000Z";
-  const second = NoteId.make("n-2");
 
   const timesOf = (notes: ReadonlyArray<ShownNote>) =>
     notes.map(({ noteId, addedAt, editedAt }) => ({
@@ -376,12 +375,12 @@ describe("note times", () => {
           previousBody: "Hero copy **updated**",
           actor,
         }),
-        new NoteAdded({ ...cites, taskId: homepage, noteId: second, body: "Second", actor }),
+        new NoteAdded({ ...cites, taskId: homepage, noteId: note2, body: "Second", actor }),
       ),
       Story.query(TaskNotes, onHomepage, (result) => {
         expect(timesOf(result.notes)).toEqual([
           { noteId: evidence, addedAt: added, editedAt: edited },
-          { noteId: second, addedAt: edited, editedAt: null },
+          { noteId: note2, addedAt: edited, editedAt: null },
         ]);
       }),
     ),

@@ -20,22 +20,21 @@ import {
   anasWebsite,
   ben,
   benInClaudeCode,
-  shop,
-  storyOptions,
-  website,
-  websiteCreated,
+  buildSection,
   cites,
   citing,
+  designSection,
+  hero,
+  heroCopy,
+  homepage,
+  shop,
+  storyOptions,
+  unsectioned,
+  website,
+  websiteCreated,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
-
-const design = SectionId.make("s-design");
-const build = SectionId.make("s-build");
-const homepage = TaskId.make("t-homepage");
-const hero = TaskId.make("t-hero");
-const heroCopy = TaskId.make("t-hero-copy");
-const numeric = TaskId.make("42");
 
 const at = { spaceId: ana, projectId: website };
 
@@ -77,20 +76,20 @@ const row = (
 const outline = (
   tasks: ReadonlyArray<ReturnType<typeof row>>,
   sections = [
-    { id: design, name: "Design" },
-    { id: build, name: "Build" },
+    { id: designSection, name: "Design" },
+    { id: buildSection, name: "Build" },
   ],
 ) => ({ project: { id: website, name: "Website" }, sections, tasks });
 
 const given = Story.given(
   anasWebsite,
   websiteCreated,
-  new SectionCreated({ ...cites, sectionId: design, name: "Design", actor }),
-  new SectionCreated({ ...cites, sectionId: build, name: "Build", actor }),
-  created(homepage, { sectionId: build }),
-  created(hero, { parentId: homepage, sectionId: design }),
+  new SectionCreated({ ...cites, sectionId: designSection, name: "Design", actor }),
+  new SectionCreated({ ...cites, sectionId: buildSection, name: "Build", actor }),
+  created(homepage, { sectionId: buildSection }),
+  created(hero, { parentId: homepage, sectionId: designSection }),
   created(heroCopy, { parentId: hero }),
-  created(numeric),
+  created(unsectioned),
 );
 
 describe("ProjectOutline", () => {
@@ -103,10 +102,10 @@ describe("ProjectOutline", () => {
         ProjectOutline,
         at,
         outline([
-          row(homepage, { sectionId: build }),
-          row(hero, { parentId: homepage, sectionId: design }),
+          row(homepage, { sectionId: buildSection }),
+          row(hero, { parentId: homepage, sectionId: designSection }),
           row(heroCopy, { parentId: hero }),
-          row(numeric),
+          row(unsectioned),
         ]),
       ),
     ),
@@ -117,18 +116,30 @@ describe("ProjectOutline", () => {
       given,
       Story.given(
         anasWebsite,
-        new SectionsReordered({ ...cites, sectionIds: [build, design], actor }),
+        new SectionsReordered({ ...cites, sectionIds: [buildSection, designSection], actor }),
         new TaskPrioritySet({ ...cites, taskId: homepage, level: "p1", actor }),
-        new TaskCompleted({ ...cites, taskId: numeric, actor }),
+        new TaskCompleted({ ...cites, taskId: unsectioned, actor }),
       ),
       Story.provide(CurrentActor, actor),
       citing,
       Story.when(
-        new MoveTask({ ...cites, ...at, taskId: heroCopy, sectionId: build, parentId: homepage }),
+        new MoveTask({
+          ...cites,
+          ...at,
+          taskId: heroCopy,
+          sectionId: buildSection,
+          parentId: homepage,
+        }),
       ),
       Story.then(
         anasWebsite,
-        new TaskMoved({ ...cites, taskId: heroCopy, sectionId: build, parentId: homepage, actor }),
+        new TaskMoved({
+          ...cites,
+          taskId: heroCopy,
+          sectionId: buildSection,
+          parentId: homepage,
+          actor,
+        }),
       ),
       Story.when(new StartTask({ ...cites, ...at, taskId: hero })),
       Story.then(
@@ -141,14 +152,14 @@ describe("ProjectOutline", () => {
         at,
         outline(
           [
-            row(homepage, { sectionId: build, priority: "p1", status: "in progress" }),
-            row(hero, { parentId: homepage, sectionId: design, status: "in progress" }),
-            row(heroCopy, { parentId: homepage, sectionId: build }),
-            row(numeric, { status: "completed" }),
+            row(homepage, { sectionId: buildSection, priority: "p1", status: "in progress" }),
+            row(hero, { parentId: homepage, sectionId: designSection, status: "in progress" }),
+            row(heroCopy, { parentId: homepage, sectionId: buildSection }),
+            row(unsectioned, { status: "completed" }),
           ],
           [
-            { id: build, name: "Build" },
-            { id: design, name: "Design" },
+            { id: buildSection, name: "Build" },
+            { id: designSection, name: "Design" },
           ],
         ),
       ),

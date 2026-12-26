@@ -4,12 +4,9 @@ import { AgentApi } from "@noteit/domain/agent-api.api";
 import type { Actor } from "@noteit/domain/current-actor.context";
 import { AttachmentId } from "@noteit/domain/note/attachment.id";
 import { attachmentPath } from "@noteit/domain/note/attachment-path";
-import { NoteId } from "@noteit/domain/note/note.id";
 import { attachmentKey, memoryUploadStorage, pendingKey } from "@noteit/domain/note/upload-storage";
 import { TaskId } from "@noteit/domain/task/task.id";
 import { RuntimeContext } from "alchemy/RuntimeContext";
-import { ProjectId } from "@noteit/domain/project/project.id";
-import { SourceId } from "@noteit/domain/source/source.id";
 import type { Profile } from "@noteit/domain/user/profile";
 import { UserId } from "@noteit/domain/user/user.id";
 import * as Effect from "effect/Effect";
@@ -25,6 +22,17 @@ import { makeNoteitOAuth } from "../src/auth/noteit-oauth.ts";
 import { memoryAttachmentBodies, serveAttachment } from "../src/attachment-route.ts";
 import { MemoryKV } from "./memory-kv.ts";
 import { World, worldWith } from "./noteit-in-memory.ts";
+import {
+  goneAttachment,
+  homepage,
+  madeUpAttachment,
+  madeUpTask,
+  note1,
+  quoteAttachment,
+  sessionSource,
+  shotAttachment,
+  website,
+} from "./fixtures.ts";
 
 const origin = "http://localhost:8787";
 const resource = `${origin}/mcp`;
@@ -591,8 +599,8 @@ describe("browser sign-in against the real Api", () => {
     await browserSignIn(owner, "1001");
     await browserSignIn(other, "2002");
     const spaceId = UserId.make("user-1");
-    const projectId = ProjectId.make("p-website");
-    const sourceId = SourceId.make("s-session");
+    const projectId = website;
+    const sourceId = sessionSource;
     await Effect.runPromise(
       Effect.gen(function* () {
         const noteit = yield* AgentApi.client;
@@ -622,15 +630,15 @@ describe("browser sign-in against the real Api", () => {
 
 describe("attachments", () => {
   const spaceId = UserId.make("user-1");
-  const projectId = ProjectId.make("p-website");
-  const taskId = TaskId.make("t-homepage");
-  const sourceId = SourceId.make("s-session");
+  const projectId = website;
+  const taskId = homepage;
+  const sourceId = sessionSource;
   const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
   const pdf = new TextEncoder().encode("%PDF-1.7\n%%EOF\n");
   const files = [
-    { attachmentId: AttachmentId.make("a-shot"), fileName: "home (v2).png", bytes: png },
-    { attachmentId: AttachmentId.make("a-quote"), fileName: "quote.pdf", bytes: pdf },
-    { attachmentId: AttachmentId.make("a-gone"), fileName: "old.png", bytes: png },
+    { attachmentId: shotAttachment, fileName: "home (v2).png", bytes: png },
+    { attachmentId: quoteAttachment, fileName: "quote.pdf", bytes: pdf },
+    { attachmentId: goneAttachment, fileName: "old.png", bytes: png },
   ] as const;
   const [shot, quote, gone] = files;
   const contentTypeOf = (fileName: string) =>
@@ -700,7 +708,7 @@ describe("attachments", () => {
             spaceId,
             projectId,
             taskId,
-            noteId: NoteId.make("n-1"),
+            noteId: note1,
             body: "Screenshots and the quote",
             attachments: files.map(({ attachmentId, fileName }) => ({ attachmentId, fileName })),
             source,
@@ -709,7 +717,7 @@ describe("attachments", () => {
             spaceId,
             projectId,
             taskId,
-            noteId: NoteId.make("n-1"),
+            noteId: note1,
             attachmentId: gone.attachmentId,
             source,
           });
@@ -775,8 +783,8 @@ describe("attachments", () => {
   it("gives nothing for an unknown attachment, task or path", async () => {
     const { owner } = await seed();
     for (const path of [
-      pathOf(AttachmentId.make("a-made-up")),
-      pathOf(shot.attachmentId, { taskId: TaskId.make("t-made-up") }),
+      pathOf(madeUpAttachment),
+      pathOf(shot.attachmentId, { taskId: madeUpTask }),
       `/attachments/${spaceId}/${projectId}/${shot.attachmentId}`,
       "/attachments/%E0%A4%A",
     ]) {

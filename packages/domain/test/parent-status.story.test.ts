@@ -12,7 +12,6 @@ import { BlockerAdded } from "../src/task/add-blocker.command.ts";
 import { CreateTask, TaskCreated } from "../src/task/create-task.command.ts";
 import { MoveTask, TaskMoved } from "../src/task/move-task.command.ts";
 import { SectionCreated } from "../src/project/create-section.command.ts";
-import { SectionId } from "../src/project/section.id.ts";
 import { ForceNeedsReason } from "../src/task/force-needs-reason.rejection.ts";
 import { TaskIsBlocked } from "../src/task/task-is-blocked.rejection.ts";
 import { TaskHasOpenSubtasks } from "../src/task/task-has-open-subtasks.rejection.ts";
@@ -23,20 +22,20 @@ import {
   ana,
   anaInClaudeCode,
   anasWebsite,
+  banner,
   cites,
   citing,
+  designSection,
+  footer,
+  hero,
+  heroCopy,
+  homepage,
   storyOptions,
   website,
   websiteCreated,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
-
-const homepage = TaskId.make("t-homepage");
-const hero = TaskId.make("t-hero");
-const heroCopy = TaskId.make("t-hero-copy");
-const footer = TaskId.make("t-footer");
-const design = SectionId.make("s-design");
 
 const at = { spaceId: ana, projectId: website };
 const actor = anaInClaudeCode;
@@ -167,8 +166,6 @@ const reopenedVia = (taskId: TaskId, viaSubtaskId: TaskId) =>
   new TaskReopened({ ...why, taskId, viaSubtaskId, actor });
 
 describe("A new or moved subtask under a completed ancestor", () => {
-  const banner = TaskId.make("t-banner");
-
   it.effect("reopens every completed ancestor when the subtask is created", () =>
     story(
       ...homepageTree,
@@ -210,12 +207,18 @@ describe("A new or moved subtask under a completed ancestor", () => {
       ...homepageTree,
       Story.given(
         anasWebsite,
-        new SectionCreated({ ...cites, sectionId: design, name: "Design", actor }),
+        new SectionCreated({ ...cites, sectionId: designSection, name: "Design", actor }),
         completed(homepage),
       ),
-      Story.when(new MoveTask({ ...why, ...at, taskId: footer, sectionId: design })),
+      Story.when(new MoveTask({ ...why, ...at, taskId: footer, sectionId: designSection })),
       ...thenOnly(
-        new TaskMoved({ ...why, taskId: footer, sectionId: design, parentId: homepage, actor }),
+        new TaskMoved({
+          ...why,
+          taskId: footer,
+          sectionId: designSection,
+          parentId: homepage,
+          actor,
+        }),
         reopenedVia(homepage, footer),
       ),
     ),

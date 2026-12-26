@@ -5,7 +5,6 @@ import { KnownPeople } from "../src/known-people.context.ts";
 import { Noteit } from "../src/noteit.model.ts";
 import * as Schema from "effect/Schema";
 import { NoSuchPerson } from "../src/people/no-such-person.rejection.ts";
-import { PersonId } from "../src/people/person.id.ts";
 import { NoAccess } from "../src/project/no-access.rejection.ts";
 import { NoSuchProject } from "../src/project/no-such-project.rejection.ts";
 import {
@@ -39,7 +38,7 @@ import {
   UnlinkSourceFromProject,
 } from "../src/source/unlink-source-from-project.command.ts";
 import { Source } from "../src/source/source.aggregate.ts";
-import { SourceId, sourceKey } from "../src/source/source.id.ts";
+import { sourceKey } from "../src/source/source.id.ts";
 import { SourceKind } from "../src/source/source-kind.ts";
 import {
   ana,
@@ -47,21 +46,23 @@ import {
   anasWebsite,
   ben,
   benInClaudeCode,
+  callSource,
+  carla,
+  chat,
+  cites,
+  citing,
+  dan,
   shop,
   storyOptions,
   website,
   websiteCreated,
-  cites,
-  citing,
 } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
 
 const actor = anaInClaudeCode;
-const chat = SourceId.make("s-chat");
 const anasChat = Source.ref(sourceKey(ana, chat));
 const bensChat = Source.ref(sourceKey(ben, chat));
-const carla = PersonId.make("pe-carla");
 
 describe("CreateSource", () => {
   it.effect("adds a source to the user's space, linked to its projects and people", () =>
@@ -188,7 +189,6 @@ const chatCreated = new SourceCreated({
 });
 const anasShop = Project.ref(projectKey(ana, shop));
 const shopCreated = new ProjectCreated({ ...cites, name: "Shop", actor });
-const dan = PersonId.make("pe-dan");
 const ofChat = { spaceId: ana, sourceId: chat };
 
 describe("linking a source to projects", () => {
@@ -381,9 +381,8 @@ describe("ChangeSourceKind", () => {
   );
 });
 
-const call = SourceId.make("s-call");
-const anasCall = Source.ref(sourceKey(ana, call));
-const ofCall = { spaceId: ana, sourceId: call };
+const anasCall = Source.ref(sourceKey(ana, callSource));
+const ofCall = { spaceId: ana, sourceId: callSource };
 
 describe("ListSources", () => {
   it.effect("lists the user's sources, oldest first, with their kind and links", () =>
@@ -411,7 +410,7 @@ describe("ListSources", () => {
             personIds: [],
           },
           {
-            sourceId: call,
+            sourceId: callSource,
             name: "Call about the launch",
             kind: meeting,
             projectIds: [],
@@ -453,7 +452,7 @@ describe("GetSource", () => {
       Story.query(GetSource, ofCall, (result) => {
         const { kindHistory, ...current } = result;
         expectEqual(current, {
-          sourceId: call,
+          sourceId: callSource,
           name: "Call about the launch",
           kind: meeting,
           projectIds: [website],
@@ -475,7 +474,7 @@ describe("GetSource", () => {
       Story.provide(CurrentActor, actor),
       citing,
       Story.query(GetSource, ofCall),
-      Story.rejected(new NoSuchSource({ sourceId: call })),
+      Story.rejected(new NoSuchSource({ sourceId: callSource })),
     ),
   );
 
