@@ -4,7 +4,7 @@ import * as Layer from "effect/Layer";
 import type { Actor } from "../src/current-actor.context.ts";
 import { AttachmentFiles } from "../src/note/attachment-files.external.ts";
 import { memoryUploadStorage } from "../src/note/upload-storage.ts";
-import { NoteitHandlers } from "../src/noteit.model.ts";
+import { NoteitHandlers } from "../src/noteit.handlers.ts";
 import { ProjectCreated } from "../src/project/create-project.command.ts";
 import { Project } from "../src/project/project.aggregate.ts";
 import { ProjectId, projectKey } from "../src/project/project.id.ts";

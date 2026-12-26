@@ -11,7 +11,8 @@ import {
 } from "../src/harness-session.middleware.ts";
 import { noAttachmentFiles } from "../src/note/attachment-files.external.ts";
 import { memoryUploadStorage } from "../src/note/upload-storage.ts";
-import { Noteit, NoteitHandlers } from "../src/noteit.model.ts";
+import { NoteitHandlers } from "../src/noteit.handlers.ts";
+import { Noteit } from "../src/noteit.model.ts";
 import { PeopleLookupLive } from "../src/people-lookup.middleware.ts";
 import { RejectionRecorderLive } from "../src/rejection-recorder.ts";
 import { Session } from "../src/session.middleware.ts";

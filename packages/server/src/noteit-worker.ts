@@ -2,7 +2,8 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare";
 import { AgentApi } from "@noteit/domain/agent-api.api";
 import type { Actor } from "@noteit/domain/current-actor.context";
-import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
+import { NoteitHandlers } from "@noteit/domain/noteit.handlers";
+import { Noteit } from "@noteit/domain/noteit.model";
 import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";
 import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder";
 import { HarnessSessionLookupLive } from "@noteit/domain/harness-session.middleware";
@@ -56,6 +57,7 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
   "NoteitWorker",
   {
     main: import.meta.url,
+    rules: [{ type: "Text", globs: ["**/*.md"] }],
     workersDev: { enabled: true, previewsEnabled: false },
     assets: {
       directory: WebAppDirectory,
