@@ -1,4 +1,4 @@
-# Guide pages, UUID ids, reads by id and one-level URLs (2026-12-26)
+# Guide pages, UUID ids, reads by id, one-level URLs and slugs (2026-12-26)
 
 Four tickets shipped in one deploy on 2026-12-26:
 - [#102](https://github.com/clakr/noteit/issues/102): PR #107, merged as `clakr/noteit@fc30b9d`.
@@ -40,3 +40,13 @@ This page records what the owner settled and what came up along the way.
 - **Backfill:** right after the deploy, `IndexProjectTasks` ran on prod's one project, citing a new session source. It ran twice, which is harmless because tasks already indexed are skipped. An older task then read by `taskId` alone.
 - **Checks:** all assets were served with the right type, and `/tasks/<id>` loaded.
 - **Still to do:** a follow-up PR removes `IndexProjectTasks`.
+
+## #106: slugs in URLs (second deploy)
+[#106](https://github.com/clakr/noteit/issues/106) shipped later the same day as PR #111, merged as `clakr/noteit@59da5ab`.
+- **URLs:** `/projects/<id>/<slug>` and `/tasks/<id>/<slug>`, one route each through TanStack's optional `{-$slug}` param. The slug is only for show; pages load by id.
+- **Slug rule** (owner's choices, in `packages/web/src/slug.ts`): lowercase ASCII with accents stripped, plus a small table for letters Unicode doesn't decompose (ß→ss, ø→o, æ→ae, œ→oe, ł→l, đ→d, þ→th). Each run of other characters becomes one dash, and dashes are trimmed from the ends. At most 60 characters, cut at a dash. A title that leaves nothing, such as an all-Japanese one, keeps the bare `/tasks/<id>`.
+- **Stale slugs:** a stale or missing slug, including after a rename while the page is open, is replaced with no new history entry (`useReplaceStaleSlug`).
+- **Links:** every app link goes through `projectLink` and `taskLink`, built with `linkOptions`.
+- **Copy menu:** unchanged. The Markdown link stays `/tasks/<id>`, without a slug.
+- **Review:** the owner declined doing the redirect in a route loader, because the page would wait for data instead of showing the skeleton.
+- **Deploy:** the plan showed one update. Assets were served correctly, and `/tasks/<id>`, a stale slug and `/projects/<id>` all loaded.
