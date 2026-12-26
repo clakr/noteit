@@ -45,7 +45,7 @@ import {
   homepage,
   launchTask,
   linkNote,
-  nopeTask,
+  missingTask,
   openNote,
   research,
   shop,
@@ -251,8 +251,8 @@ describe("TaskContext", () => {
   it.effect("refuses a missing task or project, and another user's space", () =>
     story(
       ...givenWebsiteAndShop,
-      Story.query(TaskContext, { ...at, taskId: nopeTask }),
-      Story.rejected(new NoSuchTask({ taskId: nopeTask })),
+      Story.query(TaskContext, { ...at, taskId: missingTask }),
+      Story.rejected(new NoSuchTask({ taskId: missingTask })),
       Story.query(TaskContext, { ...onHomepage, projectId: shop }),
       Story.rejected(new NoSuchTask({ taskId: homepage })),
       Story.query(TaskContext, { ...onHomepage, projectId: elsewhere }),

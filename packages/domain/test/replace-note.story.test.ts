@@ -46,6 +46,7 @@ import {
   homepage,
   latestNote,
   missingNote,
+  missingSource,
   missingTask,
   oldNote,
   oldTask,
@@ -53,7 +54,6 @@ import {
   shop,
   storyOptions,
   storyStart,
-  unknownSource,
   website,
   websiteCreated,
 } from "./fixtures.ts";
@@ -168,10 +168,10 @@ describe("ReplaceNote", () => {
           ...onHomepage,
           noteId: draftNote,
           replacedBy: finalNote,
-          source: { sourceId: unknownSource },
+          source: { sourceId: missingSource },
         }),
       ),
-      Story.rejected(new NoSuchSource({ sourceId: unknownSource })),
+      Story.rejected(new NoSuchSource({ sourceId: missingSource })),
       Story.then(anasWebsite),
     ),
   );

@@ -26,11 +26,11 @@ import {
   citing,
   delivery,
   depotSource,
+  missingTask,
   prices,
   shelves,
   storyOptions,
   storyStart,
-  unknownTask,
   website,
   websiteCreated,
 } from "./fixtures.ts";
@@ -115,9 +115,9 @@ describe("LogRead for one task", () => {
       Story.provide(CurrentActor, actor),
       citing,
       Story.when(
-        new LogRead({ ...cites, ...ofChat, from: dec10, to: dec20, forTaskId: unknownTask }),
+        new LogRead({ ...cites, ...ofChat, from: dec10, to: dec20, forTaskId: missingTask }),
       ),
-      Story.rejected(new NoSuchTask({ taskId: unknownTask })),
+      Story.rejected(new NoSuchTask({ taskId: missingTask })),
       Story.then(anasChat),
     ),
   );
@@ -132,7 +132,7 @@ describe("LogRead for one task", () => {
       Story.provide(CurrentActor, actor),
       citing,
       Story.when(
-        new LogRead({ ...cites, ...ofChat, from: dec10, to: dec20, forTaskId: unknownTask }),
+        new LogRead({ ...cites, ...ofChat, from: dec10, to: dec20, forTaskId: missingTask }),
       ),
       Story.rejected(
         new SourceKindHasNoReads({

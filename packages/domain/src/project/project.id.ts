@@ -18,3 +18,4 @@ export const projectIdOf = (key: ProjectKey): ProjectId =>
   ProjectId.make(key.slice(key.indexOf(KeySeparator) + 1));
 
 export const InProject = { spaceId: UserId, projectId: ProjectId };
+export type InProject = Schema.Struct.Type<typeof InProject>;
