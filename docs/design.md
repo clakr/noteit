@@ -63,6 +63,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 ### Users
 - A user is someone who signs in. Each user has their own space: their projects, people directory and activity log. No user can read or write another user's space.
 - A project lives in the space of the user who created it. Every write to a project names that space, and one access check decides whether the actor may use it. For now only the space's user may; shared projects will widen that check to the project's members.
+- Reads don't name a space: they read the actor's own. A task read (`TaskContext`, `TaskNotes`, `TaskActivityLog`) takes the task id alone and finds its project in the actor's task index; a project read takes the project id. Another user's task or project answers like one that doesn't exist.
 - A user is created the first time someone signs in through a login provider.
 - A user's profile, a display name and an avatar URL, is copied from the login provider on every sign-in and can't be edited in noteit. The avatar is hotlinked from the provider ([ADR 0010](adr/0010-profiles-copied-from-the-login-provider.md)).
 - The actor of a write is a user, or one of that user's agent clients.
