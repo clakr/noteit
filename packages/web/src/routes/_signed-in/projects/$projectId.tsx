@@ -1,5 +1,4 @@
 import { ProjectId } from "@noteit/domain/project/project.id";
-import { UserId } from "@noteit/domain/user/user.id";
 import { IconAdjustmentsHorizontal } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useLocation } from "@tanstack/react-router";
@@ -23,7 +22,7 @@ declare module "@tanstack/react-router" {
   }
 }
 
-export const Route = createFileRoute("/_signed-in/spaces/$spaceId/projects/$projectId/")({
+export const Route = createFileRoute("/_signed-in/projects/$projectId")({
   validateSearch: (search: Record<string, unknown>): { completed?: "show" } =>
     search["completed"] === "show" ? { completed: "show" } : {},
   component: Project,
@@ -31,11 +30,11 @@ export const Route = createFileRoute("/_signed-in/spaces/$spaceId/projects/$proj
 
 function Project() {
   const { reads } = Route.useRouteContext();
-  const { spaceId, projectId } = Route.useParams();
+  const { projectId } = Route.useParams();
   const { completed } = Route.useSearch();
   const navigate = Route.useNavigate();
   const treeExpanded = useLocation({ select: (location) => location.state.projectTreeExpanded });
-  const outline = useQuery(projectOutline(reads, UserId.make(spaceId), ProjectId.make(projectId)));
+  const outline = useQuery(projectOutline(reads, ProjectId.make(projectId)));
   if (outline.isPending) return <Skeleton aria-label="Loading project" className="h-48" />;
   if (outline.isError)
     return <ReadError error={outline.error} onRetry={() => void outline.refetch()} />;
@@ -94,8 +93,8 @@ function Project() {
           }
           onOpenTask={(taskId) =>
             void navigate({
-              to: "/spaces/$spaceId/projects/$projectId/tasks/$taskId",
-              params: { spaceId, projectId, taskId },
+              to: "/tasks/$taskId",
+              params: { taskId },
             })
           }
         />

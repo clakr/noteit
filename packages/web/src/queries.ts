@@ -1,31 +1,25 @@
 import type { ProjectId } from "@noteit/domain/project/project.id";
 import type { TaskId } from "@noteit/domain/task/task.id";
-import type { UserId } from "@noteit/domain/user/user.id";
 import { queryOptions } from "@tanstack/react-query";
 import { type NoteitReads, runRead } from "./noteit-reads.ts";
 
 export const whoAmI = (reads: NoteitReads) =>
   queryOptions({ queryKey: ["WhoAmI"], queryFn: () => runRead(reads.WhoAmI({})) });
 
-export const listProjects = (reads: NoteitReads, spaceId: UserId) =>
+export const listProjects = (reads: NoteitReads) =>
   queryOptions({
-    queryKey: ["ListProjects", spaceId],
+    queryKey: ["ListProjects"],
     queryFn: () => runRead(reads.ListProjects({})),
   });
 
-export const projectOutline = (reads: NoteitReads, spaceId: UserId, projectId: ProjectId) =>
+export const projectOutline = (reads: NoteitReads, projectId: ProjectId) =>
   queryOptions({
-    queryKey: ["ProjectOutline", spaceId, projectId],
+    queryKey: ["ProjectOutline", projectId],
     queryFn: () => runRead(reads.ProjectOutline({ projectId })),
   });
 
-export const taskContext = (
-  reads: NoteitReads,
-  spaceId: UserId,
-  projectId: ProjectId,
-  taskId: TaskId,
-) =>
+export const taskContext = (reads: NoteitReads, taskId: TaskId) =>
   queryOptions({
-    queryKey: ["TaskContext", spaceId, projectId, taskId],
+    queryKey: ["TaskContext", taskId],
     queryFn: () => runRead(reads.TaskContext({ taskId })),
   });
