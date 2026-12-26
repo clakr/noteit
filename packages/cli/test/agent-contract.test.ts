@@ -602,23 +602,11 @@ it.effect("MCP and the CLI both say to send a UUID", () =>
 );
 
 const taskReads: ReadonlyArray<string> = ["TaskNotes", "TaskContext", "TaskActivityLog"];
-const reads = [
-  ...taskReads,
-  "ProjectOutline",
-  "ReadyTasks",
-  "BlockedTasks",
-  "UntriagedTasks",
-  "GetProjectReads",
-  "UploadUrl",
-  "ListProjects",
-  "ListPeople",
-  "FindPeople",
-  "ListSources",
-  "GetSource",
-  "RevisitsDue",
-  "WaitingByPerson",
-  "OpenFyis",
-];
+const reads = AgentApi.serves.flatMap((entry) =>
+  "queryName" in entry && entry.queryName !== "Guide" && entry.queryName !== "WhoAmI"
+    ? [entry.queryName]
+    : [],
+);
 const flags = { spaceId: "--space-id", projectId: "--project-id" } as const;
 const droppedFrom = (call: string) =>
   taskReads.includes(call) ? (["spaceId", "projectId"] as const) : (["spaceId"] as const);
@@ -665,6 +653,7 @@ it.effect("lists no spaceId on a read, and no projectId on a task read, over MCP
         cli: droppedFrom(call).filter((field) => new RegExp(`${flags[field]}\\b`).test(help)),
       });
     }
+    expect(reads).toEqual(expect.arrayContaining([...taskReads, "ProjectOutline", "ListSources"]));
     expect(listed).toEqual(reads.map((call) => ({ call, mcp: [], cli: [] })));
     expect(inputFields("CreateTask", "send")).toEqual(
       expect.arrayContaining(["spaceId", "projectId"]),

@@ -35,7 +35,7 @@ The CLI prints the reply as JSON on stdout. A rejection is printed as JSON on st
 
 You choose the id of everything you create: `projectId`, `sectionId`, `taskId`, `personId`, `sourceId`, `noteId`, `attachmentId`. Each must be a UUID, such as a fresh UUID v4, in upper or lower case. A call with any other id fails with "Send a UUID" and changes nothing. To find ids later, call `ProjectOutline`, `ListPeople` and `FindPeople` for people, or `ListSources` for sources.
 
-Writes send `spaceId`, and `projectId` when they are about a project. Reads don't: they read your own space. A task read (`TaskContext`, `TaskNotes`, `TaskActivityLog`) takes `taskId` alone, and other project reads take `projectId`. Sending `spaceId` to a read with no input, such as `ListProjects`, fails.
+A read uses your own space, and a task read (`TaskContext`, `TaskNotes`, `TaskActivityLog`) takes `taskId` alone. Sending `spaceId` to a read with no input, such as `ListProjects`, fails.
 
 To retry a create safely, resend the same `commandId` (the `--command-id` flag, or `commandId` next to `input` over MCP) and the same id. The retry is then the same write, never a duplicate. A new `commandId` with an id that already exists is rejected (`ProjectAlreadyExists`, `SectionAlreadyExists`, `TaskAlreadyExists`, `PersonAlreadyExists`, `SourceAlreadyExists`, `NoteAlreadyExists`).
 

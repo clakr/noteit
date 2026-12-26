@@ -28,6 +28,7 @@ import {
   madeUpAttachment,
   madeUpTask,
   note1,
+  project2,
   quoteAttachment,
   sessionSource,
   shotAttachment,
@@ -669,6 +670,7 @@ describe("attachments", () => {
           [attachmentKey(spaceId, projectId, attachmentId), bytes] as const,
       ),
       [attachmentKey(otherSpace, projectId, shot.attachmentId), othersShot],
+      [attachmentKey(spaceId, project2, shot.attachmentId), othersShot],
     ]),
   );
   const inWorker = Effect.provideService(RuntimeContext, {
@@ -811,6 +813,25 @@ describe("attachments", () => {
     expect(new Uint8Array(await own.arrayBuffer())).toEqual(othersShot);
     const owners = await other(pathOf(shot.attachmentId));
     expect(owners.status).toBe(404);
+  });
+
+  it("gives nothing from a path naming another project of the task's space", async () => {
+    const { owner } = await seed();
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const noteit = yield* AgentApi.client;
+        yield* noteit.CreateProject({
+          spaceId,
+          projectId: project2,
+          name: "Shop",
+          source: { sourceId },
+        });
+      }).pipe(Effect.scoped, Effect.provide(asBrowser(owner))),
+    );
+    const response = await owner(
+      attachmentPath({ spaceId, projectId: project2, taskId, attachmentId: shot.attachmentId }),
+    );
+    expect(response.status).toBe(404);
   });
 
   it("gives nothing for a deleted attachment, even while its file is still stored", async () => {

@@ -3,7 +3,6 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
-import { Project } from "../project/project.aggregate.ts";
 import { ProjectId, projectKey } from "../project/project.id.ts";
 import { Session } from "../session.middleware.ts";
 import { toolDescription } from "../tool-description.ts";
@@ -14,7 +13,7 @@ import { showProvenance } from "./shown-citation.ts";
 import { SourceId } from "./source.id.ts";
 import { SourceKind } from "./source-kind.ts";
 import { SourceList } from "./source-list.view.ts";
-import { currentSpace } from "../current-actor.context.ts";
+import { projectReader } from "../project/project-reader.ts";
 
 export const SourceReads = Schema.Struct({
   sourceId: SourceId,
@@ -51,14 +50,12 @@ export class GetProjectReads extends Domain.Query(
 
 export const GetProjectReadsLive = GetProjectReads.toLayer(
   Effect.gen(function* () {
-    const projects = yield* Project;
+    const readProject = yield* projectReader;
     const lists = yield* SourceList;
     const projectReads = yield* ProjectReads;
     return Effect.fn(function* ({ projectId }) {
-      const spaceId = yield* currentSpace;
+      const { spaceId } = yield* readProject(projectId);
       const key = projectKey(spaceId, projectId);
-      const project = yield* projects.get(key);
-      if (project._tag !== "Active") return yield* new NoSuchProject({ projectId });
       const list = yield* lists.get(spaceId).pipe(Effect.orDie);
       const logged = yield* projectReads.get(key).pipe(Effect.orDie);
       const show = showProvenance(list);

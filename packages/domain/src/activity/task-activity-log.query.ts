@@ -2,10 +2,8 @@ import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { findTask, Project } from "../project/project.aggregate.ts";
-import { projectKey } from "../project/project.id.ts";
 import { Session } from "../session.middleware.ts";
-import { taskLocator } from "../task/locate-task.ts";
+import { taskReader } from "../task/locate-task.ts";
 import { NoSuchTask } from "../task/no-such-task.rejection.ts";
 import { TaskId } from "../task/task.id.ts";
 import { ShownCitation } from "../source/citation.ts";
@@ -74,15 +72,11 @@ export const activityPage = (
 
 export const TaskActivityLogLive = TaskActivityLog.toLayer(
   Effect.gen(function* () {
-    const projects = yield* Project;
     const logs = yield* TaskActivity;
     const lists = yield* SourceList;
-    const { locatedTask } = yield* taskLocator;
+    const readTask = yield* taskReader;
     return Effect.fn(function* ({ taskId }, { after, take }) {
-      const { spaceId, projectId } = yield* locatedTask(taskId);
-      const project = yield* projects.get(projectKey(spaceId, projectId));
-      if (project._tag !== "Active") return yield* new NoSuchTask({ taskId });
-      if (findTask(project, taskId) === undefined) return yield* new NoSuchTask({ taskId });
+      const { spaceId, projectId } = yield* readTask(taskId);
       const log = yield* logs.get(taskActivityKey(spaceId, projectId, taskId)).pipe(Effect.orDie);
       const from =
         after === undefined

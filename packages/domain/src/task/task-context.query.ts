@@ -18,7 +18,6 @@ import {
   openBlockers,
   Project,
   type Task,
-  taskIn,
 } from "../project/project.aggregate.ts";
 import { ProjectId, projectKey } from "../project/project.id.ts";
 import { SectionId } from "../project/section.id.ts";
@@ -27,7 +26,7 @@ import { ProjectRead, ProjectReads, readsForTask } from "../source/project-reads
 import { SourceList } from "../source/source-list.view.ts";
 import { toolDescription } from "../tool-description.ts";
 import { FollowUpKind } from "./follow-up.ts";
-import { taskLocator } from "./locate-task.ts";
+import { taskReader } from "./locate-task.ts";
 import { FollowUpDate } from "./follow-up-date.ts";
 import { PriorityLevel } from "./priority-level.ts";
 import { TaskStatus } from "./task-status.ts";
@@ -166,12 +165,9 @@ export const TaskContextLive = TaskContext.toLayer(
     const logs = yield* TaskActivity;
     const lists = yield* SourceList;
     const projectReads = yield* ProjectReads;
-    const { locatedTask } = yield* taskLocator;
+    const readTask = yield* taskReader;
     return Effect.fn(function* ({ taskId }) {
-      const { spaceId, projectId } = yield* locatedTask(taskId);
-      const project = yield* projects.get(projectKey(spaceId, projectId));
-      if (project._tag !== "Active") return yield* new NoSuchTask({ taskId });
-      const task = yield* taskIn(project, taskId);
+      const { spaceId, projectId, project, task } = yield* readTask(taskId);
 
       const relatesTo: Array<typeof RelatedElsewhere.Type> = [];
       for (const ref of task.relatesTo) {

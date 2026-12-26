@@ -4,8 +4,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
-import { Project } from "../project/project.aggregate.ts";
-import { ProjectId, projectKey } from "../project/project.id.ts";
+import { ProjectId } from "../project/project.id.ts";
 import { Session } from "../session.middleware.ts";
 import { toolDescription } from "../tool-description.ts";
 import { AttachmentAlreadyExists } from "./attachment-already-exists.rejection.ts";
@@ -14,7 +13,7 @@ import { UnsupportedFileType } from "./unsupported-file-type.rejection.ts";
 import { pendingKey, UploadStorage } from "./upload-storage.ts";
 import { checkUpload, ContentType, FileSize, UploadUrlLifetime } from "./upload-rules.ts";
 import { UploadTooLarge } from "./upload-too-large.rejection.ts";
-import { currentSpace } from "../current-actor.context.ts";
+import { projectReader } from "../project/project-reader.ts";
 
 export const UploadUrlResult = Schema.Struct({
   attachmentId: AttachmentId,
@@ -55,12 +54,10 @@ export class UploadUrl extends Domain.Query(
 
 export const UploadUrlLive = UploadUrl.toLayer(
   Effect.gen(function* () {
-    const projects = yield* Project;
+    const readProject = yield* projectReader;
     const storage = yield* UploadStorage;
     return Effect.fn(function* ({ projectId, attachmentId, contentType, size }) {
-      const spaceId = yield* currentSpace;
-      const project = yield* projects.get(projectKey(spaceId, projectId));
-      if (project._tag !== "Active") return yield* new NoSuchProject({ projectId });
+      const { spaceId, project } = yield* readProject(projectId);
       yield* checkUpload({ attachmentId, contentType, size });
       const used = project.tasks.some((task) =>
         task.notes.some((note) => note.attachments.some((a) => a.attachmentId === attachmentId)),

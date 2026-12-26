@@ -12,10 +12,9 @@ import { TaskRef } from "../task/task-ref.ts";
 import { Wait } from "../task/wait.ts";
 import { toolDescription } from "../tool-description.ts";
 import { NoSuchProject } from "./no-such-project.rejection.ts";
-import { Project } from "./project.aggregate.ts";
-import { ProjectId, projectKey } from "./project.id.ts";
+import { ProjectId } from "./project.id.ts";
 import { SectionId } from "./section.id.ts";
-import { currentSpace } from "../current-actor.context.ts";
+import { projectReader } from "./project-reader.ts";
 
 export const Outline = Schema.Struct({
   project: Schema.Struct({ id: ProjectId, name: Schema.NonEmptyString }),
@@ -63,11 +62,9 @@ export class ProjectOutline extends Domain.Query(
 
 export const ProjectOutlineLive = ProjectOutline.toLayer(
   Effect.gen(function* () {
-    const projects = yield* Project;
+    const readProject = yield* projectReader;
     return Effect.fn(function* ({ projectId }) {
-      const spaceId = yield* currentSpace;
-      const project = yield* projects.get(projectKey(spaceId, projectId));
-      if (project._tag !== "Active") return yield* new NoSuchProject({ projectId });
+      const { project } = yield* readProject(projectId);
       return {
         project: { id: projectId, name: project.name },
         sections: project.sections.map((section) => ({

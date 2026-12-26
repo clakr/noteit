@@ -55,9 +55,9 @@ export const serveAttachment = Effect.fn("serveAttachment")(function* (
   const { spaceId, projectId, taskId, attachmentId } = ref.value;
   if (spaceId !== actor.userId) return notFound();
   const noteit = yield* AgentApi.clientInProcess;
-  const notes = yield* noteit.TaskNotes({ taskId }).pipe(
+  const notes = yield* noteit.TaskContext({ taskId }).pipe(
     RpcClient.withHeaders({ [ActorHeader]: encodeActor(actor) }),
-    Effect.map(({ notes }) => notes),
+    Effect.map((context) => (context.project.projectId === projectId ? context.notes : [])),
     Effect.catchTags({
       NoSuchTask: () => Effect.succeed([]),
       Unauthorized: () => Effect.succeed([]),

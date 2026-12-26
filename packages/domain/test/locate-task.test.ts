@@ -2,7 +2,6 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import { AgentApi } from "../src/agent-api.api.ts";
 import { type Actor, CurrentActor } from "../src/current-actor.context.ts";
 import { HarnessSessionLookupLive } from "../src/harness-session.middleware.ts";
@@ -17,6 +16,7 @@ import { Session } from "../src/session.middleware.ts";
 import { SourceLookupLive } from "../src/source-lookup.ts";
 import { TaskCreated } from "../src/task/create-task.command.ts";
 import { taskLocator } from "../src/task/locate-task.ts";
+import { NoSuchTask } from "../src/task/no-such-task.rejection.ts";
 import type { TaskId } from "../src/task/task.id.ts";
 import { UploadCheckLive } from "../src/upload-check.middleware.ts";
 import {
@@ -59,9 +59,10 @@ const World = Layer.mergeAll(
 );
 
 const locateAs = (actor: Actor, taskId: TaskId) =>
-  Effect.flatMap(taskLocator, ({ locateTask }) => locateTask(taskId)).pipe(
+  Effect.flatMap(taskLocator, (findTaskLocation) => findTaskLocation(taskId)).pipe(
     Effect.provideService(CurrentActor, actor),
   );
+const refusedAs = (actor: Actor, taskId: TaskId) => Effect.flip(locateAs(actor, taskId));
 
 const created = (taskId: TaskId) =>
   new TaskCreated({
@@ -90,9 +91,10 @@ describe("task lookup", () => {
         { ...cites, spaceId: ana, projectId: website, taskId: homepage, title: "Homepage" },
         as("anaInClaudeCode"),
       );
-      expect(yield* locateAs(anaInClaudeCode, homepage)).toEqual(
-        Option.some({ spaceId: ana, projectId: website }),
-      );
+      expect(yield* locateAs(anaInClaudeCode, homepage)).toEqual({
+        spaceId: ana,
+        projectId: website,
+      });
     }).pipe(Effect.provide(World)),
   );
 
@@ -111,10 +113,12 @@ describe("task lookup", () => {
         { ...cites, spaceId: ana, projectId: website, taskId: homepage, title: "Homepage" },
         as("anaInClaudeCode"),
       );
-      const othersTask = yield* locateAs(benInClaudeCode, homepage);
-      const missing = yield* locateAs(anaInClaudeCode, missingTask);
-      expect(othersTask).toEqual(Option.none());
-      expect(othersTask).toEqual(missing);
+      expect(yield* refusedAs(benInClaudeCode, homepage)).toEqual(
+        new NoSuchTask({ taskId: homepage }),
+      );
+      expect(yield* refusedAs(anaInClaudeCode, missingTask)).toEqual(
+        new NoSuchTask({ taskId: missingTask }),
+      );
     }).pipe(Effect.provide(World)),
   );
 
@@ -142,9 +146,10 @@ describe("task lookup", () => {
         )
         .pipe(Effect.flip);
       expect(refused).toMatchObject({ _tag: "TaskAlreadyExists", taskId: homepage });
-      expect(yield* locateAs(anaInClaudeCode, homepage)).toEqual(
-        Option.some({ spaceId: ana, projectId: website }),
-      );
+      expect(yield* locateAs(anaInClaudeCode, homepage)).toEqual({
+        spaceId: ana,
+        projectId: website,
+      });
     }).pipe(Effect.provide(World)),
   );
 
@@ -156,7 +161,7 @@ describe("task lookup", () => {
         [websiteCreated, created(cart), created(checkout)],
         { commandId: "c-before-the-index" },
       );
-      expect(yield* locateAs(anaInClaudeCode, cart)).toEqual(Option.none());
+      expect(yield* refusedAs(anaInClaudeCode, cart)).toEqual(new NoSuchTask({ taskId: cart }));
       const noteit = yield* AgentApi.clientInProcess;
       yield* noteit.CreateSource(
         { spaceId: ana, sourceId: relayedSource, name: "A phone call", kind: relayedSourceKind },
@@ -166,12 +171,8 @@ describe("task lookup", () => {
         { ...cites, spaceId: ana, projectId: shop },
         as("anaInClaudeCode"),
       );
-      expect(yield* locateAs(anaInClaudeCode, cart)).toEqual(
-        Option.some({ spaceId: ana, projectId: shop }),
-      );
-      expect(yield* locateAs(anaInClaudeCode, checkout)).toEqual(
-        Option.some({ spaceId: ana, projectId: shop }),
-      );
+      expect(yield* locateAs(anaInClaudeCode, cart)).toEqual({ spaceId: ana, projectId: shop });
+      expect(yield* locateAs(anaInClaudeCode, checkout)).toEqual({ spaceId: ana, projectId: shop });
       const second = yield* noteit.IndexProjectTasks(
         { ...cites, spaceId: ana, projectId: shop },
         as("anaInClaudeCode"),
