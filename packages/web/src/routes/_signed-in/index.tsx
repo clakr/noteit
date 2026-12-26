@@ -10,8 +10,8 @@ export const Route = createFileRoute("/_signed-in/")({
 });
 
 function Projects() {
-  const { reads, me } = Route.useRouteContext();
-  const projects = useQuery(listProjects(reads, me.userId));
+  const { reads } = Route.useRouteContext();
+  const projects = useQuery(listProjects(reads));
   return (
     <>
       <h1 className="font-heading text-lg font-medium">Projects</h1>
@@ -31,8 +31,8 @@ function Projects() {
           {projects.data.projects.map((project) => (
             <li key={project.projectId}>
               <Link
-                to="/spaces/$spaceId/projects/$projectId"
-                params={{ spaceId: me.userId, projectId: project.projectId }}
+                to="/projects/$projectId"
+                params={{ projectId: project.projectId }}
                 className="block rounded-md px-2 py-1 text-sm hover:bg-muted"
               >
                 {project.name}

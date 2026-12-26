@@ -1,7 +1,6 @@
 import { ProjectId } from "@noteit/domain/project/project.id";
 import type { TaskSummary } from "@noteit/domain/task/task-context.query";
 import { TaskId } from "@noteit/domain/task/task.id";
-import { UserId } from "@noteit/domain/user/user.id";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { cn } from "cn";
@@ -32,15 +31,11 @@ interface Crumb {
 }
 
 export function HeaderBreadcrumb({ reads }: { reads: NoteitReads }) {
-  const { spaceId, projectId, taskId } = useParams({ strict: false });
-  if (spaceId === undefined || projectId === undefined) return <Trail crumbs={[projectsPage]} />;
-  const space = UserId.make(spaceId);
-  const project = ProjectId.make(projectId);
-  return taskId === undefined ? (
-    <ProjectTrail reads={reads} spaceId={space} projectId={project} />
-  ) : (
-    <TaskTrail reads={reads} spaceId={space} projectId={project} taskId={TaskId.make(taskId)} />
-  );
+  const { projectId, taskId } = useParams({ strict: false });
+  if (taskId !== undefined) return <TaskTrail reads={reads} taskId={TaskId.make(taskId)} />;
+  if (projectId !== undefined)
+    return <ProjectTrail reads={reads} projectId={ProjectId.make(projectId)} />;
+  return <Trail crumbs={[projectsPage]} />;
 }
 
 const projectsPage: Crumb = { key: "projects", content: <BreadcrumbPage>Projects</BreadcrumbPage> };
@@ -50,16 +45,8 @@ const projectsLink: Crumb = {
   content: <BreadcrumbLink render={<Link to="/" />}>Projects</BreadcrumbLink>,
 };
 
-function ProjectTrail({
-  reads,
-  spaceId,
-  projectId,
-}: {
-  reads: NoteitReads;
-  spaceId: UserId;
-  projectId: ProjectId;
-}) {
-  const outline = useQuery(projectOutline(reads, spaceId, projectId));
+function ProjectTrail({ reads, projectId }: { reads: NoteitReads; projectId: ProjectId }) {
+  const outline = useQuery(projectOutline(reads, projectId));
   if (!outline.isSuccess) return <Trail crumbs={[projectsLink]} />;
   return (
     <Trail
@@ -71,25 +58,12 @@ function ProjectTrail({
   );
 }
 
-function TaskTrail({
-  reads,
-  spaceId,
-  projectId,
-  taskId,
-}: {
-  reads: NoteitReads;
-  spaceId: UserId;
-  projectId: ProjectId;
-  taskId: TaskId;
-}) {
-  const context = useQuery(taskContext(reads, spaceId, projectId, taskId));
+function TaskTrail({ reads, taskId }: { reads: NoteitReads; taskId: TaskId }) {
+  const context = useQuery(taskContext(reads, taskId));
   if (!context.isSuccess) return <Trail crumbs={[projectsLink]} />;
   const { project, ancestors, task } = context.data;
   const taskLink = (ancestor: typeof TaskSummary.Type) => (
-    <Link
-      to="/spaces/$spaceId/projects/$projectId/tasks/$taskId"
-      params={{ spaceId, projectId, taskId: ancestor.taskId }}
-    />
+    <Link to="/tasks/$taskId" params={{ taskId: ancestor.taskId }} />
   );
   const ancestorCrumb = (ancestor: typeof TaskSummary.Type): Crumb => ({
     key: ancestor.taskId,
@@ -130,13 +104,13 @@ function TaskTrail({
       crumbs={[
         projectsLink,
         {
-          key: projectId,
+          key: project.projectId,
           content: (
             <BreadcrumbLink
               render={
                 <Link
-                  to="/spaces/$spaceId/projects/$projectId"
-                  params={{ spaceId, projectId }}
+                  to="/projects/$projectId"
+                  params={{ projectId: project.projectId }}
                   activeOptions={{ exact: true }}
                 />
               }

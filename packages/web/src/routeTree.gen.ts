@@ -12,8 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as SignedInRouteImport } from './routes/_signed-in'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignedInIndexRouteImport } from './routes/_signed-in/index'
-import { Route as SignedInSpacesSpaceIdProjectsProjectIdIndexRouteImport } from './routes/_signed-in/spaces/$spaceId/projects/$projectId/index'
-import { Route as SignedInSpacesSpaceIdProjectsProjectIdTasksTaskIdRouteImport } from './routes/_signed-in/spaces/$spaceId/projects/$projectId/tasks/$taskId'
+import { Route as SignedInProjectsProjectIdRouteImport } from './routes/_signed-in/projects/$projectId'
+import { Route as SignedInTasksTaskIdRouteImport } from './routes/_signed-in/tasks/$taskId'
 
 const SignedInRoute = SignedInRouteImport.update({
   id: '/_signed-in',
@@ -29,59 +29,50 @@ const SignedInIndexRoute = SignedInIndexRouteImport.update({
   path: '/',
   getParentRoute: () => SignedInRoute,
 } as any)
-const SignedInSpacesSpaceIdProjectsProjectIdIndexRoute =
-  SignedInSpacesSpaceIdProjectsProjectIdIndexRouteImport.update({
-    id: '/spaces/$spaceId/projects/$projectId/',
-    path: '/spaces/$spaceId/projects/$projectId/',
+const SignedInProjectsProjectIdRoute =
+  SignedInProjectsProjectIdRouteImport.update({
+    id: '/projects/$projectId',
+    path: '/projects/$projectId',
     getParentRoute: () => SignedInRoute,
   } as any)
-const SignedInSpacesSpaceIdProjectsProjectIdTasksTaskIdRoute =
-  SignedInSpacesSpaceIdProjectsProjectIdTasksTaskIdRouteImport.update({
-    id: '/spaces/$spaceId/projects/$projectId/tasks/$taskId',
-    path: '/spaces/$spaceId/projects/$projectId/tasks/$taskId',
-    getParentRoute: () => SignedInRoute,
-  } as any)
+const SignedInTasksTaskIdRoute = SignedInTasksTaskIdRouteImport.update({
+  id: '/tasks/$taskId',
+  path: '/tasks/$taskId',
+  getParentRoute: () => SignedInRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof SignedInIndexRoute
   '/sign-in': typeof SignInRoute
-  '/spaces/$spaceId/projects/$projectId/': typeof SignedInSpacesSpaceIdProjectsProjectIdIndexRoute
-  '/spaces/$spaceId/projects/$projectId/tasks/$taskId': typeof SignedInSpacesSpaceIdProjectsProjectIdTasksTaskIdRoute
+  '/projects/$projectId': typeof SignedInProjectsProjectIdRoute
+  '/tasks/$taskId': typeof SignedInTasksTaskIdRoute
 }
 export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/': typeof SignedInIndexRoute
-  '/spaces/$spaceId/projects/$projectId': typeof SignedInSpacesSpaceIdProjectsProjectIdIndexRoute
-  '/spaces/$spaceId/projects/$projectId/tasks/$taskId': typeof SignedInSpacesSpaceIdProjectsProjectIdTasksTaskIdRoute
+  '/projects/$projectId': typeof SignedInProjectsProjectIdRoute
+  '/tasks/$taskId': typeof SignedInTasksTaskIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_signed-in': typeof SignedInRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/_signed-in/': typeof SignedInIndexRoute
-  '/_signed-in/spaces/$spaceId/projects/$projectId/': typeof SignedInSpacesSpaceIdProjectsProjectIdIndexRoute
-  '/_signed-in/spaces/$spaceId/projects/$projectId/tasks/$taskId': typeof SignedInSpacesSpaceIdProjectsProjectIdTasksTaskIdRoute
+  '/_signed-in/projects/$projectId': typeof SignedInProjectsProjectIdRoute
+  '/_signed-in/tasks/$taskId': typeof SignedInTasksTaskIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths:
-    | '/'
-    | '/sign-in'
-    | '/spaces/$spaceId/projects/$projectId/'
-    | '/spaces/$spaceId/projects/$projectId/tasks/$taskId'
+  fullPaths: '/' | '/sign-in' | '/projects/$projectId' | '/tasks/$taskId'
   fileRoutesByTo: FileRoutesByTo
-  to:
-    | '/sign-in'
-    | '/'
-    | '/spaces/$spaceId/projects/$projectId'
-    | '/spaces/$spaceId/projects/$projectId/tasks/$taskId'
+  to: '/sign-in' | '/' | '/projects/$projectId' | '/tasks/$taskId'
   id:
     | '__root__'
     | '/_signed-in'
     | '/sign-in'
     | '/_signed-in/'
-    | '/_signed-in/spaces/$spaceId/projects/$projectId/'
-    | '/_signed-in/spaces/$spaceId/projects/$projectId/tasks/$taskId'
+    | '/_signed-in/projects/$projectId'
+    | '/_signed-in/tasks/$taskId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -112,18 +103,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignedInIndexRouteImport
       parentRoute: typeof SignedInRoute
     }
-    '/_signed-in/spaces/$spaceId/projects/$projectId/': {
-      id: '/_signed-in/spaces/$spaceId/projects/$projectId/'
-      path: '/spaces/$spaceId/projects/$projectId'
-      fullPath: '/spaces/$spaceId/projects/$projectId/'
-      preLoaderRoute: typeof SignedInSpacesSpaceIdProjectsProjectIdIndexRouteImport
+    '/_signed-in/projects/$projectId': {
+      id: '/_signed-in/projects/$projectId'
+      path: '/projects/$projectId'
+      fullPath: '/projects/$projectId'
+      preLoaderRoute: typeof SignedInProjectsProjectIdRouteImport
       parentRoute: typeof SignedInRoute
     }
-    '/_signed-in/spaces/$spaceId/projects/$projectId/tasks/$taskId': {
-      id: '/_signed-in/spaces/$spaceId/projects/$projectId/tasks/$taskId'
-      path: '/spaces/$spaceId/projects/$projectId/tasks/$taskId'
-      fullPath: '/spaces/$spaceId/projects/$projectId/tasks/$taskId'
-      preLoaderRoute: typeof SignedInSpacesSpaceIdProjectsProjectIdTasksTaskIdRouteImport
+    '/_signed-in/tasks/$taskId': {
+      id: '/_signed-in/tasks/$taskId'
+      path: '/tasks/$taskId'
+      fullPath: '/tasks/$taskId'
+      preLoaderRoute: typeof SignedInTasksTaskIdRouteImport
       parentRoute: typeof SignedInRoute
     }
   }
@@ -131,16 +122,14 @@ declare module '@tanstack/react-router' {
 
 interface SignedInRouteChildren {
   SignedInIndexRoute: typeof SignedInIndexRoute
-  SignedInSpacesSpaceIdProjectsProjectIdIndexRoute: typeof SignedInSpacesSpaceIdProjectsProjectIdIndexRoute
-  SignedInSpacesSpaceIdProjectsProjectIdTasksTaskIdRoute: typeof SignedInSpacesSpaceIdProjectsProjectIdTasksTaskIdRoute
+  SignedInProjectsProjectIdRoute: typeof SignedInProjectsProjectIdRoute
+  SignedInTasksTaskIdRoute: typeof SignedInTasksTaskIdRoute
 }
 
 const SignedInRouteChildren: SignedInRouteChildren = {
   SignedInIndexRoute: SignedInIndexRoute,
-  SignedInSpacesSpaceIdProjectsProjectIdIndexRoute:
-    SignedInSpacesSpaceIdProjectsProjectIdIndexRoute,
-  SignedInSpacesSpaceIdProjectsProjectIdTasksTaskIdRoute:
-    SignedInSpacesSpaceIdProjectsProjectIdTasksTaskIdRoute,
+  SignedInProjectsProjectIdRoute: SignedInProjectsProjectIdRoute,
+  SignedInTasksTaskIdRoute: SignedInTasksTaskIdRoute,
 }
 
 const SignedInRouteWithChildren = SignedInRoute._addFileChildren(

@@ -1,5 +1,4 @@
 import type { CopiedProfile } from "@noteit/domain/user/profile";
-import type { UserId } from "@noteit/domain/user/user.id";
 import {
   IconDeviceDesktop,
   IconFolder,
@@ -59,8 +58,8 @@ function Home() {
   );
 }
 
-function Projects({ reads, spaceId }: { reads: NoteitReads; spaceId: UserId }) {
-  const projects = useQuery(listProjects(reads, spaceId));
+function Projects({ reads }: { reads: NoteitReads }) {
+  const projects = useQuery(listProjects(reads));
   const { projectId: openProjectId } = useParams({ strict: false });
   return (
     <SidebarGroup>
@@ -91,10 +90,7 @@ function Projects({ reads, spaceId }: { reads: NoteitReads; spaceId: UserId }) {
                 isActive={project.projectId === openProjectId}
                 tooltip={project.name}
                 render={
-                  <Link
-                    to="/spaces/$spaceId/projects/$projectId"
-                    params={{ spaceId, projectId: project.projectId }}
-                  />
+                  <Link to="/projects/$projectId" params={{ projectId: project.projectId }} />
                 }
               >
                 <IconFolder />
@@ -217,11 +213,9 @@ function SignedInUser({ profile }: { profile: CopiedProfile | null }) {
 
 export function AppSidebar({
   reads,
-  spaceId,
   profile,
 }: {
   reads: NoteitReads;
-  spaceId: UserId;
   profile: CopiedProfile | null;
 }) {
   return (
@@ -230,7 +224,7 @@ export function AppSidebar({
         <Home />
       </SidebarHeader>
       <SidebarContent>
-        <Projects reads={reads} spaceId={spaceId} />
+        <Projects reads={reads} />
       </SidebarContent>
       <SidebarFooter>
         <SignedInUser profile={profile} />
