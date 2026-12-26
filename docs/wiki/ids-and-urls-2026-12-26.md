@@ -1,0 +1,42 @@
+# Guide pages, UUID ids, reads by id and one-level URLs (2026-12-26)
+
+Four tickets shipped in one deploy on 2026-12-26:
+- [#102](https://github.com/clakr/noteit/issues/102): PR #107, merged as `clakr/noteit@fc30b9d`.
+- [#103](https://github.com/clakr/noteit/issues/103): PR #108, merged as `clakr/noteit@a87ac95`.
+- [#104](https://github.com/clakr/noteit/issues/104): PR #109, merged as `clakr/noteit@50c48bd`.
+- [#105](https://github.com/clakr/noteit/issues/105): PR #110, merged as `clakr/noteit@0d5a88c`.
+
+This page records what the owner settled and what came up along the way.
+
+## #102: guide pages as Markdown
+- **Source of truth:** guide pages are `.md` files in `packages/domain/src/guide/pages/`.
+- **Generated file:** `pnpm run guide:build` writes the committed `guide-pages.generated.ts`, and a test fails if the two drift.
+- **Size limits:** the index is capped at 10,000 characters and each page at 12,000.
+
+## #103: UUID ids and a task index
+- **One id schema:** the seven id kinds share a `Uuid` schema. A bad id fails decoding with "Send a UUID".
+- **Task index:** each space has one `TaskIndex` aggregate. `CreateTask` is the `CreatingTask` decision, which writes to both the project and the index. A taskId already used in the space is rejected with `TaskAlreadyExists` ([ADR 0012](../adr/0012-uuid-ids-and-a-task-index-per-space.md)).
+- **Accepted gap:** no test catches a missing `layerWebCrypto` in the Worker.
+
+## #104: reads by id alone
+- **Narrowed:** writes keep `spaceId` and `projectId`. Alchemy Domain picks a command's aggregate with a pure `keyOf(command)`, which can't read the task index or the signed-in user. ADR 0012's Consequences record this, and the narrowing is explained on the issue.
+- **Task reads:** `TaskNotes`, `TaskContext` and `TaskActivityLog` take `taskId` alone. Another user's task answers `NoSuchTask`, the same as a missing one.
+- **Project reads** take only `projectId`. **Space reads** use the actor's own space. No read raises `NoAccess` any more.
+- **Accepted break:** old fields are ignored over MCP and `--json`. `ListProjects`, `ListPeople` and `ListSources` now take no input, so sending them `spaceId` fails, and old CLI flags such as `--space-id` fail on reads.
+- **Attachment route:** it returns 404 unless the path's space and project are the task's own. The project check came from review: without it, a path naming another project in the same space could serve that project's file.
+- **Tests:** a guide test checks that every write takes `spaceId` and no read does. The contract test builds its list of reads from the Api.
+
+## #105: one-level web URLs
+- **New URLs:** projects open at `/projects/<id>` and tasks at `/tasks/<id>`. Old `/spaces/...` URLs show the not-found page, with no redirects.
+- **Task page:** the breadcrumb and attachment links take the project from `TaskContext`, and the space from the signed-in user.
+- **Web cache:** query keys hold ids only. Signing out reloads the page, so no cache is shared between users.
+- **Copy menu:** added before merging, at the owner's request. The Copy task button became a menu:
+  - "For an agent" copies the text with the project and task ids.
+  - "In Markdown" copies `[title](<origin>/tasks/<id>)`, escaping `\`, `[` and `]` in the title.
+- **ADR 0004:** its Consequences now say commands need `spaceId` and reads use the signed-in user's space.
+
+## Deploy
+- **Plan:** `pnpm run plan` showed two updates and no replacements, and the deploy succeeded.
+- **Backfill:** right after the deploy, `IndexProjectTasks` ran on prod's one project, citing a new session source. It ran twice, which is harmless because tasks already indexed are skipped. An older task then read by `taskId` alone.
+- **Checks:** all assets were served with the right type, and `/tasks/<id>` loaded.
+- **Still to do:** a follow-up PR removes `IndexProjectTasks`.
