@@ -42,6 +42,7 @@ import {
 } from "@/components/ui/sidebar";
 import type { NoteitReads } from "@/noteit-reads.ts";
 import { listProjects } from "@/queries.ts";
+import { projectLink } from "@/links.ts";
 
 function Home() {
   return (
@@ -89,9 +90,7 @@ function Projects({ reads }: { reads: NoteitReads }) {
               <SidebarMenuButton
                 isActive={project.projectId === openProjectId}
                 tooltip={project.name}
-                render={
-                  <Link to="/projects/$projectId" params={{ projectId: project.projectId }} />
-                }
+                render={<Link {...projectLink(project)} />}
               >
                 <IconFolder />
                 <span>{project.name}</span>

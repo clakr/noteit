@@ -14,6 +14,8 @@ import {
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useReplaceStaleSlug } from "@/hooks/use-replace-stale-slug.ts";
+import { projectLink, taskLink } from "@/links.ts";
 import { projectOutline } from "@/queries.ts";
 
 declare module "@tanstack/react-router" {
@@ -22,7 +24,7 @@ declare module "@tanstack/react-router" {
   }
 }
 
-export const Route = createFileRoute("/_signed-in/projects/$projectId")({
+export const Route = createFileRoute("/_signed-in/projects/$projectId/{-$slug}")({
   validateSearch: (search: Record<string, unknown>): { completed?: "show" } =>
     search["completed"] === "show" ? { completed: "show" } : {},
   component: Project,
@@ -35,6 +37,11 @@ function Project() {
   const navigate = Route.useNavigate();
   const treeExpanded = useLocation({ select: (location) => location.state.projectTreeExpanded });
   const outline = useQuery(projectOutline(reads, ProjectId.make(projectId)));
+  useReplaceStaleSlug(
+    outline.isSuccess
+      ? projectLink({ projectId: outline.data.project.id, name: outline.data.project.name })
+      : undefined,
+  );
   if (outline.isPending) return <Skeleton aria-label="Loading project" className="h-48" />;
   if (outline.isError)
     return <ReadError error={outline.error} onRetry={() => void outline.refetch()} />;
@@ -91,12 +98,7 @@ function Project() {
               resetScroll: false,
             })
           }
-          onOpenTask={(taskId) =>
-            void navigate({
-              to: "/tasks/$taskId",
-              params: { taskId },
-            })
-          }
+          onOpenTask={(task) => void navigate(taskLink({ taskId: task.id, title: task.title }))}
         />
       )}
     </>

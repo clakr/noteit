@@ -27,9 +27,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useReplaceStaleSlug } from "@/hooks/use-replace-stale-slug.ts";
+import { taskLink } from "@/links.ts";
 import { taskContext } from "@/queries.ts";
 
-export const Route = createFileRoute("/_signed-in/tasks/$taskId")({
+export const Route = createFileRoute("/_signed-in/tasks/$taskId/{-$slug}")({
   validateSearch: (search: Record<string, unknown>): { outdated?: "show" } =>
     search["outdated"] === "show" ? { outdated: "show" } : {},
   component: Task,
@@ -170,6 +172,7 @@ function Task() {
   const navigate = Route.useNavigate();
   const now = useNow();
   const context = useQuery(taskContext(reads, TaskId.make(taskId)));
+  useReplaceStaleSlug(context.isSuccess ? taskLink(context.data.task) : undefined);
   if (context.isPending) return <Skeleton aria-label="Loading task" className="h-48" />;
   if (context.isError)
     return <ReadError error={context.error} onRetry={() => void context.refetch()} />;
