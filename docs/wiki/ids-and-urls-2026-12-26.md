@@ -39,7 +39,7 @@ This page records what the owner settled and what came up along the way.
 - **Plan:** `pnpm run plan` showed two updates and no replacements, and the deploy succeeded.
 - **Backfill:** right after the deploy, `IndexProjectTasks` ran on prod's one project, citing a new session source. It ran twice, which is harmless because tasks already indexed are skipped. An older task then read by `taskId` alone.
 - **Checks:** all assets were served with the right type, and `/tasks/<id>` loaded.
-- **Still to do:** a follow-up PR removes `IndexProjectTasks`.
+- **Removed:** PR #112 (`clakr/noteit@f75a589`) removed `IndexProjectTasks`, its guide mentions and its test, and ADR 0012 now records the backfill as done. Its deploy was one update; assets were fine and `TaskContext` still read the older task by id.
 
 ## #106: slugs in URLs (second deploy)
 [#106](https://github.com/clakr/noteit/issues/106) shipped later the same day as PR #111, merged as `clakr/noteit@59da5ab`.
