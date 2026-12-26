@@ -19,5 +19,5 @@ Shared projects, where several users work on one project, are planned after the 
 ## Consequences
 
 - Sign-in and dynamic client registration are open to the internet, so both are rate limited.
-- Every command and query on a space needs its `spaceId`, and every Story about one user's data needs a second user who can't reach it.
+- Every command on a space needs its `spaceId`, while reads use the signed-in user's space (see the note in [ADR 0012](0012-uuid-ids-and-a-task-index-per-space.md)), and every Story about one user's data needs a second user who can't reach it.
 - Data written before this decision (none was deployed) would need its keys rewritten.
