@@ -758,15 +758,17 @@ describe("task page", () => {
       within(right!)
         .getAllByRole("button")
         .map((button) => button.getAttribute("aria-label")),
-    ).toEqual(["Copy task id", "View options"]);
+    ).toEqual(["Copy task", "View options"]);
   });
 
-  it("copies the task id", async () => {
+  it("copies the task with its title, project and ids", async () => {
     const user = userEvent.setup();
     open("/spaces/u-ana/projects/p-website/tasks/t-mockups", fakeReads());
-    const copy = await screen.findByRole("button", { name: "Copy task id" });
+    const copy = await screen.findByRole("button", { name: "Copy task" });
     await user.click(copy);
-    expect(await navigator.clipboard.readText()).toBe("t-mockups");
+    expect(await navigator.clipboard.readText()).toBe(
+      `Task "Draw mockups" in project "Website"\n(projectId: p-website, taskId: t-mockups)`,
+    );
   });
 
   it("shows image attachments as thumbnails that open full size, and PDFs as links", async () => {
