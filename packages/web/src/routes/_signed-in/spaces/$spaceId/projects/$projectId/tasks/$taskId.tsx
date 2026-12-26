@@ -32,7 +32,13 @@ export const Route = createFileRoute(
   component: Task,
 });
 
-function CopyTaskId({ taskId }: { taskId: string }) {
+const taskForAgent = (
+  project: { projectId: string; name: string },
+  task: { taskId: string; title: string },
+): string =>
+  `Task "${task.title}" in project "${project.name}"\n(projectId: ${project.projectId}, taskId: ${task.taskId})`;
+
+function CopyTask({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -46,14 +52,14 @@ function CopyTaskId({ taskId }: { taskId: string }) {
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Copy task id"
-            onClick={() => void navigator.clipboard.writeText(taskId).then(() => setCopied(true))}
+            aria-label="Copy task"
+            onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}
           />
         }
       >
         {copied ? <IconCheck aria-hidden /> : <IconCopy aria-hidden />}
       </TooltipTrigger>
-      <TooltipContent>Copy task id</TooltipContent>
+      <TooltipContent>Copy task</TooltipContent>
     </Tooltip>
   );
 }
@@ -155,7 +161,7 @@ function Task() {
   if (context.isPending) return <Skeleton aria-label="Loading task" className="h-48" />;
   if (context.isError)
     return <ReadError error={context.error} onRetry={() => void context.refetch()} />;
-  const { task, notes } = context.data;
+  const { project, task, notes } = context.data;
   const showOutdated = outdated === "show";
   const hasOutdated = notes.some((note) => note.replacedBy !== null);
   return (
@@ -166,7 +172,7 @@ function Task() {
           <h1 className="font-heading text-lg font-medium">{task.title}</h1>
         </div>
         <div className="flex items-center gap-1">
-          <CopyTaskId taskId={task.taskId} />
+          <CopyTask text={taskForAgent(project, task)} />
           {hasOutdated && (
             <ViewOptions
               showOutdated={showOutdated}
