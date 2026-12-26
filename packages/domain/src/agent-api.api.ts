@@ -61,7 +61,6 @@ export const AgentCalls = [
   "GetSource",
   "LogRead",
   "GetProjectReads",
-  "IndexProjectTasks",
 ] as const;
 
 export class AgentApi extends Domain.Api(
@@ -109,7 +108,6 @@ export class AgentApi extends Domain.Api(
       "UnlinkSourceFromPerson",
       "ChangeSourceKind",
       "LogRead",
-      "IndexProjectTasks",
     ],
     views: [],
     streams: [],

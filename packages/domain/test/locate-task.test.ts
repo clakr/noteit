@@ -9,12 +9,9 @@ import { noAttachmentFiles } from "../src/note/attachment-files.external.ts";
 import { memoryUploadStorage } from "../src/note/upload-storage.ts";
 import { Noteit, NoteitHandlers } from "../src/noteit.model.ts";
 import { PeopleLookupLive } from "../src/people-lookup.middleware.ts";
-import { Project } from "../src/project/project.aggregate.ts";
-import { projectKey } from "../src/project/project.id.ts";
 import { RejectionRecorderLive } from "../src/rejection-recorder.ts";
 import { Session } from "../src/session.middleware.ts";
 import { SourceLookupLive } from "../src/source-lookup.ts";
-import { TaskCreated } from "../src/task/create-task.command.ts";
 import { taskLocator } from "../src/task/locate-task.ts";
 import { NoSuchTask } from "../src/task/no-such-task.rejection.ts";
 import type { TaskId } from "../src/task/task.id.ts";
@@ -23,8 +20,6 @@ import {
   ana,
   anaInClaudeCode,
   benInClaudeCode,
-  cart,
-  checkout,
   cites,
   homepage,
   missingTask,
@@ -32,7 +27,6 @@ import {
   relayedSourceKind,
   shop,
   website,
-  websiteCreated,
 } from "./fixtures.ts";
 
 const actors = { anaInClaudeCode, benInClaudeCode };
@@ -63,17 +57,6 @@ const locateAs = (actor: Actor, taskId: TaskId) =>
     Effect.provideService(CurrentActor, actor),
   );
 const refusedAs = (actor: Actor, taskId: TaskId) => Effect.flip(locateAs(actor, taskId));
-
-const created = (taskId: TaskId) =>
-  new TaskCreated({
-    ...cites,
-    taskId,
-    title: "Task",
-    description: "",
-    sectionId: null,
-    parentId: null,
-    actor: anaInClaudeCode,
-  });
 
 describe("task lookup", () => {
   it.effect("finds a task's space and project right after it is created", () =>
@@ -150,35 +133,6 @@ describe("task lookup", () => {
         spaceId: ana,
         projectId: website,
       });
-    }).pipe(Effect.provide(World)),
-  );
-
-  it.effect("indexes the tasks a project already has, and changes nothing the second time", () =>
-    Effect.gen(function* () {
-      const projects = yield* Project;
-      yield* projects.import(
-        projectKey(ana, shop),
-        [websiteCreated, created(cart), created(checkout)],
-        { commandId: "c-before-the-index" },
-      );
-      expect(yield* refusedAs(anaInClaudeCode, cart)).toEqual(new NoSuchTask({ taskId: cart }));
-      const noteit = yield* AgentApi.clientInProcess;
-      yield* noteit.CreateSource(
-        { spaceId: ana, sourceId: relayedSource, name: "A phone call", kind: relayedSourceKind },
-        as("anaInClaudeCode"),
-      );
-      const first = yield* noteit.IndexProjectTasks(
-        { ...cites, spaceId: ana, projectId: shop },
-        as("anaInClaudeCode"),
-      );
-      expect(yield* locateAs(anaInClaudeCode, cart)).toEqual({ spaceId: ana, projectId: shop });
-      expect(yield* locateAs(anaInClaudeCode, checkout)).toEqual({ spaceId: ana, projectId: shop });
-      const second = yield* noteit.IndexProjectTasks(
-        { ...cites, spaceId: ana, projectId: shop },
-        as("anaInClaudeCode"),
-      );
-      expect(first.commits).toContainEqual({ stream: `TaskIndex/${ana}`, version: 2 });
-      expect(second).toEqual(first);
     }).pipe(Effect.provide(World)),
   );
 });

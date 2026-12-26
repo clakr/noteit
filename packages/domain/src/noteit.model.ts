@@ -18,7 +18,6 @@ import { ProjectOutline, ProjectOutlineLive } from "./project/project-outline.qu
 import { ProjectList } from "./project/project-list.view.ts";
 import { AddingRelatesTo } from "./task/adding-relates-to.decision.ts";
 import { CreatingTask } from "./task/creating-task.decision.ts";
-import { IndexingProjectTasks } from "./task/indexing-project-tasks.decision.ts";
 import { TaskIndex } from "./task/task-index.aggregate.ts";
 import { RemovingRelatesTo } from "./task/removing-relates-to.decision.ts";
 import { BlockedTasks, BlockedTasksLive } from "./task/blocked-tasks.query.ts";
@@ -45,7 +44,6 @@ export class Noteit extends Domain.Model("Noteit", {
   aggregates: [Project, TaskIndex, PeopleDirectory, Source, LoginIdentity, RejectedWrites],
   decisions: [
     CreatingTask,
-    IndexingProjectTasks,
     AddingRelatesTo,
     RemovingRelatesTo,
     CreatingSource,
