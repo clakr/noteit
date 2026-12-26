@@ -232,6 +232,10 @@ _Avoid_: Trace id; "session" for a browser's sign-in (that's a browser sign-in)
 Everything relevant to one task, person or project gathered in a single read: the item, its tree, relations, notes and activity.
 _Avoid_: Dump, summary
 
+**Day**:
+What happened in a space on one calendar day in the user's timezone: the tasks created, the tasks completed and the notes added that day. A task reopened later still counts as completed on its day.
+_Avoid_: Journal, timeline, daily log
+
 ## Sources
 
 **Source**:
