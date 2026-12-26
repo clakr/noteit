@@ -2,6 +2,8 @@
 
 There is no `RenameTask`, `UpdateTask`, `GetTask` or `ListTasks`: rename or update a task with `EditTask`, get one with `TaskContext`, and list them with `ProjectOutline`.
 
+noteit records when every write happens: the activity log has when a task was created and each edit, and `completion.at` has when it was completed. Never write the date you wrote or edited the text into a title, description or outcome, such as "Update 2027-06-01:"; for an update, add a note. Dates about other things, such as a deadline or a meeting day, still belong in the text.
+
 ## Calls
 
 ### Commands
