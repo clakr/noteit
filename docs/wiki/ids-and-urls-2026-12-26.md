@@ -50,3 +50,9 @@ This page records what the owner settled and what came up along the way.
 - **Copy menu:** unchanged. The Markdown link stays `/tasks/<id>`, without a slug.
 - **Review:** the owner declined doing the redirect in a route loader, because the page would wait for data instead of showing the skeleton.
 - **Deploy:** the plan showed one update. Assets were served correctly, and `/tasks/<id>`, a stale slug and `/projects/<id>` all loaded.
+
+## No writing dates in task text
+PR [#122](https://github.com/clakr/noteit/pull/122), merged as `clakr/noteit@59f54ff`, came out of grilling item 8. It had no issue.
+- **Rule:** agents never write the date they wrote or edited a text into a note, a task's title or description, or an outcome, such as "Update 2027-06-01:". For an update, they add a note. Dates about other things, such as a deadline or a meeting day, still belong in the text. The rule is in `tasks.md`, `notes.md` and `docs/design.md`.
+- **Guide only:** a check can't tell a writing date from a date about something else, so nothing rejects these. `TaskContext` gets no `createdAt`, because the Created entry in the activity log already holds that time. Existing prod text was left as it is.
+- **Deploy:** the plan showed one update. Assets were served correctly, and the prod guide serves the new wording.
