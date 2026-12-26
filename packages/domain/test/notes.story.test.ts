@@ -24,6 +24,7 @@ import {
   ana,
   anaInClaudeCode,
   anaInOpenCode,
+  anasTaskIndex,
   anasWebsite,
   ben,
   benInClaudeCode,
@@ -32,6 +33,7 @@ import {
   evidence,
   footer,
   homepage,
+  indexed,
   note2,
   shop,
   storyOptions,
@@ -75,30 +77,36 @@ const evidenceAdded = new NoteAdded({
 describe("AddNote", () => {
   it.effect("writes a plain Markdown note on a task", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageTask,
       Story.when(
         new AddNote({ ...cites, ...onHomepage, noteId: evidence, body: "Hero copy **updated**" }),
       ),
       Story.then(anasWebsite, evidenceAdded),
-      Story.query(TaskNotes, onHomepage, {
-        notes: [
-          {
-            noteId: evidence,
-            body: "Hero copy **updated**",
-            late: false,
-            attachments: [],
-            fyi: null,
-            replacedBy: null,
-            addedAt: storyStart,
-            editedAt: null,
-          },
-        ],
-      }),
+      Story.query(
+        TaskNotes,
+        { taskId: homepage },
+        {
+          notes: [
+            {
+              noteId: evidence,
+              body: "Hero copy **updated**",
+              late: false,
+              attachments: [],
+              fyi: null,
+              replacedBy: null,
+              addedAt: storyStart,
+              editedAt: null,
+            },
+          ],
+        },
+      ),
     ),
   );
 
   it.effect("flags a note on a completed task as a late note", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageTask,
       Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
       Story.when(
@@ -115,10 +123,10 @@ describe("AddNote", () => {
           actor,
         }),
       ),
-      Story.query(TaskNotes, onHomepage, (result) => {
+      Story.query(TaskNotes, { taskId: homepage }, (result) => {
         expect(result.notes[0]?.late).toBe(true);
       }),
-      Story.query(TaskActivityLog, onHomepage, (page) => {
+      Story.query(TaskActivityLog, { taskId: homepage }, (page) => {
         expect(page.entries.at(-1)?.outcome).toMatchObject({
           _tag: "Applied",
           event: { _tag: "NoteAdded", late: true },
@@ -166,6 +174,7 @@ describe("AddNote", () => {
 describe("EditNote", () => {
   it.effect("replaces a note's body, keeping the previous one in the activity log", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageTask,
       Story.given(anasWebsite, evidenceAdded),
       Story.provide(CurrentActor, anaInOpenCode),
@@ -184,10 +193,10 @@ describe("EditNote", () => {
           actor: anaInOpenCode,
         }),
       ),
-      Story.query(TaskNotes, onHomepage, (result) => {
+      Story.query(TaskNotes, { taskId: homepage }, (result) => {
         expect(result.notes.map((n) => n.body)).toEqual(["Hero copy *final*"]);
       }),
-      Story.query(TaskActivityLog, onHomepage, (page) => {
+      Story.query(TaskActivityLog, { taskId: homepage }, (page) => {
         expect(page.entries.at(-1)).toMatchObject({
           actor: anaInOpenCode,
           outcome: {
@@ -256,6 +265,7 @@ describe("EditNote", () => {
 describe("TaskNotes", () => {
   it.effect("lists a task's notes oldest first, and refuses a missing task or another user", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage), indexed(footer)),
       ...homepageTask,
       Story.given(
         anasWebsite,
@@ -268,15 +278,15 @@ describe("TaskNotes", () => {
           actor,
         }),
       ),
-      Story.query(TaskNotes, onHomepage, (result) => {
+      Story.query(TaskNotes, { taskId: homepage }, (result) => {
         expect(result.notes.map((n) => n.noteId)).toEqual([evidence, note2]);
       }),
-      Story.query(TaskNotes, { ...at, taskId: footer }),
+      Story.query(TaskNotes, { taskId: footer }),
       Story.rejected(new NoSuchTask({ taskId: footer })),
       Story.provide(CurrentActor, benInClaudeCode),
       citing,
-      Story.query(TaskNotes, onHomepage),
-      Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
+      Story.query(TaskNotes, { taskId: homepage }),
+      Story.rejected(new NoSuchTask({ taskId: homepage })),
     ),
   );
 });
@@ -295,6 +305,7 @@ describe("note times", () => {
 
   it.effect("gives a new note the time it was added, and no edit time", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageTask,
       Story.clock(added),
       Story.when(new AddNote({ ...cites, ...onHomepage, noteId: evidence, body: "Hero copy" })),
@@ -302,12 +313,12 @@ describe("note times", () => {
         anasWebsite,
         new NoteAdded({ ...cites, taskId: homepage, noteId: evidence, body: "Hero copy", actor }),
       ),
-      Story.query(TaskNotes, onHomepage, (result) => {
+      Story.query(TaskNotes, { taskId: homepage }, (result) => {
         expect(timesOf(result.notes)).toEqual([
           { noteId: evidence, addedAt: added, editedAt: null },
         ]);
       }),
-      Story.query(TaskContext, onHomepage, (context) => {
+      Story.query(TaskContext, { taskId: homepage }, (context) => {
         expect(timesOf(context.notes)).toEqual([
           { noteId: evidence, addedAt: added, editedAt: null },
         ]);
@@ -317,6 +328,7 @@ describe("note times", () => {
 
   it.effect("keeps when a note was added and gives the time of its latest edit", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageTask,
       Story.clock(added),
       Story.when(new AddNote({ ...cites, ...onHomepage, noteId: evidence, body: "Hero copy" })),
@@ -346,12 +358,12 @@ describe("note times", () => {
           actor,
         }),
       ),
-      Story.query(TaskNotes, onHomepage, (result) => {
+      Story.query(TaskNotes, { taskId: homepage }, (result) => {
         expect(timesOf(result.notes)).toEqual([
           { noteId: evidence, addedAt: added, editedAt: editedAgain },
         ]);
       }),
-      Story.query(TaskContext, onHomepage, (context) => {
+      Story.query(TaskContext, { taskId: homepage }, (context) => {
         expect(timesOf(context.notes)).toEqual([
           { noteId: evidence, addedAt: added, editedAt: editedAgain },
         ]);
@@ -361,6 +373,7 @@ describe("note times", () => {
 
   it.effect("reads the times of notes rebuilt from stored events", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageTask,
       Story.clock(added),
       Story.given(anasWebsite, evidenceAdded),
@@ -377,7 +390,7 @@ describe("note times", () => {
         }),
         new NoteAdded({ ...cites, taskId: homepage, noteId: note2, body: "Second", actor }),
       ),
-      Story.query(TaskNotes, onHomepage, (result) => {
+      Story.query(TaskNotes, { taskId: homepage }, (result) => {
         expect(timesOf(result.notes)).toEqual([
           { noteId: evidence, addedAt: added, editedAt: edited },
           { noteId: note2, addedAt: edited, editedAt: null },

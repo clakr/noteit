@@ -64,7 +64,7 @@ describe("the harness session header", () => {
       const noteit = yield* setUp;
       yield* noteit.CreateTask({ ...onHomepage, title: "Homepage", ...cites }, inHarness);
 
-      const page = yield* noteit.TaskActivityLog(onHomepage);
+      const page = yield* noteit.TaskActivityLog({ taskId: homepage });
       expect(page.entries.map((entry) => entry.session)).toEqual([fromHarness]);
     }).pipe(Effect.scoped, Effect.provide(World)),
   );
@@ -76,7 +76,7 @@ describe("the harness session header", () => {
       yield* noteit.CompleteTask({ ...onHomepage, ...cites });
       yield* noteit.StartTask({ ...onHomepage, ...cites }, inHarness).pipe(Effect.flip);
 
-      const page = yield* noteit.TaskActivityLog(onHomepage);
+      const page = yield* noteit.TaskActivityLog({ taskId: homepage });
       expect(page.entries.at(-1)).toMatchObject({
         session: fromHarness,
         outcome: { _tag: "Rejected", command: "StartTask" },
@@ -92,7 +92,7 @@ describe("the harness session header", () => {
         { headers: { [SessionHeader]: "not a session" } },
       );
 
-      const page = yield* noteit.TaskActivityLog(onHomepage);
+      const page = yield* noteit.TaskActivityLog({ taskId: homepage });
       expect(page.entries).toHaveLength(1);
       expect(page.entries[0]).not.toHaveProperty("session");
     }).pipe(Effect.scoped, Effect.provide(World)),

@@ -13,7 +13,7 @@
 noteit api add-blocker --space-id <your userId> --project-id <project id> --task-id <blocked task id> --blocker-id <blocking task id> --source '{"sourceId":"<source id>"}'
 noteit api complete-task --space-id <your userId> --project-id <project id> --task-id <task id> --force --reason "<why it can't wait>" --source '{"sourceId":"<source id>"}'
 noteit api add-relates-to --json '{"input":{"spaceId":"<your userId>","projectId":"<project id>","taskId":"<task id>","related":{"projectId":"<other project id>","taskId":"<other task id>"},"source":{"sourceId":"<source id>"}}}'
-noteit api ready-tasks --space-id <your userId> --project-id <project id>
+noteit api ready-tasks --project-id <project id>
 ```
 
 ## Calls

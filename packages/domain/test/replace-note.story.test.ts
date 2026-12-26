@@ -33,6 +33,7 @@ import { TaskId } from "../src/task/task.id.ts";
 import {
   ana,
   anaInClaudeCode,
+  anasTaskIndex,
   anasWebsite,
   ben,
   benInClaudeCode,
@@ -44,6 +45,7 @@ import {
   footer,
   fyiNote,
   homepage,
+  indexed,
   latestNote,
   missingNote,
   missingSource,
@@ -102,10 +104,11 @@ const homepageNotes = [
 describe("ReplaceNote", () => {
   it.effect("marks a note as replaced by another, keeping its body", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageNotes,
       Story.when(replace(draftNote, finalNote)),
       Story.then(anasWebsite, replaced(draftNote, finalNote)),
-      Story.query(TaskNotes, onHomepage, (result) => {
+      Story.query(TaskNotes, { taskId: homepage }, (result) => {
         expect(result.notes.slice(0, 2)).toEqual([
           {
             noteId: draftNote,
@@ -129,10 +132,10 @@ describe("ReplaceNote", () => {
           },
         ]);
       }),
-      Story.query(TaskContext, onHomepage, (context) => {
+      Story.query(TaskContext, { taskId: homepage }, (context) => {
         expect(context.notes[0]?.replacedBy).toBe(finalNote);
       }),
-      Story.query(TaskActivityLog, onHomepage, (page) => {
+      Story.query(TaskActivityLog, { taskId: homepage }, (page) => {
         expect(page.entries.at(-1)).toMatchObject({
           actor,
           outcome: {
@@ -178,6 +181,7 @@ describe("ReplaceNote", () => {
 
   it.effect("flags a replacement on a completed task as a late note", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageNotes,
       Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
       Story.when(replace(draftNote, finalNote)),
@@ -192,7 +196,7 @@ describe("ReplaceNote", () => {
           actor,
         }),
       ),
-      Story.query(TaskActivityLog, onHomepage, (page) => {
+      Story.query(TaskActivityLog, { taskId: homepage }, (page) => {
         expect(page.entries.at(-1)?.outcome).toMatchObject({
           _tag: "Applied",
           event: { _tag: "NoteReplaced", late: true },
@@ -261,11 +265,12 @@ describe("ReplaceNote", () => {
 
   it.effect("lets a chain form over time", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageNotes,
       Story.given(anasWebsite, replaced(draftNote, finalNote)),
       Story.when(replace(finalNote, latestNote)),
       Story.then(anasWebsite, replaced(finalNote, latestNote)),
-      Story.query(TaskNotes, onHomepage, (result) => {
+      Story.query(TaskNotes, { taskId: homepage }, (result) => {
         expect(result.notes.map((n) => n.replacedBy)).toEqual([finalNote, latestNote, null]);
       }),
     ),
@@ -307,6 +312,7 @@ describe("ReplaceNote", () => {
 describe("replacedBy on FYIs", () => {
   it.effect("shows on an open FYI in OpenFyis and TaskContext", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       Story.given(
         PeopleDirectory.ref(ana),
         new PersonCreated({ ...cites, personId: carla, name: "Carla", actor }),
@@ -325,10 +331,10 @@ describe("replacedBy on FYIs", () => {
       ),
       Story.when(replace(fyiNote, finalNote)),
       Story.then(anasWebsite, replaced(fyiNote, finalNote)),
-      Story.query(TaskContext, onHomepage, (context) => {
+      Story.query(TaskContext, { taskId: homepage }, (context) => {
         expect(context.openFyis).toMatchObject([{ noteId: fyiNote, replacedBy: finalNote }]);
       }),
-      Story.query(OpenFyis, { spaceId: ana, personId: carla }, (result) => {
+      Story.query(OpenFyis, { personId: carla }, (result) => {
         expect(result.fyis).toMatchObject([{ noteId: fyiNote, replacedBy: finalNote }]);
       }),
     ),

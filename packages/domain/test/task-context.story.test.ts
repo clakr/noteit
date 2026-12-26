@@ -10,8 +10,6 @@ import { FyiAdded } from "../src/note/add-fyi.command.ts";
 import { NoteAdded } from "../src/note/add-note.command.ts";
 import { FyiResolved } from "../src/note/resolve-fyi.command.ts";
 import { ProjectCreated } from "../src/project/create-project.command.ts";
-import { NoAccess } from "../src/project/no-access.rejection.ts";
-import { NoSuchProject } from "../src/project/no-such-project.rejection.ts";
 import { BlockerAdded } from "../src/task/add-blocker.command.ts";
 import { FollowUpOfAdded } from "../src/task/add-follow-up-of.command.ts";
 import { RelatesToAdded } from "../src/task/add-relates-to.command.ts";
@@ -26,23 +24,22 @@ import { TaskStarted } from "../src/task/start-task.command.ts";
 import { TaskContext } from "../src/task/task-context.query.ts";
 import { TaskId } from "../src/task/task.id.ts";
 import {
-  ana,
   anaInClaudeCode,
   analytics,
   anasShop,
+  anasTaskIndex,
   anasWebsite,
-  ben,
   benInClaudeCode,
   carla,
   checkout,
   cites,
   citing,
   designTask,
-  elsewhere,
   footer,
   hero,
   heroCopy,
   homepage,
+  indexed,
   launchTask,
   linkNote,
   missingTask,
@@ -59,8 +56,6 @@ const story = Story.make(Noteit, storyOptions);
 
 const june1 = FollowUpDate.make("2027-06-01");
 
-const at = { spaceId: ana, projectId: website };
-const onHomepage = { ...at, taskId: homepage };
 const actor = anaInClaudeCode;
 
 const created = (taskId: TaskId, parentId: TaskId | null = null) =>
@@ -161,8 +156,9 @@ const summary = (taskId: TaskId, status: string, parentId: TaskId | null = null)
 describe("TaskContext", () => {
   it.effect("gathers a task, its tree, relations, notes, open FYIs and activity in one read", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...givenWebsiteAndShop,
-      Story.query(TaskContext, onHomepage, (context) => {
+      Story.query(TaskContext, { taskId: homepage }, (context) => {
         expect(context.project).toEqual({ projectId: website, name: "Website" });
         expect(context.task).toEqual({
           taskId: homepage,
@@ -208,6 +204,7 @@ describe("TaskContext", () => {
 
   it.effect("gives the activity log's first page, with a cursor TaskActivityLog continues", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       Story.given(
         anasWebsite,
         websiteCreated,
@@ -220,13 +217,13 @@ describe("TaskContext", () => {
       ),
       Story.provide(CurrentActor, actor),
       citing,
-      Story.query(TaskContext, onHomepage, (context) => {
+      Story.query(TaskContext, { taskId: homepage }, (context) => {
         expect(context.activity.entries).toHaveLength(DefaultActivityPageSize);
         expect(context.activity.cursor).toBe(String(DefaultActivityPageSize));
       }),
       Story.query(
         TaskActivityLog,
-        onHomepage,
+        { taskId: homepage },
         [{ outcome: { _tag: "Applied", event: { _tag: "TaskRetitled", title: "Homepage 50" } } }],
         { after: String(DefaultActivityPageSize) },
       ),
@@ -235,32 +232,29 @@ describe("TaskContext", () => {
 
   it.effect("has no ancestors for a top-level task and no subtree for a leaf", () =>
     story(
+      Story.given(anasTaskIndex, indexed(launchTask), indexed(heroCopy)),
       ...givenWebsiteAndShop,
-      Story.query(TaskContext, { ...at, taskId: launchTask }, (context) => {
+      Story.query(TaskContext, { taskId: launchTask }, (context) => {
         expect(context.ancestors).toEqual([]);
         expect(context.subtree.map((t) => t.taskId)).toEqual([homepage, hero, heroCopy, footer]);
         expect(context.task.blocked).toBe(false);
       }),
-      Story.query(TaskContext, { ...at, taskId: heroCopy }, (context) => {
+      Story.query(TaskContext, { taskId: heroCopy }, (context) => {
         expect(context.ancestors.map((t) => t.taskId)).toEqual([launchTask, homepage, hero]);
         expect(context.subtree).toEqual([]);
       }),
     ),
   );
 
-  it.effect("refuses a missing task or project, and another user's space", () =>
+  it.effect("refuses a missing task, and another user's task", () =>
     story(
       ...givenWebsiteAndShop,
-      Story.query(TaskContext, { ...at, taskId: missingTask }),
+      Story.query(TaskContext, { taskId: missingTask }),
       Story.rejected(new NoSuchTask({ taskId: missingTask })),
-      Story.query(TaskContext, { ...onHomepage, projectId: shop }),
-      Story.rejected(new NoSuchTask({ taskId: homepage })),
-      Story.query(TaskContext, { ...onHomepage, projectId: elsewhere }),
-      Story.rejected(new NoSuchProject({ projectId: elsewhere })),
       Story.provide(CurrentActor, benInClaudeCode),
       citing,
-      Story.query(TaskContext, onHomepage),
-      Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
+      Story.query(TaskContext, { taskId: homepage }),
+      Story.rejected(new NoSuchTask({ taskId: homepage })),
     ),
   );
 });

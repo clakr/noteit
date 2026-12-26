@@ -3,11 +3,9 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { NoAccess } from "../project/no-access.rejection.ts";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
 import { Project } from "../project/project.aggregate.ts";
-import { InProject, projectKey } from "../project/project.id.ts";
-import { checkProjectAccess } from "../project/project-access.ts";
+import { ProjectId, projectKey } from "../project/project.id.ts";
 import { Session } from "../session.middleware.ts";
 import { toolDescription } from "../tool-description.ts";
 import { AttachmentAlreadyExists } from "./attachment-already-exists.rejection.ts";
@@ -16,6 +14,7 @@ import { UnsupportedFileType } from "./unsupported-file-type.rejection.ts";
 import { pendingKey, UploadStorage } from "./upload-storage.ts";
 import { checkUpload, ContentType, FileSize, UploadUrlLifetime } from "./upload-rules.ts";
 import { UploadTooLarge } from "./upload-too-large.rejection.ts";
+import { currentSpace } from "../current-actor.context.ts";
 
 export const UploadUrlResult = Schema.Struct({
   attachmentId: AttachmentId,
@@ -28,16 +27,15 @@ export const UploadUrlResult = Schema.Struct({
 export class UploadUrl extends Domain.Query(
   "UploadUrl",
   {
-    input: { ...InProject, attachmentId: AttachmentId, contentType: ContentType, size: FileSize },
+    input: {
+      projectId: ProjectId,
+      attachmentId: AttachmentId,
+      contentType: ContentType,
+      size: FileSize,
+    },
     success: UploadUrlResult,
     middleware: [Session],
-    rejects: [
-      NoAccess,
-      NoSuchProject,
-      UploadTooLarge,
-      UnsupportedFileType,
-      AttachmentAlreadyExists,
-    ],
+    rejects: [NoSuchProject, UploadTooLarge, UnsupportedFileType, AttachmentAlreadyExists],
   },
   {
     description: toolDescription(
@@ -46,7 +44,6 @@ export class UploadUrl extends Domain.Query(
         'such as curl -X PUT -H "content-type: <type>" --data-binary @<file> "<url>". ' +
         "Then attach it to a note with AddNote or AttachFiles, under the same attachmentId.",
       {
-        spaceId: "<your userId>",
         projectId: "<project id>",
         attachmentId: "<new id>",
         contentType: "image/png",
@@ -60,8 +57,8 @@ export const UploadUrlLive = UploadUrl.toLayer(
   Effect.gen(function* () {
     const projects = yield* Project;
     const storage = yield* UploadStorage;
-    return Effect.fn(function* ({ spaceId, projectId, attachmentId, contentType, size }) {
-      yield* checkProjectAccess(spaceId);
+    return Effect.fn(function* ({ projectId, attachmentId, contentType, size }) {
+      const spaceId = yield* currentSpace;
       const project = yield* projects.get(projectKey(spaceId, projectId));
       if (project._tag !== "Active") return yield* new NoSuchProject({ projectId });
       yield* checkUpload({ attachmentId, contentType, size });

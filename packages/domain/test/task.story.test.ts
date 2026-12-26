@@ -124,17 +124,21 @@ describe("CreateTask", () => {
         }),
       ),
       Story.then(anasTaskIndex, indexed(homepage)),
-      Story.query(UntriagedTasks, at, {
-        tasks: [
-          {
-            taskId: homepage,
-            title: "Homepage",
-            status: "open",
-            sectionId: designSection,
-            parentId: null,
-          },
-        ],
-      }),
+      Story.query(
+        UntriagedTasks,
+        { projectId: website },
+        {
+          tasks: [
+            {
+              taskId: homepage,
+              title: "Homepage",
+              status: "open",
+              sectionId: designSection,
+              parentId: null,
+            },
+          ],
+        },
+      ),
     ),
   );
 
@@ -553,13 +557,17 @@ describe("Priority", () => {
       ),
       Story.provide(CurrentActor, actor),
       citing,
-      Story.query(UntriagedTasks, at, {
-        tasks: [
-          untriaged(homepage),
-          untriaged(hero, { parentId: homepage, sectionId: designSection }),
-          untriaged(footer),
-        ],
-      }),
+      Story.query(
+        UntriagedTasks,
+        { projectId: website },
+        {
+          tasks: [
+            untriaged(homepage),
+            untriaged(hero, { parentId: homepage, sectionId: designSection }),
+            untriaged(footer),
+          ],
+        },
+      ),
       Story.when(new SetTaskPriority({ ...cites, ...at, taskId: homepage, level: "p1" })),
       Story.then(
         anasWebsite,
@@ -575,9 +583,13 @@ describe("Priority", () => {
         anasWebsite,
         new TaskPrioritySet({ ...cites, taskId: footer, level: "p2", actor }),
       ),
-      Story.query(UntriagedTasks, at, {
-        tasks: [untriaged(hero, { parentId: homepage, sectionId: designSection })],
-      }),
+      Story.query(
+        UntriagedTasks,
+        { projectId: website },
+        {
+          tasks: [untriaged(hero, { parentId: homepage, sectionId: designSection })],
+        },
+      ),
     ),
   );
 
@@ -591,7 +603,7 @@ describe("Priority", () => {
       Story.when(new SetTaskPriority({ ...cites, ...at, taskId: homepage, level: "untriaged" })),
       Story.rejected(new LevelNotInScale({ level: "untriaged", scale: ["p1", "p2", "p3"] })),
       Story.then(anasWebsite),
-      Story.query(UntriagedTasks, at, { tasks: [untriaged(homepage)] }),
+      Story.query(UntriagedTasks, { projectId: website }, { tasks: [untriaged(homepage)] }),
     ),
   );
 
@@ -600,12 +612,12 @@ describe("Priority", () => {
       Story.given(anasWebsite, websiteCreated, created(homepage)),
       Story.provide(CurrentActor, actor),
       citing,
-      Story.query(UntriagedTasks, { spaceId: ana, projectId: shop }),
+      Story.query(UntriagedTasks, { projectId: shop }),
       Story.rejected(new NoSuchProject({ projectId: shop })),
       Story.provide(CurrentActor, benInClaudeCode),
       citing,
-      Story.query(UntriagedTasks, at),
-      Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
+      Story.query(UntriagedTasks, { projectId: website }),
+      Story.rejected(new NoSuchProject({ projectId: website })),
     ),
   );
 });

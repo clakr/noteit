@@ -101,7 +101,7 @@ describe("ListPeople", () => {
       Story.given(anasPeople, carlaCreated, danCreated),
       Story.provide(CurrentActor, actor),
       citing,
-      Story.query(ListPeople, { spaceId: ana }, (result) =>
+      Story.query(ListPeople, {}, (result) =>
         expectPeople(result.people, [
           { personId: carla, name: "Carla Diaz" },
           { personId: dan, name: "Dan Carlsen" },
@@ -114,7 +114,7 @@ describe("ListPeople", () => {
     story(
       Story.provide(CurrentActor, actor),
       citing,
-      Story.query(ListPeople, { spaceId: ana }, (result) => expectPeople(result.people, [])),
+      Story.query(ListPeople, {}, (result) => expectPeople(result.people, [])),
     ),
   );
 
@@ -123,9 +123,8 @@ describe("ListPeople", () => {
       Story.given(anasPeople, carlaCreated),
       Story.provide(CurrentActor, benInClaudeCode),
       citing,
-      Story.query(ListPeople, { spaceId: ana }),
-      Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
-      Story.query(ListPeople, { spaceId: ben }, (result) => expectPeople(result.people, [])),
+      Story.query(ListPeople, {}, { people: [] }),
+      Story.query(ListPeople, {}, (result) => expectPeople(result.people, [])),
     ),
   );
 });
@@ -136,18 +135,16 @@ describe("FindPeople", () => {
       Story.given(anasPeople, carlaCreated, danCreated),
       Story.provide(CurrentActor, actor),
       citing,
-      Story.query(FindPeople, { spaceId: ana, name: "carl" }, (result) =>
+      Story.query(FindPeople, { name: "carl" }, (result) =>
         expectPeople(result.people, [
           { personId: carla, name: "Carla Diaz" },
           { personId: dan, name: "Dan Carlsen" },
         ]),
       ),
-      Story.query(FindPeople, { spaceId: ana, name: "DIAZ" }, (result) =>
+      Story.query(FindPeople, { name: "DIAZ" }, (result) =>
         expectPeople(result.people, [{ personId: carla, name: "Carla Diaz" }]),
       ),
-      Story.query(FindPeople, { spaceId: ana, name: "Eve" }, (result) =>
-        expectPeople(result.people, []),
-      ),
+      Story.query(FindPeople, { name: "Eve" }, (result) => expectPeople(result.people, [])),
     ),
   );
 
@@ -156,11 +153,8 @@ describe("FindPeople", () => {
       Story.given(anasPeople, carlaCreated),
       Story.provide(CurrentActor, benInClaudeCode),
       citing,
-      Story.query(FindPeople, { spaceId: ana, name: "Carla" }),
-      Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
-      Story.query(FindPeople, { spaceId: ben, name: "Carla" }, (result) =>
-        expectPeople(result.people, []),
-      ),
+      Story.query(FindPeople, { name: "Carla" }, { people: [] }),
+      Story.query(FindPeople, { name: "Carla" }, (result) => expectPeople(result.people, [])),
     ),
   );
 });

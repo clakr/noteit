@@ -1,4 +1,4 @@
-import { NoAccess } from "@noteit/domain/project/no-access.rejection";
+import { NoSuchProject } from "@noteit/domain/project/no-such-project.rejection";
 import { SectionId } from "@noteit/domain/project/section.id";
 import { AttachmentId } from "@noteit/domain/note/attachment.id";
 import { NoteId } from "@noteit/domain/note/note.id";
@@ -606,14 +606,14 @@ describe("project tree", () => {
     expect(screen.queryByRole("button", { name: "View options" })).toBeNull();
   });
 
-  it("refuses another user's project", async () => {
+  it("answers another user's project as one that doesn't exist", async () => {
     open(
       `/spaces/u-ben/projects/${website}`,
       fakeReads({
-        ProjectOutline: ({ spaceId }) => Effect.fail(new NoAccess({ spaceId, yourUserId: ana })),
+        ProjectOutline: ({ projectId }) => Effect.fail(new NoSuchProject({ projectId })),
       }),
     );
-    expect(await screen.findByText("You don't have access to this project.")).toBeTruthy();
+    expect(await screen.findByText("This project doesn't exist.")).toBeTruthy();
   });
 });
 

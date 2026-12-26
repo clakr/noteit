@@ -24,6 +24,7 @@ import {
   ana,
   anaInClaudeCode,
   anasShop,
+  anasTaskIndex,
   anasWebsite,
   ben,
   benInClaudeCode,
@@ -33,6 +34,7 @@ import {
   citing,
   footer,
   homepage,
+  indexed,
   missingTask,
   shop,
   storyOptions,
@@ -81,13 +83,13 @@ describe("AddRelatesTo", () => {
         anasShop,
         new RelatesToAdded({ ...cites, taskId: checkout, related: toHomepage, actor }),
       ),
-      Story.query(ProjectOutline, at, (outline) => {
+      Story.query(ProjectOutline, { projectId: website }, (outline) => {
         expect(outline.tasks.map(({ id, relatesTo }) => ({ id, relatesTo }))).toEqual([
           { id: homepage, relatesTo: [toCheckout] },
           { id: footer, relatesTo: [] },
         ]);
       }),
-      Story.query(ProjectOutline, { spaceId: ana, projectId: shop }, (outline) => {
+      Story.query(ProjectOutline, { projectId: shop }, (outline) => {
         expect(outline.tasks[0]?.relatesTo).toEqual([toHomepage]);
       }),
     ),
@@ -149,6 +151,7 @@ describe("AddRelatesTo", () => {
 
   it.effect("accepts a completed related task as a late note, and rejects a completed task", () =>
     story(
+      Story.given(anasTaskIndex, indexed(checkout, shop), indexed(homepage)),
       ...twoProjects,
       Story.given(anasShop, new TaskCompleted({ ...cites, taskId: checkout, actor })),
       Story.when(new AddRelatesTo({ ...cites, ...onHomepage, related: toCheckout })),
@@ -160,10 +163,10 @@ describe("AddRelatesTo", () => {
         anasShop,
         new RelatesToAdded({ ...cites, taskId: checkout, related: toHomepage, late: true, actor }),
       ),
-      Story.query(TaskActivityLog, { spaceId: ana, projectId: shop, taskId: checkout }, (page) => {
+      Story.query(TaskActivityLog, { taskId: checkout }, (page) => {
         expect(page.entries.at(-1)?.outcome).toMatchObject({ late: true });
       }),
-      Story.query(TaskActivityLog, onHomepage, (page) => {
+      Story.query(TaskActivityLog, { taskId: homepage }, (page) => {
         expect(page.entries.at(-1)?.outcome).not.toHaveProperty("late");
       }),
       Story.when(
@@ -232,6 +235,7 @@ describe("AddRelatesTo", () => {
 
   it.effect("shows in both tasks' activity logs", () =>
     story(
+      Story.given(anasTaskIndex, indexed(checkout, shop)),
       ...twoProjects,
       Story.when(
         new AddRelatesTo({ ...cites, ...onHomepage, related: toCheckout, reason: "Same copy" }),
@@ -256,7 +260,7 @@ describe("AddRelatesTo", () => {
           reason: "Same copy",
         }),
       ),
-      Story.query(TaskActivityLog, { spaceId: ana, projectId: shop, taskId: checkout }, (page) => {
+      Story.query(TaskActivityLog, { taskId: checkout }, (page) => {
         expect(page.entries.at(-1)).toMatchObject({
           reason: "Same copy",
           outcome: {
@@ -304,7 +308,7 @@ describe("RemoveRelatesTo", () => {
         anasWebsite,
         new RelatesToRemoved({ ...cites, taskId: homepage, related: toCheckout, actor }),
       ),
-      Story.query(ProjectOutline, at, (outline) => {
+      Story.query(ProjectOutline, { projectId: website }, (outline) => {
         expect(outline.tasks[0]?.relatesTo).toEqual([toFooter]);
       }),
       Story.when(new RemoveRelatesTo({ ...cites, ...onHomepage, related: toFooter })),

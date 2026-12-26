@@ -109,7 +109,8 @@ export const anasWebsite = Project.ref(projectKey(ana, website));
 export const anasShop = Project.ref(projectKey(ana, shop));
 export const bensWebsite = Project.ref(projectKey(ben, website));
 export const anasTaskIndex = TaskIndex.ref(ana);
-export const indexed = (taskId: TaskId) => new TaskIndexed({ taskId, projectId: website });
+export const indexed = (taskId: TaskId, projectId: ProjectId = website) =>
+  new TaskIndexed({ taskId, projectId });
 
 export const websiteCreated = new ProjectCreated({
   ...cites,

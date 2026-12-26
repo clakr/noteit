@@ -2,12 +2,10 @@ import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { NoAccess } from "../project/no-access.rejection.ts";
-import { NoSuchProject } from "../project/no-such-project.rejection.ts";
 import { findTask, Project } from "../project/project.aggregate.ts";
-import { InProject, projectKey } from "../project/project.id.ts";
-import { checkProjectAccess } from "../project/project-access.ts";
+import { projectKey } from "../project/project.id.ts";
 import { Session } from "../session.middleware.ts";
+import { taskLocator } from "../task/locate-task.ts";
 import { NoSuchTask } from "../task/no-such-task.rejection.ts";
 import { TaskId } from "../task/task.id.ts";
 import { ShownCitation } from "../source/citation.ts";
@@ -43,19 +41,19 @@ const Cursor = Schema.FiniteFromString.check(Schema.isInt(), Schema.isGreaterTha
 export class TaskActivityLog extends Domain.Query(
   "TaskActivityLog",
   {
-    input: { ...InProject, taskId: TaskId },
+    input: { taskId: TaskId },
     success: ShownActivityEntry,
     paged: true,
     waitsFor: [TaskActivity, SourceList],
     middleware: [Session],
-    rejects: [NoAccess, NoSuchProject, NoSuchTask, NoSuchCursor],
+    rejects: [NoSuchTask, NoSuchCursor],
   },
   {
     description: toolDescription(
       "A task's activity log, oldest first: every write to it, applied or rejected, with its actor and the reason, source and session sent with it. source is the cited source with its name and kind now. " +
         `A page holds ${DefaultActivityPageSize} entries unless you pass take (at most ${MaxActivityPageSize}) next to input; ` +
         'pass the page\'s cursor as after for the next page. The cursor is null on the last page. Example: {"input":{...},"take":20,"after":"<cursor>"}.',
-      { spaceId: "<your userId>", projectId: "<project id>", taskId: "<task id>" },
+      { taskId: "<task id>" },
     ),
   },
 ) {}
@@ -79,10 +77,11 @@ export const TaskActivityLogLive = TaskActivityLog.toLayer(
     const projects = yield* Project;
     const logs = yield* TaskActivity;
     const lists = yield* SourceList;
-    return Effect.fn(function* ({ spaceId, projectId, taskId }, { after, take }) {
-      yield* checkProjectAccess(spaceId);
+    const { locatedTask } = yield* taskLocator;
+    return Effect.fn(function* ({ taskId }, { after, take }) {
+      const { spaceId, projectId } = yield* locatedTask(taskId);
       const project = yield* projects.get(projectKey(spaceId, projectId));
-      if (project._tag !== "Active") return yield* new NoSuchProject({ projectId });
+      if (project._tag !== "Active") return yield* new NoSuchTask({ taskId });
       if (findTask(project, taskId) === undefined) return yield* new NoSuchTask({ taskId });
       const log = yield* logs.get(taskActivityKey(spaceId, projectId, taskId)).pipe(Effect.orDie);
       const from =

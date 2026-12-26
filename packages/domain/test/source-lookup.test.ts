@@ -73,7 +73,7 @@ describe("SourceLookup", () => {
         me,
       );
 
-      const page = yield* noteit.TaskActivityLog(onHomepage, me);
+      const page = yield* noteit.TaskActivityLog({ taskId: homepage }, me);
       expect(page.entries.map((entry) => entry.source)).toEqual([
         { _tag: "Cited", sourceId: sessionSource, name: "This session", kind: sessionKind },
       ]);
@@ -103,7 +103,7 @@ describe("SourceLookup", () => {
         .pipe(Effect.flip);
       expect(refused).toMatchObject({ _tag: "NoSuchSource", sourceId: missingSource });
 
-      const page = yield* noteit.TaskActivityLog(onHomepage, me);
+      const page = yield* noteit.TaskActivityLog({ taskId: homepage }, me);
       expect(page.entries.at(-1)).toMatchObject({
         source: { _tag: "Missing", sourceId: missingSource },
         outcome: { _tag: "Rejected", command: "StartTask", rejection: { _tag: "NoSuchSource" } },

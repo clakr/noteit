@@ -1,16 +1,15 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { NoAccess } from "../project/no-access.rejection.ts";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
 import { openBlockers, Project } from "../project/project.aggregate.ts";
-import { InProject, projectKey } from "../project/project.id.ts";
-import { checkProjectAccess } from "../project/project-access.ts";
+import { ProjectId, projectKey } from "../project/project.id.ts";
 import { SectionId } from "../project/section.id.ts";
 import { Session } from "../session.middleware.ts";
 import { toolDescription } from "../tool-description.ts";
 import { PriorityLevel } from "./priority-level.ts";
 import { TaskId } from "./task.id.ts";
+import { currentSpace } from "../current-actor.context.ts";
 
 export const ReadyTask = Schema.Struct({
   taskId: TaskId,
@@ -26,16 +25,16 @@ export type ReadyTasksResult = typeof ReadyTasksResult.Type;
 export class ReadyTasks extends Domain.Query(
   "ReadyTasks",
   {
-    input: InProject,
+    input: { projectId: ProjectId },
     success: ReadyTasksResult,
     middleware: [Session],
-    rejects: [NoAccess, NoSuchProject],
+    rejects: [NoSuchProject],
   },
   {
     description: toolDescription(
       "A project's ready tasks: the work that can move now. A task is ready when its status is open (not in progress or completed), " +
         "no task blocking it is still open, and it isn't waiting on anything. In the order they were created.",
-      { spaceId: "<your userId>", projectId: "<project id>" },
+      { projectId: "<project id>" },
     ),
   },
 ) {}
@@ -43,8 +42,8 @@ export class ReadyTasks extends Domain.Query(
 export const ReadyTasksLive = ReadyTasks.toLayer(
   Effect.gen(function* () {
     const projects = yield* Project;
-    return Effect.fn(function* ({ spaceId, projectId }) {
-      yield* checkProjectAccess(spaceId);
+    return Effect.fn(function* ({ projectId }) {
+      const spaceId = yield* currentSpace;
       const project = yield* projects.get(projectKey(spaceId, projectId));
       if (project._tag !== "Active") return yield* new NoSuchProject({ projectId });
       const tasks = project.tasks.flatMap((task) =>

@@ -16,7 +16,7 @@ import { RejectionRecorderLive } from "../src/rejection-recorder.ts";
 import { Session } from "../src/session.middleware.ts";
 import { SourceLookupLive } from "../src/source-lookup.ts";
 import { TaskCreated } from "../src/task/create-task.command.ts";
-import { locateTask } from "../src/task/locate-task.ts";
+import { taskLocator } from "../src/task/locate-task.ts";
 import type { TaskId } from "../src/task/task.id.ts";
 import { UploadCheckLive } from "../src/upload-check.middleware.ts";
 import {
@@ -59,7 +59,9 @@ const World = Layer.mergeAll(
 );
 
 const locateAs = (actor: Actor, taskId: TaskId) =>
-  locateTask(taskId).pipe(Effect.provideService(CurrentActor, actor));
+  Effect.flatMap(taskLocator, ({ locateTask }) => locateTask(taskId)).pipe(
+    Effect.provideService(CurrentActor, actor),
+  );
 
 const created = (taskId: TaskId) =>
   new TaskCreated({

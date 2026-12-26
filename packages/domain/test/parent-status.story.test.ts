@@ -249,10 +249,11 @@ describe("StartTask on a subtask", () => {
 
   it.effect("starts every open ancestor, each crediting the subtask", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageTree,
       startHeroCopy(),
       ...thenOnly(started(heroCopy), startedVia(hero), startedVia(homepage)),
-      Story.query(TaskActivityLog, { ...at, taskId: homepage }, (log) => {
+      Story.query(TaskActivityLog, { taskId: homepage }, (log) => {
         expect(log.entries.at(-1)).toMatchObject({
           actor,
           reason: why.reason,
@@ -389,6 +390,7 @@ describe("StartTask on a subtask", () => {
 describe("ReopenTask on a subtask", () => {
   it.effect("reopens every completed ancestor, each crediting the subtask", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageTree,
       allCompleted,
       Story.when(new ReopenTask({ ...why, ...at, taskId: heroCopy })),
@@ -397,7 +399,7 @@ describe("ReopenTask on a subtask", () => {
         reopenedVia(hero, heroCopy),
         reopenedVia(homepage, heroCopy),
       ),
-      Story.query(TaskActivityLog, { ...at, taskId: homepage }, (log) => {
+      Story.query(TaskActivityLog, { taskId: homepage }, (log) => {
         expect(log.entries.at(-1)?.outcome).toEqual({
           _tag: "Applied",
           event: { _tag: "TaskReopened", taskId: homepage, viaSubtaskId: heroCopy },

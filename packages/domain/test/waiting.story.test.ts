@@ -30,6 +30,7 @@ import {
   anaInClaudeCode,
   anaInOpenCode,
   anasShop,
+  anasTaskIndex,
   anasWebsite,
   ben,
   benInClaudeCode,
@@ -42,6 +43,7 @@ import {
   footer,
   hero,
   homepage,
+  indexed,
   shop,
   storyOptions,
   storyStart,
@@ -98,7 +100,7 @@ describe("SetRequestedBy", () => {
         anasWebsite,
         new RequestedBySet({ ...cites, taskId: homepage, requestedBy: [carla, dan], actor }),
       ),
-      Story.query(ProjectOutline, at, (outline) => {
+      Story.query(ProjectOutline, { projectId: website }, (outline) => {
         expect(outline.tasks[0]?.requestedBy).toEqual([carla, dan]);
       }),
     ),
@@ -176,7 +178,7 @@ describe("AddWaitingOn", () => {
           reason: "Asked for copy",
         }),
       ),
-      Story.query(ProjectOutline, at, (outline) => {
+      Story.query(ProjectOutline, { projectId: website }, (outline) => {
         expect(outline.tasks[0]?.waitingOn).toEqual([{ on: onCarla, followUpOn: june1 }]);
       }),
     ),
@@ -195,7 +197,7 @@ describe("AddWaitingOn", () => {
         anasWebsite,
         new WaitingOnAdded({ ...cites, taskId: homepage, on: onCarla, followUpOn: null, actor }),
       ),
-      Story.query(ProjectOutline, at, (outline) => {
+      Story.query(ProjectOutline, { projectId: website }, (outline) => {
         expect(outline.tasks[0]?.waitingOn).toEqual([
           { on: onLegal, followUpOn: null },
           { on: onCarla, followUpOn: null },
@@ -220,7 +222,7 @@ describe("AddWaitingOn", () => {
           anasWebsite,
           new WaitingOnAdded({ ...cites, taskId: homepage, on: onCarla, followUpOn: june8, actor }),
         ),
-        Story.query(ProjectOutline, at, (outline) => {
+        Story.query(ProjectOutline, { projectId: website }, (outline) => {
           expect(outline.tasks[0]?.waitingOn).toEqual([{ on: onCarla, followUpOn: june8 }]);
         }),
       ),
@@ -262,13 +264,13 @@ describe("AddWaitingOn", () => {
         anasWebsite,
         new WaitingOnAdded({ ...cites, taskId: hero, on: onCarla, followUpOn: june1, actor }),
       ),
-      Story.query(ProjectOutline, at, (outline) => {
+      Story.query(ProjectOutline, { projectId: website }, (outline) => {
         expect(outline.tasks.map(({ id, parentId }) => ({ id, parentId }))).toEqual([
           { id: homepage, parentId: null },
           { id: hero, parentId: homepage },
         ]);
       }),
-      Story.query(WaitingByPerson, { spaceId: ana }, (result) => {
+      Story.query(WaitingByPerson, {}, (result) => {
         expect(result.people[0]?.tasks).toEqual([
           {
             projectId: website,
@@ -285,6 +287,7 @@ describe("AddWaitingOn", () => {
 
   it.effect("shows in the task's activity log", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageWithPeople,
       Story.provide(CurrentActor, anaInOpenCode),
       citing,
@@ -314,7 +317,7 @@ describe("AddWaitingOn", () => {
         anasWebsite,
         new WaitingOnCleared({ ...cites, taskId: homepage, on: onCarla, actor: anaInOpenCode }),
       ),
-      Story.query(TaskActivityLog, onHomepage, (page) => {
+      Story.query(TaskActivityLog, { taskId: homepage }, (page) => {
         expect(page.entries.map((entry) => entry.outcome)).toEqual([
           { _tag: "Applied", event: expect.objectContaining({ _tag: "TaskCreated" }) },
           {
@@ -349,7 +352,7 @@ describe("ClearWaitingOn", () => {
         anasWebsite,
         new WaitingOnCleared({ ...cites, taskId: homepage, on: onLegal, actor }),
       ),
-      Story.query(ProjectOutline, at, (outline) => {
+      Story.query(ProjectOutline, { projectId: website }, (outline) => {
         expect(outline.tasks[0]?.waitingOn).toEqual([{ on: onCarla, followUpOn: june1 }]);
       }),
       Story.when(new ClearWaitingOn({ ...cites, ...onHomepage, on: onCarla })),
@@ -357,7 +360,7 @@ describe("ClearWaitingOn", () => {
         anasWebsite,
         new WaitingOnCleared({ ...cites, taskId: homepage, on: onCarla, actor }),
       ),
-      Story.query(ProjectOutline, at, (outline) => {
+      Story.query(ProjectOutline, { projectId: website }, (outline) => {
         expect(outline.tasks[0]?.waitingOn).toEqual([]);
       }),
     ),
@@ -438,7 +441,7 @@ describe("WaitingByPerson", () => {
   it.effect("lists each person's waiting tasks across projects, soonest follow-up first", () =>
     story(
       ...twoProjectsWaiting,
-      Story.query(WaitingByPerson, { spaceId: ana }, (result) => {
+      Story.query(WaitingByPerson, {}, (result) => {
         expect(result).toEqual({
           people: [
             {
@@ -460,7 +463,7 @@ describe("WaitingByPerson", () => {
   it.effect("narrows to one person", () =>
     story(
       ...twoProjectsWaiting,
-      Story.query(WaitingByPerson, { spaceId: ana, personId: dan }, (result) => {
+      Story.query(WaitingByPerson, { personId: dan }, (result) => {
         expect(result).toEqual({
           people: [{ personId: dan, name: "Dan Ito", tasks: [waiting(website, footer, june1)] }],
         });
@@ -483,7 +486,7 @@ describe("WaitingByPerson", () => {
         anasWebsite,
         new TaskCompleted({ ...cites, taskId: homepage, completedAt: storyStart, actor }),
       ),
-      Story.query(WaitingByPerson, { spaceId: ana }, (result) => {
+      Story.query(WaitingByPerson, {}, (result) => {
         expect(result).toEqual({
           people: [
             {
@@ -494,14 +497,14 @@ describe("WaitingByPerson", () => {
           ],
         });
       }),
-      Story.query(WaitingByPerson, { spaceId: ana, personId: dan }, (result) => {
+      Story.query(WaitingByPerson, { personId: dan }, (result) => {
         expect(result).toEqual({ people: [{ personId: dan, name: "Dan Ito", tasks: [] }] });
       }),
     ),
   );
 
   it.effect(
-    "rejects a person who isn't in the user's own directory, and another user's space",
+    "rejects a person who isn't in the user's own directory, and shows none of another user's",
     () =>
       story(
         ...twoProjectsWaiting,
@@ -509,13 +512,11 @@ describe("WaitingByPerson", () => {
           bensPeople,
           new PersonCreated({ ...cites, personId: eve, name: "Eve", actor: benInClaudeCode }),
         ),
-        Story.query(WaitingByPerson, { spaceId: ana, personId: eve }),
+        Story.query(WaitingByPerson, { personId: eve }),
         Story.rejected(new NoSuchPerson({ personId: eve })),
         Story.provide(CurrentActor, benInClaudeCode),
         citing,
-        Story.query(WaitingByPerson, { spaceId: ana }),
-        Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
-        Story.query(WaitingByPerson, { spaceId: ben }, (result) => {
+        Story.query(WaitingByPerson, {}, (result) => {
           expect(result).toEqual({ people: [] });
         }),
       ),

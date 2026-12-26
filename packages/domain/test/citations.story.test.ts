@@ -109,7 +109,7 @@ describe("citing a source", () => {
         homepageCreated({ source: { sourceId: chat, from: dec15, to: dec20 } }),
       ),
       Story.then(anasTaskIndex, indexed(homepage)),
-      Story.query(TaskActivityLog, onHomepage, [
+      Story.query(TaskActivityLog, { taskId: homepage }, [
         {
           actor,
           source: {
@@ -324,6 +324,7 @@ describe("citing a source", () => {
 describe("showing citations", () => {
   it.effect("shows each citation with its source's current name and kind", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       Story.given(
         anasWebsite,
         websiteCreated,
@@ -339,7 +340,7 @@ describe("showing citations", () => {
         anasWebsite,
         new TaskStarted({ taskId: homepage, actor, source: { sourceId: callSource } }),
       ),
-      Story.query(TaskActivityLog, onHomepage, [
+      Story.query(TaskActivityLog, { taskId: homepage }, [
         {
           source: {
             _tag: "Cited",
@@ -364,6 +365,7 @@ describe("showing citations", () => {
 
   it.effect("shows a write from before sources, with free-text source or none", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       Story.given(
         anasWebsite,
         websiteCreated,
@@ -371,7 +373,7 @@ describe("showing citations", () => {
         new TaskStarted({ taskId: homepage, actor }),
       ),
       Story.provide(CurrentActor, actor),
-      Story.query(TaskActivityLog, onHomepage, [
+      Story.query(TaskActivityLog, { taskId: homepage }, [
         {
           source: { _tag: "Relayed", text: "<message from a person on a date>" },
           outcome: { _tag: "Applied", event: { _tag: "TaskCreated" } },
@@ -403,7 +405,7 @@ describe("showing citations", () => {
       ),
       Story.given(anasCall, callCreated),
       Story.provide(CurrentActor, actor),
-      Story.query(GetProjectReads, { spaceId: ana, projectId: website }, (result) =>
+      Story.query(GetProjectReads, { projectId: website }, (result) =>
         expect(
           result.sources.map(({ sourceId, reads }) => ({
             sourceId,
@@ -411,7 +413,7 @@ describe("showing citations", () => {
           })),
         ).toEqual([{ sourceId: chat, sources: [citedCall(relayed)] }]),
       ),
-      Story.query(GetSource, { spaceId: ana, sourceId: chat }, (result) =>
+      Story.query(GetSource, { sourceId: chat }, (result) =>
         expect(result.kindHistory.map(({ kind, source }) => ({ kind, source }))).toEqual([
           { kind: whatsapp, source: undefined },
           { kind: meeting, source: citedCall(relayed) },

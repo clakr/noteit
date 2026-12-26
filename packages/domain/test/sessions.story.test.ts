@@ -104,6 +104,7 @@ describe("the session a write is logged with", () => {
 
   it.effect("shows a subagent's parent session in the task's activity log", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       Story.given(anasWebsite, websiteCreated, homepageCreated),
       Story.provide(CurrentActor, actor),
       citing,
@@ -112,7 +113,7 @@ describe("the session a write is logged with", () => {
         anasWebsite,
         new TaskStarted({ taskId: homepage, actor, ...cites, session: subagent }),
       ),
-      Story.query(TaskActivityLog, onHomepage, [
+      Story.query(TaskActivityLog, { taskId: homepage }, [
         { outcome: { _tag: "Applied", event: { _tag: "TaskCreated" } } },
         { session: subagent, outcome: { _tag: "Applied", event: { _tag: "TaskStarted" } } },
       ]),
@@ -121,13 +122,14 @@ describe("the session a write is logged with", () => {
 
   it.effect("shows an event logged before parent sessions existed", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       Story.given(
         anasWebsite,
         websiteCreated,
         new TaskCreated({ ...homepageCreated, session: sentByAgent }),
       ),
       Story.provide(CurrentActor, actor),
-      Story.query(TaskActivityLog, onHomepage, [{ session: sentByAgent }]),
+      Story.query(TaskActivityLog, { taskId: homepage }, [{ session: sentByAgent }]),
     ),
   );
 });

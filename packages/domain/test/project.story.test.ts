@@ -194,7 +194,7 @@ describe("ListProjects", () => {
       citing,
       Story.query(
         ListProjects,
-        { spaceId: ana },
+        {},
         {
           projects: [
             { projectId: website, name: "Web" },
@@ -204,11 +204,7 @@ describe("ListProjects", () => {
       ),
       Story.provide(CurrentActor, benInClaudeCode),
       citing,
-      Story.query(
-        ListProjects,
-        { spaceId: ben },
-        { projects: [{ projectId: website, name: "Ben's site" }] },
-      ),
+      Story.query(ListProjects, {}, { projects: [{ projectId: website, name: "Ben's site" }] }),
     ),
   );
 
@@ -217,17 +213,16 @@ describe("ListProjects", () => {
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, benInClaudeCode),
       citing,
-      Story.query(ListProjects, { spaceId: ben }, { projects: [] }),
+      Story.query(ListProjects, {}, { projects: [] }),
     ),
   );
 
-  it.effect("rejects listing another user's projects", () =>
+  it.effect("lists none of another user's projects", () =>
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, benInClaudeCode),
       citing,
-      Story.query(ListProjects, { spaceId: ana }),
-      Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
+      Story.query(ListProjects, {}, { projects: [] }),
     ),
   );
 });

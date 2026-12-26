@@ -8,8 +8,6 @@ import {
 import { RejectedWrites } from "../src/activity/rejected-writes.aggregate.ts";
 import { TaskActivityLog } from "../src/activity/task-activity-log.query.ts";
 import { CurrentActor } from "../src/current-actor.context.ts";
-import { NoAccess } from "../src/project/no-access.rejection.ts";
-import { NoSuchProject } from "../src/project/no-such-project.rejection.ts";
 import { CreateTask, TaskCreated } from "../src/task/create-task.command.ts";
 import { EditTask, TaskRetitled } from "../src/task/edit-task.command.ts";
 import { NoSuchTask } from "../src/task/no-such-task.rejection.ts";
@@ -32,7 +30,6 @@ import {
   indexed,
   relayedSource,
   relayedSourceKind,
-  shop,
   storyOptions,
   website,
   websiteCreated,
@@ -104,7 +101,7 @@ describe("TaskActivityLog", () => {
         anasWebsite,
         new TaskStarted({ ...cites, taskId: homepage, actor: anaInOpenCode }),
       ),
-      Story.query(TaskActivityLog, onHomepage, [
+      Story.query(TaskActivityLog, { taskId: homepage }, [
         {
           actor: anaInClaudeCode,
           reason: "Asked for",
@@ -137,6 +134,7 @@ describe("TaskActivityLog", () => {
 
   it.effect("shows rejected writes next to the writes that went through, each with its actor", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       Story.given(anasWebsite, websiteCreated, homepageCreated),
       Story.provide(CurrentActor, anaInOpenCode),
       citing,
@@ -161,7 +159,7 @@ describe("TaskActivityLog", () => {
           reason: "Picking it up",
         }),
       ),
-      Story.query(TaskActivityLog, onHomepage, [
+      Story.query(TaskActivityLog, { taskId: homepage }, [
         {
           actor: anaInClaudeCode,
           outcome: { _tag: "Applied", event: { _tag: "TaskCreated", taskId: homepage } },
@@ -182,6 +180,7 @@ describe("TaskActivityLog", () => {
 
   it.effect("keeps another user's rejected attempt out of the task's log", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       Story.given(anasWebsite, websiteCreated, homepageCreated),
       Story.provide(CurrentActor, benInClaudeCode),
       citing,
@@ -206,7 +205,7 @@ describe("TaskActivityLog", () => {
       ),
       Story.provide(CurrentActor, anaInClaudeCode),
       citing,
-      Story.query(TaskActivityLog, onHomepage, [{ actor: anaInClaudeCode }]),
+      Story.query(TaskActivityLog, { taskId: homepage }, [{ actor: anaInClaudeCode }]),
     ),
   );
 
@@ -229,7 +228,7 @@ describe("TaskActivityLog", () => {
         }),
       ),
       Story.then(anasTaskIndex, indexed(footer)),
-      Story.query(TaskActivityLog, { ...at, taskId: footer }, [
+      Story.query(TaskActivityLog, { taskId: footer }, [
         { outcome: { _tag: "Applied", event: { _tag: "TaskCreated", taskId: footer } } },
       ]),
     ),
@@ -237,6 +236,7 @@ describe("TaskActivityLog", () => {
 
   it.effect("pages through a task's log, oldest first", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       Story.given(anasWebsite, websiteCreated, homepageCreated),
       Story.provide(CurrentActor, anaInClaudeCode),
       citing,
@@ -250,12 +250,12 @@ describe("TaskActivityLog", () => {
         anasWebsite,
         new TaskStarted({ ...cites, taskId: homepage, actor: anaInClaudeCode }),
       ),
-      Story.query(TaskActivityLog, onHomepage, (page) => {
+      Story.query(TaskActivityLog, { taskId: homepage }, (page) => {
         expect(page.entries).toHaveLength(3);
       }),
       Story.query(
         TaskActivityLog,
-        onHomepage,
+        { taskId: homepage },
         (page) => {
           expect(page.entries.map((entry) => entry.outcome)).toMatchObject([
             { _tag: "Applied", event: { _tag: "TaskCreated" } },
@@ -267,7 +267,7 @@ describe("TaskActivityLog", () => {
       ),
       Story.query(
         TaskActivityLog,
-        onHomepage,
+        { taskId: homepage },
         (page) => {
           expect(page.entries.map((entry) => entry.outcome)).toMatchObject([
             { _tag: "Applied", event: { _tag: "TaskStarted" } },
@@ -284,20 +284,18 @@ describe("TaskActivityLog", () => {
       Story.given(anasWebsite, websiteCreated, homepageCreated),
       Story.provide(CurrentActor, benInClaudeCode),
       citing,
-      Story.query(TaskActivityLog, onHomepage),
-      Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
+      Story.query(TaskActivityLog, { taskId: homepage }),
+      Story.rejected(new NoSuchTask({ taskId: homepage })),
     ),
   );
 
-  it.effect("rejects a task or project that doesn't exist", () =>
+  it.effect("rejects a task that doesn't exist", () =>
     story(
       Story.given(anasWebsite, websiteCreated),
       Story.provide(CurrentActor, anaInClaudeCode),
       citing,
-      Story.query(TaskActivityLog, onHomepage),
+      Story.query(TaskActivityLog, { taskId: homepage }),
       Story.rejected(new NoSuchTask({ taskId: homepage })),
-      Story.query(TaskActivityLog, { ...onHomepage, projectId: shop }),
-      Story.rejected(new NoSuchProject({ projectId: shop })),
     ),
   );
 });

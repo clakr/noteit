@@ -12,6 +12,7 @@ import { McpProtocol, McpTest } from "effect/ai";
 import * as Command from "effect/cli/Command";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import { apiCommand } from "../src/api-command.ts";
 import { actor, world } from "./world.ts";
 import {
@@ -29,6 +30,7 @@ import {
 } from "./fixtures.ts";
 
 const at = { spaceId: actor.userId, projectId: website };
+const ofWebsite = { projectId: website };
 
 const World = world(memoryUploadStorage());
 
@@ -89,9 +91,9 @@ const scenario = [
       consistency: "strong",
     },
   ],
-  ["ProjectOutline", { input: at }],
-  ["UntriagedTasks", { input: at }],
-  ["TaskActivityLog", { input: { ...at, taskId: task1 }, take: 1 }],
+  ["ProjectOutline", { input: ofWebsite }],
+  ["UntriagedTasks", { input: ofWebsite }],
+  ["TaskActivityLog", { input: { taskId: task1 }, take: 1 }],
   [
     "CreatePerson",
     {
@@ -99,7 +101,7 @@ const scenario = [
       consistency: "strong",
     },
   ],
-  ["FindPeople", { input: { spaceId: actor.userId, name: "carl" } }],
+  ["FindPeople", { input: { name: "carl" } }],
   [
     "AddWaitingOn",
     {
@@ -113,10 +115,10 @@ const scenario = [
       commandId: "c-add-waiting-on",
     },
   ],
-  ["WaitingByPerson", { input: { spaceId: actor.userId } }],
+  ["WaitingByPerson", { input: {} }],
   [
     "UploadUrl",
-    { input: { ...at, attachmentId: attachment1, contentType: "image/png", size: 1024 } },
+    { input: { ...ofWebsite, attachmentId: attachment1, contentType: "image/png", size: 1024 } },
   ],
   [
     "AddNote",
@@ -139,8 +141,8 @@ const scenario = [
       commandId: "c-replace-note",
     },
   ],
-  ["TaskNotes", { input: { ...at, taskId: task1 } }],
-  ["OpenFyis", { input: { spaceId: actor.userId, personId: person1 } }],
+  ["TaskNotes", { input: { taskId: task1 } }],
+  ["OpenFyis", { input: { personId: person1 } }],
   ["CreateTask", { input: { source, ...at, taskId: task2, title: "Launch" } }],
   [
     "AddBlocker",
@@ -154,7 +156,7 @@ const scenario = [
       consistency: "strong",
     },
   ],
-  ["TaskContext", { input: { ...at, taskId: task1 } }],
+  ["TaskContext", { input: { taskId: task1 } }],
   ["Guide", { input: {} }],
   [
     "CreateSource",
@@ -184,8 +186,8 @@ const scenario = [
       consistency: "strong",
     },
   ],
-  ["ListSources", { input: { spaceId: actor.userId } }],
-  ["GetSource", { input: { spaceId: actor.userId, sourceId: source1 } }],
+  ["ListSources", { input: {} }],
+  ["GetSource", { input: { sourceId: source1 } }],
   ["LogRead", { input: { source, ...read, sourceId: source1 } }],
   [
     "CreateSource",
@@ -207,9 +209,9 @@ const scenario = [
       consistency: "strong",
     },
   ],
-  ["GetProjectReads", { input: at }],
-  ["ReadyTasks", { input: at }],
-  ["BlockedTasks", { input: at }],
+  ["GetProjectReads", { input: ofWebsite }],
+  ["ReadyTasks", { input: ofWebsite }],
+  ["BlockedTasks", { input: ofWebsite }],
   ["SetTaskPriority", { input: { source, ...at, taskId: task1, level: "high" } }],
 ] as const;
 
@@ -218,43 +220,48 @@ const withoutTimes = (json: string): unknown =>
     key === "at" || key === "expiresAt" || key === "addedAt" ? `<${key}>` : value,
   );
 
-const viaMcp = Effect.gen(function* () {
-  const mcp = yield* McpTest.makeClient(AgentMcp, { protocols: [McpProtocol.v2026_07_28] });
-  const names = (yield* mcp.listTools({})).tools.map((tool) => tool.name);
-  const out: Array<unknown> = [];
-  for (const [call, args] of scenario) {
-    const operation = queries.includes(call) ? "ask" : "send";
-    const result = yield* mcp.callTool({
-      name: DomainAi.toolName({ api: "AgentApi", name: call, operation }),
-      arguments: args,
-    });
-    const [content] = result.content;
-    if (content?.type !== "text") return yield* Effect.die("Expected a text result.");
-    out.push(withoutTimes(content.text));
-  }
-  return { names, out };
-}).pipe(Effect.scoped, Effect.provide(World));
+type Calls = ReadonlyArray<readonly [call: string, args: object]>;
 
-const viaCli = Effect.gen(function* () {
-  const run = Command.runWith(apiCommand, { version: "0.0.0" });
-  const out: Array<unknown> = [];
-  const push = (text: string) => void out.push(withoutTimes(text));
-  const capture = Effect.provideService(Console.Console, { ...console, log: push, error: push });
-  for (const [call, args] of scenario) {
-    yield* run([kebab(call), "--json", JSON.stringify(args)]).pipe(capture, Effect.ignore);
-  }
-  const names = apiCommand.subcommands.flatMap(({ commands }) => commands.map((c) => c.name));
-  return { names, out };
-}).pipe(
-  Effect.provide(Domain.protocolInProcess(AgentApi)),
-  Effect.provide(World),
-  Effect.provide(NodeServices.layer),
-);
+const viaMcp = (calls: Calls) =>
+  Effect.gen(function* () {
+    const mcp = yield* McpTest.makeClient(AgentMcp, { protocols: [McpProtocol.v2026_07_28] });
+    const tools = (yield* mcp.listTools({})).tools;
+    const names = tools.map((tool) => tool.name);
+    const out: Array<unknown> = [];
+    for (const [call, args] of calls) {
+      const operation = queries.includes(call) ? "ask" : "send";
+      const result = yield* mcp.callTool({
+        name: DomainAi.toolName({ api: "AgentApi", name: call, operation }),
+        arguments: args,
+      });
+      const [content] = result.content;
+      if (content?.type !== "text") return yield* Effect.die("Expected a text result.");
+      out.push(content.text.startsWith("Invalid") ? content.text : withoutTimes(content.text));
+    }
+    return { names, tools, out };
+  }).pipe(Effect.scoped, Effect.provide(World));
+
+const viaCli = (calls: Calls) =>
+  Effect.gen(function* () {
+    const run = Command.runWith(apiCommand, { version: "0.0.0" });
+    const out: Array<unknown> = [];
+    const push = (text: string) => void out.push(withoutTimes(text));
+    const capture = Effect.provideService(Console.Console, { ...console, log: push, error: push });
+    for (const [call, args] of calls) {
+      yield* run([kebab(call), "--json", JSON.stringify(args)]).pipe(capture, Effect.ignore);
+    }
+    const names = apiCommand.subcommands.flatMap(({ commands }) => commands.map((c) => c.name));
+    return { names, out };
+  }).pipe(
+    Effect.provide(Domain.protocolInProcess(AgentApi)),
+    Effect.provide(World),
+    Effect.provide(NodeServices.layer),
+  );
 
 it.effect("MCP and the CLI expose the same calls and answer with the same wire JSON", () =>
   Effect.gen(function* () {
-    const mcp = yield* viaMcp;
-    const cli = yield* viaCli;
+    const mcp = yield* viaMcp(scenario);
+    const cli = yield* viaCli(scenario);
     expect(mcp.names.toSorted()).toEqual(
       AgentCalls.map((name) =>
         DomainAi.toolName({
@@ -591,5 +598,137 @@ it.effect("MCP and the CLI both say to send a UUID", () =>
     const message = `Send a UUID\n  at ["input"]["taskId"]`;
     expect(mcp["taskId"]).toContain(message);
     expect(cli).toContain(message);
+  }),
+);
+
+const taskReads: ReadonlyArray<string> = ["TaskNotes", "TaskContext", "TaskActivityLog"];
+const reads = [
+  ...taskReads,
+  "ProjectOutline",
+  "ReadyTasks",
+  "BlockedTasks",
+  "UntriagedTasks",
+  "GetProjectReads",
+  "UploadUrl",
+  "ListProjects",
+  "ListPeople",
+  "FindPeople",
+  "ListSources",
+  "GetSource",
+  "RevisitsDue",
+  "WaitingByPerson",
+  "OpenFyis",
+];
+const flags = { spaceId: "--space-id", projectId: "--project-id" } as const;
+const droppedFrom = (call: string) =>
+  taskReads.includes(call) ? (["spaceId", "projectId"] as const) : (["spaceId"] as const);
+
+const ToolInput = Schema.Struct({
+  properties: Schema.Struct({
+    input: Schema.Struct({
+      properties: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
+    }),
+  }),
+});
+
+const helpOf = (call: string) =>
+  Effect.gen(function* () {
+    const out: Array<string> = [];
+    const push = (text: string) => void out.push(text);
+    const capture = Effect.provideService(Console.Console, { ...console, log: push, error: push });
+    yield* Command.runWith(apiCommand, { version: "0.0.0" })([kebab(call), "--help"]).pipe(
+      capture,
+      Effect.ignore,
+    );
+    return out.join("\n");
+  }).pipe(
+    Effect.provide(Domain.protocolInProcess(AgentApi)),
+    Effect.provide(World),
+    Effect.provide(NodeServices.layer),
+  );
+
+it.effect("lists no spaceId on a read, and no projectId on a task read, over MCP or the CLI", () =>
+  Effect.gen(function* () {
+    const { tools } = yield* viaMcp([]);
+    const inputFields = (call: string, operation: "ask" | "send") => {
+      const name = DomainAi.toolName({ api: "AgentApi", name: call, operation });
+      const tool = tools.find((candidate) => candidate.name === name);
+      const schema = Schema.decodeUnknownSync(ToolInput)(tool?.inputSchema);
+      return Object.keys(schema.properties.input.properties ?? {});
+    };
+    const listed = [];
+    for (const call of reads) {
+      const help = yield* helpOf(call);
+      listed.push({
+        call,
+        mcp: droppedFrom(call).filter((field) => inputFields(call, "ask").includes(field)),
+        cli: droppedFrom(call).filter((field) => new RegExp(`${flags[field]}\\b`).test(help)),
+      });
+    }
+    expect(listed).toEqual(reads.map((call) => ({ call, mcp: [], cli: [] })));
+    expect(inputFields("CreateTask", "send")).toEqual(
+      expect.arrayContaining(["spaceId", "projectId"]),
+    );
+    expect(yield* helpOf("CreateTask")).toMatch(/--space-id\b/);
+  }),
+);
+
+const setup = scenario.filter(([call]) => !queries.includes(call)).slice(0, 4);
+const inSpace = { spaceId: actor.userId };
+const oldReads = [
+  ["TaskNotes", { ...at, taskId: task1 }],
+  ["TaskContext", { ...at, taskId: task1 }],
+  ["TaskActivityLog", { ...at, taskId: task1 }],
+  ["ProjectOutline", at],
+  ["ReadyTasks", at],
+  ["BlockedTasks", at],
+  ["UntriagedTasks", at],
+  ["GetProjectReads", at],
+  ["UploadUrl", { ...at, attachmentId: attachment1, contentType: "image/png", size: 1024 }],
+  ["FindPeople", { ...inSpace, name: "carl" }],
+  ["GetSource", { ...inSpace, sourceId: sessionSource }],
+  ["RevisitsDue", { ...inSpace, on: "2027-06-01" }],
+  ["WaitingByPerson", inSpace],
+  ["OpenFyis", { ...inSpace, personId: person1 }],
+] as const;
+const withoutDropped = (call: string, input: object) =>
+  Object.fromEntries(
+    Object.entries(input).filter(([key]) => !droppedFrom(call).some((field) => field === key)),
+  );
+
+it.effect("still answers an old read that sends spaceId and projectId, as it answers without", () =>
+  Effect.gen(function* () {
+    const calls: Calls = [
+      ...setup,
+      ...oldReads.map(([call, input]) => [call, { input }] as const),
+      ...oldReads.map(([call, input]) => [call, { input: withoutDropped(call, input) }] as const),
+    ];
+    const answers = (out: ReadonlyArray<unknown>) => ({
+      old: out.slice(setup.length, setup.length + oldReads.length),
+      current: out.slice(setup.length + oldReads.length),
+    });
+    const mcp = answers((yield* viaMcp(calls)).out);
+    const cli = answers((yield* viaCli(calls)).out);
+    expect(mcp.old).toEqual(mcp.current);
+    expect(cli.current).toHaveLength(oldReads.length);
+    expect(cli.old).toEqual(cli.current);
+    expect(
+      mcp.old.filter((answer) => typeof answer !== "object" || "_tag" in (answer ?? {})),
+    ).toEqual([]);
+  }),
+);
+
+it.effect("refuses spaceId on a read that takes no input", () =>
+  Effect.gen(function* () {
+    const { out } = yield* viaMcp([
+      ["ListProjects", { input: inSpace }],
+      ["ListPeople", { input: inSpace }],
+      ["ListSources", { input: inSpace }],
+    ]);
+    expect(out).toEqual([
+      expect.stringContaining(`Expected never\n  at ["input"]["spaceId"]`),
+      expect.stringContaining(`Expected never\n  at ["input"]["spaceId"]`),
+      expect.stringContaining(`Expected never\n  at ["input"]["spaceId"]`),
+    ]);
   }),
 );

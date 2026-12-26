@@ -1,17 +1,16 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { NoAccess } from "../project/no-access.rejection.ts";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
 import { Project } from "../project/project.aggregate.ts";
-import { InProject, projectKey } from "../project/project.id.ts";
-import { checkProjectAccess } from "../project/project-access.ts";
+import { ProjectId, projectKey } from "../project/project.id.ts";
 import { SectionId } from "../project/section.id.ts";
 import { Session } from "../session.middleware.ts";
 import { toolDescription } from "../tool-description.ts";
 import { Untriaged } from "./priority-level.ts";
 import { TaskStatus } from "./task-status.ts";
 import { TaskId } from "./task.id.ts";
+import { currentSpace } from "../current-actor.context.ts";
 
 export const UntriagedTask = Schema.Struct({
   taskId: TaskId,
@@ -24,15 +23,15 @@ export const UntriagedTask = Schema.Struct({
 export class UntriagedTasks extends Domain.Query(
   "UntriagedTasks",
   {
-    input: InProject,
+    input: { projectId: ProjectId },
     success: Schema.Struct({ tasks: Schema.Array(UntriagedTask) }),
     middleware: [Session],
-    rejects: [NoAccess, NoSuchProject],
+    rejects: [NoSuchProject],
   },
   {
     description: toolDescription(
       "List a project's untriaged tasks that aren't completed, so their priority can be decided with SetTaskPriority.",
-      { spaceId: "<your userId>", projectId: "<project id>" },
+      { projectId: "<project id>" },
     ),
   },
 ) {}
@@ -40,8 +39,8 @@ export class UntriagedTasks extends Domain.Query(
 export const UntriagedTasksLive = UntriagedTasks.toLayer(
   Effect.gen(function* () {
     const projects = yield* Project;
-    return Effect.fn(function* ({ spaceId, projectId }) {
-      yield* checkProjectAccess(spaceId);
+    return Effect.fn(function* ({ projectId }) {
+      const spaceId = yield* currentSpace;
       const project = yield* projects.get(projectKey(spaceId, projectId));
       if (project._tag !== "Active") return yield* new NoSuchProject({ projectId });
       const tasks = project.tasks.flatMap((task) =>

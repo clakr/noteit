@@ -3,7 +3,6 @@ import { Story } from "@alchemy.run/domain/Story";
 import { Noteit } from "../src/noteit.model.ts";
 import { CurrentActor } from "../src/current-actor.context.ts";
 import { SectionCreated } from "../src/project/create-section.command.ts";
-import { NoAccess } from "../src/project/no-access.rejection.ts";
 import { NoSuchProject } from "../src/project/no-such-project.rejection.ts";
 import { ProjectOutline } from "../src/project/project-outline.query.ts";
 import { SectionsReordered } from "../src/project/reorder-sections.command.ts";
@@ -18,7 +17,6 @@ import {
   ana,
   anaInClaudeCode as actor,
   anasWebsite,
-  ben,
   benInClaudeCode,
   buildSection,
   cites,
@@ -100,7 +98,7 @@ describe("ProjectOutline", () => {
       citing,
       Story.query(
         ProjectOutline,
-        at,
+        { projectId: website },
         outline([
           row(homepage, { sectionId: buildSection }),
           row(hero, { parentId: homepage, sectionId: designSection }),
@@ -149,7 +147,7 @@ describe("ProjectOutline", () => {
       ),
       Story.query(
         ProjectOutline,
-        at,
+        { projectId: website },
         outline(
           [
             row(homepage, { sectionId: buildSection, priority: "p1", status: "in progress" }),
@@ -171,11 +169,11 @@ describe("ProjectOutline", () => {
       given,
       Story.provide(CurrentActor, benInClaudeCode),
       citing,
-      Story.query(ProjectOutline, at),
-      Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
+      Story.query(ProjectOutline, { projectId: website }),
+      Story.rejected(new NoSuchProject({ projectId: website })),
       Story.provide(CurrentActor, actor),
       citing,
-      Story.query(ProjectOutline, { spaceId: ana, projectId: shop }),
+      Story.query(ProjectOutline, { projectId: shop }),
       Story.rejected(new NoSuchProject({ projectId: shop })),
     ),
   );

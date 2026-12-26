@@ -23,6 +23,7 @@ import {
   ana,
   anaInClaudeCode,
   anasShop,
+  anasTaskIndex,
   anasWebsite,
   ben,
   benInClaudeCode,
@@ -31,6 +32,7 @@ import {
   cites,
   citing,
   designTask,
+  indexed,
   launchTask,
   storyOptions,
   storyStart,
@@ -76,7 +78,7 @@ describe("AddBlocker", () => {
         anasWebsite,
         new BlockerAdded({ ...cites, taskId: buildTask, blockerId: designTask, actor }),
       ),
-      Story.query(ProjectOutline, at, (outline) => {
+      Story.query(ProjectOutline, { projectId: website }, (outline) => {
         expect(outline.tasks.map(({ id, blockedBy }) => ({ id, blockedBy }))).toEqual([
           { id: designTask, blockedBy: [] },
           { id: buildTask, blockedBy: [designTask] },
@@ -171,6 +173,7 @@ describe("AddBlocker", () => {
     "accepts a completed blocker as a late note, and rejects a completed blocked task",
     () =>
       story(
+        Story.given(anasTaskIndex, indexed(designTask), indexed(buildTask)),
         ...threeTasks,
         Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: designTask, actor })),
         Story.when(new AddBlocker({ ...cites, ...at, taskId: buildTask, blockerId: designTask })),
@@ -184,13 +187,13 @@ describe("AddBlocker", () => {
             actor,
           }),
         ),
-        Story.query(TaskActivityLog, { ...at, taskId: designTask }, (page) => {
+        Story.query(TaskActivityLog, { taskId: designTask }, (page) => {
           expect(page.entries.at(-1)?.outcome).toMatchObject({
             link: { relation: "blocks", taskId: buildTask },
             late: true,
           });
         }),
-        Story.query(TaskActivityLog, onBuild, (page) => {
+        Story.query(TaskActivityLog, { taskId: buildTask }, (page) => {
           expect(page.entries.at(-1)?.outcome).not.toHaveProperty("late");
         }),
         Story.when(new AddBlocker({ ...cites, ...at, taskId: designTask, blockerId: launchTask })),
@@ -269,6 +272,7 @@ describe("Starting or completing a blocked task", () => {
 
   it.effect("lets a forced write with a reason past, recording the blockers it overrode", () =>
     story(
+      Story.given(anasTaskIndex, indexed(buildTask)),
       ...buildBlockedByDesign,
       Story.when(
         new StartTask({ ...cites, ...onBuild, force: true, reason: "Design signed off verbally" }),
@@ -297,7 +301,7 @@ describe("Starting or completing a blocked task", () => {
           reason: "Shipped behind a flag",
         }),
       ),
-      Story.query(TaskActivityLog, onBuild, (page) => {
+      Story.query(TaskActivityLog, { taskId: buildTask }, (page) => {
         expect(page.entries.slice(2).map(({ reason, outcome }) => ({ reason, outcome }))).toEqual([
           {
             reason: "Design signed off verbally",
@@ -341,6 +345,7 @@ describe("Starting or completing a blocked task", () => {
 describe("A blocks link in the activity log", () => {
   it.effect("shows on both tasks, each saying which way it points", () =>
     story(
+      Story.given(anasTaskIndex, indexed(buildTask), indexed(designTask), indexed(launchTask)),
       ...threeTasks,
       Story.when(
         new AddBlocker({
@@ -366,7 +371,7 @@ describe("A blocks link in the activity log", () => {
         anasWebsite,
         new BlockerRemoved({ ...cites, taskId: buildTask, blockerId: designTask, actor }),
       ),
-      Story.query(TaskActivityLog, onBuild, (page) => {
+      Story.query(TaskActivityLog, { taskId: buildTask }, (page) => {
         expect(page.entries.slice(1).map(({ reason, outcome }) => ({ reason, outcome }))).toEqual([
           {
             reason: "Needs specs",
@@ -386,7 +391,7 @@ describe("A blocks link in the activity log", () => {
           },
         ]);
       }),
-      Story.query(TaskActivityLog, { ...at, taskId: designTask }, (page) => {
+      Story.query(TaskActivityLog, { taskId: designTask }, (page) => {
         expect(page.entries.slice(1).map(({ reason, outcome }) => ({ reason, outcome }))).toEqual([
           {
             reason: "Needs specs",
@@ -406,7 +411,7 @@ describe("A blocks link in the activity log", () => {
           },
         ]);
       }),
-      Story.query(TaskActivityLog, { ...at, taskId: launchTask }, (page) => {
+      Story.query(TaskActivityLog, { taskId: launchTask }, (page) => {
         expect(page.entries).toHaveLength(1);
       }),
     ),
@@ -414,6 +419,7 @@ describe("A blocks link in the activity log", () => {
 
   it.effect("keeps a forced override in the started task's log only", () =>
     story(
+      Story.given(anasTaskIndex, indexed(designTask)),
       ...threeTasks,
       Story.given(
         anasWebsite,
@@ -430,7 +436,7 @@ describe("A blocks link in the activity log", () => {
           reason: "Agreed on a call",
         }),
       ),
-      Story.query(TaskActivityLog, { ...at, taskId: designTask }, (page) => {
+      Story.query(TaskActivityLog, { taskId: designTask }, (page) => {
         expect(
           page.entries.map(({ outcome }) =>
             outcome._tag === "Applied" ? outcome.event["_tag"] : outcome.command,
@@ -455,7 +461,7 @@ describe("RemoveBlocker", () => {
         anasWebsite,
         new BlockerRemoved({ ...cites, taskId: launchTask, blockerId: designTask, actor }),
       ),
-      Story.query(ProjectOutline, at, (outline) => {
+      Story.query(ProjectOutline, { projectId: website }, (outline) => {
         expect(outline.tasks[2]?.blockedBy).toEqual([buildTask]);
       }),
     ),

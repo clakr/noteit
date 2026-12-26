@@ -20,12 +20,14 @@ import {
   ana,
   anaInClaudeCode,
   anasShop,
+  anasTaskIndex,
   anasWebsite,
   chat,
   cites,
   citing,
   delivery,
   depotSource,
+  indexed,
   missingTask,
   prices,
   shelves,
@@ -168,7 +170,7 @@ describe("GetProjectReads with reads for one task", () => {
       Story.given(anasChat, chatCreated, read(dec15, dec20), read(dec10, dec25, prices)),
       Story.provide(CurrentActor, actor),
       citing,
-      Story.query(GetProjectReads, { spaceId: ana, projectId: website }, (result) => {
+      Story.query(GetProjectReads, { projectId: website }, (result) => {
         const [source] = result.sources;
         expect(source?.cursor).toEqual(dec20);
         expect(source?.reads.map(({ from, to, forTaskId }) => ({ from, to, forTaskId }))).toEqual([
@@ -191,7 +193,7 @@ describe("GetProjectReads with reads for one task", () => {
       ),
       Story.provide(CurrentActor, actor),
       citing,
-      Story.query(GetProjectReads, { spaceId: ana, projectId: website }, (result) =>
+      Story.query(GetProjectReads, { projectId: website }, (result) =>
         expect(result.sources[0]?.cursor).toEqual(dec15),
       ),
     ),
@@ -203,7 +205,7 @@ describe("GetProjectReads with reads for one task", () => {
       Story.given(anasChat, chatCreated, read(dec10, dec25, prices)),
       Story.provide(CurrentActor, actor),
       citing,
-      Story.query(GetProjectReads, { spaceId: ana, projectId: website }, (result) =>
+      Story.query(GetProjectReads, { projectId: website }, (result) =>
         expect(result.sources[0]?.cursor).toBeNull(),
       ),
     ),
@@ -213,6 +215,7 @@ describe("GetProjectReads with reads for one task", () => {
 describe("TaskContext reads", () => {
   it.effect("lists the reads done for the task, and no others", () =>
     story(
+      Story.given(anasTaskIndex, indexed(prices)),
       Story.given(
         anasWebsite,
         websiteCreated,
@@ -229,7 +232,7 @@ describe("TaskContext reads", () => {
       ),
       Story.provide(CurrentActor, actor),
       citing,
-      Story.query(TaskContext, { spaceId: ana, projectId: website, taskId: prices }, (result) =>
+      Story.query(TaskContext, { taskId: prices }, (result) =>
         expect(result.reads).toEqual([
           { sourceId: chat, from: dec10, to: dec15, at: storyStart },
           { sourceId: chat, from: dec15, to: dec20, at: storyStart },
@@ -240,12 +243,13 @@ describe("TaskContext reads", () => {
 
   it.effect("lists the task's reads of every linked source, ordered by from", () =>
     story(
+      Story.given(anasTaskIndex, indexed(prices)),
       Story.given(anasWebsite, websiteCreated, created(prices, "Update the price list")),
       Story.given(anasChat, chatCreated, read(dec15, dec20, prices)),
       Story.given(anasDepot, depotCreated, read(dec10, dec15, prices), read(dec20, dec25, prices)),
       Story.provide(CurrentActor, actor),
       citing,
-      Story.query(TaskContext, { spaceId: ana, projectId: website, taskId: prices }, (result) =>
+      Story.query(TaskContext, { taskId: prices }, (result) =>
         expect(result.reads).toEqual([
           { sourceId: depotSource, from: dec10, to: dec15, at: storyStart },
           { sourceId: chat, from: dec15, to: dec20, at: storyStart },
@@ -257,6 +261,7 @@ describe("TaskContext reads", () => {
 
   it.effect("hides reads of a source no longer linked to the project", () =>
     story(
+      Story.given(anasTaskIndex, indexed(prices)),
       Story.given(anasWebsite, websiteCreated, created(prices, "Update the price list")),
       Story.given(anasChat, chatCreated, read(dec15, dec20, prices)),
       Story.given(
@@ -267,7 +272,7 @@ describe("TaskContext reads", () => {
       ),
       Story.provide(CurrentActor, actor),
       citing,
-      Story.query(TaskContext, { spaceId: ana, projectId: website, taskId: prices }, (result) =>
+      Story.query(TaskContext, { taskId: prices }, (result) =>
         expect(result.reads).toEqual([{ sourceId: chat, from: dec15, to: dec20, at: storyStart }]),
       ),
     ),

@@ -10,13 +10,13 @@ export const whoAmI = (reads: NoteitReads) =>
 export const listProjects = (reads: NoteitReads, spaceId: UserId) =>
   queryOptions({
     queryKey: ["ListProjects", spaceId],
-    queryFn: () => runRead(reads.ListProjects({ spaceId })),
+    queryFn: () => runRead(reads.ListProjects({})),
   });
 
 export const projectOutline = (reads: NoteitReads, spaceId: UserId, projectId: ProjectId) =>
   queryOptions({
     queryKey: ["ProjectOutline", spaceId, projectId],
-    queryFn: () => runRead(reads.ProjectOutline({ spaceId, projectId })),
+    queryFn: () => runRead(reads.ProjectOutline({ projectId })),
   });
 
 export const taskContext = (
@@ -27,5 +27,5 @@ export const taskContext = (
 ) =>
   queryOptions({
     queryKey: ["TaskContext", spaceId, projectId, taskId],
-    queryFn: () => runRead(reads.TaskContext({ spaceId, projectId, taskId })),
+    queryFn: () => runRead(reads.TaskContext({ taskId })),
   });

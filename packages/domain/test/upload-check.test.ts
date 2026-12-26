@@ -100,7 +100,7 @@ describe("UploadCheck", () => {
         body: "Evidence",
         attachments: [{ attachmentId: shot, fileName: "shot.png" }],
       });
-      const { notes } = yield* noteit.TaskNotes(onHomepage);
+      const { notes } = yield* noteit.TaskNotes({ taskId: homepage });
       expect(notes[0]?.attachments).toEqual([
         {
           attachmentId: shot,
@@ -134,7 +134,7 @@ describe("UploadCheck", () => {
         contentType: "text/html",
       });
 
-      const log = yield* noteit.TaskActivityLog(onHomepage);
+      const log = yield* noteit.TaskActivityLog({ taskId: homepage });
       expect(log.entries.map((entry) => entry.outcome)).toMatchObject([
         { _tag: "Applied", event: { _tag: "TaskCreated" } },
         { _tag: "Applied", event: { _tag: "NoteAdded" } },

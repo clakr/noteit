@@ -28,6 +28,7 @@ import {
   afterAttachment,
   ana,
   anaInClaudeCode,
+  anasTaskIndex,
   anasWebsite,
   beforeAttachment,
   ben,
@@ -36,6 +37,7 @@ import {
   citing,
   evidence,
   homepage,
+  indexed,
   missingNote,
   otherNote,
   shop,
@@ -104,7 +106,12 @@ describe("UploadUrl", () => {
         ...evidenceNote,
         Story.query(
           UploadUrl,
-          { ...at, attachmentId: beforeAttachment, contentType: "image/png", size: 120_000 },
+          {
+            projectId: website,
+            attachmentId: beforeAttachment,
+            contentType: "image/png",
+            size: 120_000,
+          },
           {
             attachmentId: beforeAttachment,
             url: `memory://pending/u-ana/${website}/${beforeAttachment}?type=image%2Fpng&size=120000&expires=900`,
@@ -131,7 +138,7 @@ describe("UploadUrl", () => {
     story(
       ...evidenceNote,
       Story.query(UploadUrl, {
-        ...at,
+        projectId: website,
         attachmentId: beforeAttachment,
         contentType: "image/png",
         size: MaxUploadBytes + 1,
@@ -150,7 +157,7 @@ describe("UploadUrl", () => {
     story(
       ...evidenceNote,
       Story.query(UploadUrl, {
-        ...at,
+        projectId: website,
         attachmentId: beforeAttachment,
         contentType: "text/html",
         size: 10,
@@ -163,7 +170,7 @@ describe("UploadUrl", () => {
         }),
       ),
       Story.query(UploadUrl, {
-        ...at,
+        projectId: website,
         attachmentId: beforeAttachment,
         contentType: "image/svg+xml",
         size: 10,
@@ -192,14 +199,13 @@ describe("UploadUrl", () => {
         }),
       ),
       Story.query(UploadUrl, {
-        ...at,
+        projectId: website,
         attachmentId: beforeAttachment,
         contentType: "image/png",
         size: 10,
       }),
       Story.rejected(new AttachmentAlreadyExists({ attachmentId: beforeAttachment })),
       Story.query(UploadUrl, {
-        spaceId: ana,
         projectId: shop,
         attachmentId: afterAttachment,
         contentType: "image/png",
@@ -209,12 +215,12 @@ describe("UploadUrl", () => {
       Story.provide(CurrentActor, benInClaudeCode),
       citing,
       Story.query(UploadUrl, {
-        ...at,
+        projectId: website,
         attachmentId: afterAttachment,
         contentType: "image/png",
         size: 10,
       }),
-      Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
+      Story.rejected(new NoSuchProject({ projectId: website })),
     ),
   );
 });
@@ -222,6 +228,7 @@ describe("UploadUrl", () => {
 describe("AttachFiles", () => {
   it.effect("attaches uploaded files to a note, as storage has them", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...evidenceNote,
       Story.when(
         new AttachFiles({ ...cites, ...onEvidence, attachments: [beforeFile, afterFile] }),
@@ -238,7 +245,7 @@ describe("AttachFiles", () => {
       ),
       ...moved(beforeKey),
       ...moved(afterKey),
-      Story.query(TaskNotes, onHomepage, (result) => {
+      Story.query(TaskNotes, { taskId: homepage }, (result) => {
         expect(result.notes[0]?.attachments).toEqual([
           { ...beforeAttached, deleted: false },
           { ...afterAttached, deleted: false },
@@ -442,6 +449,7 @@ describe("DeleteAttachment", () => {
 
   it.effect("removes the file and keeps the record that it existed", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...evidenceNote,
       withBoth,
       Story.when(
@@ -465,13 +473,13 @@ describe("DeleteAttachment", () => {
       ),
       Story.call(AttachmentFiles.remove, { keys: [beforeKey, pending(beforeKey)] }),
       Story.succeed(AttachmentFiles.remove, undefined),
-      Story.query(TaskNotes, onHomepage, (result) => {
+      Story.query(TaskNotes, { taskId: homepage }, (result) => {
         expect(result.notes[0]?.attachments).toEqual([
           { ...beforeAttached, deleted: true },
           { ...afterAttached, deleted: false },
         ]);
       }),
-      Story.query(TaskActivityLog, onHomepage, (page) => {
+      Story.query(TaskActivityLog, { taskId: homepage }, (page) => {
         expect(page.entries.at(-1)).toMatchObject({
           reason: "Wrong shot",
           outcome: {
