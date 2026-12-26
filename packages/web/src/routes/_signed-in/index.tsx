@@ -4,7 +4,7 @@ import { ReadError } from "@/components/read-error.tsx";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { listProjects } from "@/queries.ts";
-import { slug } from "@/slug.ts";
+import { projectLink } from "@/links.ts";
 
 export const Route = createFileRoute("/_signed-in/")({
   component: Projects,
@@ -32,8 +32,7 @@ function Projects() {
           {projects.data.projects.map((project) => (
             <li key={project.projectId}>
               <Link
-                to="/projects/$projectId/{-$slug}"
-                params={{ projectId: project.projectId, slug: slug(project.name) }}
+                {...projectLink(project)}
                 className="block rounded-md px-2 py-1 text-sm hover:bg-muted"
               >
                 {project.name}

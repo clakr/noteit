@@ -2,7 +2,6 @@ import { ProjectId } from "@noteit/domain/project/project.id";
 import { IconAdjustmentsHorizontal } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useLocation } from "@tanstack/react-router";
-import { useEffect } from "react";
 import { ProjectTree } from "@/components/project-tree.tsx";
 import { ReadError } from "@/components/read-error.tsx";
 import { Button } from "@/components/ui/button";
@@ -15,8 +14,9 @@ import {
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useReplaceStaleSlug } from "@/hooks/use-replace-stale-slug.ts";
+import { projectLink, taskLink } from "@/links.ts";
 import { projectOutline } from "@/queries.ts";
-import { slug } from "@/slug.ts";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -32,30 +32,20 @@ export const Route = createFileRoute("/_signed-in/projects/$projectId/{-$slug}")
 
 function Project() {
   const { reads } = Route.useRouteContext();
-  const { projectId, slug: urlSlug } = Route.useParams();
+  const { projectId } = Route.useParams();
   const { completed } = Route.useSearch();
   const navigate = Route.useNavigate();
   const treeExpanded = useLocation({ select: (location) => location.state.projectTreeExpanded });
   const outline = useQuery(projectOutline(reads, ProjectId.make(projectId)));
-  const currentSlug = outline.isSuccess ? slug(outline.data.project.name) : urlSlug;
-  useEffect(() => {
-    if (currentSlug === urlSlug) return;
-    void navigate({
-      params: { projectId, slug: currentSlug },
-      search: true,
-      state: true,
-      replace: true,
-      resetScroll: false,
-    });
-  }, [currentSlug, urlSlug, projectId, navigate]);
+  useReplaceStaleSlug(
+    outline.isSuccess
+      ? projectLink({ projectId: outline.data.project.id, name: outline.data.project.name })
+      : undefined,
+  );
   if (outline.isPending) return <Skeleton aria-label="Loading project" className="h-48" />;
   if (outline.isError)
     return <ReadError error={outline.error} onRetry={() => void outline.refetch()} />;
   const { project, sections, tasks } = outline.data;
-  const slugOfTask = (taskId: string) => {
-    const task = tasks.find((candidate) => candidate.id === taskId);
-    return task === undefined ? undefined : slug(task.title);
-  };
   const showCompleted = completed === "show";
   const empty = sections.length === 0 && tasks.length === 0;
   return (
@@ -108,12 +98,7 @@ function Project() {
               resetScroll: false,
             })
           }
-          onOpenTask={(taskId) =>
-            void navigate({
-              to: "/tasks/$taskId/{-$slug}",
-              params: { taskId, slug: slugOfTask(taskId) },
-            })
-          }
+          onOpenTask={(task) => void navigate(taskLink({ taskId: task.id, title: task.title }))}
         />
       )}
     </>

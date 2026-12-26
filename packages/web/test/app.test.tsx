@@ -969,6 +969,32 @@ describe("task page", () => {
     }
   });
 
+  it("moves to the new address when the task is renamed while it's open", async () => {
+    let title = "Draw mockups";
+    const history = createMemoryHistory({ initialEntries: [`/tasks/${mockups}/draw-mockups`] });
+    render(
+      <App
+        reads={fakeReads({
+          TaskContext: () => {
+            const context = mockupsContext("", []);
+            return Effect.succeed({ ...context, task: { ...context.task, title } });
+          },
+        })}
+        history={history}
+      />,
+    );
+    expect(await screen.findByRole("heading", { name: "Draw mockups" })).toBeTruthy();
+    title = "Draw the mobile mockups";
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    expect(await screen.findByRole("heading", { name: "Draw the mobile mockups" })).toBeTruthy();
+    await waitFor(() =>
+      expect(history.location.pathname).toBe(`/tasks/${mockups}/draw-the-mobile-mockups`),
+    );
+    expect(history.length).toBe(1);
+  });
+
   it("keeps a task whose title makes no address words at its bare address", async () => {
     const untitled = fakeReads({
       TaskContext: () => {

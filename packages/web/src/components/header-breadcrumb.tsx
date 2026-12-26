@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { NoteitReads } from "@/noteit-reads.ts";
 import { projectOutline, taskContext } from "@/queries.ts";
-import { slug } from "@/slug.ts";
+import { projectLink, taskLink } from "@/links.ts";
 
 const MAX_ANCESTORS = 3;
 
@@ -63,15 +63,10 @@ function TaskTrail({ reads, taskId }: { reads: NoteitReads; taskId: TaskId }) {
   const context = useQuery(taskContext(reads, taskId));
   if (!context.isSuccess) return <Trail crumbs={[projectsLink]} />;
   const { project, ancestors, task } = context.data;
-  const taskLink = (ancestor: typeof TaskSummary.Type) => (
-    <Link
-      to="/tasks/$taskId/{-$slug}"
-      params={{ taskId: ancestor.taskId, slug: slug(ancestor.title) }}
-    />
-  );
+  const ancestorLink = (ancestor: typeof TaskSummary.Type) => <Link {...taskLink(ancestor)} />;
   const ancestorCrumb = (ancestor: typeof TaskSummary.Type): Crumb => ({
     key: ancestor.taskId,
-    content: <BreadcrumbLink render={taskLink(ancestor)}>{ancestor.title}</BreadcrumbLink>,
+    content: <BreadcrumbLink render={ancestorLink(ancestor)}>{ancestor.title}</BreadcrumbLink>,
   });
   const [first, ...rest] = ancestors;
   const middle = rest.slice(0, -1);
@@ -92,7 +87,7 @@ function TaskTrail({ reads, taskId }: { reads: NoteitReads; taskId: TaskId }) {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-auto">
                   {middle.map((ancestor) => (
-                    <DropdownMenuItem key={ancestor.taskId} render={taskLink(ancestor)}>
+                    <DropdownMenuItem key={ancestor.taskId} render={ancestorLink(ancestor)}>
                       {ancestor.title}
                     </DropdownMenuItem>
                   ))}
@@ -111,13 +106,7 @@ function TaskTrail({ reads, taskId }: { reads: NoteitReads; taskId: TaskId }) {
           key: project.projectId,
           content: (
             <BreadcrumbLink
-              render={
-                <Link
-                  to="/projects/$projectId/{-$slug}"
-                  params={{ projectId: project.projectId, slug: slug(project.name) }}
-                  activeOptions={{ exact: true }}
-                />
-              }
+              render={<Link {...projectLink(project)} activeOptions={{ exact: true }} />}
             >
               {project.name}
             </BreadcrumbLink>

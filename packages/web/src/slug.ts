@@ -1,10 +1,28 @@
 const MAX_LENGTH = 60;
 
+const spelledOut: Record<string, string> = {
+  ß: "ss",
+  ẞ: "ss",
+  ø: "o",
+  Ø: "o",
+  æ: "ae",
+  Æ: "ae",
+  œ: "oe",
+  Œ: "oe",
+  ł: "l",
+  Ł: "l",
+  đ: "d",
+  Đ: "d",
+  þ: "th",
+  Þ: "th",
+};
+
 const trimDashes = (text: string) => text.replace(/^-+|-+$/g, "");
 
 export const slug = (text: string): string | undefined => {
   const dashed = trimDashes(
     text
+      .replace(/[ßẞøØæÆœŒłŁđĐþÞ]/g, (letter) => spelledOut[letter] ?? letter)
       .normalize("NFKD")
       .replace(/\p{M}/gu, "")
       .toLowerCase()

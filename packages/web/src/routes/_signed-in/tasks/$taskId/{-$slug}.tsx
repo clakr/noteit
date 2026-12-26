@@ -27,8 +27,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useReplaceStaleSlug } from "@/hooks/use-replace-stale-slug.ts";
+import { taskLink } from "@/links.ts";
 import { taskContext } from "@/queries.ts";
-import { slug } from "@/slug.ts";
 
 export const Route = createFileRoute("/_signed-in/tasks/$taskId/{-$slug}")({
   validateSearch: (search: Record<string, unknown>): { outdated?: "show" } =>
@@ -166,22 +167,12 @@ function NoteEntry({
 
 function Task() {
   const { reads, me } = Route.useRouteContext();
-  const { taskId, slug: urlSlug } = Route.useParams();
+  const { taskId } = Route.useParams();
   const { outdated } = Route.useSearch();
   const navigate = Route.useNavigate();
   const now = useNow();
   const context = useQuery(taskContext(reads, TaskId.make(taskId)));
-  const currentSlug = context.isSuccess ? slug(context.data.task.title) : urlSlug;
-  useEffect(() => {
-    if (currentSlug === urlSlug) return;
-    void navigate({
-      params: { taskId, slug: currentSlug },
-      search: true,
-      state: true,
-      replace: true,
-      resetScroll: false,
-    });
-  }, [currentSlug, urlSlug, taskId, navigate]);
+  useReplaceStaleSlug(context.isSuccess ? taskLink(context.data.task) : undefined);
   if (context.isPending) return <Skeleton aria-label="Loading task" className="h-48" />;
   if (context.isError)
     return <ReadError error={context.error} onRetry={() => void context.refetch()} />;
