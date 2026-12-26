@@ -49,4 +49,18 @@ noteit api log-read --json '{"input":{"spaceId":"<your userId>","sourceId":"<cha
 
 ## Calls
 
-- `ChangeSourceKind`: sending the kind it already has changes nothing.
+### Commands
+
+- `CreateSource` (`sourceId`, `name`, `kind`): add a source.
+- `LinkSourceToProject` (`sourceId`): link it to a project.
+- `UnlinkSourceFromProject` (`sourceId`): unlink it.
+- `LinkSourceToPerson` (`sourceId`, `personId`): link it to a person.
+- `UnlinkSourceFromPerson` (`sourceId`, `personId`): unlink them.
+- `ChangeSourceKind` (`sourceId`, `kind`): reclassify it. Sending the kind it already has changes nothing.
+- `LogRead` (`sourceId`, `from`, `to`): log a read of a chat.
+
+### Queries
+
+- `ListSources`: your sources.
+- `GetSource` (`sourceId`): one source and its kinds.
+- `GetProjectReads`: reads and cursors.

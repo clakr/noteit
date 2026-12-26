@@ -8,3 +8,7 @@ Every write is recorded with its actor (you, as your agent client) in an append-
 - Pages hold 50 entries. Pass `take` (at most 200) next to `input` for another size. If `cursor` isn't `null`, pass it as `after` for the next page: `{ "input": { ... }, "after": "<cursor>" }`, or `--after <cursor>` with the CLI.
 - The log can trail a write by a moment. To read your own write at once, send the write with `"consistency": "strong"` next to `input` (`--consistency strong`); its reply then waits until the log has it, whether the write went through or was rejected.
 - A write you make in another user's space is refused, and is logged in your own space, not in theirs.
+
+## Calls
+
+- `TaskActivityLog` (`taskId`): a task's log.

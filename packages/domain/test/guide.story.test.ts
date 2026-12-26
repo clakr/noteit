@@ -31,42 +31,56 @@ describe("Guide", () => {
     expect(GuideTopics.filter((topic) => !message.includes(`"${topic}"`))).toEqual([]);
   });
 
-  it("keeps the index within 12,000 characters", () => {
-    expect(GuideIndex.length).toBeLessThanOrEqual(12_000);
+  it("keeps the index within 10,000 characters, and each topic page within 12,000", () => {
+    expect({
+      index: GuideIndex.length <= 10_000,
+      pages: GuideTopics.filter((topic) => GuidePages[topic].length > 12_000),
+    }).toEqual({ index: true, pages: [] });
   });
 
-  const sectionOf = (heading: string) => {
-    const start = GuideIndex.indexOf(`\n${heading}\n`);
-    const end = GuideIndex.indexOf("\n## ", start + 1);
-    return GuideIndex.slice(start, end === -1 ? undefined : end);
+  const sectionOf = (page: string, heading: string) => {
+    const start = page.indexOf(`\n${heading}\n`);
+    if (start === -1) return "";
+    const end = page.indexOf("\n## ", start + 1);
+    return page.slice(start, end === -1 ? undefined : end);
   };
   const linesIn = (text: string) =>
-    Array.from(text.matchAll(/^- `([\w-]+)`(?: \(([^)]*)\))?: /gm), ([, name, fields]) => ({
+    Array.from(text.matchAll(/^- `([\w-]+)`(?: \(([^)]*)\))?: /gm), ([, name = "", fields]) => ({
       name,
       fields: Array.from((fields ?? "").matchAll(/`(\w+)`/g), ([, field]) => field),
     }));
-  const listedIn = (text: string) => linesIn(text).map(({ name }) => name);
+  const queryNames = new Set<string>(Noteit.queries.map((query) => query.queryName));
+  const kindOf = (call: string) => (queryNames.has(call) ? "query" : "command");
+  const headingKinds: Record<string, string> = { Commands: "command", Queries: "query" };
 
-  it("lists every topic on the index with when to read it", () => {
-    const listed = listedIn(sectionOf("## Topics"));
-    expect(GuideTopics.filter((topic) => !listed.includes(topic))).toEqual([]);
+  const listings = GuideTopics.flatMap((topic) =>
+    sectionOf(GuidePages[topic], "## Calls")
+      .split("\n### ")
+      .flatMap((part, index) => {
+        const heading = index === 0 ? undefined : part.slice(0, part.indexOf("\n"));
+        return linesIn(part).map((line) => ({ topic, heading, ...line }));
+      }),
+  );
+  const listedOn = (topic: string) =>
+    listings
+      .filter((listing) => listing.topic === topic)
+      .map(({ name }) => name)
+      .toSorted();
+
+  it("lists every call exactly once across the topic pages", () => {
+    expect(listings.map(({ name }) => name).toSorted()).toEqual(AgentCalls.toSorted());
   });
 
-  it("names every call agents can make on the index", () => {
-    expect(AgentCalls.filter((call) => !GuideIndex.includes(`\`${call}\``))).toEqual([]);
-  });
-
-  it("lists each call once, under Commands or Queries as it is one", () => {
-    const calls = sectionOf("## Calls");
-    const split = calls.indexOf("\n### Queries\n");
-    const queryNames = new Set<string>(Noteit.queries.map((query) => query.queryName));
-    expect({
-      commands: listedIn(calls.slice(0, split)).toSorted(),
-      queries: listedIn(calls.slice(split)).toSorted(),
-    }).toEqual({
-      commands: AgentCalls.filter((call) => !queryNames.has(call)).toSorted(),
-      queries: AgentCalls.filter((call) => queryNames.has(call)).toSorted(),
+  it("lists each call under Commands or Queries as it is one, unless its page has only one kind", () => {
+    const misplaced = listings.filter(({ topic, heading, name }) => {
+      if (heading !== undefined) return headingKinds[heading] !== kindOf(name);
+      const onPage = listings.filter((listing) => listing.topic === topic);
+      return (
+        onPage.some((listing) => listing.heading !== undefined) ||
+        new Set(onPage.map((listing) => kindOf(listing.name))).size !== 1
+      );
     });
+    expect(misplaced).toEqual([]);
   });
 
   const propertiesOf = (ast: SchemaAST.AST) =>
@@ -100,17 +114,31 @@ describe("Guide", () => {
         input.required.filter((name) => !shared.has(name)).toSorted(),
       ]),
     );
-    const named = Object.fromEntries(
-      linesIn(sectionOf("## Calls")).map(({ name, fields }) => [name, fields.toSorted()]),
-    );
+    const named = Object.fromEntries(listings.map(({ name, fields }) => [name, fields.toSorted()]));
     expect(named).toEqual(required);
   });
 
+  it("maps each topic on the index to when to read it and the calls its page lists", () => {
+    const mapped = Array.from(
+      sectionOf(GuideIndex, "## Topics").matchAll(/^- `([\w-]+)`: (.*)$/gm),
+      ([, topic = "", rest = ""]) => {
+        const [when = "", calls = ""] = rest.split(" Calls: ");
+        return {
+          topic,
+          when: when.length > 0,
+          calls: Array.from(calls.matchAll(/`(\w+)`/g), ([, call]) => call).toSorted(),
+        };
+      },
+    );
+    expect(mapped.toSorted((a, b) => a.topic.localeCompare(b.topic))).toEqual(
+      GuideTopics.map((topic) => ({ topic, when: true, calls: listedOn(topic) })).toSorted((a, b) =>
+        a.topic.localeCompare(b.topic),
+      ),
+    );
+  });
+
   it("holds what the index says every call shares", () => {
-    const line =
-      sectionOf("## Calls")
-        .split("\n")
-        .find((text) => text.includes("takes `spaceId`")) ?? "";
+    const line = GuideIndex.split("\n").find((text) => text.includes("takes `spaceId`")) ?? "";
     const namesBetween = (from: string, to: string) => {
       const start = line.indexOf(from);
       const end = line.indexOf(to, start);
@@ -118,8 +146,7 @@ describe("Guide", () => {
         ? []
         : Array.from(line.slice(start, end).matchAll(/`(\w+)`/g), ([, name]) => name).toSorted();
     };
-    const queryNames = new Set<string>(Noteit.queries.map((query) => query.queryName));
-    const isCommand = (call: string) => !queryNames.has(call);
+    const isCommand = (call: string) => kindOf(call) === "command";
     expect({
       withoutSpaceId: callsWhere((input) => !input.required.includes("spaceId")),
       optionalProjectId: callsWhere((input) => input.optional.includes("projectId")),

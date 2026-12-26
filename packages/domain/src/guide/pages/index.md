@@ -47,7 +47,7 @@ Every write (each call except `Guide`, `WhoAmI` and the queries) takes these fie
 
 A write with no `session` gets one filled: from the CLI inside OpenCode (`{ "harness": "opencode", "sessionId": "<OpenCode session id>" }`), else from the `harness` and `sessionId` of a cited `session` or `agent` source. Other kinds fill nothing; `parentSessionId` is never filled. A `session` you send, with `--session`, in `--json` or over MCP, replaces it whole, so a subagent sends its own session with `parentSessionId` instead of adding to it.
 
-`source` is optional only on the six source calls named under "Calls", so you can create your first source. A write without a source is refused, and so is one citing a source that isn't in your space (`NoSuchSource`), even when the write would change nothing. You can cite a source as soon as `CreateSource` answers.
+`source` is optional only on the six source calls named under "Topics", so you can create your first source. A write without a source is refused, and so is one citing a source that isn't in your space (`NoSuchSource`), even when the write would change nothing. You can cite a source as soon as `CreateSource` answers.
 
 Cite the source the instruction came from:
 
@@ -71,108 +71,14 @@ The activity log, `GetSource` and `GetProjectReads` show each `source` with the 
 
 Call `Guide` with a `topic` to read its page: `{ "input": { "topic": "sources" } }`, or `noteit api guide --topic sources`.
 
-- `people`: before adding a person, or marking a task as waiting on someone.
-- `sources`: before creating a source, before intake from a chat, or before logging a read.
-- `relations`: before working with subtasks, blockers, follow-ups or related tasks, or picking what can move.
-- `notes`: before writing or changing notes, attaching files, sending FYIs, or changing a description in place.
-- `catch-up`: before working on a task, to read what `TaskContext` answers.
-- `activity`: before reading a task's activity log.
+Send a command as `AgentApi_<Call>_send` and a query as `AgentApi_<Call>_ask`. Every call but `Guide` and `WhoAmI` takes `spaceId`, calls about a project take `projectId`, and writes take `source` (see "Say why"), optional only on `CreateSource`, `LinkSourceToProject`, `UnlinkSourceFromProject`, `LinkSourceToPerson`, `UnlinkSourceFromPerson` and `ChangeSourceKind`. Each topic's page lists its calls, each with its other required fields.
+
+- `projects`: before creating or renaming a project or a section, or finding a project and its tasks. Calls: `CreateProject`, `RenameProject`, `CreateSection`, `RenameSection`, `ReorderSections`, `Guide`, `WhoAmI`, `ListProjects`, `ProjectOutline`.
+- `tasks`: before creating, changing, starting, stopping, completing or reopening a task, setting its priority or revisit date, or working with subtasks. Calls: `CreateTask`, `EditTask`, `MoveTask`, `StartTask`, `StopTask`, `CompleteTask`, `ReopenTask`, `SetRevisit`, `SetTaskPriority`, `RevisitsDue`, `UntriagedTasks`.
+- `people`: before adding a person, or marking a task as waiting on someone. Calls: `CreatePerson`, `SetRequestedBy`, `AddWaitingOn`, `ClearWaitingOn`, `ListPeople`, `FindPeople`, `WaitingByPerson`.
+- `sources`: before creating a source, before intake from a chat, or before logging a read. Calls: `CreateSource`, `LinkSourceToProject`, `UnlinkSourceFromProject`, `LinkSourceToPerson`, `UnlinkSourceFromPerson`, `ChangeSourceKind`, `LogRead`, `ListSources`, `GetSource`, `GetProjectReads`.
+- `relations`: before working with blockers, follow-ups or related tasks, or picking what can move. Calls: `AddBlocker`, `RemoveBlocker`, `AddFollowUpOf`, `RemoveFollowUpOf`, `AddRelatesTo`, `RemoveRelatesTo`, `ReadyTasks`, `BlockedTasks`.
+- `notes`: before writing or changing notes, attaching files, sending FYIs, or changing a description in place. Calls: `AddNote`, `EditNote`, `ReplaceInNote`, `ReplaceInDescription`, `ReplaceNote`, `AttachFiles`, `DeleteAttachment`, `AddFyi`, `ResolveFyi`, `UploadUrl`, `TaskNotes`, `OpenFyis`.
+- `catch-up`: before working on a task, to read what `TaskContext` answers. Calls: `TaskContext`.
+- `activity`: before reading a task's activity log. Calls: `TaskActivityLog`.
 - `rejections`: after a call is rejected, for what each rejection means and how to fix the call.
-
-## Calls
-
-Send a command as `AgentApi_<Call>_send` and a query as `AgentApi_<Call>_ask`. Every call but `Guide` and `WhoAmI` takes `spaceId`, calls about a project take `projectId`, and writes take `source` (see "Say why"), optional only on `CreateSource`, `LinkSourceToProject`, `UnlinkSourceFromProject`, `LinkSourceToPerson`, `UnlinkSourceFromPerson` and `ChangeSourceKind`. Each line names a call's other required fields.
-
-There is no `RenameTask`, `UpdateTask`, `GetTask` or `ListTasks`: rename or update a task with `EditTask`, get one with `TaskContext`, and list them with `ProjectOutline`.
-
-### Commands
-
-- `CreateProject` (`name`): create a project.
-- `RenameProject` (`name`): rename it.
-- `CreateSection` (`sectionId`, `name`): add a section.
-- `RenameSection` (`sectionId`, `name`): rename it.
-- `ReorderSections` (`sectionIds`): reorder the sections.
-- `CreateTask` (`taskId`, `title`): create a task or subtask.
-- `EditTask` (`taskId`): change its title or description.
-- `MoveTask` (`taskId`): change its section or parent.
-- `StartTask` (`taskId`): start it.
-- `StopTask` (`taskId`, `reason`): stop one started by mistake.
-- `CompleteTask` (`taskId`): complete it.
-- `ReopenTask` (`taskId`): reopen it.
-- `SetRevisit` (`taskId`, `revisitOn`): when to check it again.
-- `SetTaskPriority` (`taskId`, `level`): set its priority.
-
-People (read topic `people`):
-
-- `CreatePerson` (`personId`, `name`): add a person.
-- `SetRequestedBy` (`taskId`, `requestedBy`): who a task is for.
-- `AddWaitingOn` (`taskId`, `on`): mark a task as waiting.
-- `ClearWaitingOn` (`taskId`, `on`): remove a wait.
-
-Sources (read topic `sources`):
-
-- `CreateSource` (`sourceId`, `name`, `kind`): add a source.
-- `LinkSourceToProject` (`sourceId`): link it to a project.
-- `UnlinkSourceFromProject` (`sourceId`): unlink it.
-- `LinkSourceToPerson` (`sourceId`, `personId`): link it to a person.
-- `UnlinkSourceFromPerson` (`sourceId`, `personId`): unlink them.
-- `ChangeSourceKind` (`sourceId`, `kind`): reclassify it.
-- `LogRead` (`sourceId`, `from`, `to`): log a read of a chat.
-
-Relations (read topic `relations`):
-
-- `AddBlocker` (`taskId`, `blockerId`): one task blocks another.
-- `RemoveBlocker` (`taskId`, `blockerId`): remove it.
-- `AddFollowUpOf` (`taskId`, `of`, `kind`): a task follows up another.
-- `RemoveFollowUpOf` (`taskId`, `of`): remove it.
-- `AddRelatesTo` (`taskId`, `related`): link two tasks for context.
-- `RemoveRelatesTo` (`taskId`, `related`): remove it.
-
-Notes (read topic `notes`):
-
-- `AddNote` (`taskId`, `noteId`, `body`): write a note.
-- `EditNote` (`taskId`, `noteId`, `body`): replace its body.
-- `ReplaceInNote` (`taskId`, `noteId`, `find`, `replace`): find and replace in it.
-- `ReplaceInDescription` (`taskId`, `find`, `replace`): the same in a description.
-- `ReplaceNote` (`taskId`, `noteId`, `replacedBy`): mark it replaced.
-- `AttachFiles` (`taskId`, `noteId`, `attachments`): attach uploads to it.
-- `DeleteAttachment` (`taskId`, `noteId`, `attachmentId`): delete a file.
-- `AddFyi` (`taskId`, `noteId`, `body`, `to`): write an FYI.
-- `ResolveFyi` (`taskId`, `noteId`): resolve it.
-
-### Queries
-
-- `Guide`: this index, or a topic.
-- `WhoAmI`: your userId and profile.
-- `ListProjects`: your projects.
-- `ProjectOutline`: sections and tasks, with ids.
-- `RevisitsDue` (`on`): tasks to check again.
-- `UntriagedTasks`: tasks with no priority.
-
-People (read topic `people`):
-
-- `ListPeople`: your people.
-- `FindPeople` (`name`): people by name.
-- `WaitingByPerson`: waiting tasks by person.
-
-Sources (read topic `sources`):
-
-- `ListSources`: your sources.
-- `GetSource` (`sourceId`): one source and its kinds.
-- `GetProjectReads`: reads and cursors.
-
-Relations (read topic `relations`):
-
-- `ReadyTasks`: tasks that can move now.
-- `BlockedTasks`: blocked tasks and blockers.
-
-Notes (read topic `notes`):
-
-- `UploadUrl` (`attachmentId`, `contentType`, `size`): a URL to upload a file.
-- `TaskNotes` (`taskId`): a task's notes.
-- `OpenFyis` (`personId`): a person's open FYIs.
-
-Catching up (read topic `catch-up` or `activity`):
-
-- `TaskContext` (`taskId`): everything about a task.
-- `TaskActivityLog` (`taskId`): a task's log.

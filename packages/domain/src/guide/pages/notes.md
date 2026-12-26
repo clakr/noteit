@@ -25,6 +25,20 @@ noteit api resolve-fyi --space-id <your userId> --project-id <project id> --task
 
 ## Calls
 
-- `UploadUrl` answers `{ attachmentId, url, method, headers, expiresAt }`.
-- `ReplaceInNote`: a note can't be left empty.
-- `OpenFyis` answers `{ personId, name, fyis }`, each `{ projectId, taskId, taskTitle, taskStatus, noteId, body, to, late, replacedBy }`.
+### Commands
+
+- `AddNote` (`taskId`, `noteId`, `body`): write a note.
+- `EditNote` (`taskId`, `noteId`, `body`): replace its body.
+- `ReplaceInNote` (`taskId`, `noteId`, `find`, `replace`): find and replace in it. A note can't be left empty.
+- `ReplaceInDescription` (`taskId`, `find`, `replace`): the same in a description.
+- `ReplaceNote` (`taskId`, `noteId`, `replacedBy`): mark it replaced.
+- `AttachFiles` (`taskId`, `noteId`, `attachments`): attach uploads to it.
+- `DeleteAttachment` (`taskId`, `noteId`, `attachmentId`): delete a file.
+- `AddFyi` (`taskId`, `noteId`, `body`, `to`): write an FYI.
+- `ResolveFyi` (`taskId`, `noteId`): resolve it.
+
+### Queries
+
+- `UploadUrl` (`attachmentId`, `contentType`, `size`): a URL to upload a file. It answers `{ attachmentId, url, method, headers, expiresAt }`.
+- `TaskNotes` (`taskId`): a task's notes.
+- `OpenFyis` (`personId`): a person's open FYIs. It answers `{ personId, name, fyis }`, each `{ projectId, taskId, taskTitle, taskStatus, noteId, body, to, late, replacedBy }`.

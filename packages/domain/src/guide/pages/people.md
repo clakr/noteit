@@ -12,5 +12,15 @@ noteit api add-waiting-on --json '{"input":{"spaceId":"<your userId>","projectId
 
 ## Calls
 
-- `ListPeople` answers `{ people }`, each `{ personId, name }`; `FindPeople` answers `{ people }` the same way.
-- `WaitingByPerson` answers `{ people }`, each `{ personId, name, tasks }`; each task is `{ projectId, taskId, title, status, parentId, followUpOn }`.
+### Commands
+
+- `CreatePerson` (`personId`, `name`): add a person.
+- `SetRequestedBy` (`taskId`, `requestedBy`): who a task is for.
+- `AddWaitingOn` (`taskId`, `on`): mark a task as waiting.
+- `ClearWaitingOn` (`taskId`, `on`): remove a wait.
+
+### Queries
+
+- `ListPeople`: your people. It answers `{ people }`, each `{ personId, name }`.
+- `FindPeople` (`name`): people by name. It answers `{ people }` the same way.
+- `WaitingByPerson`: waiting tasks by person. It answers `{ people }`, each `{ personId, name, tasks }`; each task is `{ projectId, taskId, title, status, parentId, followUpOn }`.

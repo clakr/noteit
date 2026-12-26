@@ -16,3 +16,7 @@ It answers `{ project, task, ancestors, subtree, relations, notes, openFyis, rea
 - `notes` are all its notes, as `TaskNotes` gives them, each with `addedAt` and `editedAt`; `openFyis` are the ones that are FYIs still open.
 - `reads` are the reads logged for this task, each `{ sourceId, from, to, at }`, ordered by `from`.
 - `activity` is the first page of `TaskActivityLog` (50 entries, oldest first) as `{ entries, cursor }`. If `cursor` isn't `null`, pass it as `after` to `TaskActivityLog` for the rest.
+
+## Calls
+
+- `TaskContext` (`taskId`): everything about a task.

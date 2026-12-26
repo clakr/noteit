@@ -1,6 +1,8 @@
 import * as Schema from "effect/Schema";
 
 export const GuideTopics = [
+  "projects",
+  "tasks",
   "people",
   "sources",
   "relations",

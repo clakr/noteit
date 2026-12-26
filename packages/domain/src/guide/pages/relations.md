@@ -16,17 +16,18 @@ noteit api add-relates-to --json '{"input":{"spaceId":"<your userId>","projectId
 noteit api ready-tasks --space-id <your userId> --project-id <project id>
 ```
 
-## Subtasks and their parents
-
-A parent's status follows its subtasks:
-
-- `CompleteTask` is rejected while the task has a subtask, at any depth, that isn't completed (`TaskHasOpenSubtasks`, listing `openSubtasks`). Complete those first. To go past them, send `"force": true` and a `reason`; the event lists them in `overrodeOpenSubtasks`. One `force` covers open blockers and open subtasks; a `TaskIsBlocked` on completion lists both.
-- `StartTask` on a subtask also starts every open ancestor, up to the top. Ancestors already in progress stay as they are. If an ancestor it would start has an open blocker, the start needs `force` and a `reason`, as starting that ancestor would; that ancestor's event lists `overrodeBlockers`. Stopping a subtask leaves its ancestors in progress.
-- A write that leaves a task that isn't completed under a completed ancestor reopens that ancestor: `ReopenTask` or `StartTask` on a subtask, `CreateTask` with a `parentId`, and `MoveTask`.
-- Each automatic start or reopen is its own `TaskStarted` or `TaskReopened` in that ancestor's activity log, with `viaSubtaskId` naming the task your write was about, and your actor, `reason`, `source` and `session`.
-
 ## Calls
 
-- `AddBlocker`: adding one already there changes nothing.
-- `ReadyTasks` answers `{ tasks }`, each `{ taskId, title, priority, sectionId, parentId }`, in creation order.
-- `BlockedTasks` answers `{ tasks }`, each `{ taskId, title, status, sectionId, parentId, openBlockers }`; each blocker is `{ taskId, title, status }`.
+### Commands
+
+- `AddBlocker` (`taskId`, `blockerId`): one task blocks another. Adding one already there changes nothing.
+- `RemoveBlocker` (`taskId`, `blockerId`): remove it.
+- `AddFollowUpOf` (`taskId`, `of`, `kind`): a task follows up another.
+- `RemoveFollowUpOf` (`taskId`, `of`): remove it.
+- `AddRelatesTo` (`taskId`, `related`): link two tasks for context.
+- `RemoveRelatesTo` (`taskId`, `related`): remove it.
+
+### Queries
+
+- `ReadyTasks`: tasks that can move now. It answers `{ tasks }`, each `{ taskId, title, priority, sectionId, parentId }`, in creation order.
+- `BlockedTasks`: blocked tasks and blockers. It answers `{ tasks }`, each `{ taskId, title, status, sectionId, parentId, openBlockers }`; each blocker is `{ taskId, title, status }`.
