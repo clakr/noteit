@@ -130,6 +130,7 @@ const mockupsContext = (
   },
   ancestors: [],
   subtree: [],
+  siblings: [],
   relations: {
     blockedBy: [],
     blocks: [],

@@ -10,6 +10,8 @@ import { FyiAdded } from "../src/note/add-fyi.command.ts";
 import { NoteAdded } from "../src/note/add-note.command.ts";
 import { FyiResolved } from "../src/note/resolve-fyi.command.ts";
 import { ProjectCreated } from "../src/project/create-project.command.ts";
+import { SectionCreated } from "../src/project/create-section.command.ts";
+import type { SectionId } from "../src/project/section.id.ts";
 import { BlockerAdded } from "../src/task/add-blocker.command.ts";
 import { FollowUpOfAdded } from "../src/task/add-follow-up-of.command.ts";
 import { RelatesToAdded } from "../src/task/add-relates-to.command.ts";
@@ -40,6 +42,7 @@ import {
   heroCopy,
   homepage,
   indexed,
+  launchSection,
   launchTask,
   linkNote,
   missingTask,
@@ -58,13 +61,17 @@ const june1 = FollowUpDate.make("2027-06-01");
 
 const actor = anaInClaudeCode;
 
-const created = (taskId: TaskId, parentId: TaskId | null = null) =>
+const created = (
+  taskId: TaskId,
+  parentId: TaskId | null = null,
+  sectionId: SectionId | null = null,
+) =>
   new TaskCreated({
     ...cites,
     taskId,
     title: taskId,
     description: "",
-    sectionId: null,
+    sectionId,
     parentId,
     actor,
   });
@@ -242,6 +249,53 @@ describe("TaskContext", () => {
       Story.query(TaskContext, { taskId: heroCopy }, (context) => {
         expect(context.ancestors.map((t) => t.taskId)).toEqual([launchTask, homepage, hero]);
         expect(context.subtree).toEqual([]);
+      }),
+    ),
+  );
+
+  it.effect(
+    "lists the other subtasks of the task's parent in creation order, without subtrees",
+    () =>
+      story(
+        Story.given(anasTaskIndex, indexed(homepage)),
+        Story.given(
+          anasWebsite,
+          websiteCreated,
+          created(launchTask),
+          created(footer, launchTask),
+          created(homepage, launchTask),
+          created(hero, homepage),
+          created(heroCopy, footer),
+          created(designTask, launchTask),
+          new TaskCompleted({ ...cites, taskId: designTask, actor }),
+          created(research),
+        ),
+        Story.provide(CurrentActor, actor),
+        citing,
+        Story.query(TaskContext, { taskId: homepage }, (context) => {
+          expect(context.siblings).toEqual([
+            summary(footer, "open", launchTask),
+            summary(designTask, "completed", launchTask),
+          ]);
+        }),
+      ),
+  );
+
+  it.effect("has no siblings for a top-level task, even with others in its section", () =>
+    story(
+      Story.given(anasTaskIndex, indexed(launchTask)),
+      Story.given(
+        anasWebsite,
+        websiteCreated,
+        new SectionCreated({ ...cites, sectionId: launchSection, name: "Launch", actor }),
+        created(launchTask, null, launchSection),
+        created(designTask, null, launchSection),
+        created(homepage, launchTask),
+      ),
+      Story.provide(CurrentActor, actor),
+      citing,
+      Story.query(TaskContext, { taskId: launchTask }, (context) => {
+        expect(context.siblings).toEqual([]);
       }),
     ),
   );

@@ -145,7 +145,7 @@ See [ADR 0008](adr/0008-typed-sources-with-reads-and-cursors.md).
 - Deleting an attachment removes the file but keeps the record that it existed.
 - A late note is flagged in the log of the completed task it reached. A `blocks` or `followUpOf` added with a completed task at the other end is late for that task, not for the one it was added from.
 - Context queries:
-  - `taskContext`: the task with its completion (when it was completed, its outcome and its revisit date) while it is completed, its ancestors and subtree, its relations and their status, its notes and open FYIs, and its paginated activity log.
+  - `taskContext`: the task with its completion (when it was completed, its outcome and its revisit date) while it is completed, its ancestors, subtree and siblings (the other subtasks of its parent), its relations and their status, its notes and open FYIs, and its paginated activity log.
   - Equivalents for a person and for a project.
 - The tree/timeline view is the subtask tree interleaved with events and notes, like `git log --graph`.
 
