@@ -15,6 +15,7 @@ import { UserId } from "@noteit/domain/user/user.id";
 import * as Model from "@alchemy.run/domain/Model";
 import type { RuntimeContext } from "alchemy/RuntimeContext";
 import * as Config from "effect/Config";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
@@ -74,6 +75,7 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
     const rpc = (yield* AgentApi).fetch;
     const modelServices = yield* Effect.context<Model.Internals>();
     const localUploads = yield* LocalUploads;
+    const random = yield* SecureRandom.SecureRandom;
     const attachmentServices =
       yield* Effect.context<
         Exclude<Effect.Services<ReturnType<typeof serveAttachment>>, Scope.Scope | RuntimeContext>
@@ -110,7 +112,7 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
               const noteit = yield* SignInApi.clientInProcess;
               const { reply } = yield* noteit.SignIn({
                 loginIdentityId,
-                newUserId: UserId.make(crypto.randomUUID()),
+                newUserId: UserId.make(yield* random.uuidV4()),
                 profile,
               });
               if (reply.userId === null) return yield* Effect.die("SignIn replied without a user");
@@ -162,6 +164,7 @@ export default class NoteitWorker extends Cloudflare.Worker<NoteitWorker>()(
         R2AttachmentBodies.pipe(Layer.provide(Cloudflare.R2.ReadWriteBucketBinding)),
         Cloudflare.KV.ReadWriteNamespaceBinding,
         Cloudflare.Workers.RateLimitBinding,
+        SecureRandom.layerWebCrypto,
       ),
     ),
   ),

@@ -11,6 +11,7 @@ import {
 } from "@noteit/domain/note/upload-storage";
 import * as Command from "effect/cli/Command";
 import * as Console from "effect/Console";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
@@ -28,6 +29,17 @@ const text = new TextEncoder().encode("not an image\n");
 
 const at = { spaceId: actor.userId, projectId: website };
 const source = { sourceId: sessionSource };
+
+const firstUuid = "01010101-0101-4101-8101-010101010101";
+const secondUuid = "02020202-0202-4202-8202-020202020202";
+
+const countingRandom = () => {
+  let draws = 0;
+  return Layer.succeed(
+    SecureRandom.SecureRandom,
+    SecureRandom.make((size) => new Uint8Array(size).fill(++draws)),
+  );
+};
 
 interface Put {
   readonly key: string;
@@ -65,7 +77,7 @@ const harness = (options: { readonly putStatus?: number } = {}) => {
       }),
     ),
   );
-  const layer = Layer.mergeAll(Domain.protocolInProcess(AgentApi), fakeR2).pipe(
+  const layer = Layer.mergeAll(Domain.protocolInProcess(AgentApi), fakeR2, countingRandom()).pipe(
     Layer.provideMerge(world(storage)),
     Layer.provideMerge(NodeServices.layer),
   );
@@ -174,9 +186,7 @@ describe("noteit attach", () => {
         stream: `Project/u-ana/${website}`,
       });
       expect(run.stdout.join("\n")).not.toContain("memory://");
-      const ids: Array<string> = out.attachments.map(
-        (a: { attachmentId: string }) => a.attachmentId,
-      );
+      const ids = [firstUuid, secondUuid];
       expect(presigned).toEqual(ids.map((id) => `pending/${actor.userId}/${website}/${id}`));
       expect(puts).toEqual([
         {
@@ -210,7 +220,7 @@ describe("noteit attach", () => {
       const run = yield* attach([...common, "--file", files.png, "--body", "Evidence"]);
       expect(run.exit, run.stderr.join("\n")).toEqual(Exit.void);
       const { noteId } = JSON.parse(run.stdout.join("\n"));
-      expect(noteId).toMatch(/^[0-9a-f-]{36}$/);
+      expect(noteId).toBe(firstUuid);
       expect((yield* notes).notes.map((n: { noteId: string }) => n.noteId)).toEqual([
         note1,
         noteId,

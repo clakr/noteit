@@ -7,6 +7,7 @@ import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
 import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -102,7 +103,9 @@ const SignedInProtocol = Layer.unwrap(
 const signedInApiCommand = apiCommand.pipe(Command.provide(SignedInProtocol));
 
 const signedInAttachCommand = attachCommand.pipe(
-  Command.provide(Layer.merge(SignedInProtocol, FetchHttpClient.layer)),
+  Command.provide(
+    Layer.mergeAll(SignedInProtocol, FetchHttpClient.layer, SecureRandom.layerWebCrypto),
+  ),
 );
 
 const noteit = Command.make("noteit").pipe(

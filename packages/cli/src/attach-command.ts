@@ -7,6 +7,7 @@ import * as CliError from "effect/cli/CliError";
 import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
 import * as Console from "effect/Console";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as HttpClient from "effect/http/HttpClient";
@@ -116,10 +117,10 @@ const attach = Effect.fn("attach")(function* (request: AttachRequest) {
       Effect.mapError((error) => userError(`Can't read ${path}: ${error.message}`)),
     ),
   );
-  const attachments = files.map((file) => ({
-    attachmentId: crypto.randomUUID(),
-    fileName: file.fileName,
-  }));
+  const random = yield* SecureRandom.SecureRandom;
+  const attachments = yield* Effect.forEach(files, (file) =>
+    Effect.map(random.uuidV4(), (attachmentId) => ({ attachmentId, fileName: file.fileName })),
+  );
   const input = {
     spaceId: request.spaceId,
     projectId: request.projectId,
@@ -193,19 +194,20 @@ const targetOf = (flags: {
   readonly noteId: Option.Option<string>;
   readonly body: Option.Option<string>;
   readonly newNoteId: Option.Option<string>;
-}): Effect.Effect<Target, CliError.UserError> => {
+}): Effect.Effect<Target, CliError.UserError, SecureRandom.SecureRandom> => {
   if (Option.isSome(flags.noteId) && Option.isSome(flags.body))
     return Effect.fail(userError("Pass either --note-id or --body, not both."));
   if (Option.isSome(flags.newNoteId) && Option.isNone(flags.body))
     return Effect.fail(userError("--new-note-id needs --body: it names the note --body creates."));
   if (Option.isSome(flags.noteId))
     return Effect.succeed({ _tag: "ExistingNote", noteId: flags.noteId.value });
-  if (Option.isSome(flags.body))
-    return Effect.succeed({
-      _tag: "NewNote",
-      noteId: Option.getOrElse(flags.newNoteId, () => crypto.randomUUID()),
-      body: flags.body.value,
-    });
+  if (Option.isSome(flags.body)) {
+    const body = flags.body.value;
+    return Option.match(flags.newNoteId, {
+      onSome: Effect.succeed,
+      onNone: () => Effect.flatMap(SecureRandom.SecureRandom, (random) => random.uuidV4()),
+    }).pipe(Effect.map((noteId): Target => ({ _tag: "NewNote", noteId, body })));
+  }
   return Effect.fail(
     userError("Pass --note-id to attach to an existing note, or --body to write a new one."),
   );
