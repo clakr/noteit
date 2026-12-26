@@ -15,6 +15,7 @@ There is no `RenameTask`, `UpdateTask`, `GetTask` or `ListTasks`: rename or upda
 - `ReopenTask` (`taskId`): reopen it.
 - `SetRevisit` (`taskId`, `revisitOn`): when to check it again.
 - `SetTaskPriority` (`taskId`, `level`): set its priority.
+- `IndexProjectTasks`: temporary; record the project's tasks in your task index.
 
 ### Queries
 

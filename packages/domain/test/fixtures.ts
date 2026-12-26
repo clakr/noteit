@@ -10,6 +10,7 @@ import { Project } from "../src/project/project.aggregate.ts";
 import { ProjectId, projectKey } from "../src/project/project.id.ts";
 import { CitedSource } from "../src/source/cited-source.context.ts";
 import { SourceId } from "../src/source/source.id.ts";
+import { TaskIndex, TaskIndexed } from "../src/task/task-index.aggregate.ts";
 import type { SourceKind } from "../src/source/source-kind.ts";
 import { UserId } from "../src/user/user.id.ts";
 import { AttachmentId } from "../src/note/attachment.id.ts";
@@ -112,6 +113,8 @@ export const citing = Story.provide(CitedSource, {
 export const anasWebsite = Project.ref(projectKey(ana, website));
 export const anasShop = Project.ref(projectKey(ana, shop));
 export const bensWebsite = Project.ref(projectKey(ben, website));
+export const anasTaskIndex = TaskIndex.ref(ana);
+export const indexed = (taskId: TaskId) => new TaskIndexed({ taskId, projectId: website });
 
 export const websiteCreated = new ProjectCreated({
   ...cites,

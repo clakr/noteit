@@ -12,10 +12,12 @@ import {
   agentSource,
   ana,
   anaInOpenCode,
+  anasTaskIndex,
   anasWebsite,
   cites,
   citing,
   homepage,
+  indexed,
   storyOptions,
   website,
   websiteCreated,
@@ -53,6 +55,7 @@ describe("the session a write is logged with", () => {
       Story.provide(HarnessSession, fromHarness),
       Story.when(new CreateTask({ ...onHomepage, title: "Homepage", ...cites })),
       Story.then(anasWebsite, new TaskCreated({ ...homepageCreated, session: fromHarness })),
+      Story.then(anasTaskIndex, indexed(homepage)),
     ),
   );
 
@@ -84,6 +87,7 @@ describe("the session a write is logged with", () => {
         anasWebsite,
         new TaskCreated({ ...homepageCreated, ...citesAgent, session: sentByAgent }),
       ),
+      Story.then(anasTaskIndex, indexed(homepage)),
     );
   });
 
@@ -94,6 +98,7 @@ describe("the session a write is logged with", () => {
       citing,
       Story.when(new CreateTask({ ...onHomepage, title: "Homepage", ...cites })),
       Story.then(anasWebsite, homepageCreated),
+      Story.then(anasTaskIndex, indexed(homepage)),
     ),
   );
 

@@ -30,6 +30,7 @@ import {
   anaInClaudeCode,
   anaInOpenCode,
   anasShop,
+  anasTaskIndex,
   anasWebsite,
   ben,
   benInClaudeCode,
@@ -42,6 +43,7 @@ import {
   hero,
   heroCopy,
   homepage,
+  indexed,
   shop,
   storyOptions,
   storyStart,
@@ -121,6 +123,7 @@ describe("CreateTask", () => {
           actor,
         }),
       ),
+      Story.then(anasTaskIndex, indexed(homepage)),
       Story.query(UntriagedTasks, at, {
         tasks: [
           {
@@ -142,6 +145,7 @@ describe("CreateTask", () => {
       citing,
       Story.when(new CreateTask({ ...cites, ...at, taskId: homepage, title: homepage })),
       Story.then(anasWebsite, created(homepage)),
+      Story.then(anasTaskIndex, indexed(homepage)),
     ),
   );
 
@@ -178,6 +182,7 @@ describe("CreateTask", () => {
         created(hero, { parentId: homepage, sectionId: designSection }),
         created(heroCopy, { parentId: hero }),
       ),
+      Story.then(anasTaskIndex, indexed(homepage), indexed(hero), indexed(heroCopy)),
     ),
   );
 
@@ -243,6 +248,7 @@ describe("CreateTask", () => {
         commandId: "c-1",
       }),
       Story.then(anasWebsite, created(homepage)),
+      Story.then(anasTaskIndex, indexed(homepage)),
       Story.when(new CreateTask({ ...cites, ...at, taskId: homepage, title: homepage }), {
         commandId: "c-1",
       }),

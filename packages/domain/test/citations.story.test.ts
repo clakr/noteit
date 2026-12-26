@@ -29,12 +29,14 @@ import { StartTask, TaskStarted } from "../src/task/start-task.command.ts";
 import {
   ana,
   anaInClaudeCode,
+  anasTaskIndex,
   anasWebsite,
   benInClaudeCode,
   callSource,
   carla,
   chat,
   homepage,
+  indexed,
   storyOptions,
   website,
   websiteCreated,
@@ -106,6 +108,7 @@ describe("citing a source", () => {
         anasWebsite,
         homepageCreated({ source: { sourceId: chat, from: dec15, to: dec20 } }),
       ),
+      Story.then(anasTaskIndex, indexed(homepage)),
       Story.query(TaskActivityLog, onHomepage, [
         {
           actor,
@@ -140,6 +143,7 @@ describe("citing a source", () => {
         anasWebsite,
         homepageCreated({ source: { sourceId: chat, from: dec15, to: dec15 } }),
       ),
+      Story.then(anasTaskIndex, indexed(homepage)),
     ),
   );
 
@@ -153,6 +157,7 @@ describe("citing a source", () => {
         new CreateTask({ ...onHomepage, title: "Homepage", source: { sourceId: callSource } }),
       ),
       Story.then(anasWebsite, homepageCreated({ source: { sourceId: callSource } })),
+      Story.then(anasTaskIndex, indexed(homepage)),
     ),
   );
 

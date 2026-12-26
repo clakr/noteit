@@ -21,6 +21,7 @@ import { TaskId } from "../src/task/task.id.ts";
 import {
   ana,
   anaInClaudeCode,
+  anasTaskIndex,
   anasWebsite,
   banner,
   cites,
@@ -30,6 +31,7 @@ import {
   hero,
   heroCopy,
   homepage,
+  indexed,
   storyOptions,
   website,
   websiteCreated,
@@ -186,6 +188,7 @@ describe("A new or moved subtask under a completed ancestor", () => {
         reopenedVia(heroCopy, banner),
         reopenedVia(hero, banner),
       ),
+      Story.then(anasTaskIndex, indexed(banner)),
     ),
   );
 
