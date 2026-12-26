@@ -244,7 +244,7 @@ describe("projects", () => {
     open("/", fakeReads());
     const main = await page();
     expect((await main.findByRole("link", { name: "Website" })).getAttribute("href")).toBe(
-      `/projects/${website}`,
+      `/projects/${website}/website`,
     );
     expect(main.getByRole("link", { name: "Errands" })).toBeTruthy();
   });
@@ -290,8 +290,8 @@ describe("sidebar", () => {
     expect(nav.getByRole("link", { name: "noteit" }).getAttribute("href")).toBe("/");
     const websiteLink = nav.getByRole("link", { name: "Website" });
     const errandsLink = nav.getByRole("link", { name: "Errands" });
-    expect(websiteLink.getAttribute("href")).toBe(`/projects/${website}`);
-    expect(errandsLink.getAttribute("href")).toBe(`/projects/${errands}`);
+    expect(websiteLink.getAttribute("href")).toBe(`/projects/${website}/website`);
+    expect(errandsLink.getAttribute("href")).toBe(`/projects/${errands}/errands`);
     expect(websiteLink.hasAttribute("data-active")).toBe(true);
     expect(errandsLink.hasAttribute("data-active")).toBe(false);
   });
@@ -557,7 +557,7 @@ describe("project tree", () => {
     await screen.findByRole("tree");
     await user.click(screen.getByText("Draw mockups"));
     expect(await screen.findByRole("heading", { name: "Draw mockups" })).toBeTruthy();
-    expect(history.location.pathname).toBe(`/tasks/${mockups}`);
+    expect(history.location.pathname).toBe(`/tasks/${mockups}/draw-mockups`);
     expect(asked).toEqual([{ projectId: website }, { taskId: mockups }]);
   });
 
@@ -621,6 +621,17 @@ describe("project tree", () => {
     act(() => history.back());
     await waitFor(() => expect(treeItem("Book the venue")).toBeUndefined());
     expect(treeItem("Pick colours")).toBeDefined();
+  });
+
+  it("moves to the project's current address without a new history entry", async () => {
+    for (const path of [`/projects/${website}`, `/projects/${website}/old-name`]) {
+      const history = createMemoryHistory({ initialEntries: [path] });
+      render(<App reads={fakeReads()} history={history} />);
+      expect(await screen.findByRole("heading", { name: "Website" })).toBeTruthy();
+      await waitFor(() => expect(history.location.pathname).toBe(`/projects/${website}/website`));
+      expect(history.length).toBe(1);
+      cleanup();
+    }
   });
 
   it("says when a project has nothing in it", async () => {
@@ -688,15 +699,15 @@ describe("breadcrumb", () => {
     await nav.findByText("Draw mockups");
     expect(trail(nav)).toEqual([
       { text: "Projects", href: "/", current: false },
-      { text: "Website", href: `/projects/${website}`, current: false },
+      { text: "Website", href: `/projects/${website}/website`, current: false },
       {
         text: "Build the site",
-        href: `/tasks/${site}`,
+        href: `/tasks/${site}/build-the-site`,
         current: false,
       },
       {
         text: "Design the pages",
-        href: `/tasks/${pages}`,
+        href: `/tasks/${pages}/design-the-pages`,
         current: false,
       },
       { text: "Draw mockups", href: null, current: true },
@@ -729,8 +740,8 @@ describe("breadcrumb", () => {
     const items = menu.getAllByRole("menuitem");
     expect(items.map((item) => item.textContent)).toEqual(["Build the site", "Design the pages"]);
     expect(items.map((item) => item.getAttribute("href"))).toEqual([
-      `/tasks/${bTask}`,
-      `/tasks/${cTask}`,
+      `/tasks/${bTask}/build-the-site`,
+      `/tasks/${cTask}/design-the-pages`,
     ]);
   });
 
@@ -755,7 +766,7 @@ describe("task page", () => {
     expect(screen.getByText("Shared the first sketch with the team.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "View options" })).toBeNull();
     expect((await page()).getByRole("link", { name: "Website" }).getAttribute("href")).toBe(
-      `/projects/${website}`,
+      `/projects/${website}/website`,
     );
   });
 
@@ -929,7 +940,7 @@ describe("task page", () => {
     await nav.findByText("Draw mockups");
     expect(trail(nav)).toEqual([
       { text: "Projects", href: "/", current: false },
-      { text: "Errands", href: `/projects/${errands}`, current: false },
+      { text: "Errands", href: `/projects/${errands}/errands`, current: false },
       { text: "Draw mockups", href: null, current: true },
     ]);
     const main = await page();
@@ -945,6 +956,34 @@ describe("task page", () => {
     );
     expect(await screen.findByText("No description.")).toBeTruthy();
     expect(screen.getByText("No notes yet.")).toBeTruthy();
+  });
+
+  it("moves to the task's current address without a new history entry", async () => {
+    for (const path of [`/tasks/${mockups}`, `/tasks/${mockups}/old-title`]) {
+      const history = createMemoryHistory({ initialEntries: [path] });
+      render(<App reads={fakeReads()} history={history} />);
+      expect(await screen.findByRole("heading", { name: "Draw mockups" })).toBeTruthy();
+      await waitFor(() => expect(history.location.pathname).toBe(`/tasks/${mockups}/draw-mockups`));
+      expect(history.length).toBe(1);
+      cleanup();
+    }
+  });
+
+  it("keeps a task whose title makes no address words at its bare address", async () => {
+    const untitled = fakeReads({
+      TaskContext: () => {
+        const context = mockupsContext("", []);
+        return Effect.succeed({ ...context, task: { ...context.task, title: "日本語" } });
+      },
+    });
+    for (const path of [`/tasks/${mockups}`, `/tasks/${mockups}/old-title`]) {
+      const history = createMemoryHistory({ initialEntries: [path] });
+      render(<App reads={untitled} history={history} />);
+      expect(await screen.findByRole("heading", { name: "日本語" })).toBeTruthy();
+      await waitFor(() => expect(history.location.pathname).toBe(`/tasks/${mockups}`));
+      expect(history.length).toBe(1);
+      cleanup();
+    }
   });
 
   it("says when the task didn't load", async () => {

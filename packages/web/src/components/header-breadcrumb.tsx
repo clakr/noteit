@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { NoteitReads } from "@/noteit-reads.ts";
 import { projectOutline, taskContext } from "@/queries.ts";
+import { slug } from "@/slug.ts";
 
 const MAX_ANCESTORS = 3;
 
@@ -63,7 +64,10 @@ function TaskTrail({ reads, taskId }: { reads: NoteitReads; taskId: TaskId }) {
   if (!context.isSuccess) return <Trail crumbs={[projectsLink]} />;
   const { project, ancestors, task } = context.data;
   const taskLink = (ancestor: typeof TaskSummary.Type) => (
-    <Link to="/tasks/$taskId" params={{ taskId: ancestor.taskId }} />
+    <Link
+      to="/tasks/$taskId/{-$slug}"
+      params={{ taskId: ancestor.taskId, slug: slug(ancestor.title) }}
+    />
   );
   const ancestorCrumb = (ancestor: typeof TaskSummary.Type): Crumb => ({
     key: ancestor.taskId,
@@ -109,8 +113,8 @@ function TaskTrail({ reads, taskId }: { reads: NoteitReads; taskId: TaskId }) {
             <BreadcrumbLink
               render={
                 <Link
-                  to="/projects/$projectId"
-                  params={{ projectId: project.projectId }}
+                  to="/projects/$projectId/{-$slug}"
+                  params={{ projectId: project.projectId, slug: slug(project.name) }}
                   activeOptions={{ exact: true }}
                 />
               }

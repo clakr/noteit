@@ -12,8 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as SignedInRouteImport } from './routes/_signed-in'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignedInIndexRouteImport } from './routes/_signed-in/index'
-import { Route as SignedInProjectsProjectIdRouteImport } from './routes/_signed-in/projects/$projectId'
-import { Route as SignedInTasksTaskIdRouteImport } from './routes/_signed-in/tasks/$taskId'
+import { Route as SignedInProjectsProjectIdChar123SlugChar125RouteImport } from './routes/_signed-in/projects/$projectId/{-$slug}'
+import { Route as SignedInTasksTaskIdChar123SlugChar125RouteImport } from './routes/_signed-in/tasks/$taskId/{-$slug}'
 
 const SignedInRoute = SignedInRouteImport.update({
   id: '/_signed-in',
@@ -29,50 +29,59 @@ const SignedInIndexRoute = SignedInIndexRouteImport.update({
   path: '/',
   getParentRoute: () => SignedInRoute,
 } as any)
-const SignedInProjectsProjectIdRoute =
-  SignedInProjectsProjectIdRouteImport.update({
-    id: '/projects/$projectId',
-    path: '/projects/$projectId',
+const SignedInProjectsProjectIdChar123SlugChar125Route =
+  SignedInProjectsProjectIdChar123SlugChar125RouteImport.update({
+    id: '/projects/$projectId/{-$slug}',
+    path: '/projects/$projectId/{-$slug}',
     getParentRoute: () => SignedInRoute,
   } as any)
-const SignedInTasksTaskIdRoute = SignedInTasksTaskIdRouteImport.update({
-  id: '/tasks/$taskId',
-  path: '/tasks/$taskId',
-  getParentRoute: () => SignedInRoute,
-} as any)
+const SignedInTasksTaskIdChar123SlugChar125Route =
+  SignedInTasksTaskIdChar123SlugChar125RouteImport.update({
+    id: '/tasks/$taskId/{-$slug}',
+    path: '/tasks/$taskId/{-$slug}',
+    getParentRoute: () => SignedInRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof SignedInIndexRoute
   '/sign-in': typeof SignInRoute
-  '/projects/$projectId': typeof SignedInProjectsProjectIdRoute
-  '/tasks/$taskId': typeof SignedInTasksTaskIdRoute
+  '/projects/$projectId/{-$slug}': typeof SignedInProjectsProjectIdChar123SlugChar125Route
+  '/tasks/$taskId/{-$slug}': typeof SignedInTasksTaskIdChar123SlugChar125Route
 }
 export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/': typeof SignedInIndexRoute
-  '/projects/$projectId': typeof SignedInProjectsProjectIdRoute
-  '/tasks/$taskId': typeof SignedInTasksTaskIdRoute
+  '/projects/$projectId/{-$slug}': typeof SignedInProjectsProjectIdChar123SlugChar125Route
+  '/tasks/$taskId/{-$slug}': typeof SignedInTasksTaskIdChar123SlugChar125Route
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_signed-in': typeof SignedInRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/_signed-in/': typeof SignedInIndexRoute
-  '/_signed-in/projects/$projectId': typeof SignedInProjectsProjectIdRoute
-  '/_signed-in/tasks/$taskId': typeof SignedInTasksTaskIdRoute
+  '/_signed-in/projects/$projectId/{-$slug}': typeof SignedInProjectsProjectIdChar123SlugChar125Route
+  '/_signed-in/tasks/$taskId/{-$slug}': typeof SignedInTasksTaskIdChar123SlugChar125Route
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/sign-in' | '/projects/$projectId' | '/tasks/$taskId'
+  fullPaths:
+    | '/'
+    | '/sign-in'
+    | '/projects/$projectId/{-$slug}'
+    | '/tasks/$taskId/{-$slug}'
   fileRoutesByTo: FileRoutesByTo
-  to: '/sign-in' | '/' | '/projects/$projectId' | '/tasks/$taskId'
+  to:
+    | '/sign-in'
+    | '/'
+    | '/projects/$projectId/{-$slug}'
+    | '/tasks/$taskId/{-$slug}'
   id:
     | '__root__'
     | '/_signed-in'
     | '/sign-in'
     | '/_signed-in/'
-    | '/_signed-in/projects/$projectId'
-    | '/_signed-in/tasks/$taskId'
+    | '/_signed-in/projects/$projectId/{-$slug}'
+    | '/_signed-in/tasks/$taskId/{-$slug}'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -103,18 +112,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignedInIndexRouteImport
       parentRoute: typeof SignedInRoute
     }
-    '/_signed-in/projects/$projectId': {
-      id: '/_signed-in/projects/$projectId'
-      path: '/projects/$projectId'
-      fullPath: '/projects/$projectId'
-      preLoaderRoute: typeof SignedInProjectsProjectIdRouteImport
+    '/_signed-in/projects/$projectId/{-$slug}': {
+      id: '/_signed-in/projects/$projectId/{-$slug}'
+      path: '/projects/$projectId/{-$slug}'
+      fullPath: '/projects/$projectId/{-$slug}'
+      preLoaderRoute: typeof SignedInProjectsProjectIdChar123SlugChar125RouteImport
       parentRoute: typeof SignedInRoute
     }
-    '/_signed-in/tasks/$taskId': {
-      id: '/_signed-in/tasks/$taskId'
-      path: '/tasks/$taskId'
-      fullPath: '/tasks/$taskId'
-      preLoaderRoute: typeof SignedInTasksTaskIdRouteImport
+    '/_signed-in/tasks/$taskId/{-$slug}': {
+      id: '/_signed-in/tasks/$taskId/{-$slug}'
+      path: '/tasks/$taskId/{-$slug}'
+      fullPath: '/tasks/$taskId/{-$slug}'
+      preLoaderRoute: typeof SignedInTasksTaskIdChar123SlugChar125RouteImport
       parentRoute: typeof SignedInRoute
     }
   }
@@ -122,14 +131,16 @@ declare module '@tanstack/react-router' {
 
 interface SignedInRouteChildren {
   SignedInIndexRoute: typeof SignedInIndexRoute
-  SignedInProjectsProjectIdRoute: typeof SignedInProjectsProjectIdRoute
-  SignedInTasksTaskIdRoute: typeof SignedInTasksTaskIdRoute
+  SignedInProjectsProjectIdChar123SlugChar125Route: typeof SignedInProjectsProjectIdChar123SlugChar125Route
+  SignedInTasksTaskIdChar123SlugChar125Route: typeof SignedInTasksTaskIdChar123SlugChar125Route
 }
 
 const SignedInRouteChildren: SignedInRouteChildren = {
   SignedInIndexRoute: SignedInIndexRoute,
-  SignedInProjectsProjectIdRoute: SignedInProjectsProjectIdRoute,
-  SignedInTasksTaskIdRoute: SignedInTasksTaskIdRoute,
+  SignedInProjectsProjectIdChar123SlugChar125Route:
+    SignedInProjectsProjectIdChar123SlugChar125Route,
+  SignedInTasksTaskIdChar123SlugChar125Route:
+    SignedInTasksTaskIdChar123SlugChar125Route,
 }
 
 const SignedInRouteWithChildren = SignedInRoute._addFileChildren(
