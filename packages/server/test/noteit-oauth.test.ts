@@ -396,9 +396,9 @@ const WebApp = { id: "noteit-web", name: "noteit web app" };
 describe("browser sign-in", () => {
   it("sets an HttpOnly, Secure, SameSite=Strict cookie for 30 days and returns to the page", async () => {
     const { send } = setup();
-    const back = await browserSignIn(browser(send), "1001", "/spaces/user-1/projects/p-1");
+    const back = await browserSignIn(browser(send), "1001", "/projects/p-1");
     expect(back.status).toBe(302);
-    expect(back.headers.get("location")).toBe("/spaces/user-1/projects/p-1");
+    expect(back.headers.get("location")).toBe("/projects/p-1");
     const cookie = browserSignInCookie(back) ?? "";
     expect(cookie).toMatch(/;\s*HttpOnly(;|$)/i);
     expect(cookie).toMatch(/;\s*Secure(;|$)/i);
@@ -525,11 +525,11 @@ describe("browser sign-in", () => {
 
   it("sends a refused login back to the sign-in page", async () => {
     const { send } = setup();
-    const back = await browserSignIn(browser(send), "refused", "/spaces/user-1/projects/p-1");
+    const back = await browserSignIn(browser(send), "refused", "/projects/p-1");
     expect(back.status).toBe(302);
     const location = new URL(back.headers.get("location")!, origin);
     expect(location.pathname).toBe("/sign-in");
-    expect(location.searchParams.get("returnTo")).toBe("/spaces/user-1/projects/p-1");
+    expect(location.searchParams.get("returnTo")).toBe("/projects/p-1");
     expect(location.searchParams.has("failed")).toBe(true);
     expect(browserSignInCookie(back)).toBeUndefined();
   });

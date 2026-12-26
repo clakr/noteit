@@ -206,6 +206,15 @@ const sidebar = async () => {
   return within(nav!);
 };
 
+const breadcrumb = async () =>
+  within(await screen.findByRole("navigation", { name: "breadcrumb" }));
+const trail = (nav: Awaited<ReturnType<typeof breadcrumb>>) =>
+  nav.getAllByRole("listitem").map((item) => ({
+    text: item.textContent,
+    href: item.querySelector("a")?.getAttribute("href") ?? null,
+    current: item.querySelector("[aria-current=page]") !== null,
+  }));
+
 afterEach(() => {
   vi.useRealTimers();
   cleanup();
@@ -240,6 +249,11 @@ describe("projects", () => {
     expect(main.getByRole("link", { name: "Errands" })).toBeTruthy();
   });
 
+  it("shows Page not found for an address that isn't a page", async () => {
+    open(`/spaces/u-ana/projects/${website}`, fakeReads());
+    expect(await screen.findByText("Page not found")).toBeTruthy();
+  });
+
   it("says when there are no projects", async () => {
     open("/", fakeReads({ ListProjects: () => Effect.succeed({ projects: [] }) }));
     expect(await (await page()).findByText("No projects yet")).toBeTruthy();
@@ -269,7 +283,7 @@ describe("projects", () => {
 });
 
 describe("sidebar", () => {
-  it("lists the space's projects, linking to each and marking the open one", async () => {
+  it("lists the projects, linking to each and marking the open one", async () => {
     open(`/projects/${website}`, fakeReads());
     const nav = await sidebar();
     await nav.findByRole("link", { name: "Website" });
@@ -523,10 +537,28 @@ describe("project tree", () => {
 
   it("opens a task from the tree", async () => {
     const user = userEvent.setup();
-    open(`/projects/${website}`, fakeReads());
+    const asked: Array<unknown> = [];
+    const history = createMemoryHistory({ initialEntries: [`/projects/${website}`] });
+    render(
+      <App
+        reads={fakeReads({
+          ProjectOutline: (input) => {
+            asked.push(input);
+            return fakeReads().ProjectOutline(input);
+          },
+          TaskContext: (input) => {
+            asked.push(input);
+            return fakeReads().TaskContext(input);
+          },
+        })}
+        history={history}
+      />,
+    );
     await screen.findByRole("tree");
     await user.click(screen.getByText("Draw mockups"));
     expect(await screen.findByRole("heading", { name: "Draw mockups" })).toBeTruthy();
+    expect(history.location.pathname).toBe(`/tasks/${mockups}`);
+    expect(asked).toEqual([{ projectId: website }, { taskId: mockups }]);
   });
 
   const projectAt = (path: string) => {
@@ -615,14 +647,6 @@ describe("project tree", () => {
 });
 
 describe("breadcrumb", () => {
-  const breadcrumb = async () =>
-    within(await screen.findByRole("navigation", { name: "breadcrumb" }));
-  const trail = (nav: Awaited<ReturnType<typeof breadcrumb>>) =>
-    nav.getAllByRole("listitem").map((item) => ({
-      text: item.textContent,
-      href: item.querySelector("a")?.getAttribute("href") ?? null,
-      current: item.querySelector("[aria-current=page]") !== null,
-    }));
   const ancestor = (id: string, title: string, parentId: TaskId | null) => ({
     taskId: TaskId.make(id),
     title,
@@ -846,6 +870,49 @@ describe("task page", () => {
     expect(main.queryByRole("img", { name: "old.png" })).toBeNull();
   });
 
+  it("shows the task under its own project, in the breadcrumb and attachment links", async () => {
+    open(
+      `/tasks/${mockups}`,
+      fakeReads({
+        TaskContext: () =>
+          Effect.succeed({
+            ...mockupsContext("", [
+              {
+                noteId: note1,
+                body: "The home mockup",
+                late: false,
+                attachments: [
+                  {
+                    attachmentId: homeAttachment,
+                    fileName: "home.png",
+                    contentType: "image/png",
+                    size: 1024,
+                    deleted: false,
+                  },
+                ],
+                fyi: null,
+                replacedBy: null,
+                addedAt: null,
+                editedAt: null,
+              },
+            ]),
+            project: { projectId: errands, name: "Errands" },
+          }),
+      }),
+    );
+    const nav = await breadcrumb();
+    await nav.findByText("Draw mockups");
+    expect(trail(nav)).toEqual([
+      { text: "Projects", href: "/", current: false },
+      { text: "Errands", href: `/projects/${errands}`, current: false },
+      { text: "Draw mockups", href: null, current: true },
+    ]);
+    const main = await page();
+    expect(main.getByRole("link", { name: "Open home.png full size" }).getAttribute("href")).toBe(
+      `/attachments/u-ana/${errands}/${mockups}/${homeAttachment}`,
+    );
+  });
+
   it("says when a task has no description or notes", async () => {
     open(
       `/tasks/${mockups}`,
@@ -1050,99 +1117,5 @@ describe("fresh data", () => {
       window.dispatchEvent(new Event("focus"));
     });
     await waitFor(() => expect(outline.mock.calls.length).toBeGreaterThan(before));
-  });
-});
-
-describe("one-level URLs", () => {
-  it("opens a project at /projects/<id>, linking to projects and tasks by id alone", async () => {
-    const user = userEvent.setup();
-    const asked: Array<unknown> = [];
-    const history = createMemoryHistory({ initialEntries: [`/projects/${website}`] });
-    render(
-      <App
-        reads={fakeReads({
-          ProjectOutline: (input) => {
-            asked.push(input);
-            return fakeReads().ProjectOutline(input);
-          },
-        })}
-        history={history}
-      />,
-    );
-    const nav = await sidebar();
-    const websiteLink = await nav.findByRole("link", { name: "Website" });
-    expect(websiteLink.getAttribute("href")).toBe(`/projects/${website}`);
-    expect(nav.getByRole("link", { name: "Errands" }).getAttribute("href")).toBe(
-      `/projects/${errands}`,
-    );
-    expect(websiteLink.hasAttribute("data-active")).toBe(true);
-    const crumbs = within(await screen.findByRole("navigation", { name: "breadcrumb" }));
-    await crumbs.findByText("Website");
-    expect(asked).toContainEqual({ projectId: website });
-    await screen.findByRole("tree");
-    await user.click(screen.getByText("Draw mockups"));
-    await waitFor(() => expect(history.location.pathname).toBe(`/tasks/${mockups}`));
-    expect(await screen.findByRole("heading", { name: "Draw mockups" })).toBeTruthy();
-    act(() => history.push("/"));
-    expect(
-      (await (await page()).findByRole("link", { name: "Website" })).getAttribute("href"),
-    ).toBe(`/projects/${website}`);
-  });
-
-  it("opens a task at /tasks/<id>, under the project TaskContext answers", async () => {
-    const asked: Array<unknown> = [];
-    open(
-      `/tasks/${mockups}`,
-      fakeReads({
-        TaskContext: (input) => {
-          asked.push(input);
-          return Effect.succeed({
-            ...mockupsContext("", [
-              {
-                noteId: note1,
-                body: "The home mockup",
-                late: false,
-                attachments: [
-                  {
-                    attachmentId: homeAttachment,
-                    fileName: "home.png",
-                    contentType: "image/png",
-                    size: 1024,
-                    deleted: false,
-                  },
-                ],
-                fyi: null,
-                replacedBy: null,
-                addedAt: null,
-                editedAt: null,
-              },
-            ]),
-            project: { projectId: errands, name: "Errands" },
-          });
-        },
-      }),
-    );
-    const crumbs = within(await screen.findByRole("navigation", { name: "breadcrumb" }));
-    await crumbs.findByText("Draw mockups");
-    expect(
-      crumbs.getAllByRole("listitem").map((item) => ({
-        text: item.textContent,
-        href: item.querySelector("a")?.getAttribute("href") ?? null,
-      })),
-    ).toEqual([
-      { text: "Projects", href: "/" },
-      { text: "Errands", href: `/projects/${errands}` },
-      { text: "Draw mockups", href: null },
-    ]);
-    const main = await page();
-    expect(main.getByRole("link", { name: "Open home.png full size" }).getAttribute("href")).toBe(
-      `/attachments/u-ana/${errands}/${mockups}/${homeAttachment}`,
-    );
-    expect(asked).toEqual([{ taskId: mockups }]);
-  });
-
-  it("shows the not-found page for an old /spaces/ URL", async () => {
-    open(`/spaces/u-ana/projects/${website}`, fakeReads());
-    expect(await screen.findByText("Page not found")).toBeTruthy();
   });
 });
