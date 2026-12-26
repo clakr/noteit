@@ -75,6 +75,7 @@ export const TaskContextResult = Schema.Struct({
   }),
   ancestors: Schema.Array(TaskSummary),
   subtree: Schema.Array(TaskSummary),
+  siblings: Schema.Array(TaskSummary),
   relations: Schema.Struct({
     blockedBy: Schema.Array(RelatedTask),
     blocks: Schema.Array(RelatedTask),
@@ -105,9 +106,10 @@ export class TaskContext extends Domain.Query(
   {
     description: toolDescription(
       "Everything about one task in a single read, to catch up before working on it: " +
-        "{ project, task, ancestors, subtree, relations, notes, openFyis, reads, activity }. " +
+        "{ project, task, ancestors, subtree, siblings, relations, notes, openFyis, reads, activity }. " +
         "task includes its description, requestedBy, whether it is blocked, and completion: { at, outcome, revisitOn } while it is completed, else null. ancestors run from the top-level task down to its parent; " +
         "subtree lists every subtask at any depth, flat with parentId. " +
+        "siblings are the other subtasks of its parent, empty for a top-level task. " +
         "relations has blockedBy, blocks, followUpOf and followedUpBy (each task with its status, and kind for follow-ups), " +
         "relatesTo (with projectId, in any of your projects) and waitingOn. " +
         "notes are all its notes, as TaskNotes gives them; openFyis are those that are FYIs still open. " +
@@ -158,6 +160,11 @@ const subtreeOf = (project: Active, task: Task): ReadonlyArray<Task> => {
   }
   return project.tasks.filter((t) => t.taskId !== task.taskId && inside.has(t.taskId));
 };
+
+const siblingsOf = (project: Active, task: Task): ReadonlyArray<Task> =>
+  task.parentId === null
+    ? []
+    : project.tasks.filter((t) => t.taskId !== task.taskId && t.parentId === task.parentId);
 
 export const TaskContextLive = TaskContext.toLayer(
   Effect.gen(function* () {
@@ -210,6 +217,7 @@ export const TaskContextLive = TaskContext.toLayer(
         },
         ancestors: ancestorsOf(project, task).map(summaryOf),
         subtree: subtreeOf(project, task).map(summaryOf),
+        siblings: siblingsOf(project, task).map(summaryOf),
         relations: {
           blockedBy: task.blockedBy.flatMap((id) => {
             const blocker = findTask(project, id);

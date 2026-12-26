@@ -381,6 +381,7 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
       task: { taskId: task1, title: "Homepage", status: "open", requestedBy: [], blocked: false },
       ancestors: [],
       subtree: [],
+      siblings: [],
       relations: {
         blockedBy: [],
         blocks: [{ taskId: task2, title: "Launch", status: "open" }],
