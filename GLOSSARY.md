@@ -134,7 +134,7 @@ _Avoid_: Migration, rescale
 
 **Relation**:
 A typed, directed link between a task and another task or a person.
-_Avoid_: Link, dependency, reference
+_Avoid_: Link, dependency
 
 **Blocks**:
 A relation meaning the blocking task must be completed before the blocked task can be started or completed. Only a forced override with a reason gets past it.
@@ -193,6 +193,12 @@ _Avoid_: Upload, file comment
 **Upload URL**:
 A short-lived presigned URL that lets an agent PUT one file for an attachment straight into storage, before attaching it to a note. The CLI's `noteit attach` asks for one and uses it itself, so the agent never sees it.
 _Avoid_: Upload link, signed link
+
+## References
+
+**Reference**:
+Material a task's work drew on, such as a brand's website or a file it sent, kept so its data can be traced and reused. It has a title and any of a link, files and a body, which may copy the material's words. It is not a source, which is where a write came from.
+_Avoid_: Resource, attachment, citation, source
 
 ## Rules
 
