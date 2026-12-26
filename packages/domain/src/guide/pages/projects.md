@@ -12,7 +12,5 @@
 
 ### Queries
 
-- `Guide`: the index, or a topic.
-- `WhoAmI`: your userId and profile.
 - `ListProjects`: your projects.
 - `ProjectOutline`: sections and tasks, with ids.

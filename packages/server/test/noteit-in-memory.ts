@@ -1,6 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
-import { NoteitHandlers } from "@noteit/domain/noteit.handlers";
-import { Noteit } from "@noteit/domain/noteit.model";
+import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
 import { noAttachmentFiles } from "@noteit/domain/note/attachment-files.external";
 import { memoryUploadStorage, type UploadStorage } from "@noteit/domain/note/upload-storage";
 import { UploadCheckLive } from "@noteit/domain/upload-check.middleware";

@@ -67,8 +67,16 @@ describe("Guide", () => {
       .map(({ name }) => name)
       .toSorted();
 
-  it("lists every call exactly once across the topic pages", () => {
-    expect(listings.map(({ name }) => name).toSorted()).toEqual(AgentCalls.toSorted());
+  const onIndexOnly = new Set(["Guide", "WhoAmI"]);
+  const topicCalls = AgentCalls.filter((call) => !onIndexOnly.has(call));
+
+  it("lists every call but Guide and WhoAmI exactly once across the topic pages", () => {
+    expect(listings.map(({ name }) => name).toSorted()).toEqual(topicCalls.toSorted());
+  });
+
+  it("names Guide and WhoAmI in the index's general rules", () => {
+    const rules = GuideIndex.replace(/^- `[\w-]+`: .*$/gm, "");
+    expect([...onIndexOnly].filter((call) => !rules.includes(`\`${call}\``))).toEqual([]);
   });
 
   it("lists each call under Commands or Queries as it is one, unless its page has only one kind", () => {
@@ -109,10 +117,12 @@ describe("Guide", () => {
   it("names each call's required input fields, past those every call shares", () => {
     const shared = new Set(["spaceId", "projectId", "source"]);
     const required = Object.fromEntries(
-      [...inputs].map(([call, input]) => [
-        call,
-        input.required.filter((name) => !shared.has(name)).toSorted(),
-      ]),
+      [...inputs]
+        .filter(([call]) => !onIndexOnly.has(call))
+        .map(([call, input]) => [
+          call,
+          input.required.filter((name) => !shared.has(name)).toSorted(),
+        ]),
     );
     const named = Object.fromEntries(listings.map(({ name, fields }) => [name, fields.toSorted()]));
     expect(named).toEqual(required);

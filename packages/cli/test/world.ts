@@ -1,8 +1,7 @@
 import * as Domain from "@alchemy.run/domain";
 import { type Actor, CurrentActor } from "@noteit/domain/current-actor.context";
 import { HarnessSessionLookupLive } from "@noteit/domain/harness-session.middleware";
-import { NoteitHandlers } from "@noteit/domain/noteit.handlers";
-import { Noteit } from "@noteit/domain/noteit.model";
+import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
 import { noAttachmentFiles } from "@noteit/domain/note/attachment-files.external";
 import type { UploadStorage } from "@noteit/domain/note/upload-storage";
 import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";

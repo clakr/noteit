@@ -1,7 +1,9 @@
 import * as Domain from "@alchemy.run/domain";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { Session } from "../session.middleware.ts";
 import { toolDescription } from "../tool-description.ts";
+import { GuideIndex, GuidePages } from "./guide-text.ts";
 import { GuideTopic } from "./guide-topic.ts";
 
 export const GuideInput = {
@@ -28,3 +30,9 @@ export class Guide extends Domain.Query(
     ),
   },
 ) {}
+
+export const GuideLive = Guide.toLayer(
+  Effect.succeed(({ topic }) =>
+    Effect.succeed({ guide: topic === undefined ? GuideIndex : GuidePages[topic] }),
+  ),
+);
