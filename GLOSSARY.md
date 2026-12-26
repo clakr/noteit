@@ -16,6 +16,10 @@ _Avoid_: Column, bucket, list
 A unit of work in one project. It may have a parent task and sits in at most one section of its project.
 _Avoid_: Todo, item, issue, ticket
 
+**Task index**:
+One user's record of which project each of their tasks is in, so a task can be found from its id alone.
+_Avoid_: Task registry, task directory
+
 **Subtask**:
 A task that has a parent task. Subtasks nest to any depth, and a subtask's section is independent of its parent's.
 _Avoid_: Child item, checklist item
@@ -67,7 +71,7 @@ Someone who signs in to noteit. Each user has their own space, which no other us
 _Avoid_: Owner, account, member, tenant
 
 **Space**:
-Everything one user has: their projects, their people directory and their activity log. A project lives in the space of the user who created it.
+Everything one user has: their projects, their people directory, their task index and their activity log. A project lives in the space of the user who created it.
 _Avoid_: Workspace, tenant, account
 
 **Login provider**:
