@@ -24,6 +24,10 @@ _Avoid_: Task registry, task directory
 A task that has a parent task. Subtasks nest to any depth, and a subtask's section is independent of its parent's.
 _Avoid_: Child item, checklist item
 
+**Sibling task**:
+A task with the same parent as another task. Top-level tasks have no siblings.
+_Avoid_: Peer task, neighbour
+
 **Description**:
 The Markdown body of a task that holds its context.
 _Avoid_: Body, details
