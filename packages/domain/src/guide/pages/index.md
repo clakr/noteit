@@ -33,7 +33,7 @@ The CLI prints the reply as JSON on stdout. A rejection is printed as JSON on st
 
 ## Ids and retries
 
-You choose the id of everything you create: `projectId`, `sectionId`, `taskId`, `personId`, `sourceId`, `noteId`, `attachmentId`. Use a fresh unique value, such as a UUID. To find ids later, call `ProjectOutline`, `ListPeople` and `FindPeople` for people, or `ListSources` for sources.
+You choose the id of everything you create: `projectId`, `sectionId`, `taskId`, `personId`, `sourceId`, `noteId`, `attachmentId`. Each must be a UUID, such as a fresh UUID v4, in upper or lower case. A call with any other id fails with "Send a UUID" and changes nothing. To find ids later, call `ProjectOutline`, `ListPeople` and `FindPeople` for people, or `ListSources` for sources.
 
 To retry a create safely, resend the same `commandId` (the `--command-id` flag, or `commandId` next to `input` over MCP) and the same id. The retry is then the same write, never a duplicate. A new `commandId` with an id that already exists is rejected (`ProjectAlreadyExists`, `SectionAlreadyExists`, `TaskAlreadyExists`, `PersonAlreadyExists`, `SourceAlreadyExists`, `NoteAlreadyExists`).
 

@@ -16,6 +16,7 @@ import { apiCommand } from "../src/api-command.ts";
 import { actor, world } from "./world.ts";
 import {
   attachment1,
+  design,
   note1,
   note2,
   person1,
@@ -497,5 +498,98 @@ it.effect("the CLI refuses an unknown guide topic, naming the topics there are",
       `Invalid value for flag --topic: "billing". Expected: ${topics}`,
     );
     expect(json.exit).toContain(`Invalid input for guide: Expected ${topics}`);
+  }),
+);
+
+const idWrites = (id: (uuid: string) => string) => {
+  const at = { spaceId: actor.userId, projectId: id(website) };
+  const source = { sourceId: id(sessionSource) };
+  const onTask = { source, ...at, taskId: id(task1) };
+  return [
+    [
+      "sourceId",
+      "CreateSource",
+      {
+        spaceId: actor.userId,
+        sourceId: id(sessionSource),
+        name: "This session",
+        kind: sessionKind,
+      },
+    ],
+    ["projectId", "CreateProject", { source, ...at, name: "Website" }],
+    ["sectionId", "CreateSection", { source, ...at, sectionId: id(design), name: "Design" }],
+    ["taskId", "CreateTask", { ...onTask, title: "Homepage" }],
+    [
+      "personId",
+      "CreatePerson",
+      { source, spaceId: actor.userId, personId: id(person1), name: "Carla" },
+    ],
+    ["noteId", "AddNote", { ...onTask, noteId: id(note1), body: "Shipped" }],
+    [
+      "attachmentId",
+      "DeleteAttachment",
+      { ...onTask, noteId: id(note1), attachmentId: id(attachment1) },
+    ],
+  ] as const;
+};
+
+const sendViaMcp = (writes: ReadonlyArray<readonly [kind: string, call: string, input: object]>) =>
+  Effect.gen(function* () {
+    const mcp = yield* McpTest.makeClient(AgentMcp, { protocols: [McpProtocol.v2026_07_28] });
+    const out: Record<string, string> = {};
+    for (const [kind, call, input] of writes) {
+      const result = yield* mcp.callTool({
+        name: DomainAi.toolName({ api: "AgentApi", name: call, operation: "send" }),
+        arguments: { input },
+      });
+      const [content] = result.content;
+      out[kind] = content?.type === "text" ? content.text : JSON.stringify(result);
+    }
+    return out;
+  }).pipe(Effect.scoped, Effect.provide(World));
+
+it.effect("refuses each kind of id that isn't a UUID, saying to send one", () =>
+  Effect.gen(function* () {
+    const out = yield* sendViaMcp(idWrites((uuid) => `not-a-uuid-${uuid.slice(0, 4)}`));
+    expect(Object.keys(out)).toHaveLength(7);
+    for (const [kind, text] of Object.entries(out)) {
+      expect(text).toContain(`Send a UUID\n  at ["input"]["${kind}"]`);
+    }
+  }),
+);
+
+it.effect("accepts each kind of id as an uppercase UUID", () =>
+  Effect.gen(function* () {
+    const out = yield* sendViaMcp(idWrites((uuid) => uuid.toUpperCase()));
+    expect(Object.values(out).map((text) => JSON.parse(text)._tag)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      "NoSuchAttachment",
+    ]);
+  }),
+);
+
+it.effect("MCP and the CLI both say to send a UUID", () =>
+  Effect.gen(function* () {
+    const [, call, input] = idWrites((uuid) => (uuid === task1 ? "t-homepage" : uuid))[3];
+    const mcp = yield* sendViaMcp([["taskId", call, input]]);
+    const cli = yield* Command.runWith(apiCommand, { version: "0.0.0" })([
+      kebab(call),
+      "--json",
+      JSON.stringify({ input }),
+    ]).pipe(
+      Effect.exit,
+      Effect.map(String),
+      Effect.provide(Domain.protocolInProcess(AgentApi)),
+      Effect.provide(World),
+      Effect.provide(NodeServices.layer),
+    );
+    const message = `Send a UUID\n  at ["input"]["taskId"]`;
+    expect(mcp["taskId"]).toContain(message);
+    expect(cli).toContain(message);
   }),
 );

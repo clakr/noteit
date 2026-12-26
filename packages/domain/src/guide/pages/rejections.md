@@ -1,6 +1,6 @@
 # Rejections
 
-A rejected call changes nothing (it is only recorded in the activity log) and answers with a typed rejection: a `_tag` plus the fields you need to fix the call. Fix it and send it again. `CommandIdReused` and `ConsistencyTimeout` aren't recorded in the log, and after `ConsistencyTimeout` the write has gone through.
+A rejected call changes nothing (it is only recorded in the activity log) and answers with a typed rejection: a `_tag` plus the fields you need to fix the call. Fix it and send it again. `CommandIdReused` and `ConsistencyTimeout` aren't recorded in the log, and after `ConsistencyTimeout` the write has gone through. An id that isn't a UUID fails before any of this, with "Send a UUID": that is not a rejection, and it isn't recorded in the log.
 
 | Rejection | What to do |
 |---|---|
