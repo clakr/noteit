@@ -24,7 +24,8 @@ import {
 import { usePeople } from "@/components/person-name.tsx";
 import { StatusIcon, statusIcons } from "@/components/task-state.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { formatFollowUpDate, isBeforeToday, localNow } from "@/follow-up-date.ts";
+import { formatFollowUpDate, isBeforeToday } from "@/follow-up-date.ts";
+import { localNow } from "@/local-time.ts";
 import { initialsOf } from "@/initials.ts";
 import { taskLink } from "@/links.ts";
 import type { NoteitReads } from "@/noteit-reads.ts";

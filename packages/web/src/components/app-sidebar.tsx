@@ -1,4 +1,5 @@
 import { ProjectId } from "@noteit/domain/project/project.id";
+import type { ProjectSummary } from "@noteit/domain/project/project-list.view";
 import { TaskId } from "@noteit/domain/task/task.id";
 import type { CopiedProfile } from "@noteit/domain/user/profile";
 import {
@@ -15,9 +16,9 @@ import {
   IconUser,
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useLinkProps, useNavigate, useParams } from "@tanstack/react-router";
 import * as Option from "effect/Option";
-import { useRef, useState } from "react";
+import { type ComponentPropsWithRef, type ReactNode, useRef, useState } from "react";
 import { isTheme, useTheme } from "@/components/theme-provider.tsx";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Calendar } from "@/components/ui/calendar";
@@ -48,17 +49,18 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import type { NoteitReads } from "@/noteit-reads.ts";
 import { listProjects, projectOutline, taskContext } from "@/queries.ts";
-import { calendarLocale, dayToday, type DayDate, monthOf, parseDay } from "@/day.ts";
+import {
+  calendarDayToday,
+  calendarLocale,
+  monthOfCalendarDay,
+  parseCalendarDay,
+} from "@/calendar-day.ts";
 import { initialsOf } from "@/initials.ts";
 import { projectLink } from "@/links.ts";
 
-function SwitcherProjects({
-  reads,
-  openProjectId,
-}: {
-  reads: NoteitReads;
-  openProjectId: ProjectId | undefined;
-}) {
+type OpenInSwitcher = ProjectId | "all projects" | undefined;
+
+function SwitcherProjects({ reads, open }: { reads: NoteitReads; open: OpenInSwitcher }) {
   const projects = useQuery(listProjects(reads));
   if (projects.isPending) return <SidebarMenuSkeleton aria-label="Loading projects" showIcon />;
   if (projects.isError)
@@ -70,29 +72,53 @@ function SwitcherProjects({
     );
   if (projects.data.projects.length === 0)
     return <p className="px-2 py-1.5 text-xs text-muted-foreground">No projects yet</p>;
-  return projects.data.projects.map((project) => {
-    const isOpen = project.projectId === openProjectId;
-    return (
-      <DropdownMenuItem
-        key={project.projectId}
-        render={<Link {...projectLink(project)} {...(isOpen ? { "aria-current": "true" } : {})} />}
-      >
-        <IconFolder />
-        {project.name}
-        {isOpen && <IconCheck className="ms-auto" />}
-      </DropdownMenuItem>
-    );
-  });
+  return projects.data.projects.map((project) => (
+    <ProjectItem key={project.projectId} project={project} open={project.projectId === open} />
+  ));
+}
+
+function SwitcherItem({
+  linkProps,
+  open,
+  children,
+}: {
+  linkProps: ComponentPropsWithRef<"a">;
+  open: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <DropdownMenuItem render={<a {...linkProps} aria-current={open ? "true" : undefined} />}>
+      {children}
+      {open && <IconCheck className="ms-auto" />}
+    </DropdownMenuItem>
+  );
+}
+
+function AllProjectsItem({ open }: { open: boolean }) {
+  return (
+    <SwitcherItem linkProps={useLinkProps({ to: "/" })} open={open}>
+      All projects
+    </SwitcherItem>
+  );
+}
+
+function ProjectItem({ project, open }: { project: typeof ProjectSummary.Type; open: boolean }) {
+  return (
+    <SwitcherItem linkProps={useLinkProps(projectLink(project))} open={open}>
+      <IconFolder />
+      {project.name}
+    </SwitcherItem>
+  );
 }
 
 function ProjectSwitcher({
   reads,
   name,
-  openProjectId,
+  open,
 }: {
   reads: NoteitReads;
   name: string | undefined;
-  openProjectId: ProjectId | undefined;
+  open: OpenInSwitcher;
 }) {
   const { isMobile } = useSidebar();
   return (
@@ -123,9 +149,9 @@ function ProjectSwitcher({
             align="start"
             className="min-w-56"
           >
-            <DropdownMenuItem render={<Link to="/" />}>All projects</DropdownMenuItem>
+            <AllProjectsItem open={open === "all projects"} />
             <DropdownMenuSeparator />
-            <SwitcherProjects reads={reads} openProjectId={openProjectId} />
+            <SwitcherProjects reads={reads} open={open} />
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>
@@ -142,7 +168,7 @@ function SwitcherOnProject({ reads, projectId }: { reads: NoteitReads; projectId
     <ProjectSwitcher
       reads={reads}
       name={nameOf(outline, outline.data?.project.name)}
-      openProjectId={projectId}
+      open={projectId}
     />
   );
 }
@@ -153,7 +179,7 @@ function SwitcherOnTask({ reads, taskId }: { reads: NoteitReads; taskId: TaskId 
     <ProjectSwitcher
       reads={reads}
       name={nameOf(context, context.data?.project.name)}
-      openProjectId={context.data?.project.projectId}
+      open={context.data?.project.projectId}
     />
   );
 }
@@ -163,19 +189,16 @@ function Switcher({ reads }: { reads: NoteitReads }) {
   if (taskId !== undefined) return <SwitcherOnTask reads={reads} taskId={TaskId.make(taskId)} />;
   if (projectId !== undefined)
     return <SwitcherOnProject reads={reads} projectId={ProjectId.make(projectId)} />;
-  return <ProjectSwitcher reads={reads} name="All projects" openProjectId={undefined} />;
+  return <ProjectSwitcher reads={reads} name="All projects" open="all projects" />;
 }
 
-function DayCalendar({ today, open }: { today: DayDate; open: DayDate | undefined }) {
+function SidebarDays() {
   const navigate = useNavigate();
   const { state } = useSidebar();
-  const shownFor = open ?? today;
-  const [month, setMonth] = useState(monthOf(shownFor));
-  const [monthShownFor, setMonthShownFor] = useState(shownFor);
-  if (monthShownFor !== shownFor) {
-    setMonthShownFor(shownFor);
-    setMonth(monthOf(shownFor));
-  }
+  const { date } = useParams({ strict: false });
+  const today = calendarDayToday(Date.now());
+  const open = date === undefined ? undefined : Option.getOrUndefined(parseCalendarDay(date));
+  const [calendarClicks, setCalendarClicks] = useState(0);
   return (
     <SidebarGroup>
       <SidebarMenu>
@@ -183,6 +206,7 @@ function DayCalendar({ today, open }: { today: DayDate; open: DayDate | undefine
           <SidebarMenuButton
             tooltip="Calendar"
             isActive={open !== undefined}
+            onClick={() => setCalendarClicks((clicks) => clicks + 1)}
             render={<Link to="/days/$date" params={{ date: today }} />}
           >
             <IconCalendar />
@@ -192,12 +216,12 @@ function DayCalendar({ today, open }: { today: DayDate; open: DayDate | undefine
       </SidebarMenu>
       {state === "expanded" && (
         <Calendar
+          key={`${open ?? "no open day"} ${calendarClicks}`}
           className="w-full bg-transparent px-0"
           locale={calendarLocale(navigator.language)}
           today={today}
           value={open ?? null}
-          month={month}
-          onMonthChange={setMonth}
+          defaultMonth={monthOfCalendarDay(open ?? today)}
           onValueChange={(value) => {
             if (typeof value === "string")
               void navigate({ to: "/days/$date", params: { date: value } });
@@ -206,12 +230,6 @@ function DayCalendar({ today, open }: { today: DayDate; open: DayDate | undefine
       )}
     </SidebarGroup>
   );
-}
-
-function SidebarDays() {
-  const { date } = useParams({ strict: false });
-  const open = date === undefined ? undefined : Option.getOrUndefined(parseDay(date));
-  return <DayCalendar today={dayToday(Date.now())} open={open} />;
 }
 
 function UserAvatar({ profile }: { profile: CopiedProfile | null }) {

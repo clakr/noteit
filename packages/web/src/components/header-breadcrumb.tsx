@@ -20,7 +20,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { dayTitle } from "@/day.ts";
+import { dayPageTitle } from "@/calendar-day.ts";
 import type { NoteitReads } from "@/noteit-reads.ts";
 import { projectOutline, taskContext } from "@/queries.ts";
 import { projectLink, taskLink } from "@/links.ts";
@@ -40,7 +40,7 @@ export function HeaderBreadcrumb({ reads }: { reads: NoteitReads }) {
   if (date !== undefined)
     return (
       <Trail
-        crumbs={[{ key: "day", content: <BreadcrumbPage>{dayTitle(date)}</BreadcrumbPage> }]}
+        crumbs={[{ key: "day", content: <BreadcrumbPage>{dayPageTitle(date)}</BreadcrumbPage> }]}
       />
     );
   return <Trail crumbs={[projectsPage]} />;

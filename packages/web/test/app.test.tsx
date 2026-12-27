@@ -361,7 +361,7 @@ describe("sidebar", () => {
     }));
     expect(items).toEqual([
       { name: "All projects", href: "/", current: null },
-      { name: "Website", href: `/projects/${website}/website`, current: "page" },
+      { name: "Website", href: `/projects/${website}/website`, current: "true" },
       { name: "Errands", href: `/projects/${errands}/errands`, current: null },
     ]);
     expect(menu.getAllByRole("separator")).toHaveLength(1);
@@ -371,6 +371,17 @@ describe("sidebar", () => {
     open(`/projects/${website}`, fakeReads({ ProjectOutline: () => Effect.fail(offline()) }));
     const nav = await sidebar();
     expect(await nav.findByRole("button", { name: "Project didn't load" })).toBeTruthy();
+  });
+
+  it("marks All projects in the switcher outside a project", async () => {
+    const user = userEvent.setup();
+    open("/", fakeReads());
+    const menu = await openSwitcher(user, "All projects");
+    await menu.findByRole("menuitem", { name: "Website" });
+    const current = (name: string) =>
+      menu.getByRole("menuitem", { name }).getAttribute("aria-current");
+    expect(current("All projects")).toBe("true");
+    expect(current("Website")).toBeNull();
   });
 
   it("marks the task's project in the switcher on a task page", async () => {
@@ -488,13 +499,8 @@ describe("calendar", () => {
   };
 
   const calendar = async () => within(await (await sidebar()).findByRole("grid"));
-  const day = (grid: Awaited<ReturnType<typeof calendar>>, value: string) => {
-    const cell = grid
-      .getAllByRole("gridcell")
-      .find((element) => element.dataset["value"] === value);
-    expect(cell).toBeDefined();
-    return cell!;
-  };
+  const day = (grid: Awaited<ReturnType<typeof calendar>>, name: string) =>
+    grid.getByRole("gridcell", { name });
 
   it("opens today's day page from the Calendar item, in the browser's time zone", async () => {
     earlyOnDec27InKiribati();
@@ -513,19 +519,21 @@ describe("calendar", () => {
     open("/", fakeReads());
     const grid = await calendar();
     expect((await sidebar()).getByText("December 2026")).toBeTruthy();
-    expect(day(grid, "2026-12-27").getAttribute("aria-current")).toBe("date");
-    expect(day(grid, "2026-12-26").getAttribute("aria-current")).toBeNull();
+    expect(day(grid, "Sunday, December 27, 2026").getAttribute("aria-current")).toBe("date");
+    expect(day(grid, "Saturday, December 26, 2026").getAttribute("aria-current")).toBeNull();
   });
 
   it("opens a day's page when the day is picked", async () => {
     earlyOnDec27InKiribati();
     const user = userEvent.setup();
     open("/", fakeReads());
-    await user.click(day(await calendar(), "2026-12-15"));
+    await user.click(day(await calendar(), "Tuesday, December 15, 2026"));
     expect(
       await (await page()).findByRole("heading", { name: "Tuesday, December 15, 2026" }),
     ).toBeTruthy();
-    expect(day(await calendar(), "2026-12-15").getAttribute("aria-selected")).toBe("true");
+    expect(day(await calendar(), "Tuesday, December 15, 2026").getAttribute("aria-selected")).toBe(
+      "true",
+    );
   });
 
   it("selects the open day and shows its month, then turns the month", async () => {
@@ -535,7 +543,9 @@ describe("calendar", () => {
     const nav = await sidebar();
     expect(await nav.findByText("March 2027")).toBeTruthy();
     expect(nav.getByRole("link", { name: "Calendar" }).hasAttribute("data-active")).toBe(true);
-    expect(day(await calendar(), "2027-03-05").getAttribute("aria-selected")).toBe("true");
+    expect(day(await calendar(), "Friday, March 5, 2027").getAttribute("aria-selected")).toBe(
+      "true",
+    );
     await user.click(nav.getByRole("button", { name: "Next month" }));
     expect(nav.getByText("April 2027")).toBeTruthy();
     await user.click(nav.getByRole("button", { name: "Previous month" }));
@@ -543,10 +553,35 @@ describe("calendar", () => {
     expect(nav.getByText("February 2027")).toBeTruthy();
     await user.click(nav.getByRole("link", { name: "Calendar" }));
     expect(await nav.findByText("December 2026")).toBeTruthy();
-    expect(day(await calendar(), "2026-12-27").getAttribute("aria-selected")).toBe("true");
+    expect(day(await calendar(), "Sunday, December 27, 2026").getAttribute("aria-selected")).toBe(
+      "true",
+    );
+  });
+
+  it.each([
+    ["the home page", "/"],
+    ["today's day page", "/days/2026-12-27"],
+  ])("shows today's month again when Calendar is clicked on %s", async (_, path) => {
+    earlyOnDec27InKiribati();
+    const user = userEvent.setup();
+    open(path, fakeReads());
+    const nav = await sidebar();
+    await nav.findByText("December 2026");
+    for (const _month of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+      await user.click(nav.getByRole("button", { name: "Previous month" }));
+    expect(nav.getByText("February 2026")).toBeTruthy();
+    await user.click(nav.getByRole("link", { name: "Calendar" }));
+    expect(
+      await (await page()).findByRole("heading", { name: "Sunday, December 27, 2026" }),
+    ).toBeTruthy();
+    expect(await nav.findByText("December 2026")).toBeTruthy();
+    expect(day(await calendar(), "Sunday, December 27, 2026").getAttribute("aria-selected")).toBe(
+      "true",
+    );
   });
 
   it("starts the week on the day the browser's locale starts it", async () => {
+    earlyOnDec27InKiribati();
     vi.spyOn(navigator, "language", "get").mockReturnValue("de-DE");
     open("/", fakeReads());
     const headers = (await calendar()).getAllByRole("columnheader");
@@ -554,6 +589,7 @@ describe("calendar", () => {
   });
 
   it("hides the month when the sidebar collapses to icons, keeping the Calendar item", async () => {
+    earlyOnDec27InKiribati();
     const user = userEvent.setup();
     open("/", fakeReads());
     await calendar();
