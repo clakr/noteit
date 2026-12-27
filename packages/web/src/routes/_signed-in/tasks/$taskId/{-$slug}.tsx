@@ -12,14 +12,14 @@ import {
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Fragment, useEffect, useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Markdown } from "@/components/markdown.tsx";
 import { NoteAttachments } from "@/components/note-attachments.tsx";
 import { NoteTime, useNow } from "@/components/note-time.tsx";
 import { ReadError } from "@/components/read-error.tsx";
 import { TaskActivity } from "@/components/task-activity.tsx";
 import { FamilyTree, hasFamily } from "@/components/task-family.tsx";
-import { PersonName } from "@/components/person-name.tsx";
+import { RequestedBy } from "@/components/person-name.tsx";
 import { TaskRelations } from "@/components/task-relations.tsx";
 import { StatusIcon } from "@/components/task-state.tsx";
 import { Badge } from "@/components/ui/badge";
@@ -255,17 +255,7 @@ function Task() {
             <h1 className="font-heading text-lg font-medium">{task.title}</h1>
             {task.blocked && <Badge variant="destructive">Blocked</Badge>}
           </div>
-          {task.requestedBy.length > 0 && (
-            <p className="text-xs text-muted-foreground">
-              Requested by{" "}
-              {task.requestedBy.map((personId, index) => (
-                <Fragment key={personId}>
-                  {index > 0 && ", "}
-                  <PersonName reads={reads} personId={personId} />
-                </Fragment>
-              ))}
-            </p>
-          )}
+          <RequestedBy reads={reads} requestedBy={task.requestedBy} />
         </div>
         <div className="flex items-center gap-1">
           <CopyTask forAgent={taskForAgent(project, task)} inMarkdown={taskAsMarkdown(task)} />

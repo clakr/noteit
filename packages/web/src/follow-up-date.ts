@@ -1,21 +1,22 @@
 import type { FollowUpDate } from "@noteit/domain/task/follow-up-date";
+import * as DateTime from "effect/DateTime";
 
-const pad = (value: number) => String(value).padStart(2, "0");
+export const localNow = (now: Date | number): DateTime.Zoned =>
+  DateTime.makeZonedUnsafe(now, { timeZone: DateTime.zoneMakeLocal() });
 
-const localDay = (now: Date): string =>
-  `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+const zoned = (now: Date | DateTime.Zoned): DateTime.Zoned =>
+  DateTime.isDateTime(now) ? now : localNow(now);
 
-export const isBeforeToday = (day: FollowUpDate, now: Date): boolean => day < localDay(now);
+export const isBeforeToday = (day: FollowUpDate, now: Date | DateTime.Zoned): boolean =>
+  DateTime.isLessThan(DateTime.makeUnsafe(day), DateTime.removeTime(zoned(now)));
 
-const monthDay = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });
-const monthDayYear = new Intl.DateTimeFormat("en", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-});
-
-export const formatFollowUpDate = (day: FollowUpDate, now: Date): string => {
-  // A date-time without an offset is read as local time (ECMAScript Date Time String Format).
-  const local = new Date(`${day}T00:00`);
-  return (local.getFullYear() === now.getFullYear() ? monthDay : monthDayYear).format(local);
+export const formatFollowUpDate = (day: FollowUpDate, now: Date | DateTime.Zoned): string => {
+  const date = DateTime.makeUnsafe(day);
+  const sameYear = DateTime.getPartUtc(date, "year") === DateTime.getPart(zoned(now), "year");
+  return DateTime.formatUtc(date, {
+    locale: "en",
+    month: "short",
+    day: "numeric",
+    year: sameYear ? undefined : "numeric",
+  });
 };

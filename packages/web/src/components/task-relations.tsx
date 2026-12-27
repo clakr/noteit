@@ -2,11 +2,13 @@ import type { TaskContextResult } from "@noteit/domain/task/task-context.query";
 import type { ProjectId } from "@noteit/domain/project/project.id";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import type * as DateTime from "effect/DateTime";
+import * as Match from "effect/Match";
 import { type ReactNode, useId } from "react";
 import { Badge } from "@/components/ui/badge.tsx";
 import { PersonName } from "@/components/person-name.tsx";
 import { StatusIcon } from "@/components/task-state.tsx";
-import { formatFollowUpDate, isBeforeToday } from "@/follow-up-date.ts";
+import { formatFollowUpDate, isBeforeToday, localNow } from "@/follow-up-date.ts";
 import { taskLink } from "@/links.ts";
 import type { NoteitReads } from "@/noteit-reads.ts";
 import { listProjects } from "@/queries.ts";
@@ -73,14 +75,13 @@ function RelatesToRow({
   );
 }
 
-function WaitRow({ wait, reads, now }: { wait: Wait; reads: NoteitReads; now: Date }) {
+function WaitRow({ wait, reads, now }: { wait: Wait; reads: NoteitReads; now: DateTime.Zoned }) {
   return (
     <li className="flex items-center gap-2 text-sm">
-      {wait.on._tag === "Person" ? (
-        <PersonName reads={reads} personId={wait.on.personId} />
-      ) : (
-        <span>{wait.on.text}</span>
-      )}
+      {Match.valueTags(wait.on, {
+        Person: ({ personId }) => <PersonName reads={reads} personId={personId} />,
+        Text: ({ text }) => <span>{text}</span>,
+      })}
       {wait.followUpOn !== null && (
         <span
           className={
@@ -94,6 +95,12 @@ function WaitRow({ wait, reads, now }: { wait: Wait; reads: NoteitReads; now: Da
   );
 }
 
+const waitKey = (wait: Wait): string =>
+  Match.valueTags(wait.on, {
+    Person: ({ personId }) => `person:${personId}`,
+    Text: ({ text }) => `text:${text}`,
+  });
+
 export function TaskRelations({
   relations,
   reads,
@@ -106,6 +113,7 @@ export function TaskRelations({
   now: number;
 }) {
   if (Object.values(relations).every((group) => group.length === 0)) return null;
+  const localTime = localNow(now);
   return (
     <section aria-labelledby="relations" className="flex flex-col gap-3">
       <h2 id="relations" className="text-sm font-medium text-muted-foreground">
@@ -138,12 +146,7 @@ export function TaskRelations({
       </Group>
       <Group label="Waiting on">
         {relations.waitingOn.map((wait) => (
-          <WaitRow
-            key={wait.on._tag === "Person" ? wait.on.personId : wait.on.text}
-            wait={wait}
-            reads={reads}
-            now={new Date(now)}
-          />
+          <WaitRow key={waitKey(wait)} wait={wait} reads={reads} now={localTime} />
         ))}
       </Group>
     </section>

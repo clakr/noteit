@@ -2041,8 +2041,7 @@ describe("relations", () => {
       `/tasks/${mockups}`,
       withRelations({ blockedBy: [related(aTask, "Order fonts")] }, { blocked: true }),
     );
-    const header = within((await screen.findByRole("heading", { level: 1 })).closest("header")!);
-    expect(header.getByText("Blocked")).toBeTruthy();
+    expect(await (await page()).findByText("Blocked")).toBeTruthy();
   });
 
   it("leaves the Blocked marker off when the task isn't blocked", async () => {
@@ -2059,11 +2058,36 @@ describe("relations", () => {
 
   it("says who requested the task under its title", async () => {
     open(`/tasks/${mockups}`, withRelations({}, { requestedBy: [customer, supplier, stranger] }));
-    const header = within((await screen.findByRole("heading", { level: 1 })).closest("header")!);
-    expect((await header.findByText(/^Requested by/)).textContent).toBe(
+    const main = await page();
+    expect((await main.findByText(/^Requested by/)).textContent).toBe(
       "Requested by Ana, Ben, Unknown person",
     );
-    expect(header.getByText("Unknown person").className).toContain("text-muted-foreground");
+    expect(main.getByText("Unknown person").className).toContain("text-muted-foreground");
+  });
+
+  it("shows no Requested by line and no names until the people have loaded", async () => {
+    open(
+      `/tasks/${mockups}`,
+      fakeReads({
+        ...withRelations(
+          {
+            waitingOn: [
+              { on: { _tag: "Person", personId: customer }, followUpOn: null },
+              { on: { _tag: "Text", text: "The printer's quote" }, followUpOn: null },
+            ],
+          },
+          { requestedBy: [customer, supplier] },
+        ),
+        ListPeople: () => Effect.never,
+      }),
+    );
+    const waits = within((await relations()).getByRole("list", { name: "Waiting on" }));
+    expect(waits.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "",
+      "The printer's quote",
+    ]);
+    expect(screen.queryByText(/Requested by/)).toBeNull();
+    expect(screen.queryByText("Unknown person")).toBeNull();
   });
 
   it("leaves Requested by off when nobody requested the task", async () => {
