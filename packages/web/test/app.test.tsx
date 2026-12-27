@@ -2,6 +2,8 @@ import { NoSuchProject } from "@noteit/domain/project/no-such-project.rejection"
 import { SectionId } from "@noteit/domain/project/section.id";
 import { AttachmentId } from "@noteit/domain/note/attachment.id";
 import { NoteId } from "@noteit/domain/note/note.id";
+import type { Reference } from "@noteit/domain/reference/reference";
+import { ReferenceId } from "@noteit/domain/reference/reference.id";
 import { Unauthorized } from "@noteit/domain/session.middleware";
 import type { Outline } from "@noteit/domain/project/project-outline.query";
 import type { ShownActivityEntry } from "@noteit/domain/activity/task-activity-log.query";
@@ -3003,6 +3005,224 @@ describe("out-of-date notes", () => {
         await screen.findByRole("menuitemcheckbox", { name: "Show out-of-date notes" })
       ).getAttribute("aria-checked"),
     ).toBe("true");
+  });
+});
+
+describe("references", () => {
+  const brandSite = ReferenceId.make("62ced6f1-7164-4816-b31d-0c0b879ed22a");
+  const quote = ReferenceId.make("91a0c644-ae9b-4ef9-9faf-13f7c7aa85e8");
+  const oldGuide = ReferenceId.make("7050698c-d478-4a00-ad20-c2cd8e558dff");
+  const logoShot = AttachmentId.make("bb636218-6a2f-428a-8393-c659cc53fcc1");
+  const guidePdf = AttachmentId.make("9b938c6d-a8fd-4292-a3d2-946378b44706");
+  const reference = (
+    referenceId: ReferenceId,
+    title: string,
+    details: Partial<Reference> = {},
+  ): Reference => ({
+    referenceId,
+    title,
+    url: null,
+    body: null,
+    files: [],
+    late: false,
+    removed: false,
+    ...details,
+  });
+  const file = (attachmentId: AttachmentId, fileName: string, contentType: string) => ({
+    attachmentId,
+    fileName,
+    contentType,
+    size: 1024,
+    deleted: false,
+  });
+  const brand = reference(brandSite, "Brand website", {
+    url: "https://brand.example/about",
+    body: "Fresh bread, **baked daily**.",
+    files: [
+      file(logoShot, "logo.png", "image/png"),
+      file(guidePdf, "brand guide.pdf", "application/pdf"),
+    ],
+  });
+  const printerQuote = reference(quote, "Printer's quote", { body: "Total: 1,200", late: true });
+  const removed = reference(oldGuide, "Old brand guide", {
+    url: "https://brand.example/old-guide",
+    body: "Superseded",
+    files: [{ ...file(guidePdf, "old guide.pdf", "application/pdf"), deleted: true }],
+    removed: true,
+  });
+  const withReferences = (
+    references: ReadonlyArray<Reference>,
+    notes: TaskContextResult["notes"] = [],
+  ) =>
+    fakeReads({
+      TaskContext: () => Effect.succeed({ ...mockupsContext("", notes), references }),
+    });
+  const section = (main: ReturnType<typeof within>) =>
+    main.getByRole("region", { name: "References" });
+  const cardOf = (text: HTMLElement) => text.closest<HTMLElement>("[data-slot=card]");
+  const iconsIn = (element: HTMLElement | null) =>
+    Array.from(
+      element?.querySelectorAll("svg") ?? [],
+      (svg) => svg.getAttribute("class")?.match(/tabler-icon-[a-z-]+/)?.[0],
+    );
+
+  it("lists each reference as a card below the notes and above the activity", async () => {
+    open(`/tasks/${mockups}`, withReferences([brand, printerQuote]));
+    const main = await page();
+    await main.findByText("Brand website");
+    const references = section(main);
+    expect(references.querySelector("h2")?.textContent).toBe("References · 2");
+    const notes = main.getByRole("region", { name: "Notes" });
+    const activity = main.getByRole("region", { name: "Activity" });
+    expect(
+      notes.compareDocumentPosition(references) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      references.compareDocumentPosition(activity) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    const items = Array.from(
+      within(references)
+        .getByRole("list", { name: "References" })
+        .querySelectorAll<HTMLElement>(":scope > li"),
+    );
+    expect(items).toHaveLength(2);
+    const [brandItem, quoteItem] = items.map((item) => within(item));
+
+    const link = brandItem!.getByRole("link", { name: /Brand website/ });
+    expect(link.getAttribute("href")).toBe("https://brand.example/about");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener");
+    expect(iconsIn(link)).toEqual(["tabler-icon-external-link"]);
+    expect(iconsIn(cardOf(link))).toContain("tabler-icon-bookmark");
+    expect(brandItem!.getByText("baked daily").tagName).toBe("STRONG");
+    expect(
+      brandItem!
+        .getAllByRole("img")
+        .map((img) => [img.getAttribute("alt"), img.getAttribute("src")]),
+    ).toEqual([["logo.png", `/attachments/u-ana/${website}/${mockups}/${logoShot}`]]);
+    expect(brandItem!.getByRole("link", { name: "brand guide.pdf" }).getAttribute("href")).toBe(
+      `/attachments/u-ana/${website}/${mockups}/${guidePdf}`,
+    );
+    expect(brandItem!.queryByText("after completion")).toBeNull();
+
+    expect(quoteItem!.queryByRole("link")).toBeNull();
+    expect(iconsIn(cardOf(quoteItem!.getByText("Printer's quote")))).toEqual([
+      "tabler-icon-bookmark",
+    ]);
+    expect(quoteItem!.getByText("Total: 1,200")).toBeTruthy();
+    expect(quoteItem!.getByText("after completion")).toBeTruthy();
+    expect(main.queryByRole("button", { name: "Remove reference" })).toBeNull();
+  });
+
+  it("hides the section, and View options, when the task has no references to show", async () => {
+    open(`/tasks/${mockups}`, withReferences([]));
+    const main = await page();
+    await main.findByText("No notes yet.");
+    expect(main.queryByRole("region", { name: "References" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "View options" })).toBeNull();
+  });
+
+  it("hides removed references by default, and shows them muted from View options, remembering it in the URL", async () => {
+    const user = userEvent.setup();
+    const history = createMemoryHistory({ initialEntries: [`/tasks/${mockups}`] });
+    render(<App reads={withReferences([brand, removed])} history={history} />);
+    const main = await page();
+    await main.findByText("Brand website");
+    expect(section(main).querySelector("h2")?.textContent).toBe("References · 1");
+    expect(main.queryByText("Old brand guide")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "View options" }));
+    expect(screen.queryByRole("menuitemcheckbox", { name: "Show out-of-date notes" })).toBeNull();
+    const showRemoved = await screen.findByRole("menuitemcheckbox", {
+      name: "Show removed references",
+    });
+    expect(showRemoved.getAttribute("aria-checked")).toBe("false");
+    await user.click(showRemoved);
+    const title = await main.findByText("Old brand guide");
+    expect(history.location.search).toBe("?removed=show");
+    expect(section(main).querySelector("h2")?.textContent).toBe("References · 2");
+    const card = cardOf(title);
+    expect(card?.classList).toContain("text-muted-foreground");
+    expect(within(card!).getByText("removed")).toBeTruthy();
+    const link = within(card!).getByRole("link", { name: /Old brand guide/ });
+    expect(link.getAttribute("href")).toBe("https://brand.example/old-guide");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(within(card!).queryByRole("link", { name: "old guide.pdf" })).toBeNull();
+    expect(cardOf(main.getByText("Brand website"))?.classList).not.toContain(
+      "text-muted-foreground",
+    );
+    expect(within(cardOf(main.getByText("Brand website"))!).queryByText("removed")).toBeNull();
+  });
+
+  it("shows only removed references when every one is removed, from View options", async () => {
+    const user = userEvent.setup();
+    open(`/tasks/${mockups}`, withReferences([removed]));
+    const main = await page();
+    await main.findByText("No notes yet.");
+    expect(main.queryByRole("region", { name: "References" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "View options" }));
+    await user.click(
+      await screen.findByRole("menuitemcheckbox", { name: "Show removed references" }),
+    );
+    expect(await main.findByText("Old brand guide")).toBeTruthy();
+    expect(section(main).querySelector("h2")?.textContent).toBe("References · 1");
+  });
+
+  it("keeps showing out-of-date notes and removed references apart in the URL", async () => {
+    const user = userEvent.setup();
+    const notes: TaskContextResult["notes"] = [
+      {
+        noteId: blue,
+        body: "Use the blue palette",
+        late: false,
+        attachments: [],
+        fyi: null,
+        replacedBy: green,
+        addedAt: null,
+        editedAt: null,
+      },
+      {
+        noteId: green,
+        body: "Use the green palette",
+        late: false,
+        attachments: [],
+        fyi: null,
+        replacedBy: null,
+        addedAt: null,
+        editedAt: null,
+      },
+    ];
+    const history = createMemoryHistory({
+      initialEntries: [`/tasks/${mockups}?outdated=show&removed=show`],
+    });
+    render(<App reads={withReferences([brand, removed], notes)} history={history} />);
+    const main = await page();
+    expect(await main.findByText("Old brand guide")).toBeTruthy();
+    expect(main.getByText("Use the blue palette")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "View options" }));
+    await user.click(
+      await screen.findByRole("menuitemcheckbox", { name: "Show removed references" }),
+    );
+    await waitFor(() => expect(main.queryByText("Old brand guide")).toBeNull());
+    expect(main.getByText("Use the blue palette")).toBeTruthy();
+    expect(history.location.search).toBe("?outdated=show");
+
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "View options" }));
+    await user.click(
+      await screen.findByRole("menuitemcheckbox", { name: "Show out-of-date notes" }),
+    );
+    await waitFor(() => expect(main.queryByText("Use the blue palette")).toBeNull());
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "View options" }));
+    await user.click(
+      await screen.findByRole("menuitemcheckbox", { name: "Show removed references" }),
+    );
+    expect(await main.findByText("Old brand guide")).toBeTruthy();
+    expect(main.queryByText("Use the blue palette")).toBeNull();
+    expect(history.location.search).toBe("?removed=show");
   });
 });
 

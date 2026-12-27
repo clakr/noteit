@@ -1,6 +1,7 @@
 import { AttachmentId } from "@noteit/domain/note/attachment.id";
 import { NoteId } from "@noteit/domain/note/note.id";
 import { ProjectId } from "@noteit/domain/project/project.id";
+import { ReferenceId } from "@noteit/domain/reference/reference.id";
 import { SourceId } from "@noteit/domain/source/source.id";
 import { TaskId } from "@noteit/domain/task/task.id";
 
@@ -17,3 +18,10 @@ export const sessionSource = SourceId.make("63f88789-de92-49c8-8d06-7a4019bac077
 export const shotAttachment = AttachmentId.make("37b0f426-573b-42cc-b0fb-ef3fd61bee6b");
 export const task1 = TaskId.make("fe0aaf11-c182-4726-bf32-ac0f6a1ccdcd");
 export const website = ProjectId.make("3a6441bc-13e8-4878-bf98-4d9c1fa6370d");
+export const brandReference = ReferenceId.make("bd266152-5e0f-4f07-a4d0-76f5358b2431");
+export const guideAttachment = AttachmentId.make("ea60787f-590f-4619-8408-f186263707c8");
+export const withdrawnReference = ReferenceId.make("f7016bc9-2a29-4828-bb9a-7a567fdf7c8c");
+export const withdrawnAttachment = AttachmentId.make("1c3cb8a5-2aa0-44f1-8a43-580131fb7ef8");
+export const elsewhereAttachment = AttachmentId.make("0a9f6519-cf65-45b3-b7bf-d813452abd24");
+export const elsewhereReference = ReferenceId.make("07b4bea8-9d67-47c2-830c-d30127c785da");
+export const shop = ProjectId.make("c0a79f56-44b5-4438-bd69-c44488928206");
