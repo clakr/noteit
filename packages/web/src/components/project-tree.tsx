@@ -10,8 +10,13 @@ import {
 } from "@ui-sdk/react/tree";
 import { cn } from "cn";
 import { StatusIcon } from "@/components/task-state.tsx";
-
-type Task = (typeof Outline.Type)["tasks"][number];
+import { connectionIcons } from "@/components/connection-label.tsx";
+import {
+  type BlockedOrWaiting,
+  blockedOrWaiting,
+  type OutlineTask,
+  outlineTree,
+} from "@/task-order.ts";
 
 type Node =
   | {
@@ -23,7 +28,8 @@ type Node =
   | {
       readonly kind: "task";
       readonly value: string;
-      readonly task: Task;
+      readonly task: OutlineTask;
+      readonly marker: BlockedOrWaiting | undefined;
       readonly children: ReadonlyArray<Node>;
     };
 
@@ -32,18 +38,16 @@ const taskValue = (id: string) => `task:${id}`;
 const TaskPrefix = "task:";
 
 const buildNodes = (outline: typeof Outline.Type, showCompleted: boolean): ReadonlyArray<Node> => {
-  const taskNodes = (parentId: string | null, sectionId: string | null): ReadonlyArray<Node> =>
-    outline.tasks
-      .filter((task) =>
-        parentId === null
-          ? task.parentId === null && task.sectionId === sectionId
-          : task.parentId === parentId,
-      )
+  const tree = outlineTree(outline.tasks);
+  const markerOf = blockedOrWaiting(outline.tasks);
+  const taskNodes = (tasks: ReadonlyArray<OutlineTask>): ReadonlyArray<Node> =>
+    tasks
       .map((task): Node => ({
         kind: "task",
         value: taskValue(task.id),
         task,
-        children: taskNodes(task.id, null),
+        marker: markerOf(task),
+        children: taskNodes(tree.subtasksOf(task.id)),
       }))
       .filter(
         (node) =>
@@ -53,12 +57,12 @@ const buildNodes = (outline: typeof Outline.Type, showCompleted: boolean): Reado
           node.children.length > 0,
       );
   return [
-    ...taskNodes(null, null),
+    ...taskNodes(tree.topLevelIn(null)),
     ...outline.sections.map((section): Node => ({
       kind: "section",
       value: sectionValue(section.id),
       name: section.name,
-      children: taskNodes(null, section.id),
+      children: taskNodes(tree.topLevelIn(section.id)),
     })),
   ];
 };
@@ -69,6 +73,16 @@ const toData = (nodes: ReadonlyArray<Node>): TreeItemData[] =>
     label: node.kind === "section" ? node.name : node.task.title,
     ...(node.children.length > 0 ? { children: toData(node.children) } : {}),
   }));
+
+const markers = {
+  blocked: { Icon: connectionIcons.blocking, label: "Blocked" },
+  "waiting on": { Icon: connectionIcons.waitingOn, label: "Waiting on" },
+} satisfies Record<BlockedOrWaiting, unknown>;
+
+function TaskMarker({ marker }: { marker: BlockedOrWaiting }) {
+  const { Icon, label } = markers[marker];
+  return <Icon role="img" aria-label={label} className="size-3.5 shrink-0 text-muted-foreground" />;
+}
 
 function Indicator({ show }: { show: boolean }) {
   return show ? (
@@ -110,6 +124,7 @@ function Items({ nodes }: { nodes: ReadonlyArray<Node> }) {
             >
               {node.task.title}
             </span>
+            {node.marker !== undefined && <TaskMarker marker={node.marker} />}
           </>
         )}
       </TreeItemLabel>

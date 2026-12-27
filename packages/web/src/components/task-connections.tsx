@@ -1,12 +1,15 @@
 import type { Person } from "@noteit/domain/people/person";
+import type { Outline } from "@noteit/domain/project/project-outline.query";
 import type { TaskContextResult } from "@noteit/domain/task/task-context.query";
 import type { TaskId } from "@noteit/domain/task/task.id";
 import { IconCalendar, IconHourglass } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
+import * as Arr from "effect/Array";
 import type * as DateTime from "effect/DateTime";
 import * as Match from "effect/Match";
+import * as Order from "effect/Order";
 import { type ReactNode, useId } from "react";
 import {
   CurrentNode,
@@ -29,7 +32,8 @@ import { localNow } from "@/local-time.ts";
 import { initialsOf } from "@/initials.ts";
 import { taskLink } from "@/links.ts";
 import type { NoteitReads } from "@/noteit-reads.ts";
-import { listProjects } from "@/queries.ts";
+import { listProjects, projectOutline } from "@/queries.ts";
+import { outlineTree } from "@/task-order.ts";
 
 type Relations = TaskContextResult["relations"];
 type CurrentTask = TaskContextResult["task"];
@@ -38,6 +42,26 @@ type RelatedTask = { readonly title: string; readonly status: CurrentTask["statu
 
 const subtasksOf = ({ task, subtree }: TaskContextResult) =>
   subtree.filter((subtask) => subtask.parentId === task.taskId);
+
+const inOutlineOrder = (
+  context: TaskContextResult,
+  outline: typeof Outline.Type | undefined,
+): ReadonlyArray<TaskContextResult["subtree"][number]> => {
+  if (outline === undefined) return subtasksOf(context);
+  const position = new Map(
+    outlineTree(outline.tasks)
+      .subtasksOf(context.task.taskId)
+      .map((subtask, index) => [subtask.id, index]),
+  );
+  return Arr.sort(
+    subtasksOf(context),
+    Order.mapInput(
+      Order.Number,
+      (subtask: TaskContextResult["subtree"][number]) =>
+        position.get(subtask.taskId) ?? Number.POSITIVE_INFINITY,
+    ),
+  );
+};
 
 export const hasConnections = (context: TaskContextResult): boolean =>
   context.ancestors.length > 0 ||
@@ -419,6 +443,7 @@ export function TaskConnections({
   now: number;
 }) {
   const localTime = localNow(now);
+  const outline = useQuery(projectOutline(reads, context.project.projectId));
   return (
     <div className="flex flex-col gap-6">
       <TaskList
@@ -432,7 +457,7 @@ export function TaskConnections({
       <TaskList
         connection="subtasks"
         relation={() => "Subtask"}
-        tasks={subtasksOf(context)}
+        tasks={inOutlineOrder(context, outline.data)}
         below={(taskId) => descendantCount(context.subtree, taskId)}
       />
       <BlockingDiagram task={context.task} relations={context.relations} />

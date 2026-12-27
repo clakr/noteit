@@ -1,9 +1,15 @@
 import type { PriorityLevel } from "@noteit/domain/task/priority-level";
 import type { TaskStatus } from "@noteit/domain/task/task-status";
+import { SectionId } from "@noteit/domain/project/section.id";
 import { TaskId } from "@noteit/domain/task/task.id";
 import * as Arr from "effect/Array";
 import { describe, expect, it } from "vitest";
-import { byWhatCanMoveNow, type OutlineTask, outlineTree } from "../src/task-order.ts";
+import {
+  blockedOrWaiting,
+  byWhatCanMoveNow,
+  type OutlineTask,
+  outlineTree,
+} from "../src/task-order.ts";
 
 const newOutline = () => {
   const ids = new Map<string, TaskId>();
@@ -22,13 +28,14 @@ const newOutline = () => {
       parent?: string;
       blockedBy?: ReadonlyArray<string>;
       waiting?: boolean;
+      section?: SectionId;
     } = {},
   ): OutlineTask => ({
     id: idOf(title),
     title,
     status: details.status ?? "open",
     priority: details.priority ?? "p2",
-    sectionId: null,
+    sectionId: details.section ?? null,
     parentId: details.parent === undefined ? null : idOf(details.parent),
     requestedBy: [],
     waitingOn:
@@ -98,6 +105,23 @@ describe("outlineTree topLevel", () => {
     expect(titles(outlineTree(tasks).topLevel)).toEqual(["First", "Second", "Third"]);
   });
 
+  it("groups a parent by its own blockers and waits, not its subtasks'", () => {
+    const { task } = newOutline();
+    const tasks = [
+      task("Waiting", { waiting: true }),
+      task("Parent of a blocked subtask"),
+      task("Parent of a waiting subtask"),
+      task("Blocked subtask", { parent: "Parent of a blocked subtask", blockedBy: ["Blocker"] }),
+      task("Waiting subtask", { parent: "Parent of a waiting subtask", waiting: true }),
+      task("Blocker", { parent: "Waiting" }),
+    ];
+    expect(titles(outlineTree(tasks).topLevel)).toEqual([
+      "Parent of a blocked subtask",
+      "Parent of a waiting subtask",
+      "Waiting",
+    ]);
+  });
+
   it("leaves out completed tasks and subtasks", () => {
     const { task } = newOutline();
     const tasks = [
@@ -138,5 +162,61 @@ describe("byWhatCanMoveNow", () => {
       task("Ready", { priority: "untriaged" }),
     ];
     expect(titles(Arr.sort(tasks, byWhatCanMoveNow(tasks)))).toEqual(["Ready", "Waiting", "Done"]);
+  });
+});
+
+describe("outlineTree topLevelIn", () => {
+  const design = SectionId.make("298e6cea-5b9d-45f0-817a-a04b2664c7ad");
+  const launch = SectionId.make("417b9bff-658d-4dec-b281-d9154b0d3ade");
+
+  it("sorts one section's top-level tasks, completed ones last", () => {
+    const { task } = newOutline();
+    const tasks = [
+      task("Done", { section: design, status: "completed", priority: "p1" }),
+      task("Blocked", { section: design, blockedBy: ["Elsewhere"] }),
+      task("Ready", { section: design, priority: "untriaged" }),
+      task("Started", { section: design, status: "in progress" }),
+      task("Elsewhere", { section: launch }),
+      task("No section"),
+      task("Subtask", { section: design, parent: "Ready" }),
+    ];
+    const tree = outlineTree(tasks);
+    expect(titles(tree.topLevelIn(design))).toEqual(["Started", "Ready", "Blocked", "Done"]);
+    expect(titles(tree.topLevelIn(launch))).toEqual(["Elsewhere"]);
+    expect(titles(tree.topLevelIn(null))).toEqual(["No section"]);
+  });
+});
+
+describe("blockedOrWaiting", () => {
+  it("says blocked for an open blocker, even while in progress and waiting too", () => {
+    const { task } = newOutline();
+    const tasks = [
+      task("Blocked", { blockedBy: ["Blocker"] }),
+      task("Both", { blockedBy: ["Blocker"], waiting: true }),
+      task("Forced start", { status: "in progress", blockedBy: ["Blocker"] }),
+      task("Blocker"),
+    ];
+    const markerOf = blockedOrWaiting(tasks);
+    expect(tasks.map(markerOf)).toEqual(["blocked", "blocked", "blocked", undefined]);
+  });
+
+  it("says waiting on for a task with a wait and no open blocker", () => {
+    const { task } = newOutline();
+    const tasks = [
+      task("Waiting", { waiting: true }),
+      task("Was blocked", { blockedBy: ["Done blocker"], waiting: true }),
+      task("Done blocker", { status: "completed" }),
+    ];
+    const markerOf = blockedOrWaiting(tasks);
+    expect(tasks.map(markerOf)).toEqual(["waiting on", "waiting on", undefined]);
+  });
+
+  it("says nothing for a completed task", () => {
+    const { task } = newOutline();
+    const tasks = [
+      task("Done", { status: "completed", blockedBy: ["Blocker"], waiting: true }),
+      task("Blocker"),
+    ];
+    expect(tasks.map(blockedOrWaiting(tasks))).toEqual([undefined, undefined]);
   });
 });
