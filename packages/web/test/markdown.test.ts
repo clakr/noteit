@@ -72,4 +72,49 @@ describe("renderMarkdown", () => {
       "scope: home page",
     );
   });
+
+  it("renders no footnotes", () => {
+    const container = rendered("a[^1]\n\n[^1]: b");
+    expect(container.querySelector('section, sup, [id], a[href^="#"]')).toBeNull();
+  });
+
+  it("drops links to other schemes but keeps their text", () => {
+    const container = rendered(
+      "[vb](vbscript:msgbox(1)) [page](data:text/html,<b>x</b>) [file](file:///etc/passwd)",
+    );
+    expect(container.querySelector("a")).toBeNull();
+    expect(container.querySelector("p")?.textContent).toBe("vb page file");
+  });
+
+  it("keeps web, mail and relative links", () => {
+    const links = [
+      ...rendered(
+        "[web](http://example.com) [mail](mailto:team@example.com) [path](/tasks/abc) [anchor](#scope) [query](?view=all) [up](../notes)",
+      ).querySelectorAll("a"),
+    ];
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "http://example.com",
+      "mailto:team@example.com",
+      "/tasks/abc",
+      "#scope",
+      "?view=all",
+      "../notes",
+    ]);
+  });
+
+  it("drops an image from another scheme but keeps its alt text", () => {
+    const container = rendered(
+      "![home sketch](javascript:alert(1)) ![menu](data:image/png;base64,AAAA)",
+    );
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("p")?.textContent).toBe("home sketch menu");
+  });
+
+  it("keeps web images", () => {
+    const image = rendered("![home sketch](https://example.com/home.png)").querySelector("img");
+    expect([image?.getAttribute("src"), image?.getAttribute("alt")]).toEqual([
+      "https://example.com/home.png",
+      "home sketch",
+    ]);
+  });
 });
