@@ -12,3 +12,7 @@ export const taskLink = (task: { readonly taskId: string; readonly title: string
     to: "/tasks/$taskId/{-$slug}",
     params: { taskId: task.taskId, slug: slug(task.title) },
   });
+
+// The router keeps the current page's slug unless params has its own slug key.
+export const taskIdLink = (taskId: string) =>
+  linkOptions({ to: "/tasks/$taskId/{-$slug}", params: { taskId, slug: undefined } });

@@ -1,7 +1,9 @@
 import { AttachmentId } from "@noteit/domain/note/attachment.id";
 import { NoteId } from "@noteit/domain/note/note.id";
+import { PersonId } from "@noteit/domain/people/person.id";
 import { ProjectId } from "@noteit/domain/project/project.id";
 import { SectionId } from "@noteit/domain/project/section.id";
+import { SourceId } from "@noteit/domain/source/source.id";
 import { TaskId } from "@noteit/domain/task/task.id";
 
 export const aTask = TaskId.make("e33cc83c-5a03-48dd-804e-d9c0448df759");
@@ -24,11 +26,14 @@ export const note1 = NoteId.make("12d3f9a2-70ef-4247-8152-763b887f2d0a");
 export const note2 = NoteId.make("efab902f-c8bd-4bc7-be25-5d28afa04525");
 export const oldAttachment = AttachmentId.make("dec8cfa7-d3cc-4a75-ac64-58c011b0232f");
 export const oldNote = NoteId.make("8377ba32-2366-46a6-8d4a-21015187bac7");
+export const customer = PersonId.make("ede8dd41-ec65-40ff-a1fd-eb47444cb9b5");
 export const pages = TaskId.make("42707713-7718-4de6-b473-f1e13085023e");
 export const quoteAttachment = AttachmentId.make("4b55e78f-878d-480a-a5e1-6e32b6c5c38e");
 export const releaseNotes = TaskId.make("dbd7e7f4-eb91-4047-bbb1-3b9ad6866ecc");
 export const ship = TaskId.make("77bc2a0f-55f4-4f8a-8a75-c974bdfea25a");
 export const site = TaskId.make("fcf8abe3-ddd2-4bdb-99e4-1527487f3e2c");
+export const supplier = PersonId.make("79e746f4-4d1b-4d5b-9784-7c443bb697c7");
+export const clientChat = SourceId.make("e61fbdf7-d8b7-429b-a8ea-bcc21967cc7f");
 export const teal = NoteId.make("3af5a203-b43c-4d09-b5a7-639584b6faf4");
 export const triage = TaskId.make("027806b5-9cc9-472c-948c-491db30c6d38");
 export const venue = TaskId.make("e73d3c93-866f-497f-bdb5-344c09f4a560");
