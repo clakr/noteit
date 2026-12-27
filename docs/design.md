@@ -35,7 +35,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 - The CLI signs in with the same OAuth flow. There are no personal API tokens.
 - The web app's browser signs in with the same login providers and gets an `HttpOnly` cookie, a **browser sign-in** that lasts a fixed 30 days ([ADR 0009](adr/0009-browser-sign-in-with-a-cookie-on-the-same-origin.md)).
 
-**Files.** `UploadUrl` returns a presigned R2 upload URL, the agent PUTs the file to it, then attaches it to a note. The CLI's `noteit attach` does all three from local paths: it finds each file's type from its contents, checks every file against the same rules as the server before uploading any, and never prints the URL. An attachment is an image (PNG, JPEG, GIF, WebP) or a PDF of at most 25 MB, and an upload URL expires after 15 minutes ([ADR 0006](adr/0006-attachments-uploaded-to-r2-through-presigned-urls.md)).
+**Files.** `UploadUrl` returns a presigned R2 upload URL, the agent PUTs the file to it, then attaches it to a note or a reference. The CLI's `noteit attach` does all three from local paths: it finds each file's type from its contents, checks every file against the same rules as the server before uploading any, and never prints the URL. An attachment is an image (PNG, JPEG, GIF, WebP) or a PDF of at most 25 MB, and an upload URL expires after 15 minutes ([ADR 0006](adr/0006-attachments-uploaded-to-r2-through-presigned-urls.md)).
 
 **Reads, in order:**
 1. A web app (`packages/web`: React, TanStack Router and Query) with list, board, Waiting-by-person and the tree/timeline view. The Worker serves it on its own origin, and it reads through the CLI's typed RPC client ([ADR 0009](adr/0009-browser-sign-in-with-a-cookie-on-the-same-origin.md)).
@@ -57,7 +57,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 - Completing a task can carry an optional Markdown **outcome**: what came of it. The task keeps its completion, `{ at, outcome, revisitOn }`, until it is reopened, which clears it; earlier completions stay in the activity log. Tasks completed before completions were kept have `at: null`. An outcome can't be edited; a late note adds to it.
 - Completing a task can also carry an optional **revisit** date (`revisitOn`, a calendar day): when to check the completed task again. `SetRevisit` sets or clears it on a task that is already completed, as a late note. **Revisits due** lists the completed tasks across the user's projects whose date is on or before a given day, earliest first; the agent passes today in the user's timezone. Nothing sends a reminder.
 - Completed tasks can't be edited. Reopen a task to change it, and rules apply again from that point.
-- Some things can still happen to a completed task: adding notes (and editing or replacing them, or changing their attachments), resolving FYIs, becoming the target of new relations, and setting or clearing its revisit date. Each of these is flagged as a late note: its event has `late: true`, and so does its entry in the completed task's activity log. A note written after its task was completed stays `late` in queries.
+- Some things can still happen to a completed task: adding notes (and editing or replacing them, or changing their attachments), resolving FYIs, becoming the target of new relations, setting or clearing its revisit date, and adding or removing references. Each of these is flagged as a late note: its event has `late: true`, and so does its entry in the completed task's activity log. A note written after its task was completed stays `late` in queries.
 - Deleting a task is a soft delete. The history is kept and the task can be restored.
 
 ### Users
@@ -101,6 +101,10 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 - No upload stays in storage unattached: a refused one is discarded at once, and storage expires any other a day after upload.
 - FYI notes are addressed to one or more people from the user's directory and move from open to resolved, e.g. "What are the open FYIs for the collaborator?" followed by "Told them" (the resolution's `reason`). **Open FYIs** lists a person's open FYIs across the user's projects.
 - More kinds of note (research, status, meeting minutes, evidence) are deferred until a need for them shows up.
+
+### References
+- A reference records material a task's work drew on: a title and any of a URL, files and a Markdown body, which may copy the material's exact words ([ADR 0013](adr/0013-references-keep-copies-sources-dont.md)). Its id is chosen by the client, and it belongs to one task.
+- References can't be edited: remove one and add it again. Removing a reference deletes its files and keeps it, marked removed. Reference files are uploaded like attachments.
 
 ### Rules
 - Rules are declarative data, so an agent can list them and explain them.

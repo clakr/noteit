@@ -21,6 +21,14 @@
 - **`ReferenceRemoved` carries the removed files' `attachmentIds`,** so the policy can delete them without reading state. A reference without files removes nothing from storage.
 - **The web app's activity log** got two plain lines, "Reference added" and "Reference removed", with a bookmark marker, because a web test requires every task event to decode there. Showing references themselves is left to #136.
 
+## Review
+- `AttachmentFiling` matches its events with `Match.valueTags`, so tsc fails if an event in `on` has no handler.
+- `GLOSSARY.md` (Late note, Attachment, Upload URL), `docs/design.md` and [ADR 0006](../adr/0006-attachments-uploaded-to-r2-through-presigned-urls.md) cover reference files and late reference writes.
+- Left as they are:
+  - the field name `files`, which matches the glossary's wording for a reference;
+  - attachment code staying in `note/`;
+  - removing an already-removed reference recording nothing, as `DeleteAttachment` does for a deleted attachment.
+
 ## Follow-ups
 - [#135](https://github.com/clakr/noteit/issues/135): upload reference files from the CLI.
 - [#136](https://github.com/clakr/noteit/issues/136): show references on the task page.

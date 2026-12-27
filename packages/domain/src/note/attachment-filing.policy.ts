@@ -1,5 +1,6 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
+import * as Match from "effect/Match";
 import { Project } from "../project/project.aggregate.ts";
 import { projectIdOf, spaceOf } from "../project/project.id.ts";
 import { ReferenceAdded } from "../reference/add-reference.command.ts";
@@ -30,20 +31,20 @@ export const AttachmentFilingLive = AttachmentFiling.toLayer(
         attachmentKey(space, project, attachmentId),
         pendingKey(space, project, attachmentId),
       ];
-      if (event._tag === "FilesAttached") {
-        for (const { attachmentId } of event.attachments) yield* moveOutOfPending(attachmentId);
-        return;
-      }
-      if (event._tag === "ReferenceAdded") {
-        for (const { attachmentId } of event.files) yield* moveOutOfPending(attachmentId);
-        return;
-      }
-      if (event._tag === "ReferenceRemoved") {
-        if (event.attachmentIds.length > 0)
-          yield* files.remove({ keys: event.attachmentIds.flatMap(bothKeys) });
-        return;
-      }
-      yield* files.remove({ keys: bothKeys(event.attachmentId) });
+      const moveAll = (attached: ReadonlyArray<{ readonly attachmentId: AttachmentId }>) =>
+        Effect.forEach(attached, ({ attachmentId }) => moveOutOfPending(attachmentId), {
+          discard: true,
+        });
+      const removeAll = (attachmentIds: ReadonlyArray<AttachmentId>) =>
+        attachmentIds.length === 0
+          ? Effect.void
+          : files.remove({ keys: attachmentIds.flatMap(bothKeys) });
+      yield* Match.valueTags(event, {
+        FilesAttached: ({ attachments }) => moveAll(attachments),
+        ReferenceAdded: ({ files }) => moveAll(files),
+        AttachmentDeleted: ({ attachmentId }) => removeAll([attachmentId]),
+        ReferenceRemoved: ({ attachmentIds }) => removeAll(attachmentIds),
+      });
     });
   }),
 );

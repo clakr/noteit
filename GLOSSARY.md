@@ -187,15 +187,15 @@ A note marked out of date by a newer note on the same task. It keeps its body an
 _Avoid_: Superseded note, outdated note, deleted note
 
 **Late note**:
-A note, a change to one (such as an edit or a replacement), an FYI resolution, an incoming relation or a revisit date that reached its task after the task was completed. It is allowed, and flagged.
+A note, a change to one (such as an edit or a replacement), an FYI resolution, an incoming relation, a revisit date or a reference added or removed that reached its task after the task was completed. It is allowed, and flagged.
 _Avoid_: Post-completion comment
 
 **Attachment**:
-A file belonging to a note, such as a screenshot used as evidence: an image or a PDF. Deleting one removes the file and keeps the record that it existed.
+A file belonging to a note or a reference, such as a screenshot used as evidence: an image or a PDF. Deleting one removes the file and keeps the record that it existed.
 _Avoid_: Upload, file comment
 
 **Upload URL**:
-A short-lived presigned URL that lets an agent PUT one file for an attachment straight into storage, before attaching it to a note. The CLI's `noteit attach` asks for one and uses it itself, so the agent never sees it.
+A short-lived presigned URL that lets an agent PUT one file for an attachment straight into storage, before attaching it to a note or a reference. The CLI's `noteit attach` asks for one and uses it itself, so the agent never sees it.
 _Avoid_: Upload link, signed link
 
 ## References
