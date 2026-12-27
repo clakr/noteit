@@ -1022,12 +1022,61 @@ describe("task page", () => {
     expect(await screen.findByRole("heading", { name: "Draw mockups" })).toBeTruthy();
     expect(screen.getByRole("img", { name: "In progress" })).toBeTruthy();
     expect(screen.queryByText("in progress")).toBeNull();
-    expect(screen.getByText("Sketch the **home** page first.")).toBeTruthy();
+    expect(screen.getByText("home").closest("p")?.textContent).toBe("Sketch the home page first.");
     expect(screen.getByText("Shared the first sketch with the team.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "View options" })).toBeNull();
     expect((await page()).getByRole("link", { name: "Website" }).getAttribute("href")).toBe(
       `/projects/${website}/website`,
     );
+  });
+
+  it("renders the description, notes, FYIs and outcome as Markdown, and keeps the title plain", async () => {
+    const shownNote = (
+      noteId: NoteId,
+      body: string,
+      fyi: TaskContextResult["notes"][number]["fyi"],
+    ) => ({
+      noteId,
+      body,
+      late: false,
+      attachments: [],
+      fyi,
+      replacedBy: null,
+      addedAt: null,
+      editedAt: null,
+    });
+    open(
+      `/tasks/${mockups}`,
+      fakeReads({
+        TaskContext: () => {
+          const context = mockupsContext("## Scope\n\n- Home page\n- Menu", [
+            shownNote(note1, "Shared the **first** sketch.", null),
+            shownNote(blue, "The client prefers `#1d4ed8`.", { to: [customer], status: "open" }),
+          ]);
+          return Effect.succeed({
+            ...context,
+            task: {
+              ...context.task,
+              title: "Draw *mockups*",
+              status: "completed",
+              completion: { at: null, outcome: "Sent:\n\n1. Home\n2. Menu", revisitOn: null },
+            },
+          });
+        },
+      }),
+    );
+    expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("Draw *mockups*");
+    const main = await page();
+    const section = (name: string) => within(main.getByRole("region", { name }));
+    const items = (region: ReturnType<typeof section>) =>
+      region.getAllByRole("listitem").map((item) => item.textContent);
+    const description = section("Description");
+    expect(description.getByRole("heading", { name: "Scope" })).toBeTruthy();
+    expect(items(description)).toEqual(["Home page", "Menu"]);
+    const notes = section("Notes");
+    expect(notes.getByText("first").tagName).toBe("STRONG");
+    expect(notes.getByText("#1d4ed8").tagName).toBe("CODE");
+    expect(items(section("Outcome"))).toEqual(["Home", "Menu"]);
   });
 
   it("puts the title on the left and the copy id and view options buttons together on the right", async () => {
