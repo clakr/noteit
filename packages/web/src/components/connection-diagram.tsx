@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import { StatusIcon } from "@/components/task-state.tsx";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { taskLink } from "@/links.ts";
 
@@ -31,14 +32,16 @@ export type EdgeTone = "default" | "muted" | "destructive";
 export interface Edge {
   readonly from: string;
   readonly to: string;
-  readonly shape: "straight" | "curve" | "elbow" | "across";
+  readonly shape: "straight" | "curve" | "across";
   readonly line: "solid" | "dashed" | "dotted";
   readonly arrow: boolean;
   readonly tone: EdgeTone;
   readonly label?: string;
 }
 
-const RegisterNode = createContext<(id: string, element: HTMLElement | null) => void>(() => {});
+type Register = (id: string, element: HTMLElement) => () => void;
+
+const RegisterNode = createContext<Register | null>(null);
 
 const edgeKey = (edge: Edge) => `${edge.from}>${edge.to}`;
 
@@ -54,8 +57,6 @@ const sameBoxes = (a: ReadonlyMap<string, Box>, b: ReadonlyMap<string, Box>) =>
 
 const bottomCentre = (box: Box): Point => ({ x: box.x + box.width / 2, y: box.y + box.height });
 const topCentre = (box: Box): Point => ({ x: box.x + box.width / 2, y: box.y });
-
-const elbowDrop = 12;
 
 interface Anchors {
   readonly start: Point;
@@ -122,15 +123,6 @@ const geometry = (shape: Edge["shape"], from: Box, to: Box, anchors: Anchors | u
   }
   const start = anchors?.start ?? bottomCentre(from);
   const end = anchors?.end ?? topCentre(to);
-  if (shape === "elbow") {
-    const bend = start.y + elbowDrop;
-    return {
-      path: `M ${start.x} ${start.y} V ${bend} H ${end.x} V ${end.y}`,
-      end,
-      direction: { x: 0, y: 1 },
-      middle: { x: end.x, y: (bend + end.y) / 2 },
-    };
-  }
   const middle = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
   if (shape === "curve") {
     return {
@@ -185,35 +177,58 @@ export function Diagram({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const elements = useRef(new Map<string, HTMLElement>());
+  const observer = useRef<ResizeObserver | null>(null);
   const [boxes, setBoxes] = useState<ReadonlyMap<string, Box>>(() => new Map());
-  const register = useCallback((id: string, element: HTMLElement | null) => {
-    if (element === null) elements.current.delete(id);
-    else elements.current.set(id, element);
+  const measure = useCallback(() => {
+    const container = root.current;
+    if (container === null) return;
+    const origin = container.getBoundingClientRect();
+    const next = new Map<string, Box>();
+    for (const [id, element] of elements.current) {
+      const rect = element.getBoundingClientRect();
+      next.set(id, {
+        x: rect.left - origin.left,
+        y: rect.top - origin.top,
+        width: rect.width,
+        height: rect.height,
+      });
+    }
+    setBoxes((previous) => (sameBoxes(previous, next) ? previous : next));
   }, []);
-  const layout = edges.map(edgeKey).join(" ");
+  const observe = useCallback(
+    (element: Element) => {
+      observer.current ??= new ResizeObserver(measure);
+      observer.current.observe(element);
+    },
+    [measure],
+  );
+  const register = useCallback<Register>(
+    (id, element) => {
+      const previous = elements.current.get(id);
+      if (previous !== undefined && previous !== element) observer.current?.unobserve(previous);
+      elements.current.set(id, element);
+      observe(element);
+      measure();
+      return () => {
+        observer.current?.unobserve(element);
+        if (elements.current.get(id) !== element) return;
+        elements.current.delete(id);
+        measure();
+      };
+    },
+    [observe, measure],
+  );
   useLayoutEffect(() => {
     const container = root.current;
     if (container === null) return;
-    const measure = () => {
-      const origin = container.getBoundingClientRect();
-      const next = new Map<string, Box>();
-      for (const [id, element] of elements.current) {
-        const rect = element.getBoundingClientRect();
-        next.set(id, {
-          x: rect.left - origin.left,
-          y: rect.top - origin.top,
-          width: rect.width,
-          height: rect.height,
-        });
-      }
-      setBoxes((previous) => (sameBoxes(previous, next) ? previous : next));
-    };
+    observe(container);
+    for (const element of elements.current.values()) observe(element);
     measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(container);
-    for (const element of elements.current.values()) observer.observe(element);
-    return () => observer.disconnect();
-  }, [layout]);
+    return () => {
+      observer.current?.disconnect();
+      observer.current = null;
+    };
+  }, [observe, measure]);
   const anchors = straightAnchors(edges, boxes);
   const drawn = edges.flatMap((edge) => {
     const from = boxes.get(edge.from);
@@ -271,7 +286,11 @@ export function Diagram({
 
 const useNodeRef = (id: string) => {
   const register = useContext(RegisterNode);
-  return useCallback((element: HTMLElement | null) => register(id, element), [register, id]);
+  if (register === null) throw new Error("Node rendered outside a Diagram");
+  return useCallback(
+    (element: HTMLElement | null) => (element === null ? undefined : register(id, element)),
+    [register, id],
+  );
 };
 
 const nodeClassName =
@@ -366,14 +385,12 @@ export function PlainNode({
   id,
   lead,
   text,
-  full,
   muted = false,
   trailing,
 }: {
   id: string;
   lead: ReactNode;
-  text: string;
-  full: string;
+  text: string | undefined;
   muted?: boolean;
   trailing?: ReactNode;
 }) {
@@ -382,16 +399,23 @@ export function PlainNode({
     <div ref={ref} className="min-w-0">
       <div className={nodeClassName}>
         <Lead>{lead}</Lead>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <span className={cn(titleClassName, "me-auto", muted && "text-muted-foreground")} />
-            }
-          >
-            {text}
-          </TooltipTrigger>
-          <TooltipContent>{full}</TooltipContent>
-        </Tooltip>
+        {text === undefined ? (
+          <span className="me-auto flex h-5 items-center">
+            <Skeleton aria-hidden className="h-3.5 w-20" />
+            <span className="sr-only">Loading</span>
+          </span>
+        ) : (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <span className={cn(titleClassName, "me-auto", muted && "text-muted-foreground")} />
+              }
+            >
+              {text}
+            </TooltipTrigger>
+            <TooltipContent>{text}</TooltipContent>
+          </Tooltip>
+        )}
         {trailing}
       </div>
     </div>

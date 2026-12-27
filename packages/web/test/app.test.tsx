@@ -841,7 +841,7 @@ describe("task page", () => {
     expect(groupLabels(connections)).toEqual(["Parent", "Siblings"]);
   });
 
-  it("draws the task above its direct subtasks, counting deeper ones as +N", async () => {
+  it("lists the task's direct subtasks, counting deeper ones as +N", async () => {
     open(
       `/tasks/${mockups}`,
       withFamily({
@@ -850,22 +850,26 @@ describe("task page", () => {
           summary(colours, "Pick colours", mockups),
           summary(releaseNotes, "Write release notes", colours),
           summary(ship, "Ship v1", releaseNotes, "completed"),
-          summary(triage, "Triage the inbox", mockups),
+          summary(venue, "Book the venue", mockups, "completed"),
         ],
         siblings: [],
       }),
     );
     const connections = await pane();
     expect(groupLabels(connections)).toEqual(["Subtasks"]);
-    const subtasks = connections.getByRole("group", { name: "Subtasks" });
+    const subtasks = connections.getByRole("list", { name: "Subtasks" });
     expect(linksIn(subtasks)).toEqual([
       { name: "Subtask: Pick colours, open, 2 more below", href: `/tasks/${colours}/pick-colours` },
-      { name: "Subtask: Triage the inbox, open", href: `/tasks/${triage}/triage-the-inbox` },
+      { name: "Subtask: Book the venue, completed", href: `/tasks/${venue}/book-the-venue` },
     ]);
-    expect(within(subtasks).getByRole("link", { name: /^Subtask: Pick colours/ }).textContent).toBe(
-      "Pick colours+2",
-    );
-    expect(within(subtasks).getByText("Draw mockups").closest("a")).toBeNull();
+    const rows = within(subtasks).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual(["Pick colours+2", "Book the venue"]);
+    expect(within(subtasks).getByText("+2").className).toContain("text-muted-foreground");
+    expect(
+      within(subtasks).getByRole("link", { name: /^Subtask: Book the venue/ }).className,
+    ).toContain("text-muted-foreground");
+    expect(within(subtasks).queryByText("Draw mockups")).toBeNull();
+    expect(connections.queryByRole("group", { name: "Subtasks" })).toBeNull();
   });
 
   it("shows only the family groups the task has", async () => {
@@ -1973,7 +1977,7 @@ describe("relations", () => {
     expect(await screen.findByText("Follow up Dec 20")).toBeTruthy();
   });
 
-  it("leaves waited-on people out, and shows no Requested by line, until the people have loaded", async () => {
+  it("keeps waited-on people in the diagram with a placeholder name, and shows no Requested by line, until the people have loaded", async () => {
     open(
       `/tasks/${mockups}`,
       fakeReads({
@@ -1991,15 +1995,53 @@ describe("relations", () => {
     );
     const waiting = await group("Waiting on");
     expect(within(waiting).getByText("The printer's quote")).toBeTruthy();
-    expect(lines(waiting)).toHaveLength(1);
+    expect(lines(waiting)).toHaveLength(2);
+    expect(waiting.querySelectorAll("[data-slot=skeleton]")).toHaveLength(1);
+    expect(within(waiting).queryByText("Ana")).toBeNull();
     expect(within(waiting).queryByText("Unknown person")).toBeNull();
     expect(screen.queryByText(/Requested by/)).toBeNull();
   });
 
+  it("opens the Connections pane for a task that only waits on people, while the people load", async () => {
+    open(
+      `/tasks/${mockups}`,
+      fakeReads({
+        ...withRelations({
+          waitingOn: [{ on: { _tag: "Person", personId: customer }, followUpOn: null }],
+        }),
+        ListPeople: () => Effect.never,
+      }),
+    );
+    const waiting = await group("Waiting on");
+    expect(lines(waiting)).toHaveLength(1);
+    expect(waiting.querySelectorAll("[data-slot=skeleton]")).toHaveLength(1);
+  });
+
+  it("names a waited-on person Unknown person when the people can't be loaded", async () => {
+    open(
+      `/tasks/${mockups}`,
+      fakeReads({
+        ...withRelations({
+          waitingOn: [{ on: { _tag: "Person", personId: customer }, followUpOn: null }],
+        }),
+        ListPeople: () => Effect.fail(offline()),
+      }),
+    );
+    const waiting = within(await group("Waiting on"));
+    expect((await waiting.findByText("Unknown person")).className).toContain(
+      "text-muted-foreground",
+    );
+    expect(waiting.queryByText("Ana")).toBeNull();
+  });
+
   it("labels each group with its icon, in order: Parent, Siblings, Subtasks, Blocking, Follow-ups, Relates to, Waiting on", async () => {
-    const summary = (taskId: TaskId, title: string, parentId: TaskId | null) => ({
+    const summary = (
+      taskId: TaskId,
+      title: string,
+      parentId: TaskId | null,
+    ): typeof TaskSummary.Type => ({
       ...related(taskId, title),
-      priority: "p2" as const,
+      priority: "p2",
       sectionId: design,
       parentId,
     });
@@ -2045,22 +2087,13 @@ describe("relations", () => {
     ]);
   });
 
-  it.each([
+  it.each<[string, Partial<Relations>]>([
     ["Blocking", { blockedBy: [related(aTask, "Order fonts")] }],
     ["Blocking", { blocks: [related(aTask, "Build the pages")] }],
-    [
-      "Follow-ups",
-      { followUpOf: [{ ...related(aTask, "Plan the site"), kind: "split" as const }] },
-    ],
-    [
-      "Follow-ups",
-      { followedUpBy: [{ ...related(aTask, "Fix the menu"), kind: "replaces" as const }] },
-    ],
+    ["Follow-ups", { followUpOf: [{ ...related(aTask, "Plan the site"), kind: "split" }] }],
+    ["Follow-ups", { followedUpBy: [{ ...related(aTask, "Fix the menu"), kind: "replaces" }] }],
     ["Relates to", { relatesTo: [{ projectId: website, ...related(aTask, "Write the copy") }] }],
-    [
-      "Waiting on",
-      { waitingOn: [{ on: { _tag: "Text" as const, text: "A quote" }, followUpOn: null }] },
-    ],
+    ["Waiting on", { waitingOn: [{ on: { _tag: "Text", text: "A quote" }, followUpOn: null }] }],
   ])(
     "shows only the %s group, in the Connections pane, for a task with just that relation",
     async (label, relations) => {

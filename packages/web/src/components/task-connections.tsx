@@ -33,7 +33,7 @@ import { listProjects } from "@/queries.ts";
 type Relations = TaskContextResult["relations"];
 type CurrentTask = TaskContextResult["task"];
 type Wait = Relations["waitingOn"][number];
-type LinkedTask = { readonly title: string; readonly status: CurrentTask["status"] };
+type RelatedTask = { readonly title: string; readonly status: CurrentTask["status"] };
 
 const subtasksOf = ({ task, subtree }: TaskContextResult) =>
   subtree.filter((subtask) => subtask.parentId === task.taskId);
@@ -44,21 +44,12 @@ export const hasConnections = (context: TaskContextResult): boolean =>
   subtasksOf(context).length > 0 ||
   Object.values(context.relations).some((relation) => relation.length > 0);
 
-const linkLabel = (relation: string, task: LinkedTask, detail?: string) =>
+const linkLabel = (relation: string, task: RelatedTask, detail?: string) =>
   [`${relation}: ${task.title}`, statusIcons[task.status].label.toLowerCase(), detail]
     .filter((part) => part !== undefined)
     .join(", ");
 
-const familyEdge = (from: string, to: string): Edge => ({
-  from,
-  to,
-  shape: "elbow",
-  line: "solid",
-  arrow: false,
-  tone: "muted",
-});
-
-const blockingEdge = (from: string, to: string, blocker: LinkedTask): Edge => {
+const blockingEdge = (from: string, to: string, blocker: RelatedTask): Edge => {
   const done = blocker.status === "completed";
   return {
     from,
@@ -96,43 +87,51 @@ function Group({
   );
 }
 
-function FamilyList({
+function TaskList({
   connection,
   relation,
   tasks,
-  indent,
+  below = () => 0,
 }: {
   connection: Connection;
   relation: (index: number) => string;
   tasks: ReadonlyArray<TaskContextResult["siblings"][number]>;
-  indent: boolean;
+  below?: (taskId: TaskId) => number;
 }) {
   if (tasks.length === 0) return null;
   return (
     <Group connection={connection}>
       {(labelId) => (
         <ul aria-labelledby={labelId} className="flex flex-col gap-1 px-2">
-          {tasks.map((task, index) => (
-            <li
-              key={task.taskId}
-              className="flex items-start gap-2 text-sm"
-              style={indent ? { paddingInlineStart: `${index * 0.75}rem` } : undefined}
-            >
-              <span className="flex h-5 items-center">
-                <StatusIcon status={task.status} />
-              </span>
-              <Link
-                {...taskLink(task)}
-                aria-label={linkLabel(relation(index), task)}
-                className={cn(
-                  "min-w-0 wrap-anywhere hover:underline",
-                  task.status === "completed" && "text-muted-foreground",
+          {tasks.map((task, index) => {
+            const more = below(task.taskId);
+            return (
+              <li key={task.taskId} className="flex items-start gap-2 text-sm">
+                <span className="flex h-5 items-center">
+                  <StatusIcon status={task.status} />
+                </span>
+                <Link
+                  {...taskLink(task)}
+                  aria-label={linkLabel(
+                    relation(index),
+                    task,
+                    more > 0 ? `${more} more below` : undefined,
+                  )}
+                  className={cn(
+                    "min-w-0 wrap-anywhere hover:underline",
+                    task.status === "completed" && "text-muted-foreground",
+                  )}
+                >
+                  {task.title}
+                </Link>
+                {more > 0 && (
+                  <span aria-hidden className="shrink-0 text-xs leading-5 text-muted-foreground">
+                    +{more}
+                  </span>
                 )}
-              >
-                {task.title}
-              </Link>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       )}
     </Group>
@@ -143,46 +142,6 @@ const descendantCount = (subtree: TaskContextResult["subtree"], taskId: TaskId):
   subtree
     .filter((task) => task.parentId === taskId)
     .reduce((count, task) => count + 1 + descendantCount(subtree, task.taskId), 0);
-
-function SubtasksDiagram({ context }: { context: TaskContextResult }) {
-  const subtasks = subtasksOf(context);
-  if (subtasks.length === 0) return null;
-  const edges = subtasks.map((subtask) => familyEdge("current", subtask.taskId));
-  return (
-    <Group connection="subtasks">
-      {(labelId) => (
-        <Diagram edges={edges} labelledBy={labelId} className="flex flex-col gap-8 px-2">
-          <Row>
-            <CurrentNode task={context.task} />
-          </Row>
-          <Row>
-            {subtasks.map((subtask) => {
-              const below = descendantCount(context.subtree, subtask.taskId);
-              return (
-                <TaskNode
-                  key={subtask.taskId}
-                  id={subtask.taskId}
-                  task={subtask}
-                  label={linkLabel(
-                    "Subtask",
-                    subtask,
-                    below > 0 ? `${below} more below` : undefined,
-                  )}
-                >
-                  {below > 0 && (
-                    <span className="ms-auto shrink-0 text-xs leading-5 text-muted-foreground">
-                      +{below}
-                    </span>
-                  )}
-                </TaskNode>
-              );
-            })}
-          </Row>
-        </Diagram>
-      )}
-    </Group>
-  );
-}
 
 function BlockingDiagram({ task, relations }: { task: CurrentTask; relations: Relations }) {
   const { blockedBy, blocks } = relations;
@@ -362,7 +321,7 @@ function WaitNode({
   now,
 }: {
   wait: Wait;
-  people: ReadonlyArray<Person>;
+  people: ReadonlyArray<Person> | undefined;
   now: DateTime.Zoned;
 }) {
   const id = waitKey(wait);
@@ -375,8 +334,8 @@ function WaitNode({
     );
   return Match.valueTags(wait.on, {
     Person: ({ personId }) => {
-      const person = people.find((candidate) => candidate.personId === personId);
-      const name = person?.name ?? "Unknown person";
+      const person = people?.find((candidate) => candidate.personId === personId);
+      const loading = people === undefined;
       return (
         <PlainNode
           id={id}
@@ -385,12 +344,11 @@ function WaitNode({
               aria-hidden
               className="flex size-5 items-center justify-center rounded-full bg-secondary text-[0.625rem] font-medium text-secondary-foreground"
             >
-              {person === undefined ? "?" : initialsOf(person.name)}
+              {loading ? null : person === undefined ? "?" : initialsOf(person.name)}
             </span>
           }
-          text={name}
-          full={name}
-          muted={person === undefined}
+          text={loading ? undefined : (person?.name ?? "Unknown person")}
+          muted={!loading && person === undefined}
           trailing={trailing}
         />
       );
@@ -400,7 +358,6 @@ function WaitNode({
         id={id}
         lead={<IconHourglass aria-hidden className="size-4 text-muted-foreground" />}
         text={text}
-        full={text}
         trailing={trailing}
       />
     ),
@@ -422,9 +379,9 @@ function WaitingOnDiagram({
     reads,
     waitingOn.some((wait) => wait.on._tag === "Person"),
   );
-  const shown = waitingOn.filter((wait) => wait.on._tag === "Text" || people.isSuccess);
-  if (shown.length === 0) return null;
-  const edges = shown.map((wait): Edge => ({
+  if (waitingOn.length === 0) return null;
+  const known = people.isError ? [] : people.data?.people;
+  const edges = waitingOn.map((wait): Edge => ({
     from: waitKey(wait),
     to: "current",
     shape: "straight",
@@ -438,13 +395,8 @@ function WaitingOnDiagram({
       {(labelId) => (
         <Diagram edges={edges} labelledBy={labelId} className="flex flex-col gap-8 px-2">
           <Row>
-            {shown.map((wait) => (
-              <WaitNode
-                key={waitKey(wait)}
-                wait={wait}
-                people={people.data?.people ?? []}
-                now={now}
-              />
+            {waitingOn.map((wait) => (
+              <WaitNode key={waitKey(wait)} wait={wait} people={known} now={now} />
             ))}
           </Row>
           <Row>
@@ -468,21 +420,20 @@ export function TaskConnections({
   const localTime = localNow(now);
   return (
     <div className="flex flex-col gap-6">
-      <FamilyList
+      <TaskList
         connection="parent"
         relation={(index) =>
           index === context.ancestors.length - 1 ? "Parent task" : "Ancestor task"
         }
         tasks={context.ancestors}
-        indent
       />
-      <FamilyList
-        connection="siblings"
-        relation={() => "Sibling task"}
-        tasks={context.siblings}
-        indent={false}
+      <TaskList connection="siblings" relation={() => "Sibling task"} tasks={context.siblings} />
+      <TaskList
+        connection="subtasks"
+        relation={() => "Subtask"}
+        tasks={subtasksOf(context)}
+        below={(taskId) => descendantCount(context.subtree, taskId)}
       />
-      <SubtasksDiagram context={context} />
       <BlockingDiagram task={context.task} relations={context.relations} />
       <FollowUpDiagram task={context.task} relations={context.relations} />
       <RelatesToDiagram context={context} reads={reads} />
