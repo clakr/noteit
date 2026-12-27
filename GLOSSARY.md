@@ -164,6 +164,10 @@ _Avoid_: Split from, raised after, replaces, parent effort
 A context-only relation between two tasks with no ordering, which may cross projects.
 _Avoid_: See also, linked task
 
+**Connections**:
+Everything that ties a task to other tasks and people: its parent chain, sibling tasks, subtasks and relations. Requested by is not a connection.
+_Avoid_: Family, links, graph
+
 **Forced override**:
 Completing or starting a task despite an open blocker, or completing one despite an open subtask, with a mandatory reason. The activity log records the blockers and subtasks it went past.
 _Avoid_: Skip, bypass

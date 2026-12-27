@@ -2,6 +2,8 @@
 
 [#64](https://github.com/clakr/noteit/issues/64) shipped as PR #125, merged as `clakr/noteit@7afedbc`. It builds on `siblings` in `TaskContext` (#113).
 
+Later: PR #127 (`clakr/noteit@fd6e8ee`) widened the pane to 20rem (`w-80`). Then #115 (`clakr/noteit@9ecae2a`) replaced the pane with "Connections": flat Parent, Siblings and Subtasks lists plus relation diagrams, and removed `task-family.tsx`. See [Markdown fields and task connections](markdown-and-connections-2026-12-27.md).
+
 ## Decided
 - **Main view:** the task page's main view is a briefing of the task: title, description and notes. The family is not in it.
 - **Side pane:** on wide screens (Tailwind's `lg` and up), an always-open "Family" pane on the right, modelled on shadcn's `sidebar-15` block. On narrow screens, a "Family" button in the task header opens the same tree in a sheet from the right. A task with no parent and no subtasks gets neither.
