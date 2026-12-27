@@ -1,4 +1,5 @@
 import type { TaskContextResult } from "@noteit/domain/task/task-context.query";
+import type { TaskId } from "@noteit/domain/task/task.id";
 import { IconChevronRight } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import {
@@ -13,14 +14,14 @@ import { cn } from "cn";
 import { StatusIcon } from "@/components/task-state.tsx";
 import { taskLink } from "@/links.ts";
 
-type Member = Pick<TaskContextResult["task"], "taskId" | "title" | "status">;
+type FamilyTask = Pick<TaskContextResult["task"], "taskId" | "title" | "status">;
 
 interface Node {
-  readonly task: Member;
+  readonly task: FamilyTask;
   readonly children: ReadonlyArray<Node>;
 }
 
-const subtasksOf = (subtree: TaskContextResult["subtree"], parentId: string): ReadonlyArray<Node> =>
+const subtasksOf = (subtree: TaskContextResult["subtree"], parentId: TaskId): ReadonlyArray<Node> =>
   subtree
     .filter((task) => task.parentId === parentId)
     .map((task) => ({ task, children: subtasksOf(subtree, task.taskId) }));
@@ -57,7 +58,7 @@ const branchesOf = (nodes: ReadonlyArray<Node>): string[] =>
 const rowClassName =
   "flex items-center gap-2 rounded-md px-2 py-1 text-sm outline-none [[data-slot=tree-item]:focus-visible>&]:ring-2 [[data-slot=tree-item]:focus-visible>&]:ring-ring/50";
 
-function Items({ nodes, currentId }: { nodes: ReadonlyArray<Node>; currentId: string }) {
+function Items({ nodes, currentId }: { nodes: ReadonlyArray<Node>; currentId: TaskId }) {
   return nodes.map((node) => {
     const isCurrent = node.task.taskId === currentId;
     return (

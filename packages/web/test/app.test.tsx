@@ -4,7 +4,8 @@ import { AttachmentId } from "@noteit/domain/note/attachment.id";
 import { NoteId } from "@noteit/domain/note/note.id";
 import { Unauthorized } from "@noteit/domain/session.middleware";
 import type { Outline } from "@noteit/domain/project/project-outline.query";
-import type { TaskContextResult } from "@noteit/domain/task/task-context.query";
+import type { TaskContextResult, TaskSummary } from "@noteit/domain/task/task-context.query";
+import type { TaskStatus } from "@noteit/domain/task/task-status";
 import { TaskId } from "@noteit/domain/task/task.id";
 import type { CopiedProfile } from "@noteit/domain/user/profile";
 import { UserId } from "@noteit/domain/user/user.id";
@@ -762,16 +763,27 @@ describe("task page", () => {
     taskId: TaskId,
     title: string,
     parentId: TaskId | null,
-    status: "open" | "in progress" | "completed" = "open",
-  ) => ({ taskId, title, status, priority: "p2" as const, sectionId: design, parentId });
+    status: TaskStatus = "open",
+  ): typeof TaskSummary.Type => ({
+    taskId,
+    title,
+    status,
+    priority: "p2",
+    sectionId: design,
+    parentId,
+  });
   const withFamily = (
     family: Pick<TaskContextResult, "ancestors" | "subtree" | "siblings">,
-    task: Partial<TaskContextResult["task"]> = {},
+    taskOf: (taskId: TaskId) => Partial<TaskContextResult["task"]> = () => ({}),
   ) =>
     fakeReads({
-      TaskContext: () => {
+      TaskContext: ({ taskId }) => {
         const context = mockupsContext("", []);
-        return Effect.succeed({ ...context, ...family, task: { ...context.task, ...task } });
+        return Effect.succeed({
+          ...context,
+          ...family,
+          task: { ...context.task, ...taskOf(taskId) },
+        });
       },
     });
   const familyRows = async () =>
@@ -800,7 +812,7 @@ describe("task page", () => {
             summary(ship, "Ship v1", bTask, "completed"),
           ],
         },
-        { parentId: bTask },
+        () => ({ parentId: bTask }),
       ),
     );
     expect(await familyRows()).toEqual([
@@ -842,7 +854,7 @@ describe("task page", () => {
           ],
           siblings: [summary(ship, "Ship v1", bTask)],
         },
-        { parentId: bTask },
+        () => ({ parentId: bTask }),
       ),
     );
     expect((await familyRows()).map(({ level, title }) => [level, title])).toEqual([
@@ -876,6 +888,24 @@ describe("task page", () => {
     ]);
   });
 
+  it("shows the description, then the family, then the notes", async () => {
+    open(
+      `/tasks/${mockups}`,
+      withFamily(
+        {
+          ancestors: [summary(bTask, "Build the site", null)],
+          subtree: [],
+          siblings: [],
+        },
+        () => ({ parentId: bTask }),
+      ),
+    );
+    await screen.findByRole("tree", { name: "Family" });
+    expect(
+      (await page()).getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
+    ).toEqual(["Description", "Family", "Notes"]);
+  });
+
   it("shows no family for a top-level task without subtasks", async () => {
     open(`/tasks/${mockups}`, withFamily({ ancestors: [], subtree: [], siblings: [] }));
     expect(await screen.findByRole("heading", { name: "Draw mockups" })).toBeTruthy();
@@ -884,29 +914,50 @@ describe("task page", () => {
     expect(screen.queryByRole("tree")).toBeNull();
   });
 
-  it("opens a task from the family", async () => {
+  it("collapses the parent from its arrow without leaving the page", async () => {
     const user = userEvent.setup();
-    const family = {
-      ancestors: [summary(bTask, "Build the site", null)],
-      subtree: [],
-      siblings: [summary(colours, "Pick colours", bTask)],
-    };
     const history = createMemoryHistory({ initialEntries: [`/tasks/${mockups}/draw-mockups`] });
     render(
       <App
-        reads={fakeReads({
-          TaskContext: ({ taskId }) => {
-            const context = mockupsContext("", []);
-            return Effect.succeed({
-              ...context,
-              ...family,
-              task:
-                taskId === colours
-                  ? { ...context.task, taskId: colours, title: "Pick colours", parentId: bTask }
-                  : { ...context.task, parentId: bTask },
-            });
+        reads={withFamily(
+          {
+            ancestors: [summary(bTask, "Build the site", null)],
+            subtree: [],
+            siblings: [summary(colours, "Pick colours", bTask)],
           },
-        })}
+          (taskId) =>
+            taskId === bTask
+              ? { taskId: bTask, title: "Build the site", parentId: null }
+              : { parentId: bTask },
+        )}
+        history={history}
+      />,
+    );
+    const tree = await screen.findByRole("tree", { name: "Family" });
+    const parent = within(tree).getAllByRole("treeitem")[0]!;
+    expect(parent.getAttribute("aria-expanded")).toBe("true");
+    await user.click(parent.querySelector("[data-slot=tree-indicator]")!);
+    await waitFor(() => expect(parent.getAttribute("aria-expanded")).toBe("false"));
+    expect(within(tree).queryByText("Pick colours")).toBeNull();
+    expect(history.location.pathname).toBe(`/tasks/${mockups}/draw-mockups`);
+  });
+
+  it("opens a task from the family", async () => {
+    const user = userEvent.setup();
+    const history = createMemoryHistory({ initialEntries: [`/tasks/${mockups}/draw-mockups`] });
+    render(
+      <App
+        reads={withFamily(
+          {
+            ancestors: [summary(bTask, "Build the site", null)],
+            subtree: [],
+            siblings: [summary(colours, "Pick colours", bTask)],
+          },
+          (taskId) =>
+            taskId === colours
+              ? { taskId: colours, title: "Pick colours", parentId: bTask }
+              : { parentId: bTask },
+        )}
         history={history}
       />,
     );
