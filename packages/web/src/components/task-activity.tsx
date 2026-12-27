@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import * as DateTime from "effect/DateTime";
 import { useId, useState } from "react";
-import { type ActivityLine, activityLines, type TitlePart } from "@/activity.ts";
+import { type ActivityLine, aboutOf, activityLines, type TextPart } from "@/activity.ts";
 import { NoteTime, useNow } from "@/components/note-time.tsx";
 import { ReadError } from "@/components/read-error.tsx";
 import { Button } from "@/components/ui/button";
@@ -39,7 +39,7 @@ const knownTitles = (context: TaskContextResult): ReadonlyMap<TaskId, string> =>
   );
 };
 
-function Title({ parts }: { parts: ReadonlyArray<TitlePart> }) {
+function LineText({ parts }: { parts: ReadonlyArray<TextPart> }) {
   return parts.map((part, index) =>
     typeof part === "string" ? (
       part
@@ -58,27 +58,6 @@ function Title({ parts }: { parts: ReadonlyArray<TitlePart> }) {
     ),
   );
 }
-
-type Entry = ActivityLine["entry"];
-
-const actorName = ({ client }: Entry["actor"]): string =>
-  client === null ? "You" : client.name === "" ? client.id : client.name;
-
-const sourceName = (source: Entry["source"]): string | undefined => {
-  switch (source?._tag) {
-    case "Cited":
-      return source.name;
-    case "Relayed":
-      return source.text;
-    default:
-      return undefined;
-  }
-};
-
-const aboutOf = (entry: Entry): string =>
-  [actorName(entry.actor), entry.reason, sourceName(entry.source)]
-    .filter((part) => part !== undefined)
-    .join(" · ");
 
 function DescriptionChange({ change }: { change: NonNullable<ActivityLine["descriptionChange"]> }) {
   const [open, setOpen] = useState(false);
@@ -134,27 +113,29 @@ export function TaskActivity({
         <ReadError error={activity.error} onRetry={() => void activity.refetch()} />
       ) : (
         <Timeline aria-labelledby="activity">
-          {activityLines(activity.data, { taskId, titles: knownTitles(context) }).map((line) => (
-            <TimelineItem key={line.key}>
-              <TimelineMarker />
-              <TimelineConnector />
-              <TimelineTitle>
-                <Title parts={line.title} />
-              </TimelineTitle>
-              <div className="col-start-2 flex flex-wrap items-baseline gap-1 text-xs text-muted-foreground">
-                <TimelineDescription render={<span />}>{aboutOf(line.entry)}</TimelineDescription>
-                <span aria-hidden>·</span>
-                <NoteTime
-                  at={line.entry.at}
-                  now={now}
-                  render={<TimelineTime dateTime={DateTime.formatIso(line.entry.at)} />}
-                />
-              </div>
-              {line.descriptionChange !== undefined && (
-                <DescriptionChange change={line.descriptionChange} />
-              )}
-            </TimelineItem>
-          ))}
+          {activityLines(activity.data, { taskId, knownTitles: knownTitles(context) }).map(
+            (line) => (
+              <TimelineItem key={line.key}>
+                <TimelineMarker />
+                <TimelineConnector />
+                <TimelineTitle>
+                  <LineText parts={line.text} />
+                </TimelineTitle>
+                <div className="col-start-2 flex flex-wrap items-baseline gap-1 text-xs text-muted-foreground">
+                  <TimelineDescription render={<span />}>{aboutOf(line.entry)}</TimelineDescription>
+                  <span aria-hidden>·</span>
+                  <NoteTime
+                    at={line.entry.at}
+                    now={now}
+                    render={<TimelineTime dateTime={DateTime.formatIso(line.entry.at)} />}
+                  />
+                </div>
+                {line.descriptionChange !== undefined && (
+                  <DescriptionChange change={line.descriptionChange} />
+                )}
+              </TimelineItem>
+            ),
+          )}
         </Timeline>
       )}
     </section>

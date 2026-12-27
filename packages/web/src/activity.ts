@@ -27,7 +27,8 @@ import { TaskStarted } from "@noteit/domain/task/start-task.command";
 import { TaskStopped } from "@noteit/domain/task/stop-task.command";
 import type { TaskId } from "@noteit/domain/task/task.id";
 import type { WaitTarget } from "@noteit/domain/task/wait";
-import * as Option from "effect/Option";
+import * as Arr from "effect/Array";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 
@@ -40,7 +41,7 @@ const logged = <F extends Schema.Struct.Fields & { readonly actor: Schema.Top }>
     Struct.omit(fields, ["actor", "reason", "source", "session"]),
   );
 
-const LoggedEvent = Schema.Union([
+export const LoggedEvent = Schema.Union([
   logged(TaskCreated),
   logged(TaskStarted),
   logged(TaskStopped),
@@ -70,23 +71,23 @@ const LoggedEvent = Schema.Union([
 ]);
 type LoggedEvent = typeof LoggedEvent.Type;
 
-const decodeEvent = Schema.decodeUnknownOption(LoggedEvent);
+const decodeEvent = Schema.decodeUnknownResult(LoggedEvent);
 
 export interface TaskMention {
   readonly taskId: TaskId;
   readonly title: string | undefined;
 }
 
-export type TitlePart = string | TaskMention;
+export type TextPart = string | TaskMention;
 
 export interface ActivityLine {
   readonly key: string;
   readonly entry: Entry;
-  readonly title: ReadonlyArray<TitlePart>;
+  readonly text: ReadonlyArray<TextPart>;
   readonly descriptionChange?: { readonly description: string; readonly previous: string };
 }
 
-interface Replayed {
+interface FieldValues {
   readonly title: string;
   readonly priority: PriorityLevel;
   readonly parentId: TaskId | null;
@@ -94,7 +95,7 @@ interface Replayed {
   readonly requestedBy: number;
 }
 
-const initial: Replayed = {
+const fieldsBeforeCreated: FieldValues = {
   title: "",
   priority: Untriaged,
   parentId: null,
@@ -105,9 +106,9 @@ const initial: Replayed = {
 const priorityLabel = (level: PriorityLevel): string =>
   level === Untriaged ? "Untriaged" : level.toUpperCase();
 
-const change = (field: string, from: string, to: string) => `${field}: ${from} → ${to}`;
+const fieldChange = (field: string, from: string, to: string) => `${field}: ${from} → ${to}`;
 
-const replay = (state: Replayed, event: LoggedEvent): Replayed => {
+const replay = (state: FieldValues, event: LoggedEvent): FieldValues => {
   switch (event._tag) {
     case "TaskCreated":
       return { ...state, title: event.title, parentId: event.parentId };
@@ -130,9 +131,9 @@ const replay = (state: Replayed, event: LoggedEvent): Replayed => {
   }
 };
 
-interface ShownTask {
+interface TaskOnPage {
   readonly taskId: TaskId;
-  readonly titles: ReadonlyMap<TaskId, string>;
+  readonly knownTitles: ReadonlyMap<TaskId, string>;
 }
 
 const people = (count: number): string =>
@@ -140,14 +141,17 @@ const people = (count: number): string =>
 
 const waitTarget = (on: WaitTarget): string => (on._tag === "Person" ? "a person" : on.text);
 
-const titleOf = (
-  before: Replayed,
+const textOf = (
+  before: FieldValues,
   event: LoggedEvent,
-  shown: ShownTask,
-): ReadonlyArray<TitlePart> => {
-  const mention = (taskId: TaskId): TaskMention => ({ taskId, title: shown.titles.get(taskId) });
-  const ours = event.taskId === shown.taskId;
-  const parent = (parentId: TaskId | null): TitlePart =>
+  onPage: TaskOnPage,
+): ReadonlyArray<TextPart> => {
+  const mention = (taskId: TaskId): TaskMention => ({
+    taskId,
+    title: onPage.knownTitles.get(taskId),
+  });
+  const aboutThisTask = event.taskId === onPage.taskId;
+  const parent = (parentId: TaskId | null): TextPart =>
     parentId === null ? "none" : mention(parentId);
   switch (event._tag) {
     case "TaskCreated":
@@ -161,9 +165,9 @@ const titleOf = (
     case "TaskReopened":
       return ["Reopened"];
     case "TaskRetitled":
-      return [change("Title", before.title, event.title)];
+      return [fieldChange("Title", before.title, event.title)];
     case "TaskPrioritySet":
-      return [change("Priority", priorityLabel(before.priority), priorityLabel(event.level))];
+      return [fieldChange("Priority", priorityLabel(before.priority), priorityLabel(event.level))];
     case "TaskDescriptionEdited":
       return ["Description edited"];
     case "TaskMoved":
@@ -171,27 +175,34 @@ const titleOf = (
         ? ["Moved to another section"]
         : ["Parent: ", parent(before.parentId), " → ", parent(event.parentId)];
     case "TaskRevisitSet":
-      return [change("Revisit", before.revisitOn ?? "none", event.revisitOn ?? "none")];
+      return [fieldChange("Revisit", before.revisitOn ?? "none", event.revisitOn ?? "none")];
     case "RequestedBySet":
-      return [change("Requested by", people(before.requestedBy), people(event.requestedBy.length))];
+      return [
+        fieldChange("Requested by", people(before.requestedBy), people(event.requestedBy.length)),
+      ];
     case "BlockerAdded":
-      return ours ? ["Blocked by ", mention(event.blockerId)] : ["Blocks ", mention(event.taskId)];
+      return aboutThisTask
+        ? ["Blocked by ", mention(event.blockerId)]
+        : ["Blocks ", mention(event.taskId)];
     case "BlockerRemoved":
-      return ours
+      return aboutThisTask
         ? ["No longer blocked by ", mention(event.blockerId)]
         : ["No longer blocks ", mention(event.taskId)];
     case "FollowUpOfAdded":
-      return ours
+      return aboutThisTask
         ? ["Follow-up of ", mention(event.of)]
         : ["Followed up by ", mention(event.taskId)];
     case "FollowUpOfRemoved":
-      return ours
+      return aboutThisTask
         ? ["No longer a follow-up of ", mention(event.of)]
         : ["No longer followed up by ", mention(event.taskId)];
     case "RelatesToAdded":
-      return ["Relates to ", mention(ours ? event.related.taskId : event.taskId)];
+      return ["Relates to ", mention(aboutThisTask ? event.related.taskId : event.taskId)];
     case "RelatesToRemoved":
-      return ["No longer relates to ", mention(ours ? event.related.taskId : event.taskId)];
+      return [
+        "No longer relates to ",
+        mention(aboutThisTask ? event.related.taskId : event.taskId),
+      ];
     case "WaitingOnAdded":
       return [`Waiting on ${waitTarget(event.on)}`];
     case "WaitingOnCleared":
@@ -217,30 +228,56 @@ const titleOf = (
   }
 };
 
+const actorName = ({ client }: Entry["actor"]): string =>
+  client === null ? "You" : client.name === "" ? client.id : client.name;
+
+const sourceName = (source: Entry["source"]): string | undefined => {
+  switch (source?._tag) {
+    case "Cited":
+      return source.name;
+    case "Relayed":
+      return source.text;
+    default:
+      return undefined;
+  }
+};
+
+export const aboutOf = (entry: Entry): string =>
+  [actorName(entry.actor), entry.reason, sourceName(entry.source)]
+    .filter((part) => part !== undefined)
+    .join(" · ");
+
 export const activityLines = (
   entries: ReadonlyArray<Entry>,
-  shown: ShownTask,
+  onPage: TaskOnPage,
 ): ReadonlyArray<ActivityLine> => {
-  const lines: Array<ActivityLine> = [];
-  let state = initial;
-  entries.forEach((entry, index) => {
-    if (entry.outcome._tag !== "Applied") return;
-    const event = Option.getOrUndefined(decodeEvent(entry.outcome.event));
-    if (event === undefined) return;
-    lines.push({
-      key: String(index),
-      entry,
-      title: titleOf(state, event, shown),
-      ...(event._tag === "TaskDescriptionEdited"
-        ? {
-            descriptionChange: {
-              description: event.description,
-              previous: event.previousDescription,
-            },
-          }
-        : {}),
-    });
-    state = replay(state, event);
-  });
+  const applied = Arr.filterMap(entries, (entry, index) =>
+    entry.outcome._tag === "Applied"
+      ? Result.succeed({ entry, index, event: entry.outcome.event })
+      : Result.failVoid,
+  );
+  const decoded = Arr.filterMap(applied, ({ entry, index, event }) =>
+    Result.map(decodeEvent(event), (logged) => ({ entry, index, event: logged })),
+  );
+  const [, lines] = Arr.mapAccum(
+    decoded,
+    fieldsBeforeCreated,
+    (before, { entry, index, event }): readonly [FieldValues, ActivityLine] => [
+      replay(before, event),
+      {
+        key: String(index),
+        entry,
+        text: textOf(before, event, onPage),
+        ...(event._tag === "TaskDescriptionEdited"
+          ? {
+              descriptionChange: {
+                description: event.description,
+                previous: event.previousDescription,
+              },
+            }
+          : {}),
+      },
+    ],
+  );
   return lines.toReversed();
 };

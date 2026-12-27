@@ -51,9 +51,9 @@ import {
   triage,
   venue,
   website,
-  client,
+  customer,
   supplier,
-  sync,
+  clientChat,
 } from "./fixtures.ts";
 
 // jsdom has no scrolling; TanStack Router restores scroll after each navigation.
@@ -1417,7 +1417,7 @@ describe("activity", () => {
             applied({
               _tag: "WaitingOnAdded",
               taskId: mockups,
-              on: { _tag: "Person", personId: client },
+              on: { _tag: "Person", personId: customer },
               followUpOn: null,
             }),
             applied({
@@ -1429,7 +1429,7 @@ describe("activity", () => {
             applied({
               _tag: "WaitingOnCleared",
               taskId: mockups,
-              on: { _tag: "Person", personId: client },
+              on: { _tag: "Person", personId: customer },
             }),
           ],
         ],
@@ -1533,7 +1533,7 @@ describe("activity", () => {
             taskId: mockups,
             noteId: blue,
             body: "The client prefers blue.",
-            to: [client],
+            to: [customer],
           }),
           applied({ _tag: "FyiResolved", taskId: mockups, noteId: blue }),
           applied({
@@ -1601,7 +1601,7 @@ describe("activity", () => {
               reason: "The client confirmed the brief",
               source: {
                 _tag: "Cited",
-                sourceId: sync,
+                sourceId: clientChat,
                 name: "Client chat",
                 kind: { _tag: "whatsapp" },
               },
@@ -1643,8 +1643,8 @@ describe("activity", () => {
         [
           [
             applied(created),
-            applied({ _tag: "RequestedBySet", taskId: mockups, requestedBy: [client] }),
-            applied({ _tag: "RequestedBySet", taskId: mockups, requestedBy: [client, supplier] }),
+            applied({ _tag: "RequestedBySet", taskId: mockups, requestedBy: [customer] }),
+            applied({ _tag: "RequestedBySet", taskId: mockups, requestedBy: [customer, supplier] }),
             applied({ _tag: "TaskRevisitSet", taskId: mockups, revisitOn: "2027-04-01" }),
             applied({ _tag: "TaskRevisitSet", taskId: mockups, revisitOn: null }),
             applied({ _tag: "TaskMoved", taskId: mockups, sectionId: design, parentId: bTask }),

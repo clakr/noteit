@@ -2,6 +2,8 @@ import type { ProjectId } from "@noteit/domain/project/project.id";
 import type { TaskId } from "@noteit/domain/task/task.id";
 import { queryOptions } from "@tanstack/react-query";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
 import { type NoteitReads, runRead } from "./noteit-reads.ts";
 
 export const whoAmI = (reads: NoteitReads) =>
@@ -25,20 +27,24 @@ export const taskContext = (reads: NoteitReads, taskId: TaskId) =>
     queryFn: () => runRead(reads.TaskContext({ taskId })),
   });
 
-const everyActivityPage = Effect.fnUntraced(function* (reads: NoteitReads, taskId: TaskId) {
-  const pageAfter = (after: string | null) =>
-    reads.TaskActivityLog({ taskId }, after === null ? {} : { after });
-  let page = yield* pageAfter(null);
-  const entries = [...page.entries];
-  while (page.cursor !== null) {
-    page = yield* pageAfter(page.cursor);
-    entries.push(...page.entries);
-  }
-  return entries;
-});
+const firstPage: { readonly after?: string } = {};
+
+const everyActivityEntry = (reads: NoteitReads, taskId: TaskId) =>
+  Stream.runCollect(
+    Stream.paginate(firstPage, (page) =>
+      reads
+        .TaskActivityLog({ taskId }, page)
+        .pipe(
+          Effect.map(({ entries, cursor }) => [
+            entries,
+            Option.map(Option.fromNullOr(cursor), (after) => ({ after })),
+          ]),
+        ),
+    ),
+  );
 
 export const taskActivity = (reads: NoteitReads, taskId: TaskId) =>
   queryOptions({
     queryKey: ["TaskActivityLog", taskId],
-    queryFn: () => runRead(everyActivityPage(reads, taskId)),
+    queryFn: () => runRead(everyActivityEntry(reads, taskId)),
   });
