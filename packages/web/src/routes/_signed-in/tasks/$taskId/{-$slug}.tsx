@@ -1,5 +1,6 @@
 import type { AttachmentRef } from "@noteit/domain/note/attachment-path";
 import type { ShownNote } from "@noteit/domain/note/shown-note";
+import type { TaskContextResult } from "@noteit/domain/task/task-context.query";
 import { TaskId } from "@noteit/domain/task/task.id";
 import {
   IconAdjustmentsHorizontal,
@@ -7,14 +8,15 @@ import {
   IconCopy,
   IconMarkdown,
   IconRobot,
+  IconSitemap,
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { NoteAttachments } from "@/components/note-attachments.tsx";
 import { NoteTime, useNow } from "@/components/note-time.tsx";
 import { ReadError } from "@/components/read-error.tsx";
-import { TaskFamily } from "@/components/task-family.tsx";
+import { FamilyTree, hasFamily } from "@/components/task-family.tsx";
 import { StatusIcon } from "@/components/task-state.tsx";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,9 +28,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sidebar, SidebarContent, SidebarHeader } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useReplaceStaleSlug } from "@/hooks/use-replace-stale-slug.ts";
+import { useIsWideScreen } from "@/hooks/use-wide-screen.ts";
 import { taskLink } from "@/links.ts";
 import { taskContext } from "@/queries.ts";
 
@@ -36,6 +41,7 @@ export const Route = createFileRoute("/_signed-in/tasks/$taskId/{-$slug}")({
   validateSearch: (search: Record<string, unknown>): { outdated?: "show" } =>
     search["outdated"] === "show" ? { outdated: "show" } : {},
   component: Task,
+  staticData: { sidePane: FamilyPane },
 });
 
 const taskForAgent = (
@@ -81,6 +87,32 @@ function CopyTask({ forAgent, inMarkdown }: { forAgent: string; inMarkdown: stri
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+function FamilySheet({ context }: { context: TaskContextResult }) {
+  const titleId = useId();
+  return (
+    <Sheet>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <SheetTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Family" />} />
+          }
+        >
+          <IconSitemap aria-hidden />
+        </TooltipTrigger>
+        <TooltipContent>Family</TooltipContent>
+      </Tooltip>
+      <SheetContent side="right">
+        <SheetHeader>
+          <SheetTitle id={titleId}>Family</SheetTitle>
+        </SheetHeader>
+        <div className="px-4">
+          <FamilyTree context={context} labelledBy={titleId} />
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -166,12 +198,40 @@ function NoteEntry({
   );
 }
 
+function FamilyPane() {
+  const { reads } = Route.useRouteContext();
+  const { taskId } = Route.useParams();
+  const context = useQuery(taskContext(reads, TaskId.make(taskId)));
+  const wide = useIsWideScreen();
+  const headingId = useId();
+  if (!wide || !context.isSuccess || !hasFamily(context.data)) return null;
+  return (
+    <Sidebar
+      side="right"
+      collapsible="none"
+      role="complementary"
+      aria-labelledby={headingId}
+      className="sticky top-0 h-svh border-l"
+    >
+      <SidebarHeader className="h-12 justify-center border-b px-4">
+        <h2 id={headingId} className="font-medium">
+          Family
+        </h2>
+      </SidebarHeader>
+      <SidebarContent className="p-2">
+        <FamilyTree context={context.data} labelledBy={headingId} />
+      </SidebarContent>
+    </Sidebar>
+  );
+}
+
 function Task() {
   const { reads, me } = Route.useRouteContext();
   const { taskId } = Route.useParams();
   const { outdated } = Route.useSearch();
   const navigate = Route.useNavigate();
   const now = useNow();
+  const wide = useIsWideScreen();
   const context = useQuery(taskContext(reads, TaskId.make(taskId)));
   useReplaceStaleSlug(context.isSuccess ? taskLink(context.data.task) : undefined);
   if (context.isPending) return <Skeleton aria-label="Loading task" className="h-48" />;
@@ -190,6 +250,7 @@ function Task() {
         </div>
         <div className="flex items-center gap-1">
           <CopyTask forAgent={taskForAgent(project, task)} inMarkdown={taskAsMarkdown(task)} />
+          {!wide && hasFamily(context.data) && <FamilySheet context={context.data} />}
           {hasOutdated && (
             <ViewOptions
               showOutdated={showOutdated}
@@ -208,7 +269,6 @@ function Task() {
           <p className="text-sm whitespace-pre-wrap">{task.description}</p>
         )}
       </section>
-      <TaskFamily context={context.data} />
       <section aria-labelledby="notes" className="flex flex-col gap-2">
         <h2 id="notes" className="font-medium">
           Notes

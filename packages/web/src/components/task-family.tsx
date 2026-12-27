@@ -92,26 +92,28 @@ function Items({ nodes, currentId }: { nodes: ReadonlyArray<Node>; currentId: Ta
   });
 }
 
-export function TaskFamily({ context }: { context: TaskContextResult }) {
+export const hasFamily = (context: TaskContextResult): boolean => familyOf(context).length > 0;
+
+export function FamilyTree({
+  context,
+  labelledBy,
+}: {
+  context: TaskContextResult;
+  labelledBy: string;
+}) {
   const nodes = familyOf(context);
-  if (nodes.length === 0) return null;
   const currentId = context.task.taskId;
   return (
-    <section aria-labelledby="family" className="flex flex-col gap-2">
-      <h2 id="family" className="font-medium">
-        Family
-      </h2>
-      <Tree
-        key={currentId}
-        aria-labelledby="family"
-        items={toData(nodes)}
-        mode="none"
-        expandOnPress={false}
-        defaultExpanded={branchesOf(nodes)}
-        current={currentId}
-      >
-        <Items nodes={nodes} currentId={currentId} />
-      </Tree>
-    </section>
+    <Tree
+      key={currentId}
+      aria-labelledby={labelledBy}
+      items={toData(nodes)}
+      mode="none"
+      expandOnPress={false}
+      defaultExpanded={branchesOf(nodes)}
+      current={currentId}
+    >
+      <Items nodes={nodes} currentId={currentId} />
+    </Tree>
   );
 }

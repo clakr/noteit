@@ -18,6 +18,7 @@ import { RpcClientDefect, RpcClientError } from "effect/rpc/RpcClientError";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NoteitReads } from "../src/noteit-reads.ts";
 import { THEME_STORAGE_KEY } from "../src/components/theme-provider.tsx";
+import { WIDE_SCREEN_QUERY } from "../src/hooks/use-wide-screen.ts";
 import { App } from "../src/router.tsx";
 import {
   aTask,
@@ -53,9 +54,10 @@ import {
 
 // jsdom has no scrolling; TanStack Router restores scroll after each navigation.
 window.scrollTo = () => {};
-// jsdom has no media queries; the sidebar reads one to switch to its mobile sheet, and the
-// theme follows the system's colour scheme.
+// jsdom has no media queries; the sidebar reads one to switch to its mobile sheet, the task page
+// reads one to show its side pane, and the theme follows the system's colour scheme.
 const systemColourScheme = Object.assign(new EventTarget(), { dark: false });
+const screenSize = { wide: true };
 const setSystemDark = (dark: boolean) => {
   systemColourScheme.dark = dark;
   systemColourScheme.dispatchEvent(new Event("change"));
@@ -64,7 +66,9 @@ window.matchMedia = (query) => {
   const colourScheme = query === "(prefers-color-scheme: dark)";
   return {
     get matches() {
-      return colourScheme && systemColourScheme.dark;
+      return query === WIDE_SCREEN_QUERY
+        ? screenSize.wide
+        : colourScheme && systemColourScheme.dark;
     },
     media: query,
     onchange: null,
@@ -218,6 +222,7 @@ const trail = (nav: Awaited<ReturnType<typeof breadcrumb>>) =>
   }));
 
 afterEach(() => {
+  screenSize.wide = true;
   vi.useRealTimers();
   cleanup();
   localStorage.clear();
@@ -786,8 +791,12 @@ describe("task page", () => {
         });
       },
     });
+  const familyTree = async () =>
+    within(await screen.findByRole("complementary", { name: "Family" })).getByRole("tree", {
+      name: "Family",
+    });
   const familyRows = async () =>
-    within(await screen.findByRole("tree", { name: "Family" }))
+    within(await familyTree())
       .getAllByRole("treeitem")
       .map((item) => {
         const label = item.querySelector("[data-slot=tree-label]");
@@ -888,31 +897,67 @@ describe("task page", () => {
     ]);
   });
 
-  it("shows the description, then the family, then the notes", async () => {
+  it("shows the family in a side pane on a wide screen, keeping the main view to the task", async () => {
     open(
       `/tasks/${mockups}`,
       withFamily(
         {
           ancestors: [summary(bTask, "Build the site", null)],
           subtree: [],
-          siblings: [],
+          siblings: [summary(colours, "Pick colours", bTask)],
         },
         () => ({ parentId: bTask }),
       ),
     );
-    await screen.findByRole("tree", { name: "Family" });
+    const pane = within(await screen.findByRole("complementary", { name: "Family" }));
+    expect(pane.getByRole("tree", { name: "Family" })).toBeTruthy();
+    const main = await page();
     expect(
-      (await page()).getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
-    ).toEqual(["Description", "Family", "Notes"]);
+      main.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
+    ).toEqual(["Description", "Notes"]);
+    expect(main.queryByRole("tree")).toBeNull();
+    expect(main.queryByRole("button", { name: "Family" })).toBeNull();
   });
 
-  it("shows no family for a top-level task without subtasks", async () => {
-    open(`/tasks/${mockups}`, withFamily({ ancestors: [], subtree: [], siblings: [] }));
-    expect(await screen.findByRole("heading", { name: "Draw mockups" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Notes" })).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Family" })).toBeNull();
-    expect(screen.queryByRole("tree")).toBeNull();
+  it("opens the family in a sheet from the task header on a narrow screen", async () => {
+    screenSize.wide = false;
+    const user = userEvent.setup();
+    open(
+      `/tasks/${mockups}`,
+      withFamily(
+        {
+          ancestors: [summary(bTask, "Build the site", null)],
+          subtree: [],
+          siblings: [summary(colours, "Pick colours", bTask)],
+        },
+        () => ({ parentId: bTask }),
+      ),
+    );
+    const header = within(
+      (await screen.findByRole("heading", { level: 1, name: "Draw mockups" })).closest("header")!,
+    );
+    await user.click(header.getByRole("button", { name: "Family" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "Family" }));
+    expect(sheet.getByRole("tree", { name: "Family" })).toBeTruthy();
+    expect(sheet.getByText("Pick colours")).toBeTruthy();
+    expect(screen.queryByRole("complementary", { name: "Family" })).toBeNull();
   });
+
+  it.each([
+    ["wide", true],
+    ["narrow", false],
+  ])(
+    "shows neither the family pane nor its button for a task without family, on a %s screen",
+    async (_, wide) => {
+      screenSize.wide = wide;
+      open(`/tasks/${mockups}`, withFamily({ ancestors: [], subtree: [], siblings: [] }));
+      expect(await screen.findByRole("heading", { level: 1, name: "Draw mockups" })).toBeTruthy();
+      expect(screen.getByRole("heading", { name: "Notes" })).toBeTruthy();
+      expect(screen.queryByRole("complementary", { name: "Family" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Family" })).toBeNull();
+      expect(screen.queryByRole("tree")).toBeNull();
+    },
+  );
 
   it("collapses the parent from its arrow without leaving the page", async () => {
     const user = userEvent.setup();
@@ -933,7 +978,7 @@ describe("task page", () => {
         history={history}
       />,
     );
-    const tree = await screen.findByRole("tree", { name: "Family" });
+    const tree = await familyTree();
     const parent = within(tree).getAllByRole("treeitem")[0]!;
     expect(parent.getAttribute("aria-expanded")).toBe("true");
     await user.click(parent.querySelector("[data-slot=tree-indicator]")!);
@@ -961,7 +1006,7 @@ describe("task page", () => {
         history={history}
       />,
     );
-    const tree = within(await screen.findByRole("tree", { name: "Family" }));
+    const tree = within(await familyTree());
     await user.click(tree.getByText("Pick colours"));
     expect(await screen.findByRole("heading", { level: 1, name: "Pick colours" })).toBeTruthy();
     expect(history.location.pathname).toBe(`/tasks/${colours}/pick-colours`);
