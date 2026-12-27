@@ -30,11 +30,16 @@ export const AttachWriteMiddleware = [
 
 const Unattachable = Schema.Union([UploadTooLarge, UnsupportedFileType]);
 
+const UploadsToCheck = Schema.optionalKey(
+  Schema.Array(Schema.Struct({ attachmentId: AttachmentId })),
+);
+
 const AttachPayload = Schema.Struct({
   input: Schema.Struct({
     spaceId: UserId,
     projectId: ProjectId,
-    attachments: Schema.optionalKey(Schema.Array(Schema.Struct({ attachmentId: AttachmentId }))),
+    attachments: UploadsToCheck,
+    files: UploadsToCheck,
   }),
 });
 
@@ -46,7 +51,11 @@ export const UploadCheckLive = Layer.effect(
       const { input } = yield* Schema.decodeUnknownEffect(AttachPayload)(payload).pipe(
         Effect.orDie,
       );
-      const ids = [...new Set((input.attachments ?? []).map((a) => a.attachmentId))];
+      const ids = [
+        ...new Set(
+          [...(input.attachments ?? []), ...(input.files ?? [])].map((a) => a.attachmentId),
+        ),
+      ];
       const found = yield* Effect.forEach(
         ids,
         (attachmentId) =>

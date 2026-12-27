@@ -7,6 +7,7 @@ export const GuideTopics = [
   "sources",
   "relations",
   "notes",
+  "references",
   "catch-up",
   "activity",
   "rejections",

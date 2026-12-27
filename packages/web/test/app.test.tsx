@@ -176,6 +176,7 @@ const mockupsContext = (
     waitingOn: [],
   },
   notes,
+  references: [],
   openFyis: [],
   reads: [],
   activity: { entries: [], cursor: null },

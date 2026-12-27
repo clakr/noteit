@@ -3,6 +3,7 @@ import type { TaskId } from "@noteit/domain/task/task.id";
 import {
   IconAlignLeft,
   IconArrowsMove,
+  IconBookmark,
   IconCalendar,
   IconFlag,
   IconInfoCircle,
@@ -78,6 +79,8 @@ const markerIcons = {
   FyiResolved: removed(IconInfoCircle),
   FilesAttached: shown(IconPaperclip),
   AttachmentDeleted: removed(IconPaperclip),
+  ReferenceAdded: shown(IconBookmark),
+  ReferenceRemoved: removed(IconBookmark),
 } satisfies Record<ActivityKind, MarkerIcon>;
 
 function Marker({ kind }: { kind: ActivityKind }) {

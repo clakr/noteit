@@ -11,6 +11,7 @@ import {
 import { TaskActivity, taskActivityKey } from "../activity/task-activity.view.ts";
 import { ShownNote, showNotes } from "../note/shown-note.ts";
 import { PersonId } from "../people/person.id.ts";
+import { Reference } from "../reference/reference.ts";
 import {
   type Active,
   findTask,
@@ -85,6 +86,7 @@ export const TaskContextResult = Schema.Struct({
     waitingOn: Schema.Array(Wait),
   }),
   notes: Schema.Array(ShownNote),
+  references: Schema.Array(Reference),
   openFyis: Schema.Array(ShownNote),
   reads: Schema.Array(ProjectRead.mapFields(Struct.pick(["sourceId", "from", "to", "at"]))),
   activity: Schema.Struct({
@@ -106,13 +108,14 @@ export class TaskContext extends Domain.Query(
   {
     description: toolDescription(
       "Everything about one task in a single read, to catch up before working on it: " +
-        "{ project, task, ancestors, subtree, siblings, relations, notes, openFyis, reads, activity }. " +
+        "{ project, task, ancestors, subtree, siblings, relations, notes, references, openFyis, reads, activity }. " +
         "task includes its description, requestedBy, whether it is blocked, and completion: { at, outcome, revisitOn } while it is completed, else null. ancestors run from the top-level task down to its parent; " +
         "subtree lists every subtask at any depth, flat with parentId. " +
         "siblings are the other subtasks of its parent, empty for a top-level task. " +
         "relations has blockedBy, blocks, followUpOf and followedUpBy (each task with its status, and kind for follow-ups), " +
         "relatesTo (with projectId, in any of your projects) and waitingOn. " +
         "notes are all its notes, as TaskNotes gives them; openFyis are those that are FYIs still open. " +
+        "references are the material its work drew on, each { referenceId, title, url, body, files, late, removed }; removed ones stay, marked removed. " +
         "reads are the reads of sources logged for this task, each { sourceId, from, to, at }, ordered by from. " +
         `activity is the first page of TaskActivityLog (${DefaultActivityPageSize} entries, oldest first): ` +
         "if its cursor isn't null, pass it as after to TaskActivityLog for the rest.",
@@ -237,6 +240,7 @@ export const TaskContextLive = TaskContext.toLayer(
           waitingOn: task.waitingOn,
         },
         notes,
+        references: task.references,
         openFyis: notes.filter((note) => note.fyi?.status === "open"),
         reads,
         activity,

@@ -18,12 +18,14 @@ import { Session } from "../src/session.middleware.ts";
 import {
   ana,
   anaInClaudeCode,
+  brandSite,
   cites,
   evidence,
   homepage,
   hugeAttachment,
   missingAttachment,
   pageAttachment,
+  quoteFile,
   relayedSource,
   relayedSourceKind,
   shot,
@@ -147,6 +149,54 @@ describe("UploadCheck", () => {
         `pending/u-ana/${website}/${shot}`,
         `pending/u-ana/${website}/a-later`,
       ]);
+    }).pipe(Effect.scoped, Effect.provide(World)),
+  );
+
+  it.live("checks a reference's files against storage the same way, discarding a refused one", () =>
+    Effect.gen(function* () {
+      stored.set(`pending/u-ana/${website}/${hugeAttachment}`, {
+        size: MaxUploadBytes + 1,
+        contentType: "application/pdf",
+      });
+      const noteit = yield* AgentApi.clientInProcess.pipe(
+        Effect.provideService(Domain.DefaultConsistency, "strong"),
+      );
+      yield* noteit.CreateSource({
+        spaceId: ana,
+        sourceId: relayedSource,
+        name: "A phone call",
+        kind: relayedSourceKind,
+      });
+      yield* noteit.CreateProject({ ...cites, spaceId: ana, projectId: website, name: "Website" });
+      yield* noteit.CreateTask({ ...cites, ...onHomepage, title: "Homepage" });
+      const refused = yield* noteit
+        .AddReference({
+          ...cites,
+          ...onHomepage,
+          referenceId: brandSite,
+          title: "Brand guide",
+          files: [{ attachmentId: hugeAttachment, fileName: "guide.pdf" }],
+        })
+        .pipe(Effect.flip);
+      expect(refused).toMatchObject({ _tag: "UploadTooLarge", attachmentId: hugeAttachment });
+      yield* noteit.AddReference({
+        ...cites,
+        ...onHomepage,
+        referenceId: quoteFile,
+        title: "Printer's quote",
+        files: [{ attachmentId: shot, fileName: "quote.png" }],
+      });
+      const { references } = yield* noteit.TaskContext({ taskId: homepage });
+      expect(references[0]?.files).toEqual([
+        {
+          attachmentId: shot,
+          fileName: "quote.png",
+          contentType: "image/png",
+          size: 1_000,
+          deleted: false,
+        },
+      ]);
+      expect(stored.has(`pending/u-ana/${website}/${hugeAttachment}`)).toBe(false);
     }).pipe(Effect.scoped, Effect.provide(World)),
   );
 

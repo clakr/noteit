@@ -2,14 +2,17 @@ import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import { Project } from "../project/project.aggregate.ts";
 import { projectIdOf, spaceOf } from "../project/project.id.ts";
+import { ReferenceAdded } from "../reference/add-reference.command.ts";
+import { ReferenceRemoved } from "../reference/remove-reference.command.ts";
 import { FilesAttached } from "./attach-files.command.ts";
+import type { AttachmentId } from "./attachment.id.ts";
 import { AttachmentFiles } from "./attachment-files.external.ts";
 import { AttachmentDeleted } from "./delete-attachment.command.ts";
 import { attachmentKey, pendingKey } from "./upload-storage.ts";
 
 export class AttachmentFiling extends Domain.Policy("AttachmentFiling", {
   from: Project,
-  on: [FilesAttached, AttachmentDeleted],
+  on: [FilesAttached, AttachmentDeleted, ReferenceAdded, ReferenceRemoved],
 }) {}
 
 export const AttachmentFilingLive = AttachmentFiling.toLayer(
@@ -18,20 +21,29 @@ export const AttachmentFilingLive = AttachmentFiling.toLayer(
     return Effect.fn(function* ({ source, event }) {
       const space = spaceOf(source.id);
       const project = projectIdOf(source.id);
+      const moveOutOfPending = (attachmentId: AttachmentId) =>
+        files.move({
+          from: pendingKey(space, project, attachmentId),
+          to: attachmentKey(space, project, attachmentId),
+        });
+      const bothKeys = (attachmentId: AttachmentId) => [
+        attachmentKey(space, project, attachmentId),
+        pendingKey(space, project, attachmentId),
+      ];
       if (event._tag === "FilesAttached") {
-        for (const { attachmentId } of event.attachments)
-          yield* files.move({
-            from: pendingKey(space, project, attachmentId),
-            to: attachmentKey(space, project, attachmentId),
-          });
+        for (const { attachmentId } of event.attachments) yield* moveOutOfPending(attachmentId);
         return;
       }
-      yield* files.remove({
-        keys: [
-          attachmentKey(space, project, event.attachmentId),
-          pendingKey(space, project, event.attachmentId),
-        ],
-      });
+      if (event._tag === "ReferenceAdded") {
+        for (const { attachmentId } of event.files) yield* moveOutOfPending(attachmentId);
+        return;
+      }
+      if (event._tag === "ReferenceRemoved") {
+        if (event.attachmentIds.length > 0)
+          yield* files.remove({ keys: event.attachmentIds.flatMap(bothKeys) });
+        return;
+      }
+      yield* files.remove({ keys: bothKeys(event.attachmentId) });
     });
   }),
 );

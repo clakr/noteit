@@ -13,6 +13,7 @@ import { UnsupportedFileType } from "./unsupported-file-type.rejection.ts";
 import { pendingKey, UploadStorage } from "./upload-storage.ts";
 import { checkUpload, ContentType, FileSize, UploadUrlLifetime } from "./upload-rules.ts";
 import { UploadTooLarge } from "./upload-too-large.rejection.ts";
+import { attachmentInUse } from "../project/project.aggregate.ts";
 import { projectReader } from "../project/project-reader.ts";
 
 export const UploadUrlResult = Schema.Struct({
@@ -41,7 +42,7 @@ export class UploadUrl extends Domain.Query(
       "A presigned URL to upload one file for an attachment, an image or a PDF of at most 25 MB. " +
         "PUT the file's bytes to url with exactly the headers given, before expiresAt (15 minutes), " +
         'such as curl -X PUT -H "content-type: <type>" --data-binary @<file> "<url>". ' +
-        "Then attach it to a note with AddNote or AttachFiles, under the same attachmentId.",
+        "Then attach it to a note with AddNote or AttachFiles, or to a reference with AddReference, under the same attachmentId.",
       {
         projectId: "<project id>",
         attachmentId: "<new id>",
@@ -59,10 +60,8 @@ export const UploadUrlLive = UploadUrl.toLayer(
     return Effect.fn(function* ({ projectId, attachmentId, contentType, size }) {
       const { spaceId, project } = yield* readProject(projectId);
       yield* checkUpload({ attachmentId, contentType, size });
-      const used = project.tasks.some((task) =>
-        task.notes.some((note) => note.attachments.some((a) => a.attachmentId === attachmentId)),
-      );
-      if (used) return yield* new AttachmentAlreadyExists({ attachmentId });
+      if (attachmentInUse(project, attachmentId))
+        return yield* new AttachmentAlreadyExists({ attachmentId });
       const expiresInSeconds = Duration.toSeconds(UploadUrlLifetime);
       const url = yield* storage.presignUpload({
         key: pendingKey(spaceId, projectId, attachmentId),

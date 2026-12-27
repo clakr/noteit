@@ -6,6 +6,6 @@ export class AttachmentAlreadyExists extends Domain.Rejection(
   { attachmentId: AttachmentId },
   {
     description:
-      "This attachmentId is already used in the project, by another note or by a deleted attachment. Upload the file again under a new attachmentId.",
+      "This attachmentId is already used in the project, by another note, a reference or a deleted file. Upload the file again under a new attachmentId.",
   },
 ) {}
