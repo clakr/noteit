@@ -7,7 +7,7 @@ import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
 import type * as DateTime from "effect/DateTime";
 import * as Match from "effect/Match";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useMemo } from "react";
 import {
   CurrentNode,
   Diagram,
@@ -29,14 +29,16 @@ import { localNow } from "@/local-time.ts";
 import { initialsOf } from "@/initials.ts";
 import { taskLink } from "@/links.ts";
 import type { NoteitReads } from "@/noteit-reads.ts";
-import { listProjects } from "@/queries.ts";
+import { listProjects, projectOutline } from "@/queries.ts";
+import { inOutlineOrder, outlineTree } from "@/task-order.ts";
 
 type Relations = TaskContextResult["relations"];
 type CurrentTask = TaskContextResult["task"];
 type Wait = Relations["waitingOn"][number];
 type RelatedTask = { readonly title: string; readonly status: CurrentTask["status"] };
+type Subtask = TaskContextResult["subtree"][number];
 
-const subtasksOf = ({ task, subtree }: TaskContextResult) =>
+const subtasksOf = ({ task, subtree }: TaskContextResult): ReadonlyArray<Subtask> =>
   subtree.filter((subtask) => subtask.parentId === task.taskId);
 
 export const hasConnections = (context: TaskContextResult): boolean =>
@@ -139,7 +141,7 @@ function TaskList({
   );
 }
 
-const descendantCount = (subtree: TaskContextResult["subtree"], taskId: TaskId): number =>
+const descendantCount = (subtree: ReadonlyArray<Subtask>, taskId: TaskId): number =>
   subtree
     .filter((task) => task.parentId === taskId)
     .reduce((count, task) => count + 1 + descendantCount(subtree, task.taskId), 0);
@@ -419,6 +421,17 @@ export function TaskConnections({
   now: number;
 }) {
   const localTime = localNow(now);
+  const outline = useQuery(projectOutline(reads, context.project.projectId));
+  const subtasks = useMemo(
+    () =>
+      outline.data === undefined
+        ? subtasksOf(context)
+        : inOutlineOrder(
+            subtasksOf(context),
+            outlineTree(outline.data.tasks).subtasksOf(context.task.taskId),
+          ),
+    [context, outline.data],
+  );
   return (
     <div className="flex flex-col gap-6">
       <TaskList
@@ -432,7 +445,7 @@ export function TaskConnections({
       <TaskList
         connection="subtasks"
         relation={() => "Subtask"}
-        tasks={subtasksOf(context)}
+        tasks={subtasks}
         below={(taskId) => descendantCount(context.subtree, taskId)}
       />
       <BlockingDiagram task={context.task} relations={context.relations} />

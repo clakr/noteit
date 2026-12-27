@@ -131,6 +131,22 @@ const outlineTask = (
   revisitOn: null,
 });
 
+const numbered = (n: number) =>
+  TaskId.make(`00000000-0000-4000-8000-${String(n).padStart(12, "0")}`);
+
+const numberedTask = (
+  n: number,
+  title: string,
+  details: Partial<(typeof Outline.Type)["tasks"][number]> = {},
+): (typeof Outline.Type)["tasks"][number] => ({
+  ...outlineTask(numbered(n), title, "open", null, null),
+  ...details,
+});
+
+const waitingOnReply: (typeof Outline.Type)["tasks"][number]["waitingOn"] = [
+  { on: { _tag: "Text", text: "A reply" }, followUpOn: null },
+];
+
 const mockupsContext = (
   description: string,
   notes: TaskContextResult["notes"],
@@ -514,8 +530,6 @@ describe("sidebar tasks", () => {
     );
   });
 
-  const numbered = (n: number) =>
-    TaskId.make(`00000000-0000-4000-8000-${String(n).padStart(12, "0")}`);
   const withTasks = (tasks: ReadonlyArray<(typeof Outline.Type)["tasks"][number]>) =>
     fakeReads({
       ProjectOutline: () =>
@@ -1167,6 +1181,134 @@ describe("project tree", () => {
   });
 });
 
+describe("project tree order", () => {
+  const looseReady = numbered(1);
+  const fonts = numbered(5);
+  const outline = {
+    project: { id: website, name: "Website" },
+    sections: [
+      { id: design, name: "Design" },
+      { id: launch, name: "Launch" },
+    ],
+    tasks: [
+      numberedTask(1, "Loose ready"),
+      numberedTask(2, "Loose started", { status: "in progress" }),
+      numberedTask(3, "Draft copy", { sectionId: design, blockedBy: [looseReady] }),
+      numberedTask(4, "Sketch logo", { sectionId: design, waitingOn: waitingOnReply }),
+      numberedTask(5, "Pick fonts", { sectionId: design, priority: "p1" }),
+      numberedTask(6, "Review", { sectionId: design, priority: "untriaged" }),
+      numberedTask(7, "Done design", { sectionId: design, status: "completed", priority: "p1" }),
+      numberedTask(8, "Book venue", { sectionId: launch }),
+      numberedTask(9, "Rehearse", { sectionId: launch, status: "in progress" }),
+      numberedTask(10, "Font A", { parentId: fonts, blockedBy: [looseReady] }),
+      numberedTask(11, "Font B", { parentId: fonts }),
+      numberedTask(12, "Font C", { parentId: fonts, status: "in progress" }),
+      numberedTask(13, "Font D", { parentId: fonts, status: "completed" }),
+    ],
+  };
+  const reads = fakeReads({ ProjectOutline: () => Effect.succeed(outline) });
+  const rows = () =>
+    screen
+      .getAllByRole("treeitem")
+      .map((item) => item.querySelector("[data-slot=tree-label]")?.textContent);
+
+  it("sorts top-level tasks within each section by what can move now, keeping the sections' order", async () => {
+    open(`/projects/${website}`, reads);
+    await screen.findByRole("tree");
+    expect(rows()).toEqual([
+      "Loose started",
+      "Loose ready",
+      "Design",
+      "Pick fonts",
+      "Review",
+      "Sketch logo",
+      "Draft copy",
+      "Launch",
+      "Rehearse",
+      "Book venue",
+    ]);
+  });
+
+  it("sorts subtasks under their parent, and puts shown completed tasks last", async () => {
+    const user = userEvent.setup();
+    open(`/projects/${website}?completed=show`, reads);
+    await screen.findByRole("tree");
+    await user.click(treeItem("Pick fonts")!.querySelector("[data-slot=tree-indicator]")!);
+    await waitFor(() => expect(treeItem("Font A")).toBeDefined());
+    expect(rows()).toEqual([
+      "Loose started",
+      "Loose ready",
+      "Design",
+      "Pick fonts",
+      "Font C",
+      "Font B",
+      "Font A",
+      "Font D",
+      "Review",
+      "Sketch logo",
+      "Draft copy",
+      "Done design",
+      "Launch",
+      "Rehearse",
+      "Book venue",
+    ]);
+  });
+});
+
+describe("project tree markers", () => {
+  const blocker = numbered(1);
+  const reads = fakeReads({
+    ProjectOutline: () =>
+      Effect.succeed({
+        project: { id: website, name: "Website" },
+        sections: [],
+        tasks: [
+          numberedTask(1, "Blocker"),
+          numberedTask(2, "Blocked", { blockedBy: [blocker] }),
+          numberedTask(3, "Waiting", { waitingOn: waitingOnReply }),
+          numberedTask(4, "Blocked and waiting", {
+            blockedBy: [blocker],
+            waitingOn: waitingOnReply,
+          }),
+          numberedTask(5, "Forced start", { status: "in progress", blockedBy: [blocker] }),
+          numberedTask(6, "Done", {
+            status: "completed",
+            blockedBy: [blocker],
+            waitingOn: waitingOnReply,
+          }),
+        ],
+      }),
+  });
+  const icons = (title: string) =>
+    within(treeItem(title)!)
+      .queryAllByRole("img")
+      .map((icon) => icon.getAttribute("aria-label"));
+
+  it("marks blocked and waiting tasks, showing only the lock for a task that is both", async () => {
+    open(`/projects/${website}?completed=show`, reads);
+    await screen.findByRole("tree");
+    expect(icons("Blocker")).toEqual(["Open"]);
+    expect(icons("Blocked")).toEqual(["Open", "Blocked"]);
+    expect(icons("Waiting")).toEqual(["Open", "Waiting on"]);
+    expect(icons("Blocked and waiting")).toEqual(["Open", "Blocked"]);
+    expect(icons("Forced start")).toEqual(["In progress", "Blocked"]);
+    expect(icons("Done")).toEqual(["Completed"]);
+    const lock = within(treeItem("Blocked")!).getByRole("img", { name: "Blocked" });
+    expect(lock.getAttribute("class")).toContain("text-muted-foreground");
+  });
+
+  it("puts the marker after the title", async () => {
+    open(`/projects/${website}`, reads);
+    await screen.findByRole("tree");
+    const row = within(treeItem("Waiting")!);
+    const title = row.getByText("Waiting");
+    const hourglass = row.getByRole("img", { name: "Waiting on" });
+    expect(
+      title.compareDocumentPosition(hourglass) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+});
+
 describe("breadcrumb", () => {
   const ancestor = (id: string, title: string, parentId: TaskId | null) => ({
     taskId: TaskId.make(id),
@@ -1328,6 +1470,49 @@ describe("task page", () => {
       { name: "Sibling task: Ship v1, completed", href: `/tasks/${ship}/ship-v1` },
     ]);
     expect(groupLabels(connections)).toEqual(["Parent", "Siblings"]);
+  });
+
+  it("orders the subtasks the way the project tree does", async () => {
+    const subtask = (
+      n: number,
+      title: string,
+      details: Partial<(typeof Outline.Type)["tasks"][number]> = {},
+    ) => numberedTask(n, title, { sectionId: design, parentId: mockups, ...details });
+    const outlineTasks = [
+      outlineTask(mockups, "Draw mockups", "in progress", design, null),
+      subtask(1, "Write copy"),
+      subtask(2, "Check links", { blockedBy: [numbered(1)] }),
+      subtask(3, "Pick colours", { status: "in progress" }),
+      subtask(4, "Old sketch", { status: "completed", priority: "p1" }),
+      subtask(5, "Ask for a logo", { waitingOn: waitingOnReply }),
+      subtask(6, "Fix the favicon", { priority: "p1" }),
+    ];
+    open(`/tasks/${mockups}`, {
+      ...withFamily({
+        ancestors: [],
+        subtree: outlineTasks
+          .slice(1)
+          .map((task) => summary(task.id, task.title, mockups, task.status)),
+        siblings: [],
+      }),
+      ProjectOutline: () =>
+        Effect.succeed({
+          project: { id: website, name: "Website" },
+          sections: [],
+          tasks: outlineTasks,
+        }),
+    });
+    const subtasks = within((await pane()).getByRole("list", { name: "Subtasks" }));
+    await waitFor(() =>
+      expect(subtasks.getAllByRole("listitem").map((row) => row.textContent)).toEqual([
+        "Pick colours",
+        "Fix the favicon",
+        "Write copy",
+        "Ask for a logo",
+        "Check links",
+        "Old sketch",
+      ]),
+    );
   });
 
   it("lists the task's direct subtasks, counting deeper ones as +N", async () => {

@@ -90,7 +90,7 @@ function TopTasks({
   openTaskId: TaskId | undefined;
 }) {
   const sorted = useMemo(() => outlineTree(outline.tasks), [outline.tasks]);
-  const topLevel = sorted.topLevel;
+  const topLevel = sorted.openTopLevel;
   const [expanded, setExpandedSet] = useState(() => ancestorsOf(outline.tasks, openTaskId));
   const [expandedFor, setExpandedFor] = useState(openTaskId);
   if (expandedFor !== openTaskId) {
