@@ -31,7 +31,7 @@ function TimelineMarker({
   return (
     <TimelinePrimitive.TimelineMarker
       className={cn(
-        "relative z-10 col-start-1 row-start-1 mt-1 size-2.5 justify-self-center rounded-full border-2 border-primary bg-background",
+        "relative z-10 col-start-1 row-start-1 mt-0.5 flex size-4 items-center justify-center justify-self-center bg-background data-muted:text-muted-foreground [&>svg]:size-4",
         className,
       )}
       {...props}
@@ -46,7 +46,7 @@ function TimelineConnector({
   return (
     <TimelinePrimitive.TimelineConnector
       className={cn(
-        "absolute start-[calc(0.5rem-0.5px)] top-3 bottom-0 w-px bg-border group-last/timeline-item:hidden",
+        "absolute start-[calc(0.5rem-0.5px)] top-2.5 bottom-0 w-px bg-border group-last/timeline-item:hidden",
         className,
       )}
       {...props}

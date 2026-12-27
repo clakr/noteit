@@ -70,6 +70,7 @@ export const LoggedEvent = Schema.Union([
   logged(AttachmentDeleted),
 ]);
 type LoggedEvent = typeof LoggedEvent.Type;
+export type ActivityKind = LoggedEvent["_tag"];
 
 const decodeEvent = Schema.decodeUnknownResult(LoggedEvent);
 
@@ -82,6 +83,7 @@ export type TextPart = string | TaskMention;
 
 export interface ActivityLine {
   readonly key: string;
+  readonly kind: ActivityKind;
   readonly entry: Entry;
   readonly text: ReadonlyArray<TextPart>;
   readonly descriptionChange?: { readonly description: string; readonly previous: string };
@@ -266,6 +268,7 @@ export const activityLines = (
       replay(before, event),
       {
         key: String(index),
+        kind: event._tag,
         entry,
         text: textOf(before, event, onPage),
         ...(event._tag === "TaskDescriptionEdited"

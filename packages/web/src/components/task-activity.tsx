@@ -1,12 +1,36 @@
 import type { TaskContextResult } from "@noteit/domain/task/task-context.query";
 import type { TaskId } from "@noteit/domain/task/task.id";
+import {
+  IconAlignLeft,
+  IconArrowForward,
+  IconArrowsMove,
+  IconCalendar,
+  IconFlag,
+  IconHourglass,
+  IconInfoCircle,
+  IconLink,
+  IconLock,
+  IconMessage,
+  IconPaperclip,
+  IconPencil,
+  IconPlus,
+  IconUser,
+  type TablerIcon,
+} from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import * as DateTime from "effect/DateTime";
 import { useId, useState } from "react";
-import { type ActivityLine, aboutOf, activityLines, type TextPart } from "@/activity.ts";
+import {
+  type ActivityKind,
+  type ActivityLine,
+  aboutOf,
+  activityLines,
+  type TextPart,
+} from "@/activity.ts";
 import { NoteTime, useNow } from "@/components/note-time.tsx";
 import { ReadError } from "@/components/read-error.tsx";
+import { statusIcons } from "@/components/task-state.tsx";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -21,6 +45,52 @@ import {
 import { taskIdLink, taskLink } from "@/links.ts";
 import type { NoteitReads } from "@/noteit-reads.ts";
 import { taskActivity } from "@/queries.ts";
+
+interface MarkerIcon {
+  readonly Icon: TablerIcon;
+  readonly muted: boolean;
+}
+
+const shown = (Icon: TablerIcon): MarkerIcon => ({ Icon, muted: false });
+const removed = (Icon: TablerIcon): MarkerIcon => ({ Icon, muted: true });
+
+const markerIcons = {
+  TaskCreated: shown(IconPlus),
+  TaskStarted: shown(statusIcons["in progress"].Icon),
+  TaskStopped: shown(statusIcons.open.Icon),
+  TaskCompleted: shown(statusIcons.completed.Icon),
+  TaskReopened: shown(statusIcons.open.Icon),
+  TaskRetitled: shown(IconPencil),
+  TaskDescriptionEdited: shown(IconAlignLeft),
+  TaskPrioritySet: shown(IconFlag),
+  TaskMoved: shown(IconArrowsMove),
+  TaskRevisitSet: shown(IconCalendar),
+  RequestedBySet: shown(IconUser),
+  BlockerAdded: shown(IconLock),
+  BlockerRemoved: removed(IconLock),
+  FollowUpOfAdded: shown(IconArrowForward),
+  FollowUpOfRemoved: removed(IconArrowForward),
+  RelatesToAdded: shown(IconLink),
+  RelatesToRemoved: removed(IconLink),
+  WaitingOnAdded: shown(IconHourglass),
+  WaitingOnCleared: removed(IconHourglass),
+  NoteAdded: shown(IconMessage),
+  NoteEdited: shown(IconMessage),
+  NoteReplaced: shown(IconMessage),
+  FyiAdded: shown(IconInfoCircle),
+  FyiResolved: removed(IconInfoCircle),
+  FilesAttached: shown(IconPaperclip),
+  AttachmentDeleted: removed(IconPaperclip),
+} satisfies Record<ActivityKind, MarkerIcon>;
+
+function Marker({ kind }: { kind: ActivityKind }) {
+  const { Icon, muted } = markerIcons[kind];
+  return (
+    <TimelineMarker {...(muted ? { "data-muted": "" } : {})}>
+      <Icon aria-hidden />
+    </TimelineMarker>
+  );
+}
 
 const knownTitles = (context: TaskContextResult): ReadonlyMap<TaskId, string> => {
   const { relations } = context;
@@ -116,7 +186,7 @@ export function TaskActivity({
           {activityLines(activity.data, { taskId, knownTitles: knownTitles(context) }).map(
             (line) => (
               <TimelineItem key={line.key}>
-                <TimelineMarker />
+                <Marker kind={line.kind} />
                 <TimelineConnector />
                 <TimelineTitle>
                   <LineText parts={line.text} />

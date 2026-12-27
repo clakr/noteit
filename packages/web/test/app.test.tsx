@@ -1675,6 +1675,69 @@ describe("activity", () => {
       "Moved to another section",
     ]);
   });
+
+  const markers = async () =>
+    (await activity()).getAllByRole("listitem").map((item) => {
+      const marker = item.querySelector("[data-slot=timeline-marker]");
+      return {
+        icon: [...(marker?.querySelector("svg")?.classList ?? [])]
+          .find((name) => name.startsWith("tabler-icon-"))
+          ?.replace("tabler-icon-", ""),
+        muted: marker?.hasAttribute("data-muted") ?? false,
+      };
+    });
+
+  it("marks each kind of entry with its own icon, reusing the status icons", async () => {
+    open(
+      `/tasks/${mockups}`,
+      withLog([
+        [
+          applied(created),
+          applied({ _tag: "TaskStarted", taskId: mockups }),
+          applied({ _tag: "TaskPrioritySet", taskId: mockups, level: "p1" }),
+          applied({ _tag: "BlockerAdded", taskId: mockups, blockerId: venue }),
+          applied({ _tag: "NoteAdded", taskId: mockups, noteId: note1, body: "First sketch." }),
+          applied({ _tag: "TaskCompleted", taskId: mockups }),
+        ],
+      ]),
+    );
+    expect((await markers()).map(({ icon }) => icon).toReversed()).toEqual([
+      "plus",
+      "circle-half-2",
+      "flag",
+      "lock",
+      "message",
+      "circle-check",
+    ]);
+  });
+
+  it("marks a removal or clear with its add's icon, muted", async () => {
+    open(
+      `/tasks/${mockups}`,
+      withLog([
+        [
+          applied(created),
+          applied({ _tag: "BlockerAdded", taskId: mockups, blockerId: venue }),
+          applied({ _tag: "BlockerRemoved", taskId: mockups, blockerId: venue }),
+          applied({
+            _tag: "FyiAdded",
+            taskId: mockups,
+            noteId: blue,
+            body: "The client prefers blue.",
+            to: [customer],
+          }),
+          applied({ _tag: "FyiResolved", taskId: mockups, noteId: blue }),
+        ],
+      ]),
+    );
+    expect((await markers()).toReversed()).toEqual([
+      { icon: "plus", muted: false },
+      { icon: "lock", muted: false },
+      { icon: "lock", muted: true },
+      { icon: "info-circle", muted: false },
+      { icon: "info-circle", muted: true },
+    ]);
+  });
 });
 
 describe("note times", () => {
