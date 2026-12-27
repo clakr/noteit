@@ -3,7 +3,6 @@ import type { ProjectSummary } from "@noteit/domain/project/project-list.view";
 import { TaskId } from "@noteit/domain/task/task.id";
 import type { CopiedProfile } from "@noteit/domain/user/profile";
 import {
-  IconCalendar,
   IconCheck,
   IconDeviceDesktop,
   IconFolder,
@@ -16,9 +15,9 @@ import {
   IconUser,
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useLinkProps, useNavigate, useParams } from "@tanstack/react-router";
+import { useLinkProps, useNavigate, useParams } from "@tanstack/react-router";
 import * as Option from "effect/Option";
-import { type ComponentPropsWithRef, type ReactNode, useRef, useState } from "react";
+import { type ComponentPropsWithRef, type ReactNode, useRef } from "react";
 import { isTheme, useTheme } from "@/components/theme-provider.tsx";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Calendar } from "@/components/ui/calendar";
@@ -37,7 +36,6 @@ import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
-  SidebarGroup,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -46,6 +44,7 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { SidebarTasks } from "@/components/sidebar-tasks.tsx";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { NoteitReads } from "@/noteit-reads.ts";
 import { listProjects, projectOutline, taskContext } from "@/queries.ts";
@@ -192,43 +191,24 @@ function Switcher({ reads }: { reads: NoteitReads }) {
   return <ProjectSwitcher reads={reads} name="All projects" open="all projects" />;
 }
 
-function SidebarDays() {
+function SidebarCalendar() {
   const navigate = useNavigate();
-  const { state } = useSidebar();
   const { date } = useParams({ strict: false });
   const today = calendarDayToday(Date.now());
   const open = date === undefined ? undefined : Option.getOrUndefined(parseCalendarDay(date));
-  const [calendarClicks, setCalendarClicks] = useState(0);
   return (
-    <SidebarGroup>
-      <SidebarMenu>
-        <SidebarMenuItem>
-          <SidebarMenuButton
-            tooltip="Calendar"
-            isActive={open !== undefined}
-            onClick={() => setCalendarClicks((clicks) => clicks + 1)}
-            render={<Link to="/days/$date" params={{ date: today }} />}
-          >
-            <IconCalendar />
-            <span>Calendar</span>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      </SidebarMenu>
-      {state === "expanded" && (
-        <Calendar
-          key={`${open ?? "no open day"} ${calendarClicks}`}
-          className="w-full bg-transparent px-0"
-          locale={calendarLocale(navigator.language)}
-          today={today}
-          value={open ?? null}
-          defaultMonth={monthOfCalendarDay(open ?? today)}
-          onValueChange={(value) => {
-            if (typeof value === "string")
-              void navigate({ to: "/days/$date", params: { date: value } });
-          }}
-        />
-      )}
-    </SidebarGroup>
+    <Calendar
+      key={open ?? "no open day"}
+      className="w-full bg-transparent px-0"
+      locale={calendarLocale(navigator.language)}
+      today={today}
+      value={open ?? null}
+      defaultMonth={monthOfCalendarDay(open ?? today)}
+      onValueChange={(value) => {
+        if (typeof value === "string")
+          void navigate({ to: "/days/$date", params: { date: value } });
+      }}
+    />
   );
 }
 
@@ -339,15 +319,16 @@ export function AppSidebar({
   reads: NoteitReads;
   profile: CopiedProfile | null;
 }) {
+  const { state, isMobile } = useSidebar();
+  const showsLabels = state === "expanded" || isMobile;
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
         <Switcher reads={reads} />
       </SidebarHeader>
-      <SidebarContent>
-        <SidebarDays />
-      </SidebarContent>
+      <SidebarContent>{showsLabels && <SidebarTasks reads={reads} />}</SidebarContent>
       <SidebarFooter>
+        {showsLabels && <SidebarCalendar />}
         <SignedInUser profile={profile} />
       </SidebarFooter>
       <SidebarRail />
