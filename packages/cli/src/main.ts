@@ -17,6 +17,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { apiCommand } from "./api-command.ts";
 import { attachCommand } from "./attach-command.ts";
+import { referenceCommand } from "./reference-command.ts";
 import { readCredentials, removeCredentials, writeCredentials } from "./credential-store.ts";
 import { harnessSession, withHarnessSession } from "./harness-session.ts";
 import { NodeLoopback } from "./node-loopback.ts";
@@ -102,17 +103,27 @@ const SignedInProtocol = Layer.unwrap(
 
 const signedInApiCommand = apiCommand.pipe(Command.provide(SignedInProtocol));
 
-const signedInAttachCommand = attachCommand.pipe(
-  Command.provide(
-    Layer.mergeAll(SignedInProtocol, FetchHttpClient.layer, SecureRandom.layerWebCrypto),
-  ),
+const UploadLayers = Layer.mergeAll(
+  SignedInProtocol,
+  FetchHttpClient.layer,
+  SecureRandom.layerWebCrypto,
 );
+
+const signedInAttachCommand = attachCommand.pipe(Command.provide(UploadLayers));
+
+const signedInReferenceCommand = referenceCommand.pipe(Command.provide(UploadLayers));
 
 const noteit = Command.make("noteit").pipe(
   Command.withDescription(
     "noteit, from the command line. Start with `noteit login --url <server url>`.",
   ),
-  Command.withSubcommands([loginCommand, logoutCommand, signedInApiCommand, signedInAttachCommand]),
+  Command.withSubcommands([
+    loginCommand,
+    logoutCommand,
+    signedInApiCommand,
+    signedInAttachCommand,
+    signedInReferenceCommand,
+  ]),
 );
 
 Command.run(noteit, { version: "0.0.0" }).pipe(

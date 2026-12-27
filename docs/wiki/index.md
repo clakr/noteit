@@ -20,6 +20,7 @@ The chief of staff's memory. These pages are a historical record: every claim is
 - [Project tree order (2026-12-27)](tree-order-2026-12-27.md): #123; the tree sorted by what can move now, one shared order for the tree, sidebar and task page, and blocked and waiting markers.
 - [Task activity (2026-12-27)](task-activity-2026-12-27.md): #85; the Activity section on the task page, old → new values replayed from the log, fallbacks for names the page can't load, and markers by event kind.
 - [References on tasks (2026-12-27)](references-2026-12-27.md): #117; references as their own records on a task, with a link, files and a body that may copy the material, removed but kept, flagged late on completed tasks, and the attachment rules reused for their files.
+- [CLI: add a reference with files (2026-12-27)](cli-reference-2026-12-27.md): #118; `noteit reference` uploads local files and adds a reference in one step, sharing its check and upload steps with `noteit attach`.
 - [Copy task (2026-12-26)](copy-task-2026-12-26.md): the task page copies the title, project name and both ids instead of a bare task id.
 - [Refetch on focus (2026-12-26)](refetch-on-focus-2026-12-26.md): the web app reads again when its window gets focus back, not only when its tab becomes visible.
 
