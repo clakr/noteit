@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   blockedOrWaiting,
   byWhatCanMoveNow,
+  inOutlineOrder,
   type OutlineTask,
   outlineTree,
 } from "../src/task-order.ts";
@@ -50,7 +51,7 @@ const newOutline = () => {
 
 const titles = (tasks: ReadonlyArray<OutlineTask>) => tasks.map((each) => each.title);
 
-describe("outlineTree topLevel", () => {
+describe("outlineTree openTopLevel", () => {
   it("puts in progress first, then ready, then waiting on, then blocked", () => {
     const { task } = newOutline();
     const tasks = [
@@ -60,7 +61,12 @@ describe("outlineTree topLevel", () => {
       task("Started", { status: "in progress" }),
       task("Blocker", { status: "in progress", parent: "Started" }),
     ];
-    expect(titles(outlineTree(tasks).topLevel)).toEqual(["Started", "Ready", "Waiting", "Blocked"]);
+    expect(titles(outlineTree(tasks).openTopLevel)).toEqual([
+      "Started",
+      "Ready",
+      "Waiting",
+      "Blocked",
+    ]);
   });
 
   it("counts a task that is both blocked and waiting as blocked, and an in-progress one as in progress", () => {
@@ -71,7 +77,7 @@ describe("outlineTree topLevel", () => {
       task("Forced start", { status: "in progress", blockedBy: ["Blocker"] }),
       task("Blocker", { parent: "Waiting" }),
     ];
-    expect(titles(outlineTree(tasks).topLevel)).toEqual([
+    expect(titles(outlineTree(tasks).openTopLevel)).toEqual([
       "Forced start",
       "Waiting",
       "Blocked and waiting",
@@ -85,7 +91,7 @@ describe("outlineTree topLevel", () => {
       task("Waiting", { waiting: true }),
       task("Done blocker", { status: "completed", parent: "Waiting" }),
     ];
-    expect(titles(outlineTree(tasks).topLevel)).toEqual(["Was blocked", "Waiting"]);
+    expect(titles(outlineTree(tasks).openTopLevel)).toEqual(["Was blocked", "Waiting"]);
   });
 
   it("orders a group by priority, with untriaged after every level", () => {
@@ -96,13 +102,13 @@ describe("outlineTree topLevel", () => {
       task("High", { priority: "p1" }),
       task("Middle", { priority: "p2" }),
     ];
-    expect(titles(outlineTree(tasks).topLevel)).toEqual(["High", "Middle", "Low", "Untriaged"]);
+    expect(titles(outlineTree(tasks).openTopLevel)).toEqual(["High", "Middle", "Low", "Untriaged"]);
   });
 
   it("keeps creation order between tasks of the same group and priority", () => {
     const { task } = newOutline();
     const tasks = [task("First"), task("Second"), task("Third")];
-    expect(titles(outlineTree(tasks).topLevel)).toEqual(["First", "Second", "Third"]);
+    expect(titles(outlineTree(tasks).openTopLevel)).toEqual(["First", "Second", "Third"]);
   });
 
   it("groups a parent by its own blockers and waits, not its subtasks'", () => {
@@ -115,7 +121,7 @@ describe("outlineTree topLevel", () => {
       task("Waiting subtask", { parent: "Parent of a waiting subtask", waiting: true }),
       task("Blocker", { parent: "Waiting" }),
     ];
-    expect(titles(outlineTree(tasks).topLevel)).toEqual([
+    expect(titles(outlineTree(tasks).openTopLevel)).toEqual([
       "Parent of a blocked subtask",
       "Parent of a waiting subtask",
       "Waiting",
@@ -129,7 +135,7 @@ describe("outlineTree topLevel", () => {
       task("Parent"),
       task("Child", { parent: "Parent" }),
     ];
-    expect(titles(outlineTree(tasks).topLevel)).toEqual(["Parent"]);
+    expect(titles(outlineTree(tasks).openTopLevel)).toEqual(["Parent"]);
   });
 });
 
@@ -218,5 +224,29 @@ describe("blockedOrWaiting", () => {
       task("Blocker"),
     ];
     expect(tasks.map(blockedOrWaiting(tasks))).toEqual([undefined, undefined]);
+  });
+});
+
+describe("inOutlineOrder", () => {
+  it("puts tasks from another read in the outline's order, unknown ones last as they came", () => {
+    const { idOf, task } = newOutline();
+    const tasks = [
+      task("Parent"),
+      task("Blocked", { parent: "Parent", blockedBy: ["Ready"] }),
+      task("Ready", { parent: "Parent" }),
+      task("Started", { status: "in progress", parent: "Parent" }),
+    ];
+    const summaries = ["Unknown", "Blocked", "Ready", "Also unknown", "Started"].map((title) => ({
+      taskId: idOf(title),
+      title,
+    }));
+    const order = outlineTree(tasks).subtasksOf(idOf("Parent"));
+    expect(inOutlineOrder(summaries, order).map((summary) => summary.title)).toEqual([
+      "Started",
+      "Ready",
+      "Blocked",
+      "Unknown",
+      "Also unknown",
+    ]);
   });
 });

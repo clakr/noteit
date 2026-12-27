@@ -131,6 +131,22 @@ const outlineTask = (
   revisitOn: null,
 });
 
+const numbered = (n: number) =>
+  TaskId.make(`00000000-0000-4000-8000-${String(n).padStart(12, "0")}`);
+
+const numberedTask = (
+  n: number,
+  title: string,
+  details: Partial<(typeof Outline.Type)["tasks"][number]> = {},
+): (typeof Outline.Type)["tasks"][number] => ({
+  ...outlineTask(numbered(n), title, "open", null, null),
+  ...details,
+});
+
+const waitingOnReply: (typeof Outline.Type)["tasks"][number]["waitingOn"] = [
+  { on: { _tag: "Text", text: "A reply" }, followUpOn: null },
+];
+
 const mockupsContext = (
   description: string,
   notes: TaskContextResult["notes"],
@@ -514,8 +530,6 @@ describe("sidebar tasks", () => {
     );
   });
 
-  const numbered = (n: number) =>
-    TaskId.make(`00000000-0000-4000-8000-${String(n).padStart(12, "0")}`);
   const withTasks = (tasks: ReadonlyArray<(typeof Outline.Type)["tasks"][number]>) =>
     fakeReads({
       ProjectOutline: () =>
@@ -1168,18 +1182,8 @@ describe("project tree", () => {
 });
 
 describe("project tree order", () => {
-  const id = (n: number) => TaskId.make(`00000000-0000-4000-8000-${String(n).padStart(12, "0")}`);
-  const looseReady = id(1);
-  const fonts = id(5);
-  const task = (
-    n: number,
-    title: string,
-    sectionId: SectionId | null,
-    details: Partial<(typeof Outline.Type)["tasks"][number]> = {},
-  ) => ({ ...outlineTask(id(n), title, "open", sectionId, null), ...details });
-  const waitingOnReply = [
-    { on: { _tag: "Text", text: "A reply" }, followUpOn: null },
-  ] satisfies (typeof Outline.Type)["tasks"][number]["waitingOn"];
+  const looseReady = numbered(1);
+  const fonts = numbered(5);
   const outline = {
     project: { id: website, name: "Website" },
     sections: [
@@ -1187,19 +1191,19 @@ describe("project tree order", () => {
       { id: launch, name: "Launch" },
     ],
     tasks: [
-      task(1, "Loose ready", null),
-      task(2, "Loose started", null, { status: "in progress" }),
-      task(3, "Draft copy", design, { blockedBy: [looseReady] }),
-      task(4, "Sketch logo", design, { waitingOn: waitingOnReply }),
-      task(5, "Pick fonts", design, { priority: "p1" }),
-      task(6, "Review", design, { priority: "untriaged" }),
-      task(7, "Done design", design, { status: "completed", priority: "p1" }),
-      task(8, "Book venue", launch),
-      task(9, "Rehearse", launch, { status: "in progress" }),
-      task(10, "Font A", null, { parentId: fonts, blockedBy: [looseReady] }),
-      task(11, "Font B", null, { parentId: fonts }),
-      task(12, "Font C", null, { parentId: fonts, status: "in progress" }),
-      task(13, "Font D", null, { parentId: fonts, status: "completed" }),
+      numberedTask(1, "Loose ready"),
+      numberedTask(2, "Loose started", { status: "in progress" }),
+      numberedTask(3, "Draft copy", { sectionId: design, blockedBy: [looseReady] }),
+      numberedTask(4, "Sketch logo", { sectionId: design, waitingOn: waitingOnReply }),
+      numberedTask(5, "Pick fonts", { sectionId: design, priority: "p1" }),
+      numberedTask(6, "Review", { sectionId: design, priority: "untriaged" }),
+      numberedTask(7, "Done design", { sectionId: design, status: "completed", priority: "p1" }),
+      numberedTask(8, "Book venue", { sectionId: launch }),
+      numberedTask(9, "Rehearse", { sectionId: launch, status: "in progress" }),
+      numberedTask(10, "Font A", { parentId: fonts, blockedBy: [looseReady] }),
+      numberedTask(11, "Font B", { parentId: fonts }),
+      numberedTask(12, "Font C", { parentId: fonts, status: "in progress" }),
+      numberedTask(13, "Font D", { parentId: fonts, status: "completed" }),
     ],
   };
   const reads = fakeReads({ ProjectOutline: () => Effect.succeed(outline) });
@@ -1252,46 +1256,43 @@ describe("project tree order", () => {
 });
 
 describe("project tree markers", () => {
-  const id = (n: number) => TaskId.make(`00000000-0000-4000-8000-${String(n).padStart(12, "0")}`);
-  const blocker = id(1);
-  const waitingOnReply = [
-    { on: { _tag: "Text", text: "A reply" }, followUpOn: null },
-  ] satisfies (typeof Outline.Type)["tasks"][number]["waitingOn"];
-  const task = (
-    n: number,
-    title: string,
-    details: Partial<(typeof Outline.Type)["tasks"][number]> = {},
-  ) => ({ ...outlineTask(id(n), title, "open", null, null), ...details });
+  const blocker = numbered(1);
   const reads = fakeReads({
     ProjectOutline: () =>
       Effect.succeed({
         project: { id: website, name: "Website" },
         sections: [],
         tasks: [
-          task(1, "Blocker"),
-          task(2, "Blocked", { blockedBy: [blocker] }),
-          task(3, "Waiting", { waitingOn: waitingOnReply }),
-          task(4, "Blocked and waiting", { blockedBy: [blocker], waitingOn: waitingOnReply }),
-          task(5, "Forced start", { status: "in progress", blockedBy: [blocker] }),
-          task(6, "Done", { status: "completed", blockedBy: [blocker], waitingOn: waitingOnReply }),
+          numberedTask(1, "Blocker"),
+          numberedTask(2, "Blocked", { blockedBy: [blocker] }),
+          numberedTask(3, "Waiting", { waitingOn: waitingOnReply }),
+          numberedTask(4, "Blocked and waiting", {
+            blockedBy: [blocker],
+            waitingOn: waitingOnReply,
+          }),
+          numberedTask(5, "Forced start", { status: "in progress", blockedBy: [blocker] }),
+          numberedTask(6, "Done", {
+            status: "completed",
+            blockedBy: [blocker],
+            waitingOn: waitingOnReply,
+          }),
         ],
       }),
   });
-  const markers = (title: string) =>
+  const icons = (title: string) =>
     within(treeItem(title)!)
       .queryAllByRole("img")
-      .map((icon) => icon.getAttribute("aria-label"))
-      .filter((label) => label === "Blocked" || label === "Waiting on");
+      .map((icon) => icon.getAttribute("aria-label"));
 
   it("marks blocked and waiting tasks, showing only the lock for a task that is both", async () => {
     open(`/projects/${website}?completed=show`, reads);
     await screen.findByRole("tree");
-    expect(markers("Blocker")).toEqual([]);
-    expect(markers("Blocked")).toEqual(["Blocked"]);
-    expect(markers("Waiting")).toEqual(["Waiting on"]);
-    expect(markers("Blocked and waiting")).toEqual(["Blocked"]);
-    expect(markers("Forced start")).toEqual(["Blocked"]);
-    expect(markers("Done")).toEqual([]);
+    expect(icons("Blocker")).toEqual(["Open"]);
+    expect(icons("Blocked")).toEqual(["Open", "Blocked"]);
+    expect(icons("Waiting")).toEqual(["Open", "Waiting on"]);
+    expect(icons("Blocked and waiting")).toEqual(["Open", "Blocked"]);
+    expect(icons("Forced start")).toEqual(["In progress", "Blocked"]);
+    expect(icons("Done")).toEqual(["Completed"]);
     const lock = within(treeItem("Blocked")!).getByRole("img", { name: "Blocked" });
     expect(lock.getAttribute("class")).toContain("text-muted-foreground");
   });
@@ -1472,23 +1473,19 @@ describe("task page", () => {
   });
 
   it("orders the subtasks the way the project tree does", async () => {
-    const id = (n: number) => TaskId.make(`00000000-0000-4000-8000-${String(n).padStart(12, "0")}`);
     const subtask = (
       n: number,
       title: string,
-      status: TaskStatus,
       details: Partial<(typeof Outline.Type)["tasks"][number]> = {},
-    ) => ({ ...outlineTask(id(n), title, status, design, mockups), ...details });
+    ) => numberedTask(n, title, { sectionId: design, parentId: mockups, ...details });
     const outlineTasks = [
       outlineTask(mockups, "Draw mockups", "in progress", design, null),
-      subtask(1, "Write copy", "open"),
-      subtask(2, "Check links", "open", { blockedBy: [id(1)] }),
-      subtask(3, "Pick colours", "in progress"),
-      subtask(4, "Old sketch", "completed", { priority: "p1" }),
-      subtask(5, "Ask for a logo", "open", {
-        waitingOn: [{ on: { _tag: "Text", text: "The client" }, followUpOn: null }],
-      }),
-      subtask(6, "Fix the favicon", "open", { priority: "p1" }),
+      subtask(1, "Write copy"),
+      subtask(2, "Check links", { blockedBy: [numbered(1)] }),
+      subtask(3, "Pick colours", { status: "in progress" }),
+      subtask(4, "Old sketch", { status: "completed", priority: "p1" }),
+      subtask(5, "Ask for a logo", { waitingOn: waitingOnReply }),
+      subtask(6, "Fix the favicon", { priority: "p1" }),
     ];
     open(`/tasks/${mockups}`, {
       ...withFamily({

@@ -1,5 +1,5 @@
 import type { Outline } from "@noteit/domain/project/project-outline.query";
-import { IconChevronRight } from "@tabler/icons-react";
+import { IconChevronRight, type TablerIcon } from "@tabler/icons-react";
 import {
   Tree,
   TreeGroup,
@@ -9,6 +9,7 @@ import {
   type TreeItemData,
 } from "@ui-sdk/react/tree";
 import { cn } from "cn";
+import { useMemo } from "react";
 import { StatusIcon } from "@/components/task-state.tsx";
 import { connectionIcons } from "@/components/connection-label.tsx";
 import {
@@ -77,7 +78,7 @@ const toData = (nodes: ReadonlyArray<Node>): TreeItemData[] =>
 const markers = {
   blocked: { Icon: connectionIcons.blocking, label: "Blocked" },
   "waiting on": { Icon: connectionIcons.waitingOn, label: "Waiting on" },
-} satisfies Record<BlockedOrWaiting, unknown>;
+} satisfies Record<BlockedOrWaiting, { Icon: TablerIcon; label: string }>;
 
 function TaskMarker({ marker }: { marker: BlockedOrWaiting }) {
   const { Icon, label } = markers[marker];
@@ -150,7 +151,7 @@ export function ProjectTree({
   onExpandedChange: (expanded: string[]) => void;
   onOpenTask: (task: (typeof Outline.Type)["tasks"][number]) => void;
 }) {
-  const nodes = buildNodes(outline, showCompleted);
+  const nodes = useMemo(() => buildNodes(outline, showCompleted), [outline, showCompleted]);
   return (
     <Tree
       aria-label={`${outline.project.name} sections and tasks`}
