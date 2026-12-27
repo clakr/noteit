@@ -1,5 +1,10 @@
+import { ProjectId } from "@noteit/domain/project/project.id";
+import type { ProjectSummary } from "@noteit/domain/project/project-list.view";
+import { TaskId } from "@noteit/domain/task/task.id";
 import type { CopiedProfile } from "@noteit/domain/user/profile";
 import {
+  IconCalendar,
+  IconCheck,
   IconDeviceDesktop,
   IconFolder,
   IconListCheck,
@@ -11,10 +16,12 @@ import {
   IconUser,
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
-import { useRef } from "react";
+import { Link, useLinkProps, useNavigate, useParams } from "@tanstack/react-router";
+import * as Option from "effect/Option";
+import { type ComponentPropsWithRef, type ReactNode, useRef, useState } from "react";
 import { isTheme, useTheme } from "@/components/theme-provider.tsx";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Calendar } from "@/components/ui/calendar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,7 +38,6 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -40,66 +46,188 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { NoteitReads } from "@/noteit-reads.ts";
-import { listProjects } from "@/queries.ts";
+import { listProjects, projectOutline, taskContext } from "@/queries.ts";
+import {
+  calendarDayToday,
+  calendarLocale,
+  monthOfCalendarDay,
+  parseCalendarDay,
+} from "@/calendar-day.ts";
 import { initialsOf } from "@/initials.ts";
 import { projectLink } from "@/links.ts";
 
-function Home() {
+type OpenInSwitcher = ProjectId | "all projects" | undefined;
+
+function SwitcherProjects({ reads, open }: { reads: NoteitReads; open: OpenInSwitcher }) {
+  const projects = useQuery(listProjects(reads));
+  if (projects.isPending) return <SidebarMenuSkeleton aria-label="Loading projects" showIcon />;
+  if (projects.isError)
+    return (
+      <DropdownMenuItem closeOnSelect={false} onSelect={() => void projects.refetch()}>
+        <IconRefresh />
+        Projects didn't load. Retry
+      </DropdownMenuItem>
+    );
+  if (projects.data.projects.length === 0)
+    return <p className="px-2 py-1.5 text-xs text-muted-foreground">No projects yet</p>;
+  return projects.data.projects.map((project) => (
+    <ProjectItem key={project.projectId} project={project} open={project.projectId === open} />
+  ));
+}
+
+function SwitcherItem({
+  linkProps,
+  open,
+  children,
+}: {
+  linkProps: ComponentPropsWithRef<"a">;
+  open: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <DropdownMenuItem render={<a {...linkProps} aria-current={open ? "true" : undefined} />}>
+      {children}
+      {open && <IconCheck className="ms-auto" />}
+    </DropdownMenuItem>
+  );
+}
+
+function AllProjectsItem({ open }: { open: boolean }) {
+  return (
+    <SwitcherItem linkProps={useLinkProps({ to: "/" })} open={open}>
+      All projects
+    </SwitcherItem>
+  );
+}
+
+function ProjectItem({ project, open }: { project: typeof ProjectSummary.Type; open: boolean }) {
+  return (
+    <SwitcherItem linkProps={useLinkProps(projectLink(project))} open={open}>
+      <IconFolder />
+      {project.name}
+    </SwitcherItem>
+  );
+}
+
+function ProjectSwitcher({
+  reads,
+  name,
+  open,
+}: {
+  reads: NoteitReads;
+  name: string | undefined;
+  open: OpenInSwitcher;
+}) {
+  const { isMobile } = useSidebar();
   return (
     <SidebarMenu>
       <SidebarMenuItem>
-        <SidebarMenuButton size="lg" tooltip="noteit" render={<Link to="/" />}>
-          <span className="flex aspect-square size-8 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
-            <IconListCheck />
-          </span>
-          <span className="font-heading text-sm font-medium">noteit</span>
-        </SidebarMenuButton>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <SidebarMenuButton
+                size="lg"
+                tooltip={name ?? "Loading project"}
+                className="data-open:bg-sidebar-accent"
+              >
+                <span className="flex aspect-square size-8 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
+                  <IconListCheck />
+                </span>
+                {name === undefined ? (
+                  <Skeleton aria-label="Loading project" className="h-4 flex-1" />
+                ) : (
+                  <span className="truncate font-medium">{name}</span>
+                )}
+                <IconSelector className="ms-auto" />
+              </SidebarMenuButton>
+            }
+          />
+          <DropdownMenuContent
+            side={isMobile ? "bottom" : "right"}
+            align="start"
+            className="min-w-56"
+          >
+            <AllProjectsItem open={open === "all projects"} />
+            <DropdownMenuSeparator />
+            <SwitcherProjects reads={reads} open={open} />
+          </DropdownMenuContent>
+        </DropdownMenu>
       </SidebarMenuItem>
     </SidebarMenu>
   );
 }
 
-function Projects({ reads }: { reads: NoteitReads }) {
-  const projects = useQuery(listProjects(reads));
-  const { projectId: openProjectId } = useParams({ strict: false });
+const nameOf = (query: { isError: boolean }, name: string | undefined) =>
+  query.isError ? "Project didn't load" : name;
+
+function SwitcherOnProject({ reads, projectId }: { reads: NoteitReads; projectId: ProjectId }) {
+  const outline = useQuery(projectOutline(reads, projectId));
+  return (
+    <ProjectSwitcher
+      reads={reads}
+      name={nameOf(outline, outline.data?.project.name)}
+      open={projectId}
+    />
+  );
+}
+
+function SwitcherOnTask({ reads, taskId }: { reads: NoteitReads; taskId: TaskId }) {
+  const context = useQuery(taskContext(reads, taskId));
+  return (
+    <ProjectSwitcher
+      reads={reads}
+      name={nameOf(context, context.data?.project.name)}
+      open={context.data?.project.projectId}
+    />
+  );
+}
+
+function Switcher({ reads }: { reads: NoteitReads }) {
+  const { projectId, taskId } = useParams({ strict: false });
+  if (taskId !== undefined) return <SwitcherOnTask reads={reads} taskId={TaskId.make(taskId)} />;
+  if (projectId !== undefined)
+    return <SwitcherOnProject reads={reads} projectId={ProjectId.make(projectId)} />;
+  return <ProjectSwitcher reads={reads} name="All projects" open="all projects" />;
+}
+
+function SidebarDays() {
+  const navigate = useNavigate();
+  const { state } = useSidebar();
+  const { date } = useParams({ strict: false });
+  const today = calendarDayToday(Date.now());
+  const open = date === undefined ? undefined : Option.getOrUndefined(parseCalendarDay(date));
+  const [calendarClicks, setCalendarClicks] = useState(0);
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>Projects</SidebarGroupLabel>
       <SidebarMenu>
-        {projects.isPending ? (
-          <SidebarMenuItem>
-            <SidebarMenuSkeleton aria-label="Loading projects" showIcon />
-          </SidebarMenuItem>
-        ) : projects.isError ? (
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              tooltip="Projects didn't load. Retry"
-              onClick={() => void projects.refetch()}
-            >
-              <IconRefresh />
-              <span>Projects didn't load. Retry</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        ) : projects.data.projects.length === 0 ? (
-          <SidebarMenuItem className="px-2 py-1 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
-            No projects yet
-          </SidebarMenuItem>
-        ) : (
-          projects.data.projects.map((project) => (
-            <SidebarMenuItem key={project.projectId}>
-              <SidebarMenuButton
-                isActive={project.projectId === openProjectId}
-                tooltip={project.name}
-                render={<Link {...projectLink(project)} />}
-              >
-                <IconFolder />
-                <span>{project.name}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ))
-        )}
+        <SidebarMenuItem>
+          <SidebarMenuButton
+            tooltip="Calendar"
+            isActive={open !== undefined}
+            onClick={() => setCalendarClicks((clicks) => clicks + 1)}
+            render={<Link to="/days/$date" params={{ date: today }} />}
+          >
+            <IconCalendar />
+            <span>Calendar</span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
       </SidebarMenu>
+      {state === "expanded" && (
+        <Calendar
+          key={`${open ?? "no open day"} ${calendarClicks}`}
+          className="w-full bg-transparent px-0"
+          locale={calendarLocale(navigator.language)}
+          today={today}
+          value={open ?? null}
+          defaultMonth={monthOfCalendarDay(open ?? today)}
+          onValueChange={(value) => {
+            if (typeof value === "string")
+              void navigate({ to: "/days/$date", params: { date: value } });
+          }}
+        />
+      )}
     </SidebarGroup>
   );
 }
@@ -214,10 +342,10 @@ export function AppSidebar({
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
-        <Home />
+        <Switcher reads={reads} />
       </SidebarHeader>
       <SidebarContent>
-        <Projects reads={reads} />
+        <SidebarDays />
       </SidebarContent>
       <SidebarFooter>
         <SignedInUser profile={profile} />
