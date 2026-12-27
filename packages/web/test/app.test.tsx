@@ -758,6 +758,164 @@ describe("breadcrumb", () => {
 });
 
 describe("task page", () => {
+  const summary = (
+    taskId: TaskId,
+    title: string,
+    parentId: TaskId | null,
+    status: "open" | "in progress" | "completed" = "open",
+  ) => ({ taskId, title, status, priority: "p2" as const, sectionId: design, parentId });
+  const withFamily = (
+    family: Pick<TaskContextResult, "ancestors" | "subtree" | "siblings">,
+    task: Partial<TaskContextResult["task"]> = {},
+  ) =>
+    fakeReads({
+      TaskContext: () => {
+        const context = mockupsContext("", []);
+        return Effect.succeed({ ...context, ...family, task: { ...context.task, ...task } });
+      },
+    });
+  const familyRows = async () =>
+    within(await screen.findByRole("tree", { name: "Family" }))
+      .getAllByRole("treeitem")
+      .map((item) => {
+        const label = item.querySelector("[data-slot=tree-label]");
+        return {
+          level: item.getAttribute("aria-level"),
+          title: label?.textContent,
+          href: label?.closest("a")?.getAttribute("href") ?? null,
+          current: item.getAttribute("aria-current") === "page",
+          status: label?.querySelector("[role=img]")?.getAttribute("aria-label"),
+        };
+      });
+
+  it("shows a subtask's family: its parent, then the task, then its siblings", async () => {
+    open(
+      `/tasks/${mockups}`,
+      withFamily(
+        {
+          ancestors: [summary(aTask, "Launch", null), summary(bTask, "Build the site", aTask)],
+          subtree: [],
+          siblings: [
+            summary(colours, "Pick colours", bTask),
+            summary(ship, "Ship v1", bTask, "completed"),
+          ],
+        },
+        { parentId: bTask },
+      ),
+    );
+    expect(await familyRows()).toEqual([
+      {
+        level: "1",
+        title: "Build the site",
+        href: `/tasks/${bTask}/build-the-site`,
+        current: false,
+        status: "Open",
+      },
+      { level: "2", title: "Draw mockups", href: null, current: true, status: "In progress" },
+      {
+        level: "2",
+        title: "Pick colours",
+        href: `/tasks/${colours}/pick-colours`,
+        current: false,
+        status: "Open",
+      },
+      {
+        level: "2",
+        title: "Ship v1",
+        href: `/tasks/${ship}/ship-v1`,
+        current: false,
+        status: "Completed",
+      },
+    ]);
+  });
+
+  it("nests the task's subtasks under it, at every depth", async () => {
+    open(
+      `/tasks/${mockups}`,
+      withFamily(
+        {
+          ancestors: [summary(bTask, "Build the site", null)],
+          subtree: [
+            summary(colours, "Pick colours", mockups),
+            summary(releaseNotes, "Write release notes", colours),
+            summary(triage, "Triage the inbox", mockups),
+          ],
+          siblings: [summary(ship, "Ship v1", bTask)],
+        },
+        { parentId: bTask },
+      ),
+    );
+    expect((await familyRows()).map(({ level, title }) => [level, title])).toEqual([
+      ["1", "Build the site"],
+      ["2", "Draw mockups"],
+      ["3", "Pick colours"],
+      ["4", "Write release notes"],
+      ["3", "Triage the inbox"],
+      ["2", "Ship v1"],
+    ]);
+  });
+
+  it("puts a top-level task at the root of its family, with its subtasks", async () => {
+    open(
+      `/tasks/${mockups}`,
+      withFamily({
+        ancestors: [],
+        subtree: [summary(colours, "Pick colours", mockups)],
+        siblings: [],
+      }),
+    );
+    expect(await familyRows()).toEqual([
+      { level: "1", title: "Draw mockups", href: null, current: true, status: "In progress" },
+      {
+        level: "2",
+        title: "Pick colours",
+        href: `/tasks/${colours}/pick-colours`,
+        current: false,
+        status: "Open",
+      },
+    ]);
+  });
+
+  it("shows no family for a top-level task without subtasks", async () => {
+    open(`/tasks/${mockups}`, withFamily({ ancestors: [], subtree: [], siblings: [] }));
+    expect(await screen.findByRole("heading", { name: "Draw mockups" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Notes" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Family" })).toBeNull();
+    expect(screen.queryByRole("tree")).toBeNull();
+  });
+
+  it("opens a task from the family", async () => {
+    const user = userEvent.setup();
+    const family = {
+      ancestors: [summary(bTask, "Build the site", null)],
+      subtree: [],
+      siblings: [summary(colours, "Pick colours", bTask)],
+    };
+    const history = createMemoryHistory({ initialEntries: [`/tasks/${mockups}/draw-mockups`] });
+    render(
+      <App
+        reads={fakeReads({
+          TaskContext: ({ taskId }) => {
+            const context = mockupsContext("", []);
+            return Effect.succeed({
+              ...context,
+              ...family,
+              task:
+                taskId === colours
+                  ? { ...context.task, taskId: colours, title: "Pick colours", parentId: bTask }
+                  : { ...context.task, parentId: bTask },
+            });
+          },
+        })}
+        history={history}
+      />,
+    );
+    const tree = within(await screen.findByRole("tree", { name: "Family" }));
+    await user.click(tree.getByText("Pick colours"));
+    expect(await screen.findByRole("heading", { level: 1, name: "Pick colours" })).toBeTruthy();
+    expect(history.location.pathname).toBe(`/tasks/${colours}/pick-colours`);
+  });
+
   it("shows the task's description and notes", async () => {
     open(`/tasks/${mockups}`, fakeReads());
     expect(await screen.findByRole("heading", { name: "Draw mockups" })).toBeTruthy();

@@ -14,6 +14,7 @@ import { useEffect, useState } from "react";
 import { NoteAttachments } from "@/components/note-attachments.tsx";
 import { NoteTime, useNow } from "@/components/note-time.tsx";
 import { ReadError } from "@/components/read-error.tsx";
+import { TaskFamily } from "@/components/task-family.tsx";
 import { StatusIcon } from "@/components/task-state.tsx";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -207,6 +208,7 @@ function Task() {
           <p className="text-sm whitespace-pre-wrap">{task.description}</p>
         )}
       </section>
+      <TaskFamily context={context.data} />
       <section aria-labelledby="notes" className="flex flex-col gap-2">
         <h2 id="notes" className="font-medium">
           Notes
