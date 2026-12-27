@@ -1,5 +1,5 @@
 import type { Outline } from "@noteit/domain/project/project-outline.query";
-import { DefaultScale, type PriorityLevel } from "@noteit/domain/task/priority-level";
+import { DefaultScale, isScaleLevel, type PriorityLevel } from "@noteit/domain/task/priority-level";
 import type { TaskId } from "@noteit/domain/task/task.id";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
@@ -9,14 +9,14 @@ export type OutlineTask = (typeof Outline.Type)["tasks"][number];
 type Group = "in progress" | "ready" | "waiting on" | "blocked" | "completed";
 const groups: ReadonlyArray<Group> = ["in progress", "ready", "waiting on", "blocked", "completed"];
 
-const priorityRank = (priority: PriorityLevel): number => {
-  const rank = DefaultScale.findIndex((level) => level === priority);
-  return rank === -1 ? DefaultScale.length : rank;
-};
+const priorityRank = (priority: PriorityLevel): number =>
+  isScaleLevel(priority) ? DefaultScale.indexOf(priority) : DefaultScale.length;
 
-const byWhatCanMoveNow = (everyTask: ReadonlyArray<OutlineTask>): Order.Order<OutlineTask> => {
+export const byWhatCanMoveNow = (
+  everyTask: ReadonlyArray<OutlineTask>,
+): Order.Order<OutlineTask> => {
   const statusOf = new Map(everyTask.map((task) => [task.id, task.status]));
-  const createdAt = new Map(everyTask.map((task, index) => [task.id, index]));
+  const outlinePosition = new Map(everyTask.map((task, index) => [task.id, index]));
   const hasOpenBlocker = (task: OutlineTask) =>
     task.blockedBy.some((id) => {
       const status = statusOf.get(id);
@@ -35,21 +35,22 @@ const byWhatCanMoveNow = (everyTask: ReadonlyArray<OutlineTask>): Order.Order<Ou
   return Order.combineAll([
     Order.mapInput(Order.Number, (task: OutlineTask) => groups.indexOf(groupOf(task))),
     Order.mapInput(Order.Number, (task: OutlineTask) => priorityRank(task.priority)),
-    Order.mapInput(Order.Number, (task: OutlineTask) => createdAt.get(task.id) ?? 0),
+    Order.mapInput(Order.Number, (task: OutlineTask) => outlinePosition.get(task.id) ?? 0),
   ]);
 };
 
-export const topLevelTasks = (everyTask: ReadonlyArray<OutlineTask>): ReadonlyArray<OutlineTask> =>
-  Arr.sort(
-    everyTask.filter((task) => task.parentId === null && task.status !== "completed"),
-    byWhatCanMoveNow(everyTask),
-  );
+export interface OutlineTree {
+  readonly topLevel: ReadonlyArray<OutlineTask>;
+  readonly subtasksOf: (taskId: TaskId) => ReadonlyArray<OutlineTask>;
+}
 
-export const subtasksOf = (
-  everyTask: ReadonlyArray<OutlineTask>,
-  parentId: TaskId,
-): ReadonlyArray<OutlineTask> =>
-  Arr.sort(
-    everyTask.filter((task) => task.parentId === parentId),
-    byWhatCanMoveNow(everyTask),
-  );
+const topLevelKey = Symbol("top level");
+
+export const outlineTree = (everyTask: ReadonlyArray<OutlineTask>): OutlineTree => {
+  const sorted = Arr.sort(everyTask, byWhatCanMoveNow(everyTask));
+  const children = Arr.groupBy(sorted, (task) => task.parentId ?? topLevelKey);
+  return {
+    topLevel: (children[topLevelKey] ?? []).filter((task) => task.status !== "completed"),
+    subtasksOf: (taskId) => children[taskId] ?? [],
+  };
+};

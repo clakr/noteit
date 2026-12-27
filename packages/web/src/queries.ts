@@ -1,6 +1,6 @@
 import type { ProjectId } from "@noteit/domain/project/project.id";
 import type { TaskId } from "@noteit/domain/task/task.id";
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, skipToken } from "@tanstack/react-query";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
@@ -18,16 +18,17 @@ export const listProjects = (reads: NoteitReads) =>
 export const listPeople = (reads: NoteitReads) =>
   queryOptions({ queryKey: ["ListPeople"], queryFn: () => runRead(reads.ListPeople({})) });
 
-export const projectOutline = (reads: NoteitReads, projectId: ProjectId) =>
+export const projectOutline = (reads: NoteitReads, projectId: ProjectId | undefined) =>
   queryOptions({
     queryKey: ["ProjectOutline", projectId],
-    queryFn: () => runRead(reads.ProjectOutline({ projectId })),
+    queryFn:
+      projectId === undefined ? skipToken : () => runRead(reads.ProjectOutline({ projectId })),
   });
 
-export const taskContext = (reads: NoteitReads, taskId: TaskId) =>
+export const taskContext = (reads: NoteitReads, taskId: TaskId | undefined) =>
   queryOptions({
     queryKey: ["TaskContext", taskId],
-    queryFn: () => runRead(reads.TaskContext({ taskId })),
+    queryFn: taskId === undefined ? skipToken : () => runRead(reads.TaskContext({ taskId })),
   });
 
 const firstPage: { readonly after?: string } = {};

@@ -64,12 +64,19 @@ window.scrollTo = () => {};
 // reads one to show its side pane, and the theme follows the system's colour scheme.
 const systemColourScheme = Object.assign(new EventTarget(), { dark: false });
 const screenSize = { wide: true };
+const viewport = new EventTarget();
+const desktopWidth = window.innerWidth;
+const setViewportWidth = (width: number) => {
+  Object.defineProperty(window, "innerWidth", { value: width, configurable: true });
+  viewport.dispatchEvent(new Event("change"));
+};
 const setSystemDark = (dark: boolean) => {
   systemColourScheme.dark = dark;
   systemColourScheme.dispatchEvent(new Event("change"));
 };
 window.matchMedia = (query) => {
   const colourScheme = query === "(prefers-color-scheme: dark)";
+  const sidebarBreakpoint = query.startsWith("(max-width:");
   return {
     get matches() {
       return query === WIDE_SCREEN_QUERY
@@ -80,9 +87,11 @@ window.matchMedia = (query) => {
     onchange: null,
     addEventListener: (type: string, listener: EventListenerOrEventListenerObject | null) => {
       if (colourScheme) systemColourScheme.addEventListener(type, listener);
+      if (sidebarBreakpoint) viewport.addEventListener(type, listener);
     },
     removeEventListener: (type: string, listener: EventListenerOrEventListenerObject | null) => {
       systemColourScheme.removeEventListener(type, listener);
+      viewport.removeEventListener(type, listener);
     },
     addListener: () => {},
     removeListener: () => {},
@@ -237,6 +246,7 @@ const trail = (nav: Awaited<ReturnType<typeof breadcrumb>>) =>
 
 afterEach(() => {
   screenSize.wide = true;
+  Object.defineProperty(window, "innerWidth", { value: desktopWidth, configurable: true });
   vi.useRealTimers();
   cleanup();
   localStorage.clear();
@@ -619,6 +629,38 @@ describe("sidebar tasks", () => {
     expect(activeTitles(list)).toEqual(["Draw mockups"]);
   });
 
+  it("keeps branches as the user left them when another task opens, expanding its ancestors", async () => {
+    const user = userEvent.setup();
+    const tasks = [
+      ...tree,
+      outlineTask(numbered(5), "Book the venue", "open", null, null),
+      outlineTask(numbered(6), "Call the venue", "open", null, numbered(5)),
+    ];
+    const history = createMemoryHistory({ initialEntries: [`/tasks/${numbered(1)}`] });
+    render(<App reads={withTasks(tasks)} history={history} />);
+    const list = await tasksList();
+    await list.findByRole("link", { name: /Mix paint/ });
+    await user.click(subtasksButton(list, "Book the venue"));
+    await user.click(subtasksButton(list, "Pick colours"));
+
+    await user.click(list.getByRole("link", { name: /Triage the inbox/ }));
+    await waitFor(() => expect(activeTitles(list)).toEqual(["Triage the inbox"]));
+    expect(subtasksButton(list, "Book the venue").getAttribute("aria-expanded")).toBe("true");
+    expect(subtasksButton(list, "Draw mockups").getAttribute("aria-expanded")).toBe("true");
+    expect(subtasksButton(list, "Pick colours").getAttribute("aria-expanded")).toBe("false");
+
+    await user.click(subtasksButton(list, "Draw mockups"));
+    await user.click(list.getByRole("link", { name: /Call the venue/ }));
+    await waitFor(() => expect(activeTitles(list)).toEqual(["Call the venue"]));
+    expect(subtasksButton(list, "Draw mockups").getAttribute("aria-expanded")).toBe("false");
+
+    act(() => history.go(-2));
+    await waitFor(() => expect(activeTitles(list)).toEqual(["Mix paint"]));
+    expect(subtasksButton(list, "Draw mockups").getAttribute("aria-expanded")).toBe("true");
+    expect(subtasksButton(list, "Pick colours").getAttribute("aria-expanded")).toBe("true");
+    expect(subtasksButton(list, "Book the venue").getAttribute("aria-expanded")).toBe("true");
+  });
+
   it("marks nothing when the open task isn't under one of the tasks shown", async () => {
     const tasks = [
       ...tree,
@@ -630,6 +672,13 @@ describe("sidebar tasks", () => {
     await list.findByRole("link", { name: /Draw mockups/ });
     expect(rowTitles(list)).toEqual(["Draw mockups", "Triage the inbox"]);
     expect(activeTitles(list)).toEqual([]);
+  });
+
+  it("shows a skeleton row on a task page while the task's context loads", async () => {
+    open(`/tasks/${mockups}`, fakeReads({ TaskContext: () => Effect.never }));
+    const list = await tasksList();
+    expect(list.getByLabelText("Loading tasks")).toBeTruthy();
+    expect(list.queryAllByRole("link")).toEqual([]);
   });
 
   it("shows a skeleton row while the outline loads", async () => {
@@ -675,6 +724,38 @@ describe("sidebar tasks", () => {
     expect(nav.queryByRole("grid")).toBeNull();
     expect(nav.getByRole("button", { name: "Website" })).toBeTruthy();
     expect(nav.getByRole("button", { name: /Signed in/ })).toBeTruthy();
+  });
+
+  it("shows Tasks and the calendar in the mobile sheet even when the desktop sidebar is collapsed", async () => {
+    const user = userEvent.setup();
+    open(`/projects/${website}`, fakeReads());
+    await tasksList();
+    await user.click((await page()).getByRole("button", { name: "Toggle Sidebar" }));
+    expect((await sidebar()).queryByRole("list", { name: "Tasks" })).toBeNull();
+    act(() => setViewportWidth(500));
+    await user.click((await page()).getByRole("button", { name: "Toggle Sidebar" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "Sidebar" }));
+    expect(await sheet.findByRole("list", { name: "Tasks" })).toBeTruthy();
+    expect(sheet.getByRole("grid")).toBeTruthy();
+  });
+
+  it("neither shows nor marks a task under the sixth top-level task", async () => {
+    const tasks = [
+      ...[1, 2, 3, 4, 5, 6].map((n) => outlineTask(numbered(n), `Task ${n}`, "open", null, null)),
+      outlineTask(numbered(7), "Under the sixth", "open", null, numbered(6)),
+    ];
+    open(`/tasks/${numbered(7)}`, withTasks(tasks));
+    const list = await tasksList();
+    await list.findByRole("link", { name: /View all/ });
+    expect(rowTitles(list)).toEqual([
+      "Task 1",
+      "Task 2",
+      "Task 3",
+      "Task 4",
+      "Task 5",
+      "View all (6)",
+    ]);
+    expect(activeTitles(list)).toEqual([]);
   });
 
   it("shows no Tasks group outside a project", async () => {
@@ -981,7 +1062,10 @@ describe("project tree", () => {
     await user.click((await page()).getByText("Draw mockups"));
     expect(await screen.findByRole("heading", { name: "Draw mockups" })).toBeTruthy();
     expect(history.location.pathname).toBe(`/tasks/${mockups}/draw-mockups`);
-    expect(asked).toEqual([{ projectId: website }, { taskId: mockups }, { projectId: website }]);
+    // React Query refetches a stale query when an observer subscribes to it again.
+    await waitFor(() =>
+      expect(asked).toEqual([{ projectId: website }, { taskId: mockups }, { projectId: website }]),
+    );
   });
 
   const projectAt = (path: string) => {
