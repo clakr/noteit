@@ -44,8 +44,10 @@ A rejected call changes nothing (it is only recorded in the activity log) and an
 | `NoSuchUpload` | Nothing was uploaded under that `attachmentId`. Ask for a URL with `UploadUrl`, PUT the file before it expires, then attach it. |
 | `UploadTooLarge` | The file is over 25 MB (`maxSize`, in bytes). Shrink or split it. |
 | `UnsupportedFileType` | Only the types in `allowedTypes` can be attached. Convert the file, such as a screenshot to PNG. |
-| `AttachmentAlreadyExists` | That `attachmentId` is already used in the project, or was deleted. Upload the file again under a new id. |
+| `AttachmentAlreadyExists` | That `attachmentId` is already used in the project, by a note or a reference, or was deleted. Upload the file again under a new id. |
 | `NoSuchAttachment` | The note has no such attachment; `attachments` lists the ones it has. |
+| `ReferenceHasNoContent` | Send at least one of `url`, `files` and `body` with the `title`. |
+| `NoSuchReference`, `ReferenceAlreadyExists` | Check `referenceId` against `references` in the rejection or `TaskContext`, or pick another id for a new reference (resend the original `commandId` if this was a retry). A removed reference keeps its id. |
 | `NoSuchCursor` | Pass a `cursor` from an earlier page of the same log as `after`, or leave `after` out. |
 | `CommandIdReused` | This `commandId` was already used for a different call. A retry must resend the same input; for a new write, use a new `commandId`. |
 | `ConsistencyTimeout` | The write went through, but a view took over 10 seconds to catch up. Don't send it with a new `commandId`: resend it with the same `commandId` to get its receipt, or read the view again shortly. |

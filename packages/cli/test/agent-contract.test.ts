@@ -21,6 +21,7 @@ import {
   note1,
   note2,
   person1,
+  reference1,
   sessionSource,
   source1,
   source2,
@@ -538,6 +539,7 @@ const idWrites = (id: (uuid: string) => string) => {
       "DeleteAttachment",
       { ...onTask, noteId: id(note1), attachmentId: id(attachment1) },
     ],
+    ["referenceId", "RemoveReference", { ...onTask, referenceId: id(reference1) }],
   ] as const;
 };
 
@@ -559,7 +561,7 @@ const sendViaMcp = (writes: ReadonlyArray<readonly [kind: string, call: string, 
 it.effect("refuses each kind of id that isn't a UUID, saying to send one", () =>
   Effect.gen(function* () {
     const out = yield* sendViaMcp(idWrites((uuid) => `not-a-uuid-${uuid.slice(0, 4)}`));
-    expect(Object.keys(out)).toHaveLength(7);
+    expect(Object.keys(out)).toHaveLength(8);
     for (const [kind, text] of Object.entries(out)) {
       expect(text).toContain(`Send a UUID\n  at ["input"]["${kind}"]`);
     }
@@ -577,6 +579,7 @@ it.effect("accepts each kind of id as an uppercase UUID", () =>
       undefined,
       undefined,
       "NoSuchAttachment",
+      "NoSuchReference",
     ]);
   }),
 );

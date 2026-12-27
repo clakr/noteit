@@ -6,6 +6,8 @@ import { AttachmentDeleted } from "@noteit/domain/note/delete-attachment.command
 import { NoteEdited } from "@noteit/domain/note/edit-note.command";
 import { NoteReplaced } from "@noteit/domain/note/replace-note.command";
 import { FyiResolved } from "@noteit/domain/note/resolve-fyi.command";
+import { ReferenceAdded } from "@noteit/domain/reference/add-reference.command";
+import { ReferenceRemoved } from "@noteit/domain/reference/remove-reference.command";
 import { BlockerAdded } from "@noteit/domain/task/add-blocker.command";
 import { FollowUpOfAdded } from "@noteit/domain/task/add-follow-up-of.command";
 import { RelatesToAdded } from "@noteit/domain/task/add-relates-to.command";
@@ -68,6 +70,8 @@ export const LoggedEvent = Schema.Union([
   logged(FyiResolved),
   logged(FilesAttached),
   logged(AttachmentDeleted),
+  logged(ReferenceAdded),
+  logged(ReferenceRemoved),
 ]);
 type LoggedEvent = typeof LoggedEvent.Type;
 export type ActivityKind = LoggedEvent["_tag"];
@@ -227,6 +231,10 @@ const textOf = (
       ];
     case "AttachmentDeleted":
       return ["Attachment deleted"];
+    case "ReferenceAdded":
+      return ["Reference added"];
+    case "ReferenceRemoved":
+      return ["Reference removed"];
   }
 };
 

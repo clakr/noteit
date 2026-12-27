@@ -10,6 +10,7 @@ export const GuidePages: { readonly [T in GuideTopic]: string } = {
   sources: guidePages.sources,
   relations: guidePages.relations,
   notes: guidePages.notes,
+  references: guidePages.references,
   "catch-up": guidePages["catch-up"],
   activity: guidePages.activity,
   rejections: guidePages.rejections,

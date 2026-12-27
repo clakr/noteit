@@ -17,7 +17,12 @@ import {
 import { EditNote, NoteEdited } from "../note/edit-note.command.ts";
 import { NoSuchNote } from "../note/no-such-note.rejection.ts";
 import { NoSuchUpload } from "../note/no-such-upload.rejection.ts";
-import { type Attachment, type AttachmentRequest, Note } from "../note/note.ts";
+import {
+  type Attachment,
+  type AttachmentRecord,
+  type AttachmentRequest,
+  Note,
+} from "../note/note.ts";
 import type { NoteId } from "../note/note.id.ts";
 import { NoteAlreadyExists } from "../note/note-already-exists.rejection.ts";
 import {
@@ -30,6 +35,18 @@ import {
 import { NoteWouldBeEmpty, ReplaceInNote } from "../note/replace-in-note.command.ts";
 import { FyiResolved, NotAnFyi, ResolveFyi } from "../note/resolve-fyi.command.ts";
 import { checkUpload } from "../note/upload-rules.ts";
+import {
+  AddReference,
+  ReferenceAdded,
+  ReferenceAlreadyExists,
+  ReferenceHasNoContent,
+} from "../reference/add-reference.command.ts";
+import { Reference } from "../reference/reference.ts";
+import {
+  NoSuchReference,
+  ReferenceRemoved,
+  RemoveReference,
+} from "../reference/remove-reference.command.ts";
 import { UploadedFiles } from "../uploaded-files.context.ts";
 import { knownPeople } from "../people/known-people.ts";
 import { PersonId } from "../people/person.id.ts";
@@ -113,6 +130,7 @@ export const Task = Schema.Struct({
   followUpOf: Schema.Array(FollowUp),
   relatesTo: Schema.Array(TaskRef),
   notes: Schema.Array(Note),
+  references: Schema.Array(Reference).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   completion: Schema.NullOr(
     Schema.Struct({
       at: Schema.NullOr(Schema.DateTimeUtc),
@@ -413,29 +431,27 @@ const noteIn = Effect.fnUntraced(function* (task: Task, noteId: NoteId) {
   return note;
 });
 
-const attachmentUse = (project: Active, attachmentId: AttachmentId) => {
-  for (const task of project.tasks)
-    for (const note of task.notes) {
-      const record = note.attachments.find((a) => a.attachmentId === attachmentId);
-      if (record !== undefined) return { noteId: note.noteId, record };
-    }
-  return undefined;
-};
+export const attachmentInUse = (project: Active, attachmentId: AttachmentId): boolean =>
+  project.tasks.some(
+    (task) =>
+      task.notes.some((note) => note.attachments.some((a) => a.attachmentId === attachmentId)) ||
+      task.references.some((reference) =>
+        reference.files.some((file) => file.attachmentId === attachmentId),
+      ),
+  );
 
 const uploadsToAttach = Effect.fnUntraced(function* (
   project: Active,
-  noteId: NoteId,
+  alreadyAttached: ReadonlyArray<AttachmentRecord>,
   requests: ReadonlyArray<AttachmentRequest>,
 ) {
   const uploaded = yield* UploadedFiles;
   const attachments: Array<Attachment> = [];
   for (const { attachmentId, fileName } of requests) {
     if (attachments.some((a) => a.attachmentId === attachmentId)) continue;
-    const use = attachmentUse(project, attachmentId);
-    if (use !== undefined) {
-      if (use.noteId === noteId && !use.record.deleted) continue;
+    if (alreadyAttached.some((a) => a.attachmentId === attachmentId && !a.deleted)) continue;
+    if (attachmentInUse(project, attachmentId))
       return yield* new AttachmentAlreadyExists({ attachmentId });
-    }
     const file = uploaded.find((f) => f.attachmentId === attachmentId);
     if (file === undefined) return yield* new NoSuchUpload({ attachmentId });
     yield* checkUpload(file);
@@ -497,6 +513,8 @@ export class Project extends Domain.Aggregate("Project", {
     AttachFiles,
     DeleteAttachment,
     ResolveFyi,
+    AddReference,
+    RemoveReference,
   ],
   events: [TaskCreated, RelatesToAdded, RelatesToRemoved],
   keyOf: (cmd) => projectKey(cmd.spaceId, cmd.projectId),
@@ -774,7 +792,7 @@ export class Project extends Domain.Aggregate("Project", {
       const task = yield* taskIn(project, cmd.taskId);
       if (task.notes.some((n) => n.noteId === cmd.noteId))
         return yield* new NoteAlreadyExists({ noteId: cmd.noteId });
-      const attachments = yield* uploadsToAttach(project, cmd.noteId, cmd.attachments ?? []);
+      const attachments = yield* uploadsToAttach(project, [], cmd.attachments ?? []);
       const on = { taskId: cmd.taskId, noteId: cmd.noteId, ...lateOn(task) };
       const by = yield* attribution(cmd);
       return [
@@ -866,8 +884,8 @@ export class Project extends Domain.Aggregate("Project", {
     AttachFiles: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);
       const task = yield* taskIn(project, cmd.taskId);
-      yield* noteIn(task, cmd.noteId);
-      const attachments = yield* uploadsToAttach(project, cmd.noteId, cmd.attachments);
+      const note = yield* noteIn(task, cmd.noteId);
+      const attachments = yield* uploadsToAttach(project, note.attachments, cmd.attachments);
       if (attachments.length === 0) return [];
       return [
         new FilesAttached({
@@ -896,6 +914,48 @@ export class Project extends Domain.Aggregate("Project", {
           taskId: cmd.taskId,
           noteId: cmd.noteId,
           attachmentId: cmd.attachmentId,
+          ...lateOn(task),
+          ...(yield* attribution(cmd)),
+        }),
+      ];
+    }),
+    AddReference: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* taskIn(project, cmd.taskId);
+      if (task.references.some((r) => r.referenceId === cmd.referenceId))
+        return yield* new ReferenceAlreadyExists({ referenceId: cmd.referenceId });
+      if (cmd.url === undefined && cmd.body === undefined && (cmd.files ?? []).length === 0)
+        return yield* new ReferenceHasNoContent({ referenceId: cmd.referenceId });
+      const files = yield* uploadsToAttach(project, [], cmd.files ?? []);
+      return [
+        new ReferenceAdded({
+          taskId: cmd.taskId,
+          referenceId: cmd.referenceId,
+          title: cmd.title,
+          ...(cmd.url === undefined ? {} : { url: cmd.url }),
+          ...(cmd.body === undefined ? {} : { body: cmd.body }),
+          files,
+          ...lateOn(task),
+          ...(yield* attribution(cmd)),
+        }),
+      ];
+    }),
+    RemoveReference: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* taskIn(project, cmd.taskId);
+      const reference = task.references.find((r) => r.referenceId === cmd.referenceId);
+      if (reference === undefined)
+        return yield* new NoSuchReference({
+          taskId: cmd.taskId,
+          referenceId: cmd.referenceId,
+          references: task.references.map((r) => r.referenceId),
+        });
+      if (reference.removed) return [];
+      return [
+        new ReferenceRemoved({
+          taskId: cmd.taskId,
+          referenceId: cmd.referenceId,
+          attachmentIds: reference.files.map((file) => file.attachmentId),
           ...lateOn(task),
           ...(yield* attribution(cmd)),
         }),
@@ -967,6 +1027,7 @@ export class Project extends Domain.Aggregate("Project", {
                 followUpOf: [],
                 relatesTo: [],
                 notes: [],
+                references: [],
                 completion: null,
               },
             ],
@@ -1088,6 +1149,35 @@ export class Project extends Domain.Aggregate("Project", {
         ...n,
         attachments: n.attachments.map((a) =>
           a.attachmentId === e.attachmentId ? { ...a, deleted: true } : a,
+        ),
+      }))(s),
+    ReferenceAdded: (s, e) =>
+      withTask(e.taskId, (t) => ({
+        ...t,
+        references: [
+          ...t.references,
+          {
+            referenceId: e.referenceId,
+            title: e.title,
+            url: e.url ?? null,
+            body: e.body ?? null,
+            files: e.files.map((file) => ({ ...file, deleted: false })),
+            late: e.late === true,
+            removed: false,
+          },
+        ],
+      }))(s),
+    ReferenceRemoved: (s, e) =>
+      withTask(e.taskId, (t) => ({
+        ...t,
+        references: t.references.map((r) =>
+          r.referenceId === e.referenceId
+            ? {
+                ...r,
+                removed: true,
+                files: r.files.map((file) => ({ ...file, deleted: true })),
+              }
+            : r,
         ),
       }))(s),
     FyiResolved: (s, e) =>
