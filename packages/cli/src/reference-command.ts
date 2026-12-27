@@ -29,9 +29,6 @@ const encodeAddReferenceResult = Schema.encodeUnknownEffect(
   Schema.toCodecJson(AddReference.rpc.successSchema),
 );
 
-const valueOf = <K extends string>(key: K, value: Option.Option<string>) =>
-  Option.match(value, { onNone: () => ({}), onSome: (given) => ({ [key]: given }) });
-
 export const referenceCommand = Command.make(
   "reference",
   {
@@ -47,36 +44,33 @@ export const referenceCommand = Command.make(
     referenceId: optionalFlag("reference-id", "The new reference's id. A UUID by default."),
     ...sourceFlags,
   },
-  (flags) =>
-    Effect.gen(function* () {
-      const referenceId = yield* randomUuidUnless(flags.referenceId);
-      const files = yield* inspectFiles(flags.files);
-      const payload = yield* decodeAddReference({
-        input: {
-          spaceId: flags.spaceId,
-          projectId: flags.projectId,
-          taskId: flags.taskId,
-          referenceId,
-          title: flags.title,
-          ...valueOf("url", flags.url),
-          ...valueOf("body", flags.body),
-          files: yield* newAttachments(files),
-          source: sourceOf(flags),
-        },
-      }).pipe(
-        Effect.mapError((error) => userError(`Invalid input for reference: ${error.message}`)),
-      );
-      const checked = checkedFiles(payload.input.files ?? [], files);
-      yield* checkAndUpload(payload.input.projectId, checked);
+  Effect.fn("reference")(function* (flags) {
+    const referenceId = yield* randomUuidUnless(flags.referenceId);
+    const files = yield* inspectFiles(flags.files);
+    const payload = yield* decodeAddReference({
+      input: {
+        spaceId: flags.spaceId,
+        projectId: flags.projectId,
+        taskId: flags.taskId,
+        referenceId,
+        title: flags.title,
+        ...Option.match(flags.url, { onNone: () => ({}), onSome: (url) => ({ url }) }),
+        ...Option.match(flags.body, { onNone: () => ({}), onSome: (body) => ({ body }) }),
+        files: yield* newAttachments(files),
+        source: sourceOf(flags),
+      },
+    }).pipe(Effect.mapError((error) => userError(`Invalid input for reference: ${error.message}`)));
+    const checked = checkedFiles(payload.input.files ?? [], files);
+    yield* checkAndUpload(payload.input.projectId, checked);
 
-      const client = yield* AgentApi.client;
-      const result = yield* client.AddReference(payload.input).pipe(
-        Effect.catch(rejected(AddReference.rpc)),
-        Effect.flatMap((success) => encodeAddReferenceResult(success).pipe(Effect.orDie)),
-      );
-      const out = { ...fieldsOf(result), referenceId, files: shownFiles(checked) };
-      yield* Console.log(JSON.stringify(out, null, 2));
-    }).pipe(Effect.scoped),
+    const client = yield* AgentApi.client;
+    const result = yield* client.AddReference(payload.input).pipe(
+      Effect.catch(rejected(AddReference.rpc)),
+      Effect.flatMap((success) => encodeAddReferenceResult(success).pipe(Effect.orDie)),
+    );
+    const out = { ...fieldsOf(result), referenceId, files: shownFiles(checked) };
+    yield* Console.log(JSON.stringify(out, null, 2));
+  }, Effect.scoped),
 ).pipe(
   Command.withDescription(
     "Upload local files and add them to a task as a new reference, with its title and an optional link and body, in one step (AddReference). Checks each file's type and size first, and never prints the upload URL.",

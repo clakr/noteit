@@ -14,5 +14,10 @@
 - **Id order:** a generated `referenceId` is drawn before the files' attachment ids.
 - **Tests share a harness:** the in-memory storage, fake R2 and API setup moved out of `attach-command.test.ts` into `packages/cli/test/upload-harness.ts`, used by both commands' tests.
 
+## Review
+- The command's handler uses `Effect.fn("reference")`, like `attach`. `url` and `body` are spread with named keys, so tsc checks them against `AddReference`.
+- `GLOSSARY.md`'s Upload URL names both commands.
+- Left as they are: one module for the shared steps and flags, until a third command needs them; each command keeping its own flow, since their writes differ; pairing files with ids after the decode.
+
 ## Follow-ups
 - [#136](https://github.com/clakr/noteit/issues/136): show references on the task page.
