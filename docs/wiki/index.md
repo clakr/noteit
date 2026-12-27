@@ -15,6 +15,7 @@ The chief of staff's memory. These pages are a historical record: every claim is
 - [Session filled from the cited source (2026-12-24)](session-from-source-2026-12-24.md): #91; a write with no `session` gets the CLI's, else a cited `session` or `agent` source's, over every transport.
 - [Guide pages, UUID ids, reads by id, one-level URLs and slugs (2026-12-26)](ids-and-urls-2026-12-26.md): #102–#105 deployed together, then #106; guide pages as Markdown, UUID ids and a task index per space, reads that take ids alone while writes keep theirs, `/projects/<id>` and `/tasks/<id>`, the copy menu, the task index backfill, display-only slugs, the rule against writing dates into task text (#122), and siblings in `TaskContext` (#113).
 - [Task family side pane (2026-12-27)](task-family-2026-12-27.md): #64; the task page main view as a briefing, the family tree in a right-hand pane or sheet, and the research behind a tree over a graph.
+- [Task activity (2026-12-27)](task-activity-2026-12-27.md): #85; the Activity section on the task page, old → new values replayed from the log, fallbacks for names the page can't load, and markers by event kind.
 - [Copy task (2026-12-26)](copy-task-2026-12-26.md): the task page copies the title, project name and both ids instead of a bare task id.
 - [Refetch on focus (2026-12-26)](refetch-on-focus-2026-12-26.md): the web app reads again when its window gets focus back, not only when its tab becomes visible.
 
