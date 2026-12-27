@@ -7,6 +7,7 @@ import type { Outline } from "@noteit/domain/project/project-outline.query";
 import type { ShownActivityEntry } from "@noteit/domain/activity/task-activity-log.query";
 import type { TaskContextResult, TaskSummary } from "@noteit/domain/task/task-context.query";
 import type { TaskStatus } from "@noteit/domain/task/task-status";
+import { FollowUpDate } from "@noteit/domain/task/follow-up-date";
 import { TaskId } from "@noteit/domain/task/task.id";
 import type { CopiedProfile } from "@noteit/domain/user/profile";
 import { UserId } from "@noteit/domain/user/user.id";
@@ -53,6 +54,7 @@ import {
   website,
   customer,
   supplier,
+  stranger,
   clientChat,
 } from "./fixtures.ts";
 
@@ -162,6 +164,13 @@ const fakeReads = (overrides: Partial<NoteitReads> = {}): NoteitReads => ({
       projects: [
         { projectId: website, name: "Website" },
         { projectId: errands, name: "Errands" },
+      ],
+    }),
+  ListPeople: () =>
+    Effect.succeed({
+      people: [
+        { personId: customer, name: "Ana" },
+        { personId: supplier, name: "Ben" },
       ],
     }),
   ProjectOutline: () =>
@@ -1827,6 +1836,247 @@ describe("activity", () => {
       { icon: "info-circle", muted: false },
       { icon: "info-circle", muted: true },
     ]);
+  });
+});
+
+describe("relations", () => {
+  type Relations = TaskContextResult["relations"];
+  const noRelations: Relations = {
+    blockedBy: [],
+    blocks: [],
+    followUpOf: [],
+    followedUpBy: [],
+    relatesTo: [],
+    waitingOn: [],
+  };
+  const related = (taskId: TaskId, title: string, status: TaskStatus = "open") => ({
+    taskId,
+    title,
+    status,
+  });
+  const withRelations = (
+    relations: Partial<Relations>,
+    task: Partial<TaskContextResult["task"]> = {},
+  ) =>
+    fakeReads({
+      TaskContext: () => {
+        const context = mockupsContext("", []);
+        return Effect.succeed({
+          ...context,
+          task: { ...context.task, ...task },
+          relations: { ...noRelations, ...relations },
+        });
+      },
+    });
+  const relations = async () => within(await screen.findByRole("region", { name: "Relations" }));
+  const rows = async (group: string) =>
+    within((await relations()).getByRole("list", { name: group }))
+      .getAllByRole("listitem")
+      .map((item) => {
+        const title = within(item).queryByRole("link")?.textContent ?? "";
+        return {
+          title,
+          href: within(item).queryByRole("link")?.getAttribute("href"),
+          status: within(item).queryByRole("img")?.getAttribute("aria-label"),
+          rest: item.textContent?.replace(title, ""),
+        };
+      });
+
+  it("lists blockers, completed ones included, with their status, before the notes", async () => {
+    open(
+      `/tasks/${mockups}`,
+      withRelations({
+        blockedBy: [
+          related(aTask, "Order fonts"),
+          related(bTask, "Approve the brief", "completed"),
+        ],
+      }),
+    );
+    expect(await rows("Blocked by")).toEqual([
+      { title: "Order fonts", href: `/tasks/${aTask}/order-fonts`, status: "Open", rest: "" },
+      {
+        title: "Approve the brief",
+        href: `/tasks/${bTask}/approve-the-brief`,
+        status: "Completed",
+        rest: "",
+      },
+    ]);
+    expect(
+      (await page()).getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
+    ).toEqual(["Description", "Relations", "Notes", "Activity"]);
+  });
+
+  it("lists the tasks it blocks", async () => {
+    open(
+      `/tasks/${mockups}`,
+      withRelations({ blocks: [related(cTask, "Build the pages", "in progress")] }),
+    );
+    expect(await rows("Blocks")).toEqual([
+      {
+        title: "Build the pages",
+        href: `/tasks/${cTask}/build-the-pages`,
+        status: "In progress",
+        rest: "",
+      },
+    ]);
+    expect((await relations()).queryByRole("list", { name: "Blocked by" })).toBeNull();
+  });
+
+  it("shows each follow-up's kind", async () => {
+    open(
+      `/tasks/${mockups}`,
+      withRelations({
+        followUpOf: [{ ...related(aTask, "Plan the site", "completed"), kind: "split" }],
+        followedUpBy: [
+          { ...related(bTask, "Fix the menu"), kind: "side effect" },
+          { ...related(cTask, "Redraw mockups"), kind: "replaces" },
+        ],
+      }),
+    );
+    expect(await rows("Follow-up of")).toEqual([
+      {
+        title: "Plan the site",
+        href: `/tasks/${aTask}/plan-the-site`,
+        status: "Completed",
+        rest: "split",
+      },
+    ]);
+    expect(await rows("Followed up by")).toEqual([
+      {
+        title: "Fix the menu",
+        href: `/tasks/${bTask}/fix-the-menu`,
+        status: "Open",
+        rest: "side effect",
+      },
+      {
+        title: "Redraw mockups",
+        href: `/tasks/${cTask}/redraw-mockups`,
+        status: "Open",
+        rest: "replaces",
+      },
+    ]);
+  });
+
+  it("names the project of a related task in another project", async () => {
+    open(
+      `/tasks/${mockups}`,
+      withRelations({
+        relatesTo: [
+          { projectId: website, ...related(aTask, "Write the copy") },
+          { projectId: errands, ...related(dTask, "Buy a frame", "completed") },
+        ],
+      }),
+    );
+    expect(await rows("Relates to")).toEqual([
+      { title: "Write the copy", href: `/tasks/${aTask}/write-the-copy`, status: "Open", rest: "" },
+      {
+        title: "Buy a frame",
+        href: `/tasks/${dTask}/buy-a-frame`,
+        status: "Completed",
+        rest: "Errands",
+      },
+    ]);
+  });
+
+  it("lists who or what it waits on, with the follow-up date", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 27, 12) });
+    open(
+      `/tasks/${mockups}`,
+      withRelations({
+        waitingOn: [
+          {
+            on: { _tag: "Person", personId: customer },
+            followUpOn: FollowUpDate.make("2026-12-20"),
+          },
+          {
+            on: { _tag: "Text", text: "The printer's quote" },
+            followUpOn: FollowUpDate.make("2027-01-05"),
+          },
+          { on: { _tag: "Person", personId: stranger }, followUpOn: null },
+        ],
+      }),
+    );
+    const waits = within((await relations()).getByRole("list", { name: "Waiting on" }));
+    await waits.findByText("Ana");
+    expect(waits.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Anafollow up Dec 20",
+      "The printer's quotefollow up Jan 5, 2027",
+      "Unknown person",
+    ]);
+    expect(waits.queryAllByRole("link")).toEqual([]);
+    expect(waits.getByText("follow up Dec 20").className).toContain("text-destructive");
+    expect(waits.getByText("follow up Jan 5, 2027").className).not.toContain("text-destructive");
+    expect(waits.getByText("follow up Jan 5, 2027").className).toContain("text-muted-foreground");
+    expect(waits.getByText("Unknown person").className).toContain("text-muted-foreground");
+  });
+
+  it("orders the groups as Blocked by, Blocks, Follow-up of, Followed up by, Relates to, Waiting on", async () => {
+    open(
+      `/tasks/${mockups}`,
+      withRelations({
+        waitingOn: [{ on: { _tag: "Text", text: "The printer's quote" }, followUpOn: null }],
+        relatesTo: [{ projectId: website, ...related(aTask, "Write the copy") }],
+        followedUpBy: [{ ...related(bTask, "Fix the menu"), kind: "side effect" }],
+        followUpOf: [{ ...related(cTask, "Plan the site"), kind: "split" }],
+        blocks: [related(dTask, "Build the pages")],
+        blockedBy: [related(colours, "Pick colours")],
+      }),
+    );
+    expect(
+      (await relations())
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      "Blocked by",
+      "Blocks",
+      "Follow-up of",
+      "Followed up by",
+      "Relates to",
+      "Waiting on",
+    ]);
+  });
+
+  it("marks a blocked task next to its title", async () => {
+    open(
+      `/tasks/${mockups}`,
+      withRelations({ blockedBy: [related(aTask, "Order fonts")] }, { blocked: true }),
+    );
+    const header = within((await screen.findByRole("heading", { level: 1 })).closest("header")!);
+    expect(header.getByText("Blocked")).toBeTruthy();
+  });
+
+  it("leaves the Blocked marker off when the task isn't blocked", async () => {
+    open(
+      `/tasks/${mockups}`,
+      withRelations(
+        { blockedBy: [related(aTask, "Order fonts", "completed")] },
+        { blocked: false },
+      ),
+    );
+    await screen.findByRole("list", { name: "Blocked by" });
+    expect(screen.queryByText("Blocked")).toBeNull();
+  });
+
+  it("says who requested the task under its title", async () => {
+    open(`/tasks/${mockups}`, withRelations({}, { requestedBy: [customer, supplier, stranger] }));
+    const header = within((await screen.findByRole("heading", { level: 1 })).closest("header")!);
+    expect((await header.findByText(/^Requested by/)).textContent).toBe(
+      "Requested by Ana, Ben, Unknown person",
+    );
+    expect(header.getByText("Unknown person").className).toContain("text-muted-foreground");
+  });
+
+  it("leaves Requested by off when nobody requested the task", async () => {
+    open(`/tasks/${mockups}`, withRelations({}));
+    await screen.findByRole("heading", { level: 1, name: "Draw mockups" });
+    expect(screen.queryByText(/Requested by/)).toBeNull();
+  });
+
+  it("hides the Relations section when the task has no relations", async () => {
+    open(`/tasks/${mockups}`, withRelations({}));
+    expect(await screen.findByRole("heading", { level: 1, name: "Draw mockups" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Relations" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Relations" })).toBeNull();
   });
 });
 

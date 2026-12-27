@@ -12,13 +12,15 @@ import {
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useId, useState } from "react";
+import { Fragment, useEffect, useId, useState } from "react";
 import { Markdown } from "@/components/markdown.tsx";
 import { NoteAttachments } from "@/components/note-attachments.tsx";
 import { NoteTime, useNow } from "@/components/note-time.tsx";
 import { ReadError } from "@/components/read-error.tsx";
 import { TaskActivity } from "@/components/task-activity.tsx";
 import { FamilyTree, hasFamily } from "@/components/task-family.tsx";
+import { PersonName } from "@/components/person-name.tsx";
+import { TaskRelations } from "@/components/task-relations.tsx";
 import { StatusIcon } from "@/components/task-state.tsx";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -247,9 +249,23 @@ function Task() {
   return (
     <>
       <header className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <StatusIcon status={task.status} />
-          <h1 className="font-heading text-lg font-medium">{task.title}</h1>
+        <div className="flex flex-col gap-0.5">
+          <div className="flex items-center gap-2">
+            <StatusIcon status={task.status} />
+            <h1 className="font-heading text-lg font-medium">{task.title}</h1>
+            {task.blocked && <Badge variant="destructive">Blocked</Badge>}
+          </div>
+          {task.requestedBy.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Requested by{" "}
+              {task.requestedBy.map((personId, index) => (
+                <Fragment key={personId}>
+                  {index > 0 && ", "}
+                  <PersonName reads={reads} personId={personId} />
+                </Fragment>
+              ))}
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-1">
           <CopyTask forAgent={taskForAgent(project, task)} inMarkdown={taskAsMarkdown(task)} />
@@ -280,6 +296,12 @@ function Task() {
           <Markdown source={task.completion.outcome} />
         </section>
       )}
+      <TaskRelations
+        relations={context.data.relations}
+        reads={reads}
+        projectId={project.projectId}
+        now={now}
+      />
       <section aria-labelledby="notes" className="flex flex-col gap-2">
         <h2 id="notes" className="text-sm font-medium text-muted-foreground">
           Notes
