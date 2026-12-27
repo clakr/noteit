@@ -1,6 +1,6 @@
 # Project tree order (2026-12-27)
 
-[#123](https://github.com/clakr/noteit/issues/123), not yet merged. Web only. The order itself landed early with #132, which needed it for the sidebar's Tasks group.
+[#123](https://github.com/clakr/noteit/issues/123), PR #134, merged as `clakr/noteit@dee8697`, not yet deployed. Web only. The order itself landed early with #132, which needed it for the sidebar's Tasks group.
 
 ## Decided
 - **Order:** every level of the project tree is sorted: top-level tasks within each section (and those without one), subtasks under their parent. Sections keep their order. Groups: in progress, ready, waiting on, blocked, completed; then priority, untriaged last; then outline position, which is creation order because the read returns tasks that way.
