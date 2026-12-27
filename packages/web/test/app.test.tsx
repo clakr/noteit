@@ -2,6 +2,7 @@ import { NoSuchProject } from "@noteit/domain/project/no-such-project.rejection"
 import { SectionId } from "@noteit/domain/project/section.id";
 import { AttachmentId } from "@noteit/domain/note/attachment.id";
 import { NoteId } from "@noteit/domain/note/note.id";
+import type { Reference } from "@noteit/domain/reference/reference";
 import { ReferenceId } from "@noteit/domain/reference/reference.id";
 import { Unauthorized } from "@noteit/domain/session.middleware";
 import type { Outline } from "@noteit/domain/project/project-outline.query";
@@ -3013,7 +3014,6 @@ describe("references", () => {
   const oldGuide = ReferenceId.make("7050698c-d478-4a00-ad20-c2cd8e558dff");
   const logoShot = AttachmentId.make("bb636218-6a2f-428a-8393-c659cc53fcc1");
   const guidePdf = AttachmentId.make("9b938c6d-a8fd-4292-a3d2-946378b44706");
-  type Reference = TaskContextResult["references"][number];
   const reference = (
     referenceId: ReferenceId,
     title: string,
@@ -3045,6 +3045,7 @@ describe("references", () => {
   });
   const printerQuote = reference(quote, "Printer's quote", { body: "Total: 1,200", late: true });
   const removed = reference(oldGuide, "Old brand guide", {
+    url: "https://brand.example/old-guide",
     body: "Superseded",
     files: [{ ...file(guidePdf, "old guide.pdf", "application/pdf"), deleted: true }],
     removed: true,
@@ -3144,7 +3145,10 @@ describe("references", () => {
     const card = cardOf(title);
     expect(card?.classList).toContain("text-muted-foreground");
     expect(within(card!).getByText("removed")).toBeTruthy();
-    expect(within(card!).queryByRole("link")).toBeNull();
+    const link = within(card!).getByRole("link", { name: /Old brand guide/ });
+    expect(link.getAttribute("href")).toBe("https://brand.example/old-guide");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(within(card!).queryByRole("link", { name: "old guide.pdf" })).toBeNull();
     expect(cardOf(main.getByText("Brand website"))?.classList).not.toContain(
       "text-muted-foreground",
     );

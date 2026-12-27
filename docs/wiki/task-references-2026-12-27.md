@@ -12,6 +12,7 @@
 ## Judgement calls
 - **View options lists only what applies:** "Show out-of-date notes" appears only when there are out-of-date notes, and "Show removed references" only when there are removed references.
 - **Removed references keep their link:** a shown removed reference is muted but keeps its title link, and shows no files, since they're deleted.
+- **No times on reference cards:** unlike notes, a reference card shows no added time, because the Reference record has none.
 - **One attachments component:** `NoteAttachments` became `Attachments` (`packages/web/src/components/attachments.tsx`), shared by notes and references.
 
 ## Follow-ups

@@ -15,6 +15,8 @@ import {
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import * as Record from "effect/Record";
+import * as Result from "effect/Result";
 import { useEffect, useId, useState } from "react";
 import { Markdown } from "@/components/markdown.tsx";
 import { Attachments } from "@/components/attachments.tsx";
@@ -49,14 +51,34 @@ export interface ViewSearch {
   readonly removed?: "show";
 }
 
-const viewSearch = (view: { outdated: boolean; removed: boolean }): ViewSearch => ({
-  ...(view.outdated ? { outdated: "show" } : {}),
-  ...(view.removed ? { removed: "show" } : {}),
-});
+type ViewKey = keyof ViewSearch;
+type View = { readonly [K in ViewKey]: boolean };
+type ViewParams = { readonly [K in ViewKey]?: unknown };
+
+const viewOptions: {
+  readonly [K in ViewKey]: {
+    readonly label: string;
+    readonly appliesTo: (context: TaskContextResult) => boolean;
+  };
+} = {
+  outdated: {
+    label: "Show out-of-date notes",
+    appliesTo: ({ notes }) => notes.some((note) => note.replacedBy !== null),
+  },
+  removed: {
+    label: "Show removed references",
+    appliesTo: ({ references }) => references.some((reference) => reference.removed),
+  },
+};
+
+const viewOf = (search: ViewParams): View =>
+  Record.map(viewOptions, (_, key) => search[key] === "show");
+
+const searchOf = (view: View): ViewSearch =>
+  Record.filterMap(view, (shown) => (shown ? Result.succeed("show") : Result.failVoid));
 
 export const Route = createFileRoute("/_signed-in/tasks/$taskId/{-$slug}")({
-  validateSearch: (search: Record<string, unknown>): ViewSearch =>
-    viewSearch({ outdated: search["outdated"] === "show", removed: search["removed"] === "show" }),
+  validateSearch: (search: ViewParams): ViewSearch => searchOf(viewOf(search)),
   component: Task,
   staticData: { sidePane: ConnectionsPane },
 });
@@ -143,13 +165,15 @@ function ConnectionsSheet({
   );
 }
 
-interface ViewOption {
-  readonly label: string;
-  readonly checked: boolean;
-  readonly onCheckedChange: (checked: boolean) => void;
-}
-
-function ViewOptions({ options }: { options: ReadonlyArray<ViewOption> }) {
+function ViewOptions({
+  keys,
+  view,
+  onChange,
+}: {
+  keys: ReadonlyArray<ViewKey>;
+  view: View;
+  onChange: (view: View) => void;
+}) {
   return (
     <DropdownMenu>
       <Tooltip>
@@ -165,9 +189,13 @@ function ViewOptions({ options }: { options: ReadonlyArray<ViewOption> }) {
         <TooltipContent>View options</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end" className="w-auto">
-        {options.map(({ label, checked, onCheckedChange }) => (
-          <DropdownMenuCheckboxItem key={label} checked={checked} onCheckedChange={onCheckedChange}>
-            {label}
+        {keys.map((key) => (
+          <DropdownMenuCheckboxItem
+            key={key}
+            checked={view[key]}
+            onCheckedChange={(shown) => onChange({ ...view, [key]: shown })}
+          >
+            {viewOptions[key].label}
           </DropdownMenuCheckboxItem>
         ))}
       </DropdownMenuContent>
@@ -321,7 +349,7 @@ function ConnectionsPane() {
 function Task() {
   const { reads, me } = Route.useRouteContext();
   const { taskId } = Route.useParams();
-  const { outdated, removed } = Route.useSearch();
+  const view = viewOf(Route.useSearch());
   const navigate = Route.useNavigate();
   const now = useNow();
   const wide = useIsWideScreen();
@@ -332,35 +360,11 @@ function Task() {
     return <ReadError error={context.error} onRetry={() => void context.refetch()} />;
   const { project, task, notes, references } = context.data;
   const at = { spaceId: me.userId, projectId: project.projectId, taskId: task.taskId };
-  const showOutdated = outdated === "show";
   const currentNotes = notes.filter((note) => note.replacedBy === null);
-  const hasOutdated = currentNotes.length < notes.length;
-  const showRemoved = removed === "show";
-  const hasRemoved = references.some((reference) => reference.removed);
-  const shownReferences = references.filter((reference) => showRemoved || !reference.removed);
-  const view = { outdated: showOutdated, removed: showRemoved };
-  const viewOptions: ReadonlyArray<ViewOption> = [
-    ...(hasOutdated
-      ? [
-          {
-            label: "Show out-of-date notes",
-            checked: showOutdated,
-            onCheckedChange: (show: boolean) =>
-              void navigate({ search: viewSearch({ ...view, outdated: show }) }),
-          },
-        ]
-      : []),
-    ...(hasRemoved
-      ? [
-          {
-            label: "Show removed references",
-            checked: showRemoved,
-            onCheckedChange: (show: boolean) =>
-              void navigate({ search: viewSearch({ ...view, removed: show }) }),
-          },
-        ]
-      : []),
-  ];
+  const shownReferences = references.filter((reference) => view.removed || !reference.removed);
+  const applicableViews = Record.keys(viewOptions).filter((key) =>
+    viewOptions[key].appliesTo(context.data),
+  );
   return (
     <>
       <header className="flex items-center justify-between gap-2">
@@ -377,7 +381,13 @@ function Task() {
           {!wide && hasConnections(context.data) && (
             <ConnectionsSheet context={context.data} reads={reads} now={now} />
           )}
-          {viewOptions.length > 0 && <ViewOptions options={viewOptions} />}
+          {applicableViews.length > 0 && (
+            <ViewOptions
+              keys={applicableViews}
+              view={view}
+              onChange={(next) => void navigate({ search: searchOf(next) })}
+            />
+          )}
         </div>
       </header>
       <section aria-labelledby="description" className="flex flex-col gap-2">
@@ -408,7 +418,7 @@ function Task() {
         ) : (
           <ol aria-labelledby="notes" className="flex flex-col gap-4">
             {currentNotes.map((note) => {
-              const earlier = showOutdated ? earlierVersions(notes, note.noteId) : [];
+              const earlier = view.outdated ? earlierVersions(notes, note.noteId) : [];
               return (
                 <li key={note.noteId} className="flex flex-col gap-2">
                   <NoteEntry note={note} at={at} now={now} />
