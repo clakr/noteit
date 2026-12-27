@@ -16,7 +16,7 @@ type WithoutPageStreams<Query extends AgentClient["TaskActivityLog"]> = (
 
 export type NoteitReads = Pick<
   AgentClient,
-  "WhoAmI" | "ListProjects" | "ProjectOutline" | "TaskContext"
+  "WhoAmI" | "ListProjects" | "ListPeople" | "ProjectOutline" | "TaskContext"
 > & {
   readonly TaskActivityLog: WithoutPageStreams<AgentClient["TaskActivityLog"]>;
 };

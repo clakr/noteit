@@ -32,6 +32,7 @@ export const quoteAttachment = AttachmentId.make("4b55e78f-878d-480a-a5e1-6e32b6
 export const releaseNotes = TaskId.make("dbd7e7f4-eb91-4047-bbb1-3b9ad6866ecc");
 export const ship = TaskId.make("77bc2a0f-55f4-4f8a-8a75-c974bdfea25a");
 export const site = TaskId.make("fcf8abe3-ddd2-4bdb-99e4-1527487f3e2c");
+export const stranger = PersonId.make("2aa45e18-181c-4144-9106-31a37bf3c5cb");
 export const supplier = PersonId.make("79e746f4-4d1b-4d5b-9784-7c443bb697c7");
 export const clientChat = SourceId.make("e61fbdf7-d8b7-429b-a8ea-bcc21967cc7f");
 export const teal = NoteId.make("3af5a203-b43c-4d09-b5a7-639584b6faf4");

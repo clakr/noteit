@@ -15,6 +15,9 @@ export const listProjects = (reads: NoteitReads) =>
     queryFn: () => runRead(reads.ListProjects({})),
   });
 
+export const listPeople = (reads: NoteitReads) =>
+  queryOptions({ queryKey: ["ListPeople"], queryFn: () => runRead(reads.ListPeople({})) });
+
 export const projectOutline = (reads: NoteitReads, projectId: ProjectId) =>
   queryOptions({
     queryKey: ["ProjectOutline", projectId],
