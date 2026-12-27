@@ -1,11 +1,14 @@
 import type { AttachmentRef } from "@noteit/domain/note/attachment-path";
 import type { ShownNote } from "@noteit/domain/note/shown-note";
+import type { Reference } from "@noteit/domain/reference/reference";
 import type { TaskContextResult } from "@noteit/domain/task/task-context.query";
 import { TaskId } from "@noteit/domain/task/task.id";
 import {
   IconAdjustmentsHorizontal,
+  IconBookmark,
   IconCheck,
   IconCopy,
+  IconExternalLink,
   IconMarkdown,
   IconRobot,
   IconSitemap,
@@ -14,7 +17,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
 import { Markdown } from "@/components/markdown.tsx";
-import { NoteAttachments } from "@/components/note-attachments.tsx";
+import { Attachments } from "@/components/attachments.tsx";
 import { NoteTime, useNow } from "@/components/note-time.tsx";
 import { ReadError } from "@/components/read-error.tsx";
 import { TaskActivity } from "@/components/task-activity.tsx";
@@ -41,9 +44,19 @@ import { taskLink } from "@/links.ts";
 import type { NoteitReads } from "@/noteit-reads.ts";
 import { taskContext } from "@/queries.ts";
 
+export interface ViewSearch {
+  readonly outdated?: "show";
+  readonly removed?: "show";
+}
+
+const viewSearch = (view: { outdated: boolean; removed: boolean }): ViewSearch => ({
+  ...(view.outdated ? { outdated: "show" } : {}),
+  ...(view.removed ? { removed: "show" } : {}),
+});
+
 export const Route = createFileRoute("/_signed-in/tasks/$taskId/{-$slug}")({
-  validateSearch: (search: Record<string, unknown>): { outdated?: "show" } =>
-    search["outdated"] === "show" ? { outdated: "show" } : {},
+  validateSearch: (search: Record<string, unknown>): ViewSearch =>
+    viewSearch({ outdated: search["outdated"] === "show", removed: search["removed"] === "show" }),
   component: Task,
   staticData: { sidePane: ConnectionsPane },
 });
@@ -130,13 +143,13 @@ function ConnectionsSheet({
   );
 }
 
-function ViewOptions({
-  showOutdated,
-  onShowOutdated,
-}: {
-  showOutdated: boolean;
-  onShowOutdated: (show: boolean) => void;
-}) {
+interface ViewOption {
+  readonly label: string;
+  readonly checked: boolean;
+  readonly onCheckedChange: (checked: boolean) => void;
+}
+
+function ViewOptions({ options }: { options: ReadonlyArray<ViewOption> }) {
   return (
     <DropdownMenu>
       <Tooltip>
@@ -152,9 +165,11 @@ function ViewOptions({
         <TooltipContent>View options</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end" className="w-auto">
-        <DropdownMenuCheckboxItem checked={showOutdated} onCheckedChange={onShowOutdated}>
-          Show out-of-date notes
-        </DropdownMenuCheckboxItem>
+        {options.map(({ label, checked, onCheckedChange }) => (
+          <DropdownMenuCheckboxItem key={label} checked={checked} onCheckedChange={onCheckedChange}>
+            {label}
+          </DropdownMenuCheckboxItem>
+        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -204,11 +219,74 @@ function NoteEntry({
             </div>
           )}
           <Markdown source={note.body} />
-          <NoteAttachments at={at} attachments={note.attachments} />
+          <Attachments at={at} attachments={note.attachments} />
         </CardContent>
       </Card>
       <NoteTimes note={note} now={now} />
     </>
+  );
+}
+
+function ReferenceEntry({
+  reference,
+  at,
+}: {
+  reference: Reference;
+  at: Omit<AttachmentRef, "attachmentId">;
+}) {
+  return (
+    <Card className={reference.removed ? "text-muted-foreground" : undefined}>
+      <CardContent className="flex flex-col gap-2">
+        {(reference.removed || reference.late) && (
+          <div className="flex gap-1">
+            {reference.removed && <Badge variant="secondary">removed</Badge>}
+            {reference.late && <Badge variant="secondary">after completion</Badge>}
+          </div>
+        )}
+        <h3 className="flex items-center gap-2 text-sm font-medium">
+          <IconBookmark aria-hidden className="size-4 shrink-0" />
+          {reference.url === null ? (
+            reference.title
+          ) : (
+            <a
+              href={reference.url}
+              target="_blank"
+              rel="noopener"
+              className="inline-flex items-center gap-1 underline-offset-4 hover:underline"
+            >
+              {reference.title}
+              <IconExternalLink aria-hidden className="size-3.5 shrink-0" />
+            </a>
+          )}
+        </h3>
+        {reference.body !== null && <Markdown source={reference.body} />}
+        <Attachments at={at} attachments={reference.files} />
+      </CardContent>
+    </Card>
+  );
+}
+
+function References({
+  references,
+  at,
+}: {
+  references: ReadonlyArray<Reference>;
+  at: Omit<AttachmentRef, "attachmentId">;
+}) {
+  if (references.length === 0) return null;
+  return (
+    <section aria-labelledby="references" className="flex flex-col gap-2">
+      <h2 id="references" className="text-sm font-medium text-muted-foreground">
+        References<span aria-hidden="true"> · {references.length}</span>
+      </h2>
+      <ol aria-labelledby="references" className="flex flex-col gap-4">
+        {references.map((reference) => (
+          <li key={reference.referenceId}>
+            <ReferenceEntry reference={reference} at={at} />
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
@@ -243,7 +321,7 @@ function ConnectionsPane() {
 function Task() {
   const { reads, me } = Route.useRouteContext();
   const { taskId } = Route.useParams();
-  const { outdated } = Route.useSearch();
+  const { outdated, removed } = Route.useSearch();
   const navigate = Route.useNavigate();
   const now = useNow();
   const wide = useIsWideScreen();
@@ -252,11 +330,37 @@ function Task() {
   if (context.isPending) return <Skeleton aria-label="Loading task" className="h-48" />;
   if (context.isError)
     return <ReadError error={context.error} onRetry={() => void context.refetch()} />;
-  const { project, task, notes } = context.data;
+  const { project, task, notes, references } = context.data;
   const at = { spaceId: me.userId, projectId: project.projectId, taskId: task.taskId };
   const showOutdated = outdated === "show";
   const currentNotes = notes.filter((note) => note.replacedBy === null);
   const hasOutdated = currentNotes.length < notes.length;
+  const showRemoved = removed === "show";
+  const hasRemoved = references.some((reference) => reference.removed);
+  const shownReferences = references.filter((reference) => showRemoved || !reference.removed);
+  const view = { outdated: showOutdated, removed: showRemoved };
+  const viewOptions: ReadonlyArray<ViewOption> = [
+    ...(hasOutdated
+      ? [
+          {
+            label: "Show out-of-date notes",
+            checked: showOutdated,
+            onCheckedChange: (show: boolean) =>
+              void navigate({ search: viewSearch({ ...view, outdated: show }) }),
+          },
+        ]
+      : []),
+    ...(hasRemoved
+      ? [
+          {
+            label: "Show removed references",
+            checked: showRemoved,
+            onCheckedChange: (show: boolean) =>
+              void navigate({ search: viewSearch({ ...view, removed: show }) }),
+          },
+        ]
+      : []),
+  ];
   return (
     <>
       <header className="flex items-center justify-between gap-2">
@@ -273,12 +377,7 @@ function Task() {
           {!wide && hasConnections(context.data) && (
             <ConnectionsSheet context={context.data} reads={reads} now={now} />
           )}
-          {hasOutdated && (
-            <ViewOptions
-              showOutdated={showOutdated}
-              onShowOutdated={(show) => void navigate({ search: show ? { outdated: "show" } : {} })}
-            />
-          )}
+          {viewOptions.length > 0 && <ViewOptions options={viewOptions} />}
         </div>
       </header>
       <section aria-labelledby="description" className="flex flex-col gap-2">
@@ -331,6 +430,7 @@ function Task() {
           </ol>
         )}
       </section>
+      <References references={shownReferences} at={at} />
       <TaskActivity reads={reads} context={context.data} />
     </>
   );

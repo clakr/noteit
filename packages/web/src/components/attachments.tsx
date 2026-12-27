@@ -2,7 +2,7 @@ import { type AttachmentRef, attachmentPath } from "@noteit/domain/note/attachme
 import type { AttachmentRecord } from "@noteit/domain/note/note";
 import { isImage } from "@noteit/domain/note/upload-rules";
 
-export function NoteAttachments({
+export function Attachments({
   at,
   attachments,
 }: {

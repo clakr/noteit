@@ -23,7 +23,11 @@ import { memoryAttachmentBodies, serveAttachment } from "../src/attachment-route
 import { MemoryKV } from "./memory-kv.ts";
 import { World, worldWith } from "./noteit-in-memory.ts";
 import {
+  brandReference,
+  elsewhereAttachment,
+  elsewhereReference,
   goneAttachment,
+  guideAttachment,
   homepage,
   madeUpAttachment,
   madeUpTask,
@@ -31,8 +35,12 @@ import {
   project2,
   quoteAttachment,
   sessionSource,
+  shop,
   shotAttachment,
+  task1,
   website,
+  withdrawnAttachment,
+  withdrawnReference,
 } from "./fixtures.ts";
 
 const origin = "http://localhost:8787";
@@ -643,6 +651,12 @@ describe("attachments", () => {
     { attachmentId: goneAttachment, fileName: "old.png", bytes: png },
   ] as const;
   const [shot, quote, gone] = files;
+  const referenceFiles = [
+    { attachmentId: guideAttachment, fileName: "brand guide.pdf", bytes: pdf },
+    { attachmentId: withdrawnAttachment, fileName: "old guide.pdf", bytes: pdf },
+    { attachmentId: elsewhereAttachment, fileName: "shop quote.pdf", bytes: pdf },
+  ] as const;
+  const [guide, withdrawn, elsewhere] = referenceFiles;
   const othersShot = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9, 9]);
   const contentTypeOf = (fileName: string) =>
     fileName.endsWith(".pdf") ? "application/pdf" : "image/png";
@@ -651,10 +665,14 @@ describe("attachments", () => {
     worldWith(
       memoryUploadStorage(
         Object.fromEntries([
-          ...files.map(({ attachmentId, fileName, bytes }) => [
+          ...[...files, guide, withdrawn].map(({ attachmentId, fileName, bytes }) => [
             pendingKey(spaceId, projectId, attachmentId),
             { size: bytes.length, contentType: contentTypeOf(fileName) },
           ]),
+          [
+            pendingKey(spaceId, shop, elsewhere.attachmentId),
+            { size: elsewhere.bytes.length, contentType: "application/pdf" },
+          ],
           [
             pendingKey(otherSpace, projectId, shot.attachmentId),
             { size: othersShot.length, contentType: "image/png" },
@@ -665,10 +683,11 @@ describe("attachments", () => {
   );
   const bodies = memoryAttachmentBodies(
     new Map([
-      ...files.map(
+      ...[...files, ...referenceFiles].map(
         ({ attachmentId, bytes }) =>
           [attachmentKey(spaceId, projectId, attachmentId), bytes] as const,
       ),
+      [attachmentKey(spaceId, shop, elsewhere.attachmentId), elsewhere.bytes],
       [attachmentKey(otherSpace, projectId, shot.attachmentId), othersShot],
       [attachmentKey(spaceId, project2, shot.attachmentId), othersShot],
     ]),
@@ -735,6 +754,55 @@ describe("attachments", () => {
       return browsers;
     });
     return seeded;
+  };
+
+  let referencesSeeded: Promise<Awaited<ReturnType<typeof signedIn>>> | undefined;
+  const seedReferences = () => {
+    referencesSeeded ??= seed().then(async (browsers) => {
+      const source = { sourceId };
+      const fileOf = ({ attachmentId, fileName }: (typeof referenceFiles)[number]) => ({
+        attachmentId,
+        fileName,
+      });
+      await Effect.runPromise(
+        Effect.gen(function* () {
+          const noteit = yield* AgentApi.client;
+          const onTask = { spaceId, projectId, taskId, source };
+          yield* noteit.AddReference({
+            ...onTask,
+            referenceId: brandReference,
+            title: "Brand guide",
+            files: [fileOf(guide)],
+          });
+          yield* noteit.AddReference({
+            ...onTask,
+            referenceId: withdrawnReference,
+            title: "Old brand guide",
+            files: [fileOf(withdrawn)],
+          });
+          yield* noteit.RemoveReference({ ...onTask, referenceId: withdrawnReference });
+          yield* noteit.CreateProject({ spaceId, projectId: shop, name: "Shop", source });
+          yield* noteit.CreateTask({
+            spaceId,
+            projectId: shop,
+            taskId: task1,
+            title: "Price list",
+            source,
+          });
+          yield* noteit.AddReference({
+            spaceId,
+            projectId: shop,
+            taskId: task1,
+            referenceId: elsewhereReference,
+            title: "Supplier quote",
+            files: [fileOf(elsewhere)],
+            source,
+          });
+        }).pipe(Effect.scoped, Effect.provide(asBrowser(browsers.owner))),
+      );
+      return browsers;
+    });
+    return referencesSeeded;
   };
 
   const pathOf = (attachmentId: AttachmentId, at: { readonly taskId?: TaskId } = {}) =>
@@ -852,5 +920,37 @@ describe("attachments", () => {
       const response = await owner(path);
       expect(response.status, path).toBe(404);
     }
+  });
+
+  it("streams a reference's file to its owner, like a note's", async () => {
+    const { owner } = await seedReferences();
+    const response = await owner(pathOf(guide.attachmentId));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/pdf");
+    expect(response.headers.get("content-disposition")).toBe(
+      "inline; filename*=UTF-8''brand%20guide.pdf",
+    );
+    expect(await response.text()).toBe("%PDF-1.7\n%%EOF\n");
+  });
+
+  it("gives nothing for a removed reference's file, even while it is still stored", async () => {
+    const { owner } = await seedReferences();
+    const response = await owner(pathOf(withdrawn.attachmentId));
+    expect(response.status).toBe(404);
+  });
+
+  it("gives nothing for a reference's file from a path naming another project", async () => {
+    const { owner } = await seedReferences();
+    const own = await owner(
+      attachmentPath({
+        spaceId,
+        projectId: shop,
+        taskId: task1,
+        attachmentId: elsewhere.attachmentId,
+      }),
+    );
+    expect(own.status).toBe(200);
+    const response = await owner(pathOf(elsewhere.attachmentId, { taskId: task1 }));
+    expect(response.status).toBe(404);
   });
 });

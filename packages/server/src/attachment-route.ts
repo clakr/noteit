@@ -55,18 +55,25 @@ export const serveAttachment = Effect.fn("serveAttachment")(function* (
   const { spaceId, projectId, taskId, attachmentId } = ref.value;
   if (spaceId !== actor.userId) return notFound();
   const noteit = yield* AgentApi.clientInProcess;
-  const notes = yield* noteit.TaskContext({ taskId }).pipe(
+  const files = yield* noteit.TaskContext({ taskId }).pipe(
     RpcClient.withHeaders({ [ActorHeader]: encodeActor(actor) }),
-    Effect.map((context) => (context.project.projectId === projectId ? context.notes : [])),
+    Effect.map((context) =>
+      context.project.projectId === projectId
+        ? [
+            ...context.notes.flatMap((note) => note.attachments),
+            ...context.references.flatMap((reference) => reference.files),
+          ]
+        : [],
+    ),
     Effect.catchTags({
       NoSuchTask: () => Effect.succeed([]),
       Unauthorized: () => Effect.succeed([]),
     }),
     Effect.orDie,
   );
-  const attachment = notes
-    .flatMap((note) => note.attachments)
-    .find((candidate) => candidate.attachmentId === attachmentId && !candidate.deleted);
+  const attachment = files.find(
+    (candidate) => candidate.attachmentId === attachmentId && !candidate.deleted,
+  );
   if (attachment === undefined) return notFound();
   const bodies = yield* AttachmentBodies;
   const stored = yield* bodies.open(attachmentKey(spaceId, projectId, attachmentId));
