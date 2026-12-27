@@ -174,7 +174,7 @@ export function TaskActivity({
   const now = useNow();
   return (
     <section aria-labelledby="activity" className="flex flex-col gap-2">
-      <h2 id="activity" className="font-medium">
+      <h2 id="activity" className="text-sm font-medium text-muted-foreground">
         Activity
       </h2>
       {activity.isPending ? (
