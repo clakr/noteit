@@ -240,6 +240,10 @@ _Avoid_: Dump, summary
 What happened in a space on one calendar day in the user's timezone: the tasks created, the tasks completed and the notes added that day. A task reopened later still counts as completed on its day.
 _Avoid_: Journal, timeline, daily log
 
+**Active day**:
+A calendar day whose Day has at least one entry.
+_Avoid_: Busy day, event day
+
 ## Sources
 
 **Source**:
