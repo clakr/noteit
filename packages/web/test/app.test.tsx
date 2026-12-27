@@ -276,53 +276,131 @@ describe("projects", () => {
   });
 
   it("says when there are no projects", async () => {
+    const user = userEvent.setup();
     open("/", fakeReads({ ListProjects: () => Effect.succeed({ projects: [] }) }));
     expect(await (await page()).findByText("No projects yet")).toBeTruthy();
-    expect((await sidebar()).getByText("No projects yet")).toBeTruthy();
+    await user.click((await sidebar()).getByRole("button", { name: "All projects" }));
+    expect(within(await screen.findByRole("menu")).getByText("No projects yet")).toBeTruthy();
   });
 
-  it("says when the projects didn't load, and loads them on retry", async () => {
-    let calls = 0;
+  it("loads the projects on the home page's Retry", async () => {
+    let online = false;
     open(
       "/",
       fakeReads({
         ListProjects: () =>
-          ++calls === 1
-            ? Effect.fail(offline())
-            : Effect.succeed({ projects: [{ projectId: website, name: "Website" }] }),
+          online
+            ? Effect.succeed({ projects: [{ projectId: website, name: "Website" }] })
+            : Effect.fail(offline()),
       }),
     );
     const main = await page();
     expect(await main.findByText("This didn't load.")).toBeTruthy();
-    expect(
-      (await sidebar()).getByRole("button", { name: "Projects didn't load. Retry" }),
-    ).toBeTruthy();
+    online = true;
     await userEvent.click(main.getByRole("button", { name: "Retry" }));
     expect(await main.findByRole("link", { name: "Website" })).toBeTruthy();
-    expect((await sidebar()).getByRole("link", { name: "Website" })).toBeTruthy();
+  });
+
+  it("says in the switcher when the projects didn't load, and loads them on retry", async () => {
+    let online = false;
+    open(
+      "/",
+      fakeReads({
+        ListProjects: () =>
+          online
+            ? Effect.succeed({ projects: [{ projectId: website, name: "Website" }] })
+            : Effect.fail(offline()),
+      }),
+    );
+    const user = userEvent.setup();
+    const main = await page();
+    expect(await main.findByText("This didn't load.")).toBeTruthy();
+    await user.click((await sidebar()).getByRole("button", { name: "All projects" }));
+    const menu = within(await screen.findByRole("menu"));
+    const retry = await menu.findByRole("menuitem", { name: "Projects didn't load. Retry" });
+    online = true;
+    await user.click(retry);
+    expect(await menu.findByRole("menuitem", { name: "Website" })).toBeTruthy();
+    expect(await main.findByRole("link", { name: "Website" })).toBeTruthy();
   });
 });
 
 describe("sidebar", () => {
-  it("lists the projects, linking to each and marking the open one", async () => {
-    open(`/projects/${website}`, fakeReads());
+  const errandsTask = () =>
+    fakeReads({
+      TaskContext: () => {
+        const context = mockupsContext("", []);
+        return Effect.succeed({ ...context, project: { projectId: errands, name: "Errands" } });
+      },
+    });
+
+  it.each([
+    ["the home page", "/", fakeReads, "All projects"],
+    ["a project page", `/projects/${website}`, fakeReads, "Website"],
+    ["a task page", `/tasks/${mockups}`, errandsTask, "Errands"],
+  ])("names the project switcher on %s", async (_, path, reads, name) => {
+    open(path, reads());
     const nav = await sidebar();
-    await nav.findByRole("link", { name: "Website" });
-    expect(nav.getByRole("link", { name: "noteit" }).getAttribute("href")).toBe("/");
-    const websiteLink = nav.getByRole("link", { name: "Website" });
-    const errandsLink = nav.getByRole("link", { name: "Errands" });
-    expect(websiteLink.getAttribute("href")).toBe(`/projects/${website}/website`);
-    expect(errandsLink.getAttribute("href")).toBe(`/projects/${errands}/errands`);
-    expect(websiteLink.hasAttribute("data-active")).toBe(true);
-    expect(errandsLink.hasAttribute("data-active")).toBe(false);
+    expect(await nav.findByRole("button", { name })).toBeTruthy();
   });
 
-  it("opens a project from the sidebar", async () => {
+  const openSwitcher = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+    await user.click(await (await sidebar()).findByRole("button", { name }));
+    return within(await screen.findByRole("menu"));
+  };
+
+  it("lists All projects, then every project, linking to each and marking the open one", async () => {
+    const user = userEvent.setup();
+    open(`/projects/${website}`, fakeReads());
+    const menu = await openSwitcher(user, "Website");
+    await menu.findByRole("menuitem", { name: "Errands" });
+    const items = menu.getAllByRole("menuitem").map((item) => ({
+      name: item.textContent,
+      href: item.getAttribute("href"),
+      current: item.getAttribute("aria-current"),
+    }));
+    expect(items).toEqual([
+      { name: "All projects", href: "/", current: null },
+      { name: "Website", href: `/projects/${website}/website`, current: "page" },
+      { name: "Errands", href: `/projects/${errands}/errands`, current: null },
+    ]);
+    expect(menu.getAllByRole("separator")).toHaveLength(1);
+  });
+
+  it("says so in the switcher when the open project didn't load", async () => {
+    open(`/projects/${website}`, fakeReads({ ProjectOutline: () => Effect.fail(offline()) }));
+    const nav = await sidebar();
+    expect(await nav.findByRole("button", { name: "Project didn't load" })).toBeTruthy();
+  });
+
+  it("marks the task's project in the switcher on a task page", async () => {
+    const user = userEvent.setup();
+    open(`/tasks/${mockups}`, errandsTask());
+    const menu = await openSwitcher(user, "Errands");
+    const current = (name: string) =>
+      menu.getByRole("menuitem", { name }).getAttribute("aria-current");
+    await menu.findByRole("menuitem", { name: "Errands" });
+    expect(current("Errands")).toBe("true");
+    expect(current("Website")).toBeNull();
+  });
+
+  it("opens a project from the switcher, and All projects goes home", async () => {
     const user = userEvent.setup();
     open("/", fakeReads());
-    const nav = await sidebar();
-    await user.click(await nav.findByRole("link", { name: "Website" }));
+    await user.click(
+      await (await openSwitcher(user, "All projects")).findByRole("menuitem", { name: "Website" }),
+    );
     expect(await screen.findByRole("heading", { name: "Website" })).toBeTruthy();
+    await user.click(
+      (await openSwitcher(user, "Website")).getByRole("menuitem", { name: "All projects" }),
+    );
+    expect(await (await page()).findByRole("heading", { name: "Projects" })).toBeTruthy();
+  });
+
+  it("no longer lists the projects in the sidebar itself", async () => {
+    open("/", fakeReads());
+    await (await page()).findByRole("link", { name: "Website" });
+    expect((await sidebar()).queryByRole("link", { name: "Website" })).toBeNull();
   });
 
   const signedInAs = (profile: CopiedProfile) =>
@@ -393,6 +471,116 @@ describe("sidebar", () => {
     expect(submitted).toHaveLength(1);
     expect(submitted[0]!.method).toBe("post");
     expect(new URL(submitted[0]!.action).pathname).toBe("/browser-sign-out");
+  });
+});
+
+describe("calendar", () => {
+  const browserZone = process.env["TZ"];
+  afterEach(() => {
+    vi.restoreAllMocks();
+    if (browserZone === undefined) delete process.env["TZ"];
+    else process.env["TZ"] = browserZone;
+  });
+
+  const earlyOnDec27InKiribati = () => {
+    process.env["TZ"] = "Pacific/Kiritimati";
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-26T10:30:00Z") });
+  };
+
+  const calendar = async () => within(await (await sidebar()).findByRole("grid"));
+  const day = (grid: Awaited<ReturnType<typeof calendar>>, value: string) => {
+    const cell = grid
+      .getAllByRole("gridcell")
+      .find((element) => element.dataset["value"] === value);
+    expect(cell).toBeDefined();
+    return cell!;
+  };
+
+  it("opens today's day page from the Calendar item, in the browser's time zone", async () => {
+    earlyOnDec27InKiribati();
+    const user = userEvent.setup();
+    open("/", fakeReads());
+    const link = (await sidebar()).getByRole("link", { name: "Calendar" });
+    expect(link.getAttribute("href")).toBe("/days/2026-12-27");
+    await user.click(link);
+    expect(
+      await (await page()).findByRole("heading", { name: "Sunday, December 27, 2026" }),
+    ).toBeTruthy();
+  });
+
+  it("shows this month with today marked", async () => {
+    earlyOnDec27InKiribati();
+    open("/", fakeReads());
+    const grid = await calendar();
+    expect((await sidebar()).getByText("December 2026")).toBeTruthy();
+    expect(day(grid, "2026-12-27").getAttribute("aria-current")).toBe("date");
+    expect(day(grid, "2026-12-26").getAttribute("aria-current")).toBeNull();
+  });
+
+  it("opens a day's page when the day is picked", async () => {
+    earlyOnDec27InKiribati();
+    const user = userEvent.setup();
+    open("/", fakeReads());
+    await user.click(day(await calendar(), "2026-12-15"));
+    expect(
+      await (await page()).findByRole("heading", { name: "Tuesday, December 15, 2026" }),
+    ).toBeTruthy();
+    expect(day(await calendar(), "2026-12-15").getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("selects the open day and shows its month, then turns the month", async () => {
+    earlyOnDec27InKiribati();
+    const user = userEvent.setup();
+    open("/days/2027-03-05", fakeReads());
+    const nav = await sidebar();
+    expect(await nav.findByText("March 2027")).toBeTruthy();
+    expect(nav.getByRole("link", { name: "Calendar" }).hasAttribute("data-active")).toBe(true);
+    expect(day(await calendar(), "2027-03-05").getAttribute("aria-selected")).toBe("true");
+    await user.click(nav.getByRole("button", { name: "Next month" }));
+    expect(nav.getByText("April 2027")).toBeTruthy();
+    await user.click(nav.getByRole("button", { name: "Previous month" }));
+    await user.click(nav.getByRole("button", { name: "Previous month" }));
+    expect(nav.getByText("February 2027")).toBeTruthy();
+    await user.click(nav.getByRole("link", { name: "Calendar" }));
+    expect(await nav.findByText("December 2026")).toBeTruthy();
+    expect(day(await calendar(), "2026-12-27").getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("starts the week on the day the browser's locale starts it", async () => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue("de-DE");
+    open("/", fakeReads());
+    const headers = (await calendar()).getAllByRole("columnheader");
+    expect(headers[0]?.getAttribute("aria-label")).toBe("Monday");
+  });
+
+  it("hides the month when the sidebar collapses to icons, keeping the Calendar item", async () => {
+    const user = userEvent.setup();
+    open("/", fakeReads());
+    await calendar();
+    await user.click((await page()).getByRole("button", { name: "Toggle Sidebar" }));
+    const nav = await sidebar();
+    expect(nav.queryByRole("grid")).toBeNull();
+    expect(nav.getByRole("link", { name: "Calendar" })).toBeTruthy();
+  });
+});
+
+describe("day page", () => {
+  it("writes the day out as its heading and breadcrumb", async () => {
+    open("/days/2026-12-27", fakeReads());
+    expect(
+      await (await page()).findByRole("heading", { name: "Sunday, December 27, 2026" }),
+    ).toBeTruthy();
+    expect(trail(await breadcrumb())).toEqual([
+      { text: "Sunday, December 27, 2026", href: null, current: true },
+    ]);
+  });
+
+  it.each(["2026-13-40", "2026-02-30", "tomorrow"])("says %s is not a valid day", async (param) => {
+    open(`/days/${param}`, fakeReads());
+    expect(await (await page()).findByRole("heading", { name: "Not a valid day" })).toBeTruthy();
+    expect(trail(await breadcrumb())).toEqual([
+      { text: "Not a valid day", href: null, current: true },
+    ]);
   });
 });
 
@@ -619,7 +807,10 @@ describe("project tree", () => {
     await toggle(user, "Launch");
     await waitFor(() => expect(treeItem("Ship v1")).toBeUndefined());
 
-    await user.click((await sidebar()).getByRole("link", { name: "Website" }));
+    await user.click((await sidebar()).getByRole("button", { name: "Website" }));
+    await user.click(
+      await within(await screen.findByRole("menu")).findByRole("menuitem", { name: "Website" }),
+    );
     await waitFor(() => expect(treeItem("Ship v1")).toBeDefined());
     expect(treeItem("Pick colours")).toBeUndefined();
   });

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as SignedInRouteImport } from './routes/_signed-in'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignedInIndexRouteImport } from './routes/_signed-in/index'
+import { Route as SignedInDaysDateRouteImport } from './routes/_signed-in/days/$date'
 import { Route as SignedInProjectsProjectIdChar123SlugChar125RouteImport } from './routes/_signed-in/projects/$projectId/{-$slug}'
 import { Route as SignedInTasksTaskIdChar123SlugChar125RouteImport } from './routes/_signed-in/tasks/$taskId/{-$slug}'
 
@@ -27,6 +28,11 @@ const SignInRoute = SignInRouteImport.update({
 const SignedInIndexRoute = SignedInIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => SignedInRoute,
+} as any)
+const SignedInDaysDateRoute = SignedInDaysDateRouteImport.update({
+  id: '/days/$date',
+  path: '/days/$date',
   getParentRoute: () => SignedInRoute,
 } as any)
 const SignedInProjectsProjectIdChar123SlugChar125Route =
@@ -45,12 +51,14 @@ const SignedInTasksTaskIdChar123SlugChar125Route =
 export interface FileRoutesByFullPath {
   '/': typeof SignedInIndexRoute
   '/sign-in': typeof SignInRoute
+  '/days/$date': typeof SignedInDaysDateRoute
   '/projects/$projectId/{-$slug}': typeof SignedInProjectsProjectIdChar123SlugChar125Route
   '/tasks/$taskId/{-$slug}': typeof SignedInTasksTaskIdChar123SlugChar125Route
 }
 export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/': typeof SignedInIndexRoute
+  '/days/$date': typeof SignedInDaysDateRoute
   '/projects/$projectId/{-$slug}': typeof SignedInProjectsProjectIdChar123SlugChar125Route
   '/tasks/$taskId/{-$slug}': typeof SignedInTasksTaskIdChar123SlugChar125Route
 }
@@ -59,6 +67,7 @@ export interface FileRoutesById {
   '/_signed-in': typeof SignedInRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/_signed-in/': typeof SignedInIndexRoute
+  '/_signed-in/days/$date': typeof SignedInDaysDateRoute
   '/_signed-in/projects/$projectId/{-$slug}': typeof SignedInProjectsProjectIdChar123SlugChar125Route
   '/_signed-in/tasks/$taskId/{-$slug}': typeof SignedInTasksTaskIdChar123SlugChar125Route
 }
@@ -67,12 +76,14 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/sign-in'
+    | '/days/$date'
     | '/projects/$projectId/{-$slug}'
     | '/tasks/$taskId/{-$slug}'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/sign-in'
     | '/'
+    | '/days/$date'
     | '/projects/$projectId/{-$slug}'
     | '/tasks/$taskId/{-$slug}'
   id:
@@ -80,6 +91,7 @@ export interface FileRouteTypes {
     | '/_signed-in'
     | '/sign-in'
     | '/_signed-in/'
+    | '/_signed-in/days/$date'
     | '/_signed-in/projects/$projectId/{-$slug}'
     | '/_signed-in/tasks/$taskId/{-$slug}'
   fileRoutesById: FileRoutesById
@@ -112,6 +124,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignedInIndexRouteImport
       parentRoute: typeof SignedInRoute
     }
+    '/_signed-in/days/$date': {
+      id: '/_signed-in/days/$date'
+      path: '/days/$date'
+      fullPath: '/days/$date'
+      preLoaderRoute: typeof SignedInDaysDateRouteImport
+      parentRoute: typeof SignedInRoute
+    }
     '/_signed-in/projects/$projectId/{-$slug}': {
       id: '/_signed-in/projects/$projectId/{-$slug}'
       path: '/projects/$projectId/{-$slug}'
@@ -131,12 +150,14 @@ declare module '@tanstack/react-router' {
 
 interface SignedInRouteChildren {
   SignedInIndexRoute: typeof SignedInIndexRoute
+  SignedInDaysDateRoute: typeof SignedInDaysDateRoute
   SignedInProjectsProjectIdChar123SlugChar125Route: typeof SignedInProjectsProjectIdChar123SlugChar125Route
   SignedInTasksTaskIdChar123SlugChar125Route: typeof SignedInTasksTaskIdChar123SlugChar125Route
 }
 
 const SignedInRouteChildren: SignedInRouteChildren = {
   SignedInIndexRoute: SignedInIndexRoute,
+  SignedInDaysDateRoute: SignedInDaysDateRoute,
   SignedInProjectsProjectIdChar123SlugChar125Route:
     SignedInProjectsProjectIdChar123SlugChar125Route,
   SignedInTasksTaskIdChar123SlugChar125Route:
