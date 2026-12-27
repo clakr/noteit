@@ -226,7 +226,7 @@ function ConnectionsPane() {
       collapsible="none"
       role="complementary"
       aria-labelledby={headingId}
-      className="sticky top-0 h-svh w-80 border-l"
+      className="sticky top-0 h-svh w-[28rem] border-l"
     >
       <SidebarHeader className="h-12 justify-center border-b px-4">
         <h2 id={headingId} className="font-medium">

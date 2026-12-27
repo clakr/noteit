@@ -14,11 +14,8 @@ function NameIn({ people, personId }: { people: ReadonlyArray<Person>; personId:
   );
 }
 
-export function PersonName({ reads, personId }: { reads: NoteitReads; personId: PersonId }) {
-  const people = useQuery(listPeople(reads));
-  if (!people.isSuccess) return null;
-  return <NameIn people={people.data.people} personId={personId} />;
-}
+export const usePeople = (reads: NoteitReads, enabled = true) =>
+  useQuery({ ...listPeople(reads), enabled });
 
 export function RequestedBy({
   reads,
@@ -27,7 +24,7 @@ export function RequestedBy({
   reads: NoteitReads;
   requestedBy: ReadonlyArray<PersonId>;
 }) {
-  const people = useQuery({ ...listPeople(reads), enabled: requestedBy.length > 0 });
+  const people = usePeople(reads, requestedBy.length > 0);
   if (requestedBy.length === 0 || !people.isSuccess) return null;
   return (
     <p className="text-xs text-muted-foreground">

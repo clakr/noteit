@@ -42,6 +42,7 @@ import {
 } from "@/components/ui/sidebar";
 import type { NoteitReads } from "@/noteit-reads.ts";
 import { listProjects } from "@/queries.ts";
+import { initialsOf } from "@/initials.ts";
 import { projectLink } from "@/links.ts";
 
 function Home() {
@@ -102,13 +103,6 @@ function Projects({ reads }: { reads: NoteitReads }) {
     </SidebarGroup>
   );
 }
-
-const initialsOf = (name: string) => {
-  const words = name.trim().split(/\s+/);
-  const first = Array.from(words[0] ?? "")[0] ?? "";
-  const last = words.length > 1 ? (Array.from(words.at(-1) ?? "")[0] ?? "") : "";
-  return `${first}${last}`.toUpperCase();
-};
 
 function UserAvatar({ profile }: { profile: CopiedProfile | null }) {
   return (

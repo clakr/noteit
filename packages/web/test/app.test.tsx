@@ -805,25 +805,16 @@ describe("task page", () => {
         });
       },
     });
-  const familyTree = async () =>
-    within(await screen.findByRole("complementary", { name: "Connections" })).getByRole("tree", {
-      name: "Family",
-    });
-  const familyRows = async () =>
-    within(await familyTree())
-      .getAllByRole("treeitem")
-      .map((item) => {
-        const label = item.querySelector("[data-slot=tree-label]");
-        return {
-          level: item.getAttribute("aria-level"),
-          title: label?.textContent,
-          href: label?.closest("a")?.getAttribute("href") ?? null,
-          current: item.getAttribute("aria-current") === "page",
-          status: label?.querySelector("[role=img]")?.getAttribute("aria-label"),
-        };
-      });
+  const pane = async () =>
+    within(await screen.findByRole("complementary", { name: "Connections" }));
+  const linksIn = (list: HTMLElement) =>
+    within(list)
+      .getAllByRole("link")
+      .map((link) => ({ name: link.getAttribute("aria-label"), href: link.getAttribute("href") }));
+  const groupLabels = (scope: Awaited<ReturnType<typeof pane>>) =>
+    scope.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
 
-  it("shows a subtask's family: its parent, then the task, then its siblings", async () => {
+  it("lists the ancestors, top-level first, under Parent and the siblings under Siblings", async () => {
     open(
       `/tasks/${mockups}`,
       withFamily(
@@ -838,77 +829,54 @@ describe("task page", () => {
         () => ({ parentId: bTask }),
       ),
     );
-    expect(await familyRows()).toEqual([
-      {
-        level: "1",
-        title: "Build the site",
-        href: `/tasks/${bTask}/build-the-site`,
-        current: false,
-        status: "Open",
-      },
-      { level: "2", title: "Draw mockups", href: null, current: true, status: "In progress" },
-      {
-        level: "2",
-        title: "Pick colours",
-        href: `/tasks/${colours}/pick-colours`,
-        current: false,
-        status: "Open",
-      },
-      {
-        level: "2",
-        title: "Ship v1",
-        href: `/tasks/${ship}/ship-v1`,
-        current: false,
-        status: "Completed",
-      },
+    const connections = await pane();
+    expect(linksIn(connections.getByRole("list", { name: "Parent" }))).toEqual([
+      { name: "Ancestor task: Launch, open", href: `/tasks/${aTask}/launch` },
+      { name: "Parent task: Build the site, open", href: `/tasks/${bTask}/build-the-site` },
     ]);
+    expect(linksIn(connections.getByRole("list", { name: "Siblings" }))).toEqual([
+      { name: "Sibling task: Pick colours, open", href: `/tasks/${colours}/pick-colours` },
+      { name: "Sibling task: Ship v1, completed", href: `/tasks/${ship}/ship-v1` },
+    ]);
+    expect(groupLabels(connections)).toEqual(["Parent", "Siblings"]);
   });
 
-  it("nests the task's subtasks under it, at every depth", async () => {
-    open(
-      `/tasks/${mockups}`,
-      withFamily(
-        {
-          ancestors: [summary(bTask, "Build the site", null)],
-          subtree: [
-            summary(colours, "Pick colours", mockups),
-            summary(releaseNotes, "Write release notes", colours),
-            summary(triage, "Triage the inbox", mockups),
-          ],
-          siblings: [summary(ship, "Ship v1", bTask)],
-        },
-        () => ({ parentId: bTask }),
-      ),
-    );
-    expect((await familyRows()).map(({ level, title }) => [level, title])).toEqual([
-      ["1", "Build the site"],
-      ["2", "Draw mockups"],
-      ["3", "Pick colours"],
-      ["4", "Write release notes"],
-      ["3", "Triage the inbox"],
-      ["2", "Ship v1"],
-    ]);
-  });
-
-  it("puts a top-level task at the root of its family, with its subtasks", async () => {
+  it("draws the task above its direct subtasks, counting deeper ones as +N", async () => {
     open(
       `/tasks/${mockups}`,
       withFamily({
         ancestors: [],
-        subtree: [summary(colours, "Pick colours", mockups)],
+        subtree: [
+          summary(colours, "Pick colours", mockups),
+          summary(releaseNotes, "Write release notes", colours),
+          summary(ship, "Ship v1", releaseNotes, "completed"),
+          summary(triage, "Triage the inbox", mockups),
+        ],
         siblings: [],
       }),
     );
-    expect(await familyRows()).toEqual([
-      { level: "1", title: "Draw mockups", href: null, current: true, status: "In progress" },
-      {
-        level: "2",
-        title: "Pick colours",
-        href: `/tasks/${colours}/pick-colours`,
-        current: false,
-        status: "Open",
-      },
+    const connections = await pane();
+    expect(groupLabels(connections)).toEqual(["Subtasks"]);
+    const subtasks = connections.getByRole("group", { name: "Subtasks" });
+    expect(linksIn(subtasks)).toEqual([
+      { name: "Subtask: Pick colours, open, 2 more below", href: `/tasks/${colours}/pick-colours` },
+      { name: "Subtask: Triage the inbox, open", href: `/tasks/${triage}/triage-the-inbox` },
     ]);
+    expect(within(subtasks).getByRole("link", { name: /^Subtask: Pick colours/ }).textContent).toBe(
+      "Pick colours+2",
+    );
+    expect(within(subtasks).getByText("Draw mockups").closest("a")).toBeNull();
+  });
+
+  it("shows only the family groups the task has", async () => {
+    open(
+      `/tasks/${mockups}`,
+      withFamily(
+        { ancestors: [summary(bTask, "Build the site", null)], subtree: [], siblings: [] },
+        () => ({ parentId: bTask }),
+      ),
+    );
+    expect(groupLabels(await pane())).toEqual(["Parent"]);
   });
 
   it("shows the family in the Connections pane on a wide screen, keeping the main view to the task", async () => {
@@ -923,13 +891,13 @@ describe("task page", () => {
         () => ({ parentId: bTask }),
       ),
     );
-    const pane = within(await screen.findByRole("complementary", { name: "Connections" }));
-    expect(pane.getByRole("tree", { name: "Family" })).toBeTruthy();
+    expect((await pane()).getByRole("list", { name: "Siblings" })).toBeTruthy();
     const main = await page();
     expect(
       main.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
     ).toEqual(["Description", "Notes", "Activity"]);
-    expect(main.queryByRole("tree")).toBeNull();
+    expect(main.queryByRole("heading", { level: 3 })).toBeNull();
+    expect(main.queryByRole("link", { name: /^Sibling task/ })).toBeNull();
     expect(main.queryByRole("button", { name: "Connections" })).toBeNull();
   });
 
@@ -947,13 +915,11 @@ describe("task page", () => {
         () => ({ parentId: bTask }),
       ),
     );
-    const header = within(
-      (await screen.findByRole("heading", { level: 1, name: "Draw mockups" })).closest("header")!,
-    );
-    await user.click(header.getByRole("button", { name: "Connections" }));
+    await user.click(await (await page()).findByRole("button", { name: "Connections" }));
     const sheet = within(await screen.findByRole("dialog", { name: "Connections" }));
-    expect(sheet.getByRole("tree", { name: "Family" })).toBeTruthy();
-    expect(sheet.getByText("Pick colours")).toBeTruthy();
+    expect(linksIn(sheet.getByRole("list", { name: "Siblings" }))).toEqual([
+      { name: "Sibling task: Pick colours, open", href: `/tasks/${colours}/pick-colours` },
+    ]);
     expect(screen.queryByRole("complementary", { name: "Connections" })).toBeNull();
   });
 
@@ -969,39 +935,11 @@ describe("task page", () => {
       expect(screen.getByRole("heading", { name: "Notes" })).toBeTruthy();
       expect(screen.queryByRole("complementary", { name: "Connections" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Connections" })).toBeNull();
-      expect(screen.queryByRole("tree")).toBeNull();
+      expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
     },
   );
 
-  it("collapses the parent from its arrow without leaving the page", async () => {
-    const user = userEvent.setup();
-    const history = createMemoryHistory({ initialEntries: [`/tasks/${mockups}/draw-mockups`] });
-    render(
-      <App
-        reads={withFamily(
-          {
-            ancestors: [summary(bTask, "Build the site", null)],
-            subtree: [],
-            siblings: [summary(colours, "Pick colours", bTask)],
-          },
-          (taskId) =>
-            taskId === bTask
-              ? { taskId: bTask, title: "Build the site", parentId: null }
-              : { parentId: bTask },
-        )}
-        history={history}
-      />,
-    );
-    const tree = await familyTree();
-    const parent = within(tree).getAllByRole("treeitem")[0]!;
-    expect(parent.getAttribute("aria-expanded")).toBe("true");
-    await user.click(parent.querySelector("[data-slot=tree-indicator]")!);
-    await waitFor(() => expect(parent.getAttribute("aria-expanded")).toBe("false"));
-    expect(within(tree).queryByText("Pick colours")).toBeNull();
-    expect(history.location.pathname).toBe(`/tasks/${mockups}/draw-mockups`);
-  });
-
-  it("opens a task from the family", async () => {
+  it("opens a task from the Siblings list", async () => {
     const user = userEvent.setup();
     const history = createMemoryHistory({ initialEntries: [`/tasks/${mockups}/draw-mockups`] });
     render(
@@ -1020,8 +958,9 @@ describe("task page", () => {
         history={history}
       />,
     );
-    const tree = within(await familyTree());
-    await user.click(tree.getByText("Pick colours"));
+    await user.click(
+      (await pane()).getByRole("link", { name: "Sibling task: Pick colours, open" }),
+    );
     expect(await screen.findByRole("heading", { level: 1, name: "Pick colours" })).toBeTruthy();
     expect(history.location.pathname).toBe(`/tasks/${colours}/pick-colours`);
   });
@@ -1870,20 +1809,21 @@ describe("relations", () => {
     });
   const connections = async () =>
     within(await screen.findByRole("complementary", { name: "Connections" }));
-  const rows = async (group: string) =>
-    within((await connections()).getByRole("list", { name: group }))
-      .getAllByRole("listitem")
-      .map((item) => {
-        const title = within(item).queryByRole("link")?.textContent ?? "";
-        return {
-          title,
-          href: within(item).queryByRole("link")?.getAttribute("href"),
-          status: within(item).queryByRole("img")?.getAttribute("aria-label"),
-          rest: item.textContent?.replace(title, ""),
-        };
-      });
+  const group = async (name: string) => (await connections()).getByRole("group", { name });
+  const linksIn = (scope: HTMLElement) =>
+    within(scope)
+      .getAllByRole("link")
+      .map((link) => ({ name: link.getAttribute("aria-label"), href: link.getAttribute("href") }));
+  const lines = (scope: HTMLElement) =>
+    [...scope.querySelectorAll("svg g")].map((line) => ({
+      dash: line.querySelector("path")?.getAttribute("stroke-dasharray") ?? null,
+      muted: line.classList.toString().includes("muted"),
+      red: line.classList.toString().includes("destructive"),
+      arrow: line.querySelector("polygon") !== null,
+    }));
+  const solid = { dash: null, muted: false, red: false, arrow: true };
 
-  it("lists blockers, completed ones included, with their status, in the Connections pane", async () => {
+  it("draws blockers above the task and blocked tasks below, naming each link by its relation", async () => {
     open(
       `/tasks/${mockups}`,
       withRelations({
@@ -1891,40 +1831,46 @@ describe("relations", () => {
           related(aTask, "Order fonts"),
           related(bTask, "Approve the brief", "completed"),
         ],
+        blocks: [related(cTask, "Build the pages", "in progress")],
       }),
     );
-    expect(await rows("Blocked by")).toEqual([
-      { title: "Order fonts", href: `/tasks/${aTask}/order-fonts`, status: "Open", rest: "" },
+    const blocking = await group("Blocking");
+    expect(linksIn(blocking)).toEqual([
+      { name: "Blocked by: Order fonts, open", href: `/tasks/${aTask}/order-fonts` },
       {
-        title: "Approve the brief",
+        name: "Blocked by: Approve the brief, completed",
         href: `/tasks/${bTask}/approve-the-brief`,
-        status: "Completed",
-        rest: "",
       },
+      { name: "Blocks: Build the pages, in progress", href: `/tasks/${cTask}/build-the-pages` },
     ]);
+    expect(within(blocking).getByText("Draw mockups").closest("a")).toBeNull();
+    const main = await page();
     expect(
-      (await page()).getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
+      main.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
     ).toEqual(["Description", "Notes", "Activity"]);
-    expect((await page()).queryByRole("list", { name: "Blocked by" })).toBeNull();
+    expect(main.queryByRole("group", { name: "Blocking" })).toBeNull();
+    expect(main.queryByRole("link", { name: /^Blocked by/ })).toBeNull();
   });
 
-  it("lists the tasks it blocks", async () => {
+  it("dashes and mutes the line from a completed blocker", async () => {
     open(
       `/tasks/${mockups}`,
-      withRelations({ blocks: [related(cTask, "Build the pages", "in progress")] }),
+      withRelations({
+        blockedBy: [
+          related(aTask, "Order fonts"),
+          related(bTask, "Approve the brief", "completed"),
+        ],
+        blocks: [related(cTask, "Build the pages")],
+      }),
     );
-    expect(await rows("Blocks")).toEqual([
-      {
-        title: "Build the pages",
-        href: `/tasks/${cTask}/build-the-pages`,
-        status: "In progress",
-        rest: "",
-      },
+    expect(lines(await group("Blocking"))).toEqual([
+      solid,
+      { dash: "4 3", muted: true, red: false, arrow: true },
+      solid,
     ]);
-    expect((await connections()).queryByRole("list", { name: "Blocked by" })).toBeNull();
   });
 
-  it("shows each follow-up's kind", async () => {
+  it("names each follow-up's kind on its link and its line", async () => {
     open(
       `/tasks/${mockups}`,
       withRelations({
@@ -1935,31 +1881,30 @@ describe("relations", () => {
         ],
       }),
     );
-    expect(await rows("Follow-up of")).toEqual([
+    const followUps = await group("Follow-ups");
+    expect(linksIn(followUps)).toEqual([
       {
-        title: "Plan the site",
+        name: "Follow-up of: Plan the site, completed, split",
         href: `/tasks/${aTask}/plan-the-site`,
-        status: "Completed",
-        rest: "split",
       },
-    ]);
-    expect(await rows("Followed up by")).toEqual([
       {
-        title: "Fix the menu",
+        name: "Followed up by: Fix the menu, open, side effect",
         href: `/tasks/${bTask}/fix-the-menu`,
-        status: "Open",
-        rest: "side effect",
       },
       {
-        title: "Redraw mockups",
+        name: "Followed up by: Redraw mockups, open, replaces",
         href: `/tasks/${cTask}/redraw-mockups`,
-        status: "Open",
-        rest: "replaces",
       },
     ]);
+    expect(
+      ["split", "side effect", "replaces"].map((kind) =>
+        within(followUps).getByText(kind).getAttribute("aria-hidden"),
+      ),
+    ).toEqual(["true", "true", "true"]);
+    expect(lines(followUps)).toEqual([solid, solid, solid]);
   });
 
-  it("names the project of a related task in another project", async () => {
+  it("joins related tasks with dashed lines, naming another project's task's project", async () => {
     open(
       `/tasks/${mockups}`,
       withRelations({
@@ -1969,19 +1914,25 @@ describe("relations", () => {
         ],
       }),
     );
-    expect(await rows("Relates to")).toEqual([
-      { title: "Write the copy", href: `/tasks/${aTask}/write-the-copy`, status: "Open", rest: "" },
+    const relatesTo = await group("Relates to");
+    expect(linksIn(relatesTo)).toEqual([
+      { name: "Relates to: Write the copy, open", href: `/tasks/${aTask}/write-the-copy` },
       {
-        title: "Buy a frame",
+        name: "Relates to: Buy a frame, completed, in Errands",
         href: `/tasks/${dTask}/buy-a-frame`,
-        status: "Completed",
-        rest: "Errands",
       },
+    ]);
+    expect(await within(relatesTo).findByText("Errands")).toBeTruthy();
+    expect(within(relatesTo).queryByText("Website")).toBeNull();
+    expect(lines(relatesTo)).toEqual([
+      { dash: "4 3", muted: false, red: false, arrow: false },
+      { dash: "4 3", muted: false, red: false, arrow: false },
     ]);
   });
 
-  it("lists who or what it waits on, with the follow-up date", async () => {
+  it("shows who or what it waits on, with a follow-up date button that turns red once the date has passed", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 27, 12) });
+    const user = userEvent.setup();
     open(
       `/tasks/${mockups}`,
       withRelations({
@@ -1998,76 +1949,31 @@ describe("relations", () => {
         ],
       }),
     );
-    const waits = within((await connections()).getByRole("list", { name: "Waiting on" }));
-    await waits.findByText("Ana");
-    expect(waits.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-      "Anafollow up Dec 20",
-      "The printer's quotefollow up Jan 5, 2027",
-      "Unknown person",
-    ]);
-    expect(waits.queryAllByRole("link")).toEqual([]);
-    expect(waits.getByText("follow up Dec 20").className).toContain("text-destructive");
-    expect(waits.getByText("follow up Jan 5, 2027").className).not.toContain("text-destructive");
-    expect(waits.getByText("follow up Jan 5, 2027").className).toContain("text-muted-foreground");
-    expect(waits.getByText("Unknown person").className).toContain("text-muted-foreground");
-  });
-
-  it("orders the groups as Blocked by, Blocks, Follow-up of, Followed up by, Relates to, Waiting on", async () => {
-    open(
-      `/tasks/${mockups}`,
-      withRelations({
-        waitingOn: [{ on: { _tag: "Text", text: "The printer's quote" }, followUpOn: null }],
-        relatesTo: [{ projectId: website, ...related(aTask, "Write the copy") }],
-        followedUpBy: [{ ...related(bTask, "Fix the menu"), kind: "side effect" }],
-        followUpOf: [{ ...related(cTask, "Plan the site"), kind: "split" }],
-        blocks: [related(dTask, "Build the pages")],
-        blockedBy: [related(colours, "Pick colours")],
-      }),
-    );
+    const waiting = within(await group("Waiting on"));
+    expect(await waiting.findByText("Ana")).toBeTruthy();
+    expect(waiting.getByText("The printer's quote")).toBeTruthy();
+    expect(waiting.getByText("Unknown person").className).toContain("text-muted-foreground");
+    expect(waiting.queryAllByRole("link")).toEqual([]);
+    const dates = waiting.getAllByRole("button");
     expect(
-      (await connections())
-        .getAllByRole("heading", { level: 3 })
-        .map((heading) => heading.textContent),
+      dates.map((date) => [
+        date.getAttribute("aria-label"),
+        date.classList.contains("text-destructive"),
+      ]),
     ).toEqual([
-      "Blocked by",
-      "Blocks",
-      "Follow-up of",
-      "Followed up by",
-      "Relates to",
-      "Waiting on",
+      ["Follow-up date: Dec 20", true],
+      ["Follow-up date: Jan 5, 2027", false],
     ]);
+    expect(lines(await group("Waiting on"))).toEqual([
+      { dash: "0.5 3", muted: false, red: true, arrow: true },
+      { dash: "0.5 3", muted: false, red: false, arrow: true },
+      { dash: "0.5 3", muted: false, red: false, arrow: true },
+    ]);
+    await user.hover(dates[0]!);
+    expect(await screen.findByText("Follow up Dec 20")).toBeTruthy();
   });
 
-  it("marks a blocked task next to its title", async () => {
-    open(
-      `/tasks/${mockups}`,
-      withRelations({ blockedBy: [related(aTask, "Order fonts")] }, { blocked: true }),
-    );
-    expect(await (await page()).findByText("Blocked")).toBeTruthy();
-  });
-
-  it("leaves the Blocked marker off when the task isn't blocked", async () => {
-    open(
-      `/tasks/${mockups}`,
-      withRelations(
-        { blockedBy: [related(aTask, "Order fonts", "completed")] },
-        { blocked: false },
-      ),
-    );
-    await screen.findByRole("list", { name: "Blocked by" });
-    expect(screen.queryByText("Blocked")).toBeNull();
-  });
-
-  it("says who requested the task under its title", async () => {
-    open(`/tasks/${mockups}`, withRelations({}, { requestedBy: [customer, supplier, stranger] }));
-    const main = await page();
-    expect((await main.findByText(/^Requested by/)).textContent).toBe(
-      "Requested by Ana, Ben, Unknown person",
-    );
-    expect(main.getByText("Unknown person").className).toContain("text-muted-foreground");
-  });
-
-  it("shows no Requested by line and no names until the people have loaded", async () => {
+  it("leaves waited-on people out, and shows no Requested by line, until the people have loaded", async () => {
     open(
       `/tasks/${mockups}`,
       fakeReads({
@@ -2083,22 +1989,20 @@ describe("relations", () => {
         ListPeople: () => Effect.never,
       }),
     );
-    const waits = within((await connections()).getByRole("list", { name: "Waiting on" }));
-    expect(waits.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-      "",
-      "The printer's quote",
-    ]);
-    expect(screen.queryByText(/Requested by/)).toBeNull();
-    expect(screen.queryByText("Unknown person")).toBeNull();
-  });
-
-  it("leaves Requested by off when nobody requested the task", async () => {
-    open(`/tasks/${mockups}`, withRelations({}));
-    await screen.findByRole("heading", { level: 1, name: "Draw mockups" });
+    const waiting = await group("Waiting on");
+    expect(within(waiting).getByText("The printer's quote")).toBeTruthy();
+    expect(lines(waiting)).toHaveLength(1);
+    expect(within(waiting).queryByText("Unknown person")).toBeNull();
     expect(screen.queryByText(/Requested by/)).toBeNull();
   });
 
-  it("puts the family first, then the relation groups, each under a label with its icon", async () => {
+  it("labels each group with its icon, in order: Parent, Siblings, Subtasks, Blocking, Follow-ups, Relates to, Waiting on", async () => {
+    const summary = (taskId: TaskId, title: string, parentId: TaskId | null) => ({
+      ...related(taskId, title),
+      priority: "p2" as const,
+      sectionId: design,
+      parentId,
+    });
     open(
       `/tasks/${mockups}`,
       fakeReads({
@@ -2106,16 +2010,11 @@ describe("relations", () => {
           const context = mockupsContext("", []);
           return Effect.succeed({
             ...context,
-            subtree: [
-              {
-                ...related(colours, "Pick colours"),
-                priority: "p2",
-                sectionId: design,
-                parentId: mockups,
-              },
-            ],
+            task: { ...context.task, parentId: site },
+            ancestors: [summary(site, "Build the site", null)],
+            siblings: [summary(venue, "Book the venue", site)],
+            subtree: [summary(colours, "Pick colours", mockups)],
             relations: {
-              ...noRelations,
               blockedBy: [related(aTask, "Order fonts")],
               blocks: [related(bTask, "Build the pages")],
               followUpOf: [{ ...related(cTask, "Plan the site"), kind: "split" }],
@@ -2127,10 +2026,8 @@ describe("relations", () => {
         },
       }),
     );
-    const pane = await connections();
-    expect(pane.getByRole("tree", { name: "Family" })).toBeTruthy();
     expect(
-      pane.getAllByRole("heading", { level: 3 }).map((heading) => [
+      (await connections()).getAllByRole("heading", { level: 3 }).map((heading) => [
         heading.textContent,
         heading
           .querySelector("svg[aria-hidden=true]")
@@ -2138,23 +2035,43 @@ describe("relations", () => {
           .match(/tabler-icon-[a-z-]+/)?.[0],
       ]),
     ).toEqual([
-      ["Family", "tabler-icon-sitemap"],
-      ["Blocked by", "tabler-icon-lock"],
-      ["Blocks", "tabler-icon-lock"],
-      ["Follow-up of", "tabler-icon-arrow-forward"],
-      ["Followed up by", "tabler-icon-arrow-forward"],
+      ["Parent", "tabler-icon-corner-left-up"],
+      ["Siblings", "tabler-icon-arrows-horizontal"],
+      ["Subtasks", "tabler-icon-sitemap"],
+      ["Blocking", "tabler-icon-lock"],
+      ["Follow-ups", "tabler-icon-arrow-forward"],
       ["Relates to", "tabler-icon-link"],
       ["Waiting on", "tabler-icon-hourglass"],
     ]);
   });
 
-  it("shows the Connections pane for a task with relations but no family", async () => {
-    open(`/tasks/${mockups}`, withRelations({ blocks: [related(cTask, "Build the pages")] }));
-    const pane = await connections();
-    expect(pane.queryByRole("tree")).toBeNull();
-    expect(pane.queryByRole("heading", { name: "Family" })).toBeNull();
-    expect(pane.getByRole("list", { name: "Blocks" })).toBeTruthy();
-  });
+  it.each([
+    ["Blocking", { blockedBy: [related(aTask, "Order fonts")] }],
+    ["Blocking", { blocks: [related(aTask, "Build the pages")] }],
+    [
+      "Follow-ups",
+      { followUpOf: [{ ...related(aTask, "Plan the site"), kind: "split" as const }] },
+    ],
+    [
+      "Follow-ups",
+      { followedUpBy: [{ ...related(aTask, "Fix the menu"), kind: "replaces" as const }] },
+    ],
+    ["Relates to", { relatesTo: [{ projectId: website, ...related(aTask, "Write the copy") }] }],
+    [
+      "Waiting on",
+      { waitingOn: [{ on: { _tag: "Text" as const, text: "A quote" }, followUpOn: null }] },
+    ],
+  ])(
+    "shows only the %s group, in the Connections pane, for a task with just that relation",
+    async (label, relations) => {
+      open(`/tasks/${mockups}`, withRelations(relations));
+      expect(
+        (await connections())
+          .getAllByRole("heading", { level: 3 })
+          .map((heading) => heading.textContent),
+      ).toEqual([label]);
+    },
+  );
 
   it("opens the relations in the Connections sheet on a narrow screen", async () => {
     screenSize.wide = false;
@@ -2162,12 +2079,42 @@ describe("relations", () => {
     open(`/tasks/${mockups}`, withRelations({ blocks: [related(cTask, "Build the pages")] }));
     await user.click(await (await page()).findByRole("button", { name: "Connections" }));
     const sheet = within(await screen.findByRole("dialog", { name: "Connections" }));
-    expect(
-      within(sheet.getByRole("list", { name: "Blocks" }))
-        .getByRole("link", { name: "Build the pages" })
-        .getAttribute("href"),
-    ).toBe(`/tasks/${cTask}/build-the-pages`);
+    expect(linksIn(sheet.getByRole("group", { name: "Blocking" }))).toEqual([
+      { name: "Blocks: Build the pages, open", href: `/tasks/${cTask}/build-the-pages` },
+    ]);
     expect(screen.queryByRole("complementary", { name: "Connections" })).toBeNull();
+  });
+
+  it("marks a blocked task next to its title", async () => {
+    open(
+      `/tasks/${mockups}`,
+      withRelations({ blockedBy: [related(aTask, "Order fonts")] }, { blocked: true }),
+    );
+    expect(await (await page()).findByText("Blocked")).toBeTruthy();
+  });
+  it("leaves the Blocked marker off when the task isn't blocked", async () => {
+    open(
+      `/tasks/${mockups}`,
+      withRelations(
+        { blockedBy: [related(aTask, "Order fonts", "completed")] },
+        { blocked: false },
+      ),
+    );
+    await (await connections()).findByRole("group", { name: "Blocking" });
+    expect(screen.queryByText("Blocked")).toBeNull();
+  });
+  it("says who requested the task under its title", async () => {
+    open(`/tasks/${mockups}`, withRelations({}, { requestedBy: [customer, supplier, stranger] }));
+    const main = await page();
+    expect((await main.findByText(/^Requested by/)).textContent).toBe(
+      "Requested by Ana, Ben, Unknown person",
+    );
+    expect(main.getByText("Unknown person").className).toContain("text-muted-foreground");
+  });
+  it("leaves Requested by off when nobody requested the task", async () => {
+    open(`/tasks/${mockups}`, withRelations({}));
+    await screen.findByRole("heading", { level: 1, name: "Draw mockups" });
+    expect(screen.queryByText(/Requested by/)).toBeNull();
   });
 });
 
