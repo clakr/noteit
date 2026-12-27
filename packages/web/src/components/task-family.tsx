@@ -80,7 +80,7 @@ function Items({ nodes, currentId }: { nodes: ReadonlyArray<Node>; currentId: Ta
             <span aria-hidden className="size-4 shrink-0" />
           )}
           <StatusIcon status={node.task.status} />
-          <span>{node.task.title}</span>
+          <span className="min-w-0 wrap-anywhere">{node.task.title}</span>
         </TreeItemLabel>
         {node.children.length > 0 && (
           <TreeGroup className="ps-4">

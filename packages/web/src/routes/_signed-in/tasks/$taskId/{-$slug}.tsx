@@ -18,9 +18,8 @@ import { NoteAttachments } from "@/components/note-attachments.tsx";
 import { NoteTime, useNow } from "@/components/note-time.tsx";
 import { ReadError } from "@/components/read-error.tsx";
 import { TaskActivity } from "@/components/task-activity.tsx";
-import { FamilyTree, hasFamily } from "@/components/task-family.tsx";
+import { hasConnections, TaskConnections } from "@/components/task-connections.tsx";
 import { RequestedBy } from "@/components/person-name.tsx";
-import { TaskRelations } from "@/components/task-relations.tsx";
 import { StatusIcon } from "@/components/task-state.tsx";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,13 +38,14 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useReplaceStaleSlug } from "@/hooks/use-replace-stale-slug.ts";
 import { useIsWideScreen } from "@/hooks/use-wide-screen.ts";
 import { taskLink } from "@/links.ts";
+import type { NoteitReads } from "@/noteit-reads.ts";
 import { taskContext } from "@/queries.ts";
 
 export const Route = createFileRoute("/_signed-in/tasks/$taskId/{-$slug}")({
   validateSearch: (search: Record<string, unknown>): { outdated?: "show" } =>
     search["outdated"] === "show" ? { outdated: "show" } : {},
   component: Task,
-  staticData: { sidePane: FamilyPane },
+  staticData: { sidePane: ConnectionsPane },
 });
 
 const taskForAgent = (
@@ -94,26 +94,36 @@ function CopyTask({ forAgent, inMarkdown }: { forAgent: string; inMarkdown: stri
   );
 }
 
-function FamilySheet({ context }: { context: TaskContextResult }) {
+function ConnectionsSheet({
+  context,
+  reads,
+  now,
+}: {
+  context: TaskContextResult;
+  reads: NoteitReads;
+  now: number;
+}) {
   const titleId = useId();
   return (
     <Sheet>
       <Tooltip>
         <TooltipTrigger
           render={
-            <SheetTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Family" />} />
+            <SheetTrigger
+              render={<Button variant="ghost" size="icon-sm" aria-label="Connections" />}
+            />
           }
         >
           <IconSitemap aria-hidden />
         </TooltipTrigger>
-        <TooltipContent>Family</TooltipContent>
+        <TooltipContent>Connections</TooltipContent>
       </Tooltip>
       <SheetContent side="right">
         <SheetHeader>
-          <SheetTitle id={titleId}>Family</SheetTitle>
+          <SheetTitle id={titleId}>Connections</SheetTitle>
         </SheetHeader>
         <div className="px-4">
-          <FamilyTree context={context} labelledBy={titleId} />
+          <TaskConnections context={context} reads={reads} now={now} />
         </div>
       </SheetContent>
     </Sheet>
@@ -202,13 +212,14 @@ function NoteEntry({
   );
 }
 
-function FamilyPane() {
+function ConnectionsPane() {
   const { reads } = Route.useRouteContext();
   const { taskId } = Route.useParams();
   const context = useQuery(taskContext(reads, TaskId.make(taskId)));
   const wide = useIsWideScreen();
+  const now = useNow();
   const headingId = useId();
-  if (!wide || !context.isSuccess || !hasFamily(context.data)) return null;
+  if (!wide || !context.isSuccess || !hasConnections(context.data)) return null;
   return (
     <Sidebar
       side="right"
@@ -219,11 +230,11 @@ function FamilyPane() {
     >
       <SidebarHeader className="h-12 justify-center border-b px-4">
         <h2 id={headingId} className="font-medium">
-          Family
+          Connections
         </h2>
       </SidebarHeader>
       <SidebarContent className="p-2">
-        <FamilyTree context={context.data} labelledBy={headingId} />
+        <TaskConnections context={context.data} reads={reads} now={now} />
       </SidebarContent>
     </Sidebar>
   );
@@ -259,7 +270,9 @@ function Task() {
         </div>
         <div className="flex items-center gap-1">
           <CopyTask forAgent={taskForAgent(project, task)} inMarkdown={taskAsMarkdown(task)} />
-          {!wide && hasFamily(context.data) && <FamilySheet context={context.data} />}
+          {!wide && hasConnections(context.data) && (
+            <ConnectionsSheet context={context.data} reads={reads} now={now} />
+          )}
           {hasOutdated && (
             <ViewOptions
               showOutdated={showOutdated}
@@ -286,12 +299,6 @@ function Task() {
           <Markdown source={task.completion.outcome} />
         </section>
       )}
-      <TaskRelations
-        relations={context.data.relations}
-        reads={reads}
-        projectId={project.projectId}
-        now={now}
-      />
       <section aria-labelledby="notes" className="flex flex-col gap-2">
         <h2 id="notes" className="text-sm font-medium text-muted-foreground">
           Notes

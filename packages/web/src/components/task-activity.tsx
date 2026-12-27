@@ -2,14 +2,10 @@ import type { TaskContextResult } from "@noteit/domain/task/task-context.query";
 import type { TaskId } from "@noteit/domain/task/task.id";
 import {
   IconAlignLeft,
-  IconArrowForward,
   IconArrowsMove,
   IconCalendar,
   IconFlag,
-  IconHourglass,
   IconInfoCircle,
-  IconLink,
-  IconLock,
   IconMessage,
   IconPaperclip,
   IconPencil,
@@ -30,6 +26,7 @@ import {
 } from "@/activity.ts";
 import { NoteTime, useNow } from "@/components/note-time.tsx";
 import { ReadError } from "@/components/read-error.tsx";
+import { connectionIcons } from "@/components/connection-label.tsx";
 import { statusIcons } from "@/components/task-state.tsx";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -66,14 +63,14 @@ const markerIcons = {
   TaskMoved: shown(IconArrowsMove),
   TaskRevisitSet: shown(IconCalendar),
   RequestedBySet: shown(IconUser),
-  BlockerAdded: shown(IconLock),
-  BlockerRemoved: removed(IconLock),
-  FollowUpOfAdded: shown(IconArrowForward),
-  FollowUpOfRemoved: removed(IconArrowForward),
-  RelatesToAdded: shown(IconLink),
-  RelatesToRemoved: removed(IconLink),
-  WaitingOnAdded: shown(IconHourglass),
-  WaitingOnCleared: removed(IconHourglass),
+  BlockerAdded: shown(connectionIcons.blockedBy),
+  BlockerRemoved: removed(connectionIcons.blockedBy),
+  FollowUpOfAdded: shown(connectionIcons.followUpOf),
+  FollowUpOfRemoved: removed(connectionIcons.followUpOf),
+  RelatesToAdded: shown(connectionIcons.relatesTo),
+  RelatesToRemoved: removed(connectionIcons.relatesTo),
+  WaitingOnAdded: shown(connectionIcons.waitingOn),
+  WaitingOnCleared: removed(connectionIcons.waitingOn),
   NoteAdded: shown(IconMessage),
   NoteEdited: shown(IconMessage),
   NoteReplaced: shown(IconMessage),

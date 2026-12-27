@@ -5,6 +5,7 @@ import { Link } from "@tanstack/react-router";
 import type * as DateTime from "effect/DateTime";
 import * as Match from "effect/Match";
 import { type ReactNode, useId } from "react";
+import { type Connection, ConnectionLabel } from "@/components/connection-label.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { PersonName } from "@/components/person-name.tsx";
 import { StatusIcon } from "@/components/task-state.tsx";
@@ -19,15 +20,19 @@ type RelatedFollowUp = Relations["followUpOf"][number];
 type RelatedElsewhere = Relations["relatesTo"][number];
 type Wait = Relations["waitingOn"][number];
 
-function Group({ label, children }: { label: string; children: ReactNode[] }) {
+function Group({
+  connection,
+  children,
+}: {
+  connection: Exclude<Connection, "family">;
+  children: ReactNode[];
+}) {
   const id = useId();
   if (children.length === 0) return null;
   return (
     <div className="flex flex-col gap-1">
-      <h3 id={id} className="text-xs font-medium text-muted-foreground">
-        {label}
-      </h3>
-      <ul aria-labelledby={id} className="flex flex-col gap-1">
+      <ConnectionLabel connection={connection} id={id} />
+      <ul aria-labelledby={id} className="flex flex-col gap-1 px-2">
         {children}
       </ul>
     </div>
@@ -36,12 +41,16 @@ function Group({ label, children }: { label: string; children: ReactNode[] }) {
 
 function TaskRow({ task, children }: { task: RelatedTask; children?: ReactNode }) {
   return (
-    <li className="flex items-center gap-2 text-sm">
-      <StatusIcon status={task.status} />
-      <Link {...taskLink(task)} className="hover:underline">
-        {task.title}
-      </Link>
-      {children}
+    <li className="flex items-start gap-2 text-sm">
+      <span className="flex h-5 items-center">
+        <StatusIcon status={task.status} />
+      </span>
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+        <Link {...taskLink(task)} className="min-w-0 wrap-anywhere hover:underline">
+          {task.title}
+        </Link>
+        {children}
+      </span>
     </li>
   );
 }
@@ -70,14 +79,16 @@ function RelatesToRow({
   )?.name;
   return (
     <TaskRow task={task}>
-      {elsewhere && name !== undefined && <span className="text-muted-foreground">{name}</span>}
+      {elsewhere && name !== undefined && (
+        <span className="min-w-0 wrap-anywhere text-muted-foreground">{name}</span>
+      )}
     </TaskRow>
   );
 }
 
 function WaitRow({ wait, reads, now }: { wait: Wait; reads: NoteitReads; now: DateTime.Zoned }) {
   return (
-    <li className="flex items-center gap-2 text-sm">
+    <li className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm wrap-anywhere">
       {Match.valueTags(wait.on, {
         Person: ({ personId }) => <PersonName reads={reads} personId={personId} />,
         Text: ({ text }) => <span>{text}</span>,
@@ -101,7 +112,10 @@ const waitKey = (wait: Wait): string =>
     Text: ({ text }) => `text:${text}`,
   });
 
-export function TaskRelations({
+export const hasRelations = (relations: Relations): boolean =>
+  Object.values(relations).some((group) => group.length > 0);
+
+export function RelationGroups({
   relations,
   reads,
   projectId,
@@ -112,43 +126,39 @@ export function TaskRelations({
   projectId: ProjectId;
   now: number;
 }) {
-  if (Object.values(relations).every((group) => group.length === 0)) return null;
   const localTime = localNow(now);
   return (
-    <section aria-labelledby="relations" className="flex flex-col gap-3">
-      <h2 id="relations" className="text-sm font-medium text-muted-foreground">
-        Relations
-      </h2>
-      <Group label="Blocked by">
+    <>
+      <Group connection="blockedBy">
         {relations.blockedBy.map((task) => (
           <TaskRow key={task.taskId} task={task} />
         ))}
       </Group>
-      <Group label="Blocks">
+      <Group connection="blocks">
         {relations.blocks.map((task) => (
           <TaskRow key={task.taskId} task={task} />
         ))}
       </Group>
-      <Group label="Follow-up of">
+      <Group connection="followUpOf">
         {relations.followUpOf.map((task) => (
           <FollowUpRow key={task.taskId} task={task} />
         ))}
       </Group>
-      <Group label="Followed up by">
+      <Group connection="followedUpBy">
         {relations.followedUpBy.map((task) => (
           <FollowUpRow key={task.taskId} task={task} />
         ))}
       </Group>
-      <Group label="Relates to">
+      <Group connection="relatesTo">
         {relations.relatesTo.map((task) => (
           <RelatesToRow key={task.taskId} task={task} reads={reads} projectId={projectId} />
         ))}
       </Group>
-      <Group label="Waiting on">
+      <Group connection="waitingOn">
         {relations.waitingOn.map((wait) => (
           <WaitRow key={waitKey(wait)} wait={wait} reads={reads} now={localTime} />
         ))}
       </Group>
-    </section>
+    </>
   );
 }
