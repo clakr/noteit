@@ -1079,6 +1079,47 @@ describe("task page", () => {
     expect(items(section("Outcome"))).toEqual(["Home", "Menu"]);
   });
 
+  it("hides the description's label and mutes the other section labels, counting current notes", async () => {
+    open(
+      `/tasks/${mockups}`,
+      fakeReads({
+        TaskContext: () =>
+          Effect.succeed(
+            mockupsContext("## Scope", [
+              {
+                noteId: oldNote,
+                body: "Old",
+                late: false,
+                attachments: [],
+                fyi: null,
+                replacedBy: newNote,
+                addedAt: null,
+                editedAt: null,
+              },
+              {
+                noteId: newNote,
+                body: "New",
+                late: false,
+                attachments: [],
+                fyi: null,
+                replacedBy: null,
+                addedAt: null,
+                editedAt: null,
+              },
+            ]),
+          ),
+      }),
+    );
+    const main = await page();
+    await main.findByRole("heading", { name: "Scope" });
+    const label = (name: string) => main.getByRole("heading", { level: 2, name });
+    expect(label("Description").className).toContain("sr-only");
+    expect(label("Notes").textContent).toBe("Notes · 1");
+    for (const name of ["Notes", "Activity"]) {
+      expect(label(name).className).toContain("text-muted-foreground");
+    }
+  });
+
   it("puts the title on the left and the copy id and view options buttons together on the right", async () => {
     open(
       `/tasks/${mockups}`,

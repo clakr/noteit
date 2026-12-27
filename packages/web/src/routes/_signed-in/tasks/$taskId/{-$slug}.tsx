@@ -242,7 +242,8 @@ function Task() {
   const { project, task, notes } = context.data;
   const at = { spaceId: me.userId, projectId: project.projectId, taskId: task.taskId };
   const showOutdated = outdated === "show";
-  const hasOutdated = notes.some((note) => note.replacedBy !== null);
+  const currentNotes = notes.filter((note) => note.replacedBy === null);
+  const hasOutdated = currentNotes.length < notes.length;
   return (
     <>
       <header className="flex items-center justify-between gap-2">
@@ -262,7 +263,7 @@ function Task() {
         </div>
       </header>
       <section aria-labelledby="description" className="flex flex-col gap-2">
-        <h2 id="description" className="font-medium">
+        <h2 id="description" className="sr-only">
           Description
         </h2>
         {task.description === "" ? (
@@ -273,42 +274,41 @@ function Task() {
       </section>
       {task.completion?.outcome != null && (
         <section aria-labelledby="outcome" className="flex flex-col gap-2">
-          <h2 id="outcome" className="font-medium">
+          <h2 id="outcome" className="text-sm font-medium text-muted-foreground">
             Outcome
           </h2>
           <Markdown source={task.completion.outcome} />
         </section>
       )}
       <section aria-labelledby="notes" className="flex flex-col gap-2">
-        <h2 id="notes" className="font-medium">
+        <h2 id="notes" className="text-sm font-medium text-muted-foreground">
           Notes
+          {currentNotes.length > 0 && <span aria-hidden="true"> · {currentNotes.length}</span>}
         </h2>
         {notes.length === 0 ? (
           <p className="text-sm text-muted-foreground">No notes yet.</p>
         ) : (
           <ol aria-labelledby="notes" className="flex flex-col gap-4">
-            {notes
-              .filter((note) => note.replacedBy === null)
-              .map((note) => {
-                const earlier = showOutdated ? earlierVersions(notes, note.noteId) : [];
-                return (
-                  <li key={note.noteId} className="flex flex-col gap-2">
-                    <NoteEntry note={note} at={at} now={now} />
-                    {earlier.length > 0 && (
-                      <ol
-                        aria-label="Earlier versions"
-                        className="ml-2 flex flex-col gap-2 border-l-2 pl-4"
-                      >
-                        {earlier.map((version) => (
-                          <li key={version.noteId} className="flex flex-col gap-1">
-                            <NoteEntry note={version} at={at} now={now} />
-                          </li>
-                        ))}
-                      </ol>
-                    )}
-                  </li>
-                );
-              })}
+            {currentNotes.map((note) => {
+              const earlier = showOutdated ? earlierVersions(notes, note.noteId) : [];
+              return (
+                <li key={note.noteId} className="flex flex-col gap-2">
+                  <NoteEntry note={note} at={at} now={now} />
+                  {earlier.length > 0 && (
+                    <ol
+                      aria-label="Earlier versions"
+                      className="ml-2 flex flex-col gap-2 border-l-2 pl-4"
+                    >
+                      {earlier.map((version) => (
+                        <li key={version.noteId} className="flex flex-col gap-1">
+                          <NoteEntry note={version} at={at} now={now} />
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </li>
+              );
+            })}
           </ol>
         )}
       </section>
