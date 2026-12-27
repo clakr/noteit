@@ -4,6 +4,7 @@ import { AttachmentId } from "@noteit/domain/note/attachment.id";
 import { NoteId } from "@noteit/domain/note/note.id";
 import { Unauthorized } from "@noteit/domain/session.middleware";
 import type { Outline } from "@noteit/domain/project/project-outline.query";
+import type { ShownActivityEntry } from "@noteit/domain/activity/task-activity-log.query";
 import type { TaskContextResult, TaskSummary } from "@noteit/domain/task/task-context.query";
 import type { TaskStatus } from "@noteit/domain/task/task-status";
 import { TaskId } from "@noteit/domain/task/task.id";
@@ -50,6 +51,9 @@ import {
   triage,
   venue,
   website,
+  client,
+  supplier,
+  sync,
 } from "./fixtures.ts";
 
 // jsdom has no scrolling; TanStack Router restores scroll after each navigation.
@@ -192,6 +196,7 @@ const fakeReads = (overrides: Partial<NoteitReads> = {}): NoteitReads => ({
         },
       ]),
     ),
+  TaskActivityLog: () => Effect.succeed({ entries: [], cursor: null }),
   ...overrides,
 });
 
@@ -914,7 +919,7 @@ describe("task page", () => {
     const main = await page();
     expect(
       main.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
-    ).toEqual(["Description", "Notes"]);
+    ).toEqual(["Description", "Notes", "Activity"]);
     expect(main.queryByRole("tree")).toBeNull();
     expect(main.queryByRole("button", { name: "Family" })).toBeNull();
   });
@@ -1270,6 +1275,405 @@ describe("task page", () => {
   it("says when the task didn't load", async () => {
     open(`/tasks/${mockups}`, fakeReads({ TaskContext: () => Effect.fail(offline()) }));
     expect(await screen.findByText("This didn't load.")).toBeTruthy();
+  });
+});
+
+describe("activity", () => {
+  type Entry = typeof ShownActivityEntry.Type;
+  type Event = Extract<Entry["outcome"], { _tag: "Applied" }>["event"];
+  const now = Date.parse("2027-03-10T12:00:00Z");
+  const you = { userId: ana, client: null };
+  const applied = (event: Event, more: Partial<Entry> = {}): Entry => ({
+    at: DateTime.makeUnsafe(now - 60 * 60 * 1000),
+    commandId: null,
+    actor: you,
+    outcome: { _tag: "Applied", event },
+    ...more,
+  });
+  const created: Event = {
+    _tag: "TaskCreated",
+    taskId: mockups,
+    title: "Draw mockups",
+    description: "",
+    sectionId: design,
+    parentId: null,
+  };
+  const withLog = (
+    pages: ReadonlyArray<ReadonlyArray<Entry>>,
+    context: Partial<TaskContextResult> = {},
+  ) =>
+    fakeReads({
+      TaskContext: () => Effect.succeed({ ...mockupsContext("", []), ...context }),
+      TaskActivityLog: (_input, options) => {
+        const index = options?.after === undefined ? 0 : Number(options.after);
+        return Effect.succeed({
+          entries: pages[index] ?? [],
+          cursor: index + 1 < pages.length ? String(index + 1) : null,
+        });
+      },
+    });
+  const activity = async () => within(await screen.findByRole("list", { name: "Activity" }));
+  const titles = async () =>
+    (await activity())
+      .getAllByRole("listitem")
+      .map((item) => item.querySelector("[data-slot=timeline-title]")?.textContent);
+
+  it("lists the task's activity below its notes, newest first, with Created last", async () => {
+    open(
+      `/tasks/${mockups}`,
+      withLog([
+        [
+          applied(created),
+          applied({ _tag: "TaskStarted", taskId: mockups }),
+          applied({ _tag: "TaskStopped", taskId: mockups }),
+        ],
+      ]),
+    );
+    expect(await titles()).toEqual(["Stopped", "Started", "Created"]);
+    expect(
+      (await page()).getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
+    ).toEqual(["Description", "Notes", "Activity"]);
+  });
+
+  it("shows title and priority changes from their previous value", async () => {
+    open(
+      `/tasks/${mockups}`,
+      withLog([
+        [
+          applied({ ...created, title: "Sketch pages" }),
+          applied({ _tag: "TaskPrioritySet", taskId: mockups, level: "p3" }),
+          applied({ _tag: "TaskRetitled", taskId: mockups, title: "Sketch the pages" }),
+          applied({ _tag: "TaskPrioritySet", taskId: mockups, level: "p1" }),
+          applied({ _tag: "TaskRetitled", taskId: mockups, title: "Draw mockups" }),
+        ],
+      ]),
+    );
+    expect(await titles()).toEqual([
+      "Title: Sketch the pages → Draw mockups",
+      "Priority: P3 → P1",
+      "Title: Sketch pages → Sketch the pages",
+      "Priority: Untriaged → P3",
+      "Created",
+    ]);
+  });
+
+  it("keeps a description edit's new and previous text behind a toggle", async () => {
+    const user = userEvent.setup();
+    open(
+      `/tasks/${mockups}`,
+      withLog([
+        [
+          applied(created),
+          applied({
+            _tag: "TaskDescriptionEdited",
+            taskId: mockups,
+            description: "Start with the home page.",
+            previousDescription: "Sketch every page.",
+          }),
+        ],
+      ]),
+    );
+    expect(await titles()).toEqual(["Description edited", "Created"]);
+    const list = await activity();
+    expect(list.queryByText("Start with the home page.")).toBeNull();
+    expect(list.queryByText("Sketch every page.")).toBeNull();
+    const toggle = list.getByRole("button", { name: "Show changes" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    await user.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(list.getByText("Start with the home page.")).toBeTruthy();
+    expect(list.getByText("Sketch every page.")).toBeTruthy();
+  });
+
+  it("gives each status change and relation change one line", async () => {
+    const related = (taskId: TaskId, title: string) => ({ taskId, title, status: "open" as const });
+    open(
+      `/tasks/${mockups}`,
+      withLog(
+        [
+          [
+            applied(created),
+            applied({ _tag: "TaskStarted", taskId: mockups }),
+            applied({ _tag: "TaskStopped", taskId: mockups }),
+            applied({ _tag: "TaskCompleted", taskId: mockups, outcome: "Sent to the client" }),
+            applied({ _tag: "TaskReopened", taskId: mockups }),
+            applied({ _tag: "BlockerAdded", taskId: mockups, blockerId: aTask }),
+            applied({ _tag: "BlockerAdded", taskId: colours, blockerId: mockups }),
+            applied({ _tag: "BlockerRemoved", taskId: mockups, blockerId: ship }),
+            applied({ _tag: "FollowUpOfAdded", taskId: mockups, of: bTask, kind: "split" }),
+            applied({ _tag: "FollowUpOfRemoved", taskId: mockups, of: ship }),
+            applied({ _tag: "FollowUpOfAdded", taskId: triage, of: mockups, kind: "side effect" }),
+            applied({ _tag: "FollowUpOfRemoved", taskId: ship, of: mockups }),
+            applied({
+              _tag: "RelatesToAdded",
+              taskId: mockups,
+              related: { projectId: errands, taskId: cTask },
+            }),
+            applied({
+              _tag: "RelatesToRemoved",
+              taskId: ship,
+              related: { projectId: website, taskId: mockups },
+            }),
+            applied({
+              _tag: "WaitingOnAdded",
+              taskId: mockups,
+              on: { _tag: "Person", personId: client },
+              followUpOn: null,
+            }),
+            applied({
+              _tag: "WaitingOnAdded",
+              taskId: mockups,
+              on: { _tag: "Text", text: "the logo files" },
+              followUpOn: null,
+            }),
+            applied({
+              _tag: "WaitingOnCleared",
+              taskId: mockups,
+              on: { _tag: "Person", personId: client },
+            }),
+          ],
+        ],
+        {
+          siblings: [
+            {
+              taskId: ship,
+              title: "Ship v1",
+              status: "completed",
+              priority: "p2",
+              sectionId: design,
+              parentId: null,
+            },
+          ],
+          relations: {
+            blockedBy: [related(aTask, "Order fonts")],
+            blocks: [related(colours, "Pick colours")],
+            followUpOf: [{ ...related(bTask, "Build the site"), kind: "split" }],
+            followedUpBy: [{ ...related(triage, "Triage the inbox"), kind: "side effect" }],
+            relatesTo: [{ ...related(cTask, "Buy paint"), projectId: errands }],
+            waitingOn: [],
+          },
+        },
+      ),
+    );
+    expect((await titles()).toReversed()).toEqual([
+      "Created",
+      "Started",
+      "Stopped",
+      "Completed: Sent to the client",
+      "Reopened",
+      "Blocked by Order fonts",
+      "Blocks Pick colours",
+      "No longer blocked by Ship v1",
+      "Follow-up of Build the site",
+      "No longer a follow-up of Ship v1",
+      "Followed up by Triage the inbox",
+      "No longer followed up by Ship v1",
+      "Relates to Buy paint",
+      "No longer relates to Ship v1",
+      "Waiting on a person",
+      "Waiting on the logo files",
+      "No longer waiting on a person",
+    ]);
+    const list = await activity();
+    expect(list.getByRole("link", { name: "Order fonts" }).getAttribute("href")).toBe(
+      `/tasks/${aTask}/order-fonts`,
+    );
+    expect(list.getByRole("link", { name: "Buy paint" }).getAttribute("href")).toBe(
+      `/tasks/${cTask}/buy-paint`,
+    );
+  });
+
+  it("names a task the page has no title for as a task, linked to its page", async () => {
+    open(
+      `/tasks/${mockups}`,
+      withLog([
+        [
+          applied(created),
+          applied({ _tag: "BlockerAdded", taskId: mockups, blockerId: venue }),
+          applied({ _tag: "BlockerRemoved", taskId: mockups, blockerId: venue }),
+        ],
+      ]),
+    );
+    expect(await titles()).toEqual(["No longer blocked by a task", "Blocked by a task", "Created"]);
+    expect(
+      (await activity())
+        .getAllByRole("link", { name: "a task" })
+        .map((link) => link.getAttribute("href")),
+    ).toEqual([`/tasks/${venue}`, `/tasks/${venue}`]);
+  });
+
+  it("shows note events as one line each, without the note's body", async () => {
+    const file = (attachmentId: AttachmentId, fileName: string) => ({
+      attachmentId,
+      fileName,
+      contentType: "image/png",
+      size: 2048,
+    });
+    open(
+      `/tasks/${mockups}`,
+      withLog([
+        [
+          applied(created),
+          applied({
+            _tag: "NoteAdded",
+            taskId: mockups,
+            noteId: note1,
+            body: "First sketch is up.",
+          }),
+          applied({
+            _tag: "NoteEdited",
+            taskId: mockups,
+            noteId: note1,
+            body: "First sketch is done.",
+            previousBody: "First sketch is up.",
+          }),
+          applied({ _tag: "NoteReplaced", taskId: mockups, noteId: note1, replacedBy: note2 }),
+          applied({
+            _tag: "FyiAdded",
+            taskId: mockups,
+            noteId: blue,
+            body: "The client prefers blue.",
+            to: [client],
+          }),
+          applied({ _tag: "FyiResolved", taskId: mockups, noteId: blue }),
+          applied({
+            _tag: "FilesAttached",
+            taskId: mockups,
+            noteId: note2,
+            attachments: [file(homeAttachment, "home.png"), file(menuAttachment, "menu.png")],
+          }),
+          applied({
+            _tag: "AttachmentDeleted",
+            taskId: mockups,
+            noteId: note2,
+            attachmentId: menuAttachment,
+          }),
+        ],
+      ]),
+    );
+    expect((await titles()).toReversed()).toEqual([
+      "Created",
+      "Note added",
+      "Note edited",
+      "Note replaced",
+      "FYI added",
+      "FYI resolved",
+      "2 files attached",
+      "Attachment deleted",
+    ]);
+    const list = await activity();
+    expect(list.queryByText(/sketch is/)).toBeNull();
+    expect(list.queryByText(/prefers blue/)).toBeNull();
+  });
+
+  it("leaves out rejected writes and reads", async () => {
+    const rejected = (command: string, rejection: string): Entry => ({
+      ...applied(created),
+      outcome: { _tag: "Rejected", command, rejection: { _tag: rejection } },
+    });
+    open(
+      `/tasks/${mockups}`,
+      withLog([
+        [
+          applied(created),
+          rejected("StartTask", "TaskIsBlocked"),
+          rejected("LogRead", "SourceNotLinkedToProject"),
+          applied({ _tag: "TaskStarted", taskId: mockups }),
+        ],
+      ]),
+    );
+    expect(await titles()).toEqual(["Started", "Created"]);
+  });
+
+  it("shows each entry's actor, its reason and source when given, and how long ago it was", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    const ago = (minutes: number) => DateTime.makeUnsafe(now - minutes * 60 * 1000);
+    open(
+      `/tasks/${mockups}`,
+      withLog([
+        [
+          applied(created, { at: ago(3 * 60) }),
+          applied(
+            { _tag: "TaskStarted", taskId: mockups },
+            {
+              at: ago(20),
+              actor: { userId: ana, client: { id: "claude-code", name: "Claude Code" } },
+              reason: "The client confirmed the brief",
+              source: {
+                _tag: "Cited",
+                sourceId: sync,
+                name: "Client chat",
+                kind: { _tag: "whatsapp" },
+              },
+            },
+          ),
+        ],
+      ]),
+    );
+    const rows = (await activity()).getAllByRole("listitem").map((item) => ({
+      title: item.querySelector("[data-slot=timeline-title]")?.textContent,
+      about: item.querySelector("[data-slot=timeline-description]")?.textContent,
+      time: item.querySelector("[data-slot=timeline-time]")?.textContent,
+    }));
+    expect(rows).toEqual([
+      {
+        title: "Started",
+        about: "Claude Code · The client confirmed the brief · Client chat",
+        time: "20 minutes ago",
+      },
+      { title: "Created", about: "You", time: "3 hours ago" },
+    ]);
+  });
+
+  it("loads every page of the log", async () => {
+    open(
+      `/tasks/${mockups}`,
+      withLog([
+        [applied(created), applied({ _tag: "TaskStarted", taskId: mockups })],
+        [applied({ _tag: "TaskStopped", taskId: mockups })],
+      ]),
+    );
+    expect(await titles()).toEqual(["Stopped", "Started", "Created"]);
+  });
+
+  it("shows requested-by, revisit and move changes from their previous value", async () => {
+    open(
+      `/tasks/${mockups}`,
+      withLog(
+        [
+          [
+            applied(created),
+            applied({ _tag: "RequestedBySet", taskId: mockups, requestedBy: [client] }),
+            applied({ _tag: "RequestedBySet", taskId: mockups, requestedBy: [client, supplier] }),
+            applied({ _tag: "TaskRevisitSet", taskId: mockups, revisitOn: "2027-04-01" }),
+            applied({ _tag: "TaskRevisitSet", taskId: mockups, revisitOn: null }),
+            applied({ _tag: "TaskMoved", taskId: mockups, sectionId: design, parentId: bTask }),
+            applied({ _tag: "TaskMoved", taskId: mockups, sectionId: launch, parentId: bTask }),
+          ],
+        ],
+        {
+          ancestors: [
+            {
+              taskId: bTask,
+              title: "Build the site",
+              status: "open",
+              priority: "p2",
+              sectionId: design,
+              parentId: null,
+            },
+          ],
+        },
+      ),
+    );
+    expect((await titles()).toReversed()).toEqual([
+      "Created",
+      "Requested by: nobody → a person",
+      "Requested by: a person → 2 people",
+      "Revisit: none → 2027-04-01",
+      "Revisit: 2027-04-01 → none",
+      "Parent: none → Build the site",
+      "Moved to another section",
+    ]);
   });
 });
 

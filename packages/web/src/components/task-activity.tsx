@@ -1,0 +1,162 @@
+import type { TaskContextResult } from "@noteit/domain/task/task-context.query";
+import type { TaskId } from "@noteit/domain/task/task.id";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import * as DateTime from "effect/DateTime";
+import { useId, useState } from "react";
+import { type ActivityLine, activityLines, type TitlePart } from "@/activity.ts";
+import { NoteTime, useNow } from "@/components/note-time.tsx";
+import { ReadError } from "@/components/read-error.tsx";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Timeline,
+  TimelineConnector,
+  TimelineDescription,
+  TimelineItem,
+  TimelineMarker,
+  TimelineTime,
+  TimelineTitle,
+} from "@/components/ui/timeline";
+import { taskIdLink, taskLink } from "@/links.ts";
+import type { NoteitReads } from "@/noteit-reads.ts";
+import { taskActivity } from "@/queries.ts";
+
+const knownTitles = (context: TaskContextResult): ReadonlyMap<TaskId, string> => {
+  const { relations } = context;
+  return new Map(
+    [
+      context.task,
+      ...context.ancestors,
+      ...context.subtree,
+      ...context.siblings,
+      ...relations.blockedBy,
+      ...relations.blocks,
+      ...relations.followUpOf,
+      ...relations.followedUpBy,
+      ...relations.relatesTo,
+    ].map((task) => [task.taskId, task.title]),
+  );
+};
+
+function Title({ parts }: { parts: ReadonlyArray<TitlePart> }) {
+  return parts.map((part, index) =>
+    typeof part === "string" ? (
+      part
+    ) : part.title === undefined ? (
+      <Link key={index} {...taskIdLink(part.taskId)} className="underline underline-offset-2">
+        a task
+      </Link>
+    ) : (
+      <Link
+        key={index}
+        {...taskLink({ taskId: part.taskId, title: part.title })}
+        className="underline underline-offset-2"
+      >
+        {part.title}
+      </Link>
+    ),
+  );
+}
+
+type Entry = ActivityLine["entry"];
+
+const actorName = ({ client }: Entry["actor"]): string =>
+  client === null ? "You" : client.name === "" ? client.id : client.name;
+
+const sourceName = (source: Entry["source"]): string | undefined => {
+  switch (source?._tag) {
+    case "Cited":
+      return source.name;
+    case "Relayed":
+      return source.text;
+    default:
+      return undefined;
+  }
+};
+
+const aboutOf = (entry: Entry): string =>
+  [actorName(entry.actor), entry.reason, sourceName(entry.source)]
+    .filter((part) => part !== undefined)
+    .join(" · ");
+
+function DescriptionChange({ change }: { change: NonNullable<ActivityLine["descriptionChange"]> }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <div className="col-start-2 flex flex-col gap-2">
+      <Button
+        variant="link"
+        size="sm"
+        className="h-auto self-start p-0 text-xs"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+      >
+        {open ? "Hide changes" : "Show changes"}
+      </Button>
+      <div id={id} hidden={!open} className="flex flex-col gap-2 text-sm">
+        {open && (
+          <>
+            <div>
+              <p className="text-xs text-muted-foreground">New</p>
+              <p className="whitespace-pre-wrap">{change.description}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Previous</p>
+              <p className="whitespace-pre-wrap">{change.previous}</p>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function TaskActivity({
+  reads,
+  context,
+}: {
+  reads: NoteitReads;
+  context: TaskContextResult;
+}) {
+  const taskId = context.task.taskId;
+  const activity = useQuery(taskActivity(reads, taskId));
+  const now = useNow();
+  return (
+    <section aria-labelledby="activity" className="flex flex-col gap-2">
+      <h2 id="activity" className="font-medium">
+        Activity
+      </h2>
+      {activity.isPending ? (
+        <Skeleton aria-label="Loading activity" className="h-24" />
+      ) : activity.isError ? (
+        <ReadError error={activity.error} onRetry={() => void activity.refetch()} />
+      ) : (
+        <Timeline aria-labelledby="activity">
+          {activityLines(activity.data, { taskId, titles: knownTitles(context) }).map((line) => (
+            <TimelineItem key={line.key}>
+              <TimelineMarker />
+              <TimelineConnector />
+              <TimelineTitle>
+                <Title parts={line.title} />
+              </TimelineTitle>
+              <div className="col-start-2 flex flex-wrap items-baseline gap-1 text-xs text-muted-foreground">
+                <TimelineDescription render={<span />}>{aboutOf(line.entry)}</TimelineDescription>
+                <span aria-hidden>·</span>
+                <NoteTime
+                  at={line.entry.at}
+                  now={now}
+                  render={<TimelineTime dateTime={DateTime.formatIso(line.entry.at)} />}
+                />
+              </div>
+              {line.descriptionChange !== undefined && (
+                <DescriptionChange change={line.descriptionChange} />
+              )}
+            </TimelineItem>
+          ))}
+        </Timeline>
+      )}
+    </section>
+  );
+}

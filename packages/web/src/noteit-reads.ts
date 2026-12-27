@@ -10,10 +10,14 @@ import { RpcClientError } from "effect/rpc/RpcClientError";
 
 type AgentClient = Effect.Success<typeof AgentApi.client>;
 
+type ActivityPage = AgentClient["TaskActivityLog"];
+
 export type NoteitReads = Pick<
   AgentClient,
   "WhoAmI" | "ListProjects" | "ProjectOutline" | "TaskContext"
->;
+> & {
+  readonly TaskActivityLog: (...args: Parameters<ActivityPage>) => ReturnType<ActivityPage>;
+};
 
 export class ReadFailed extends Data.TaggedError("ReadFailed")<{ readonly reason: string }> {}
 

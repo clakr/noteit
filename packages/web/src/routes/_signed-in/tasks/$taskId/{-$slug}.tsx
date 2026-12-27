@@ -16,6 +16,7 @@ import { useEffect, useId, useState } from "react";
 import { NoteAttachments } from "@/components/note-attachments.tsx";
 import { NoteTime, useNow } from "@/components/note-time.tsx";
 import { ReadError } from "@/components/read-error.tsx";
+import { TaskActivity } from "@/components/task-activity.tsx";
 import { FamilyTree, hasFamily } from "@/components/task-family.tsx";
 import { StatusIcon } from "@/components/task-state.tsx";
 import { Badge } from "@/components/ui/badge";
@@ -302,6 +303,7 @@ function Task() {
           </ol>
         )}
       </section>
+      <TaskActivity reads={reads} context={context.data} />
     </>
   );
 }

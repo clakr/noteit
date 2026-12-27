@@ -1,5 +1,5 @@
 import * as DateTime from "effect/DateTime";
-import { useEffect, useState } from "react";
+import { type ReactElement, useEffect, useState } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 const units = [
@@ -32,11 +32,19 @@ export function useNow(): number {
   return now;
 }
 
-export function NoteTime({ at, now }: { at: DateTime.Utc; now: number }) {
+export function NoteTime({
+  at,
+  now,
+  render,
+}: {
+  at: DateTime.Utc;
+  now: number;
+  render?: ReactElement;
+}) {
   const ms = DateTime.toEpochMillis(at);
   return (
     <Tooltip>
-      <TooltipTrigger render={<time dateTime={DateTime.formatIso(at)} />}>
+      <TooltipTrigger render={render ?? <time dateTime={DateTime.formatIso(at)} />}>
         {relativeTime(ms, now)}
       </TooltipTrigger>
       <TooltipContent>{exact.format(ms)}</TooltipContent>
