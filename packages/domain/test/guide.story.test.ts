@@ -27,12 +27,15 @@ describe("Guide", () => {
     story(
       Story.query(Guide, { topic: "conventions" }, ({ guide }) => {
         expect(
-          ["`AddToAsk`", "`notPlanned`", "`parentReady`", "`outcome`"].filter(
+          ["`AddToAsk`", "`resolution: notPlanned`", "`parentReady`", "`outcome`"].filter(
             (name) => !guide.includes(name),
           ),
         ).toEqual([]);
-        expect(guide).toContain("Read topic `people`");
-        expect(guide).toContain("Read topic `tasks`");
+        const pointers = guide
+          .split("\n- ")
+          .slice(1)
+          .map((convention) => convention.match(/Read topic `([^`]+)`/)?.[1] ?? null);
+        expect(pointers).toEqual([null, "people", "tasks", "tasks", "tasks"]);
       }),
     ),
   );
