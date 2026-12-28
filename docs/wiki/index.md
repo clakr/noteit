@@ -30,6 +30,7 @@ The chief of staff's memory. These pages are a historical record: every claim is
 - [Completing a task clears its waits (2026-12-28)](complete-clears-waits-2026-12-28.md): #145; `CompleteTask` clears the task's waits, and `ClearWaitingOn` works on a completed task as a late note.
 - [Not planned as a completion resolution (2026-12-28)](resolution-2026-12-28.md): #146; `CompleteTask` takes `resolution: done | notPlanned`, shown by `TaskContext`, `ProjectOutline`, `RevisitsDue` and `Day`.
 - [Questions still to ask a person (2026-12-28)](to-ask-2026-12-28.md): #147; `AddToAsk`/`ClearToAsk`, cleared by a wait or completion, shown by `TaskContext`, `ProjectOutline` and `WaitingByPerson`.
+- [Conventions topic (2026-12-28)](conventions-guide-2026-12-28.md): #148; an app-wide Guide topic with the owner's five tracking conventions.
 - [Copy task (2026-12-26)](copy-task-2026-12-26.md): the task page copies the title, project name and both ids instead of a bare task id.
 - [Refetch on focus (2026-12-26)](refetch-on-focus-2026-12-26.md): the web app reads again when its window gets focus back, not only when its tab becomes visible.
 

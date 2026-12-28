@@ -23,6 +23,23 @@ describe("Guide", () => {
     ),
   );
 
+  it.effect("answers the conventions, each pointing to the topic for its calls", () =>
+    story(
+      Story.query(Guide, { topic: "conventions" }, ({ guide }) => {
+        expect(
+          ["`AddToAsk`", "`resolution: notPlanned`", "`parentReady`", "`outcome`"].filter(
+            (name) => !guide.includes(name),
+          ),
+        ).toEqual([]);
+        const pointers = guide
+          .split("\n- ")
+          .slice(1)
+          .map((convention) => convention.match(/Read topic `([^`]+)`/)?.[1] ?? null);
+        expect(pointers).toEqual([null, "people", "tasks", "tasks", "tasks"]);
+      }),
+    ),
+  );
+
   it("refuses an unknown topic, naming the topics there are", () => {
     const decode = Schema.decodeUnknownExit(Schema.Struct(GuideInput));
     const refused = decode({ topic: "billing" });

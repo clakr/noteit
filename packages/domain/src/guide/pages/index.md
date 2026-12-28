@@ -21,7 +21,7 @@ noteit api create-task --json '{"input":{"spaceId":"<your userId>","projectId":"
 noteit api create-task --space-id <your userId> --project-id <project id> --task-id <new id> --title "Write the homepage copy" --source '{"sourceId":"<source id>"}'
 ```
 
-The CLI prints the reply as JSON on stdout. A rejection is printed as JSON on stderr, and the command exits with code 1.
+The CLI prints the reply as JSON on stdout, and a rejection as JSON on stderr, exiting with code 1.
 
 ## Start here
 
@@ -49,7 +49,7 @@ Every write (every call but a query) takes these fields in `input`, which land i
 
 A write with no `session` gets one filled: from the CLI inside OpenCode (`{ "harness": "opencode", "sessionId": "<OpenCode session id>" }`), else from the `harness` and `sessionId` of a cited `session` or `agent` source. Other kinds fill nothing; `parentSessionId` is never filled. A `session` you send, with `--session`, in `--json` or over MCP, replaces it whole, so a subagent sends its own session with `parentSessionId` instead of adding to it.
 
-`source` is optional only on the six source calls named under "Topics", so you can create your first source. A write without a source is refused, and so is one citing a source that isn't in your space (`NoSuchSource`), even when the write would change nothing. You can cite a source as soon as `CreateSource` answers.
+`source` is optional only on the six source calls under "Topics", so you can create your first source. A write without a source is refused, and so is one citing a source that isn't in your space (`NoSuchSource`), even when the write would change nothing. You can cite a source as soon as `CreateSource` answers.
 
 Cite the source the instruction came from:
 
@@ -85,4 +85,5 @@ Every write takes `spaceId` and no read does, project reads and writes about a p
 - `catch-up`: before working on a task, to read what `TaskContext` answers. Calls: `TaskContext`.
 - `activity`: before reading a task's activity log, or what happened on a day. Calls: `TaskActivityLog`, `Day`, `ActiveDays`.
 - `writing`: before your first write that carries Markdown, for how to keep it readable.
+- `conventions`: before your first write.
 - `rejections`: after a call is rejected, for what each rejection means and how to fix the call.
