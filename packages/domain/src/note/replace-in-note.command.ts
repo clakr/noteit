@@ -50,7 +50,7 @@ export class ReplaceInNote extends Domain.Command(
     description: toolDescription(
       "Find and replace text in a note's Markdown body, for a small change without sending the whole body. " +
         "find is exact and case-sensitive, and must match once unless replaceAll is true. " +
-        "The previous body is kept in the task's activity log. Allowed on a completed task, flagged as a late note.",
+        "The previous body is kept in the task's activity log. Allowed on a completed task, flagged as a late note. Read topic writing for readable Markdown.",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

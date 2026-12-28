@@ -60,7 +60,7 @@ export class CompleteTask extends Domain.Command(
     description: toolDescription(
       "Complete an open or in-progress task. A completed task can't be changed until it is reopened. " +
         "A task with an open blocker, or a subtask at any depth that isn't completed, can't be completed unless forced with a reason. " +
-        "outcome says what came of it, and revisitOn is the day to check it again; TaskContext shows both in task.completion.",
+        "outcome says what came of it, and revisitOn is the day to check it again; TaskContext shows both in task.completion. Read topic writing for readable Markdown.",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

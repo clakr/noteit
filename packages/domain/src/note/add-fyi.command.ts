@@ -50,7 +50,7 @@ export class AddFyi extends Domain.Command(
   {
     description: toolDescription(
       "Write an FYI: a Markdown note on a task for one or more people in your directory, which stays open until you resolve it with ResolveFyi once they have been told. " +
-        "An FYI on a completed task is allowed, and flagged as a late note.",
+        "An FYI on a completed task is allowed, and flagged as a late note. Read topic writing for readable Markdown.",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

@@ -43,7 +43,7 @@ export class EditTask extends Domain.Command(
   {
     description: toolDescription(
       "Change a task's title, its Markdown description, or both. Leave out what stays the same. " +
-        "The previous description is kept.",
+        "The previous description is kept. Read topic writing for readable Markdown.",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

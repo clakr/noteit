@@ -192,6 +192,63 @@ describe("Guide", () => {
     expect(pointed.filter((topic) => !GuideTopics.some((known) => known === topic))).toEqual([]);
   });
 
+  const descriptionsOf = (entry: (typeof AgentApi.serves)[number]) => {
+    const payload = "payloadSchema" in entry.rpc ? entry.rpc.payloadSchema : undefined;
+    const payloadAst = Schema.isSchema(payload) ? payload.ast : undefined;
+    const input = payloadAst && propertiesOf(payloadAst).find((p) => p.name === "input");
+    const fields = input ? propertiesOf(input.type) : [];
+    return {
+      call: entry.rpc._tag,
+      description: entry.annotations.description ?? "",
+      fieldDescriptions: fields.flatMap((p) => [
+        SchemaAST.resolveDescription(p.type) ?? "",
+        String(p.type.context?.annotations?.["description"] ?? ""),
+      ]),
+    };
+  };
+
+  it("points every write that takes Markdown to topic writing", () => {
+    const takingMarkdown = AgentApi.serves
+      .filter((entry) => AgentCalls.some((call) => call === entry.rpc._tag))
+      .map(descriptionsOf)
+      .filter(
+        ({ call, description, fieldDescriptions }) =>
+          kindOf(call) === "command" &&
+          [description, ...fieldDescriptions].some((text) => text.includes("Markdown")),
+      );
+    expect(takingMarkdown.length).toBeGreaterThan(0);
+    expect(
+      takingMarkdown
+        .filter(({ description }) => !description.includes("topic writing"))
+        .map(({ call }) => call),
+    ).toEqual([]);
+  });
+
+  const writeDates = [
+    "`Evidence, 2026-12-20:`",
+    "`## Reactive-step research (2026-12-20)`",
+    "`## Decision (2026-12-20)`",
+    "`## <person> told (2026-12-20)`",
+  ];
+  const statesTheDateRule = (page: string) => /never (write|put) the date/i.test(page);
+
+  it("states the date rule once, on the writing page, with what not to write", () => {
+    expect(writeDates.filter((example) => !GuidePages.writing.includes(example))).toEqual([]);
+    expect(statesTheDateRule(GuidePages.writing)).toBe(true);
+    expect(
+      [
+        GuideIndex,
+        ...GuideTopics.filter((topic) => topic !== "writing").map((topic) => GuidePages[topic]),
+      ].filter(statesTheDateRule),
+    ).toEqual([]);
+  });
+
+  it("keeps the note timestamps on the notes page and points to topic writing for the date rule", () => {
+    expect(GuidePages.notes).toContain("`addedAt`");
+    expect(GuidePages.notes).toContain("`editedAt`");
+    expect(GuidePages.notes).toContain("read topic `writing`");
+  });
+
   describe("Rejections table", () => {
     const section = GuidePages.rejections;
     const tabled = [...section.matchAll(/^\| `\w+`(?:, `\w+`)* \|/gm)].flatMap(([row]) =>
