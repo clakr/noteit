@@ -1,0 +1,20 @@
+# Image dialog (2026-12-28)
+
+[#155](https://github.com/clakr/noteit/issues/155). Web only: clicking an image on a note or a reference opens it in a dialog.
+
+## Built
+- **Dialog:** `packages/web/src/components/ui/dialog.tsx`, from `shadcn add dialog` with the project's preset, on `@ui-sdk/react/dialog` like `sheet.tsx`, with `z-50` added as in `sheet.tsx`.
+- **Thumbnails** stay links to the original, labelled "View <file name>". Only a plain primary click opens the dialog; modifier and middle clicks fall through to the link.
+- **Navigation** is per note or per reference: chevron buttons and ←/→, no wrap-around, the buttons disabled at the ends and hidden for a single image.
+- **Header:** the file name as the title, "1 / 2", and an "Open original" icon link with a tooltip. Esc closes.
+- PDFs stay plain links.
+
+## Judgement calls
+- **Tabler icons**, not lucide: `components.json` sets `iconLibrary: "tabler"` and lucide isn't installed.
+- **Sizing:** the content is `w-max`, capped at `100vw - 2rem`, and the image shrinks between the buttons (`min-w-0`). `w-fit` capped it at half the screen, because the dialog is placed with `left: 50%`.
+- **Focus** starts on the dialog itself (`initialFocus="content"`), so the "Open original" tooltip doesn't show on open. With the last image's Next disabled, focus stays in the dialog and the arrow keys keep working (checked in a browser).
+- **Closing:** the last image stays rendered until `onOpenChangeComplete`, so the close animation plays. If a refresh removes the shown image, the dialog closes.
+
+## Tests
+- `packages/web/test/app.test.tsx`, `describe("image dialog")`: opening, the title, the position and "Open original"; previous, next and the arrow keys without wrapping; a single image; Esc; Ctrl/Cmd-clicks left to the link; closing when a refresh removes the image. A references test covers a reference's images.
+- Layout and focus were checked in local dev at 984px and 375px.
