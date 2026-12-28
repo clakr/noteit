@@ -7,6 +7,7 @@ import { NoAccess } from "../project/no-access.rejection.ts";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
 import { InProject } from "../project/project.id.ts";
 import { toolDescription } from "../tool-description.ts";
+import { ToAskCleared } from "./clear-to-ask.command.ts";
 import { WaitingOnCleared } from "./clear-waiting-on.command.ts";
 import { FollowUpDate } from "./follow-up-date.ts";
 import { ForceNeedsReason } from "./force-needs-reason.rejection.ts";
@@ -57,7 +58,7 @@ export class CompleteTask extends Domain.Command(
       ...ForceInput,
       ...Provenance,
     },
-    events: [WaitingOnCleared, TaskCompleted],
+    events: [WaitingOnCleared, ToAskCleared, TaskCompleted],
     rejects: [
       NoAccess,
       NoSuchProject,
@@ -78,7 +79,7 @@ export class CompleteTask extends Domain.Command(
         "A task with an open blocker, or a subtask at any depth that isn't completed, can't be completed unless forced with a reason. " +
         "resolution is done (the default) or notPlanned, outcome says what came of it, and revisitOn is the day to check it again; TaskContext shows them in task.completion. " +
         "The reply's parentReady names the parent once nothing under it is left open; it isn't completed for you. " +
-        "Clears the task's waits.",
+        "Clears the task's waits and people to ask.",
       "tasks",
       {
         spaceId: "<your userId>",

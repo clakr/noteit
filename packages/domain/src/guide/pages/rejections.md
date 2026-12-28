@@ -26,6 +26,7 @@ A rejected call changes nothing (it is only recorded in the activity log) and an
 | `ReadEndsBeforeItStarts` | `to` is before `from`, in a read or in the range of a `source`. Send the start as `from` and the last message as `to`; they may be equal. |
 | `SourceKindHasNoMessages` | Only a `whatsapp` source takes `from` and `to` in `source`. Its `kind` is the cited source's kind: cite it by `sourceId` alone. |
 | `NotWaitingOn` | The task isn't waiting on that. Its `waitingOn` lists what it is waiting on; send one of those as `on`. |
+| `NotToAsk` | The task has nothing to ask that person. Its `toAsk` lists the people it does; send one of those as `personId`. |
 | `TaskIsBlocked` | Complete the tasks in `openBlockers` (and `openSubtasks`, if listed) first, or, if the user says it can't wait, send it again with `force: true` and a `reason`. |
 | `TaskHasOpenSubtasks` | Complete the tasks in `openSubtasks` first, or, if the user says it can't wait, send it again with `force: true` and a `reason`. |
 | `ForceNeedsReason` | A forced write needs a `reason`. Send it again with one. |

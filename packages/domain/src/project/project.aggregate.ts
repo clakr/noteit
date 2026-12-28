@@ -55,6 +55,8 @@ import { PersonId } from "../people/person.id.ts";
 import { AddBlocker, BlockerAdded, BlocksCycle } from "../task/add-blocker.command.ts";
 import { AddFollowUpOf, FollowUpOfAdded } from "../task/add-follow-up-of.command.ts";
 import { RelatesToAdded } from "../task/add-relates-to.command.ts";
+import { AddToAsk, ToAskAdded } from "../task/add-to-ask.command.ts";
+import { ClearToAsk, NotToAsk, ToAskCleared } from "../task/clear-to-ask.command.ts";
 import { AddWaitingOn, WaitingOnAdded } from "../task/add-waiting-on.command.ts";
 import {
   ClearWaitingOn,
@@ -128,6 +130,7 @@ export const Task = Schema.Struct({
   sectionId: Schema.NullOr(SectionId),
   parentId: Schema.NullOr(TaskId),
   requestedBy: Schema.Array(PersonId),
+  toAsk: Schema.Array(PersonId).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   waitingOn: Schema.Array(Wait),
   blockedBy: Schema.Array(TaskId),
   followUpOf: Schema.Array(FollowUp),
@@ -526,6 +529,8 @@ export class Project extends Domain.Aggregate("Project", {
     SetRequestedBy,
     AddWaitingOn,
     ClearWaitingOn,
+    AddToAsk,
+    ClearToAsk,
     AddBlocker,
     RemoveBlocker,
     AddFollowUpOf,
@@ -666,6 +671,9 @@ export class Project extends Domain.Aggregate("Project", {
         ...task.waitingOn.map(
           (wait) => new WaitingOnCleared({ taskId: cmd.taskId, on: wait.on, ...attributed }),
         ),
+        ...task.toAsk.map(
+          (personId) => new ToAskCleared({ taskId: cmd.taskId, personId, ...attributed }),
+        ),
         new TaskCompleted({
           taskId: cmd.taskId,
           completedAt: yield* DateTime.now,
@@ -722,20 +730,55 @@ export class Project extends Domain.Aggregate("Project", {
         new RequestedBySet({ taskId: cmd.taskId, requestedBy, ...(yield* attribution(cmd)) }),
       ];
     }),
+    AddToAsk: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* changeableTask(project, cmd.taskId);
+      yield* knownPeople([cmd.personId]);
+      if (task.toAsk.includes(cmd.personId)) return [];
+      return [
+        new ToAskAdded({
+          taskId: cmd.taskId,
+          personId: cmd.personId,
+          ...(yield* attribution(cmd)),
+        }),
+      ];
+    }),
+    ClearToAsk: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* taskIn(project, cmd.taskId);
+      if (!task.toAsk.includes(cmd.personId))
+        return yield* new NotToAsk({
+          taskId: cmd.taskId,
+          personId: cmd.personId,
+          toAsk: task.toAsk,
+        });
+      return [
+        new ToAskCleared({
+          taskId: cmd.taskId,
+          personId: cmd.personId,
+          ...lateOn(task),
+          ...(yield* attribution(cmd)),
+        }),
+      ];
+    }),
     AddWaitingOn: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);
       const task = yield* changeableTask(project, cmd.taskId);
       if (cmd.on._tag === "Person") yield* knownPeople([cmd.on.personId]);
       const followUpOn = cmd.followUpOn ?? null;
       const existing = task.waitingOn.find((wait) => sameTarget(wait.on, cmd.on));
-      if (existing !== undefined && existing.followUpOn === followUpOn) return [];
+      const asked =
+        cmd.on._tag === "Person" && task.toAsk.includes(cmd.on.personId) ? [cmd.on.personId] : [];
+      const unchanged = existing !== undefined && existing.followUpOn === followUpOn;
+      if (unchanged && Arr.isReadonlyArrayEmpty(asked)) return [];
+      const attributed = yield* attribution(cmd);
       return [
-        new WaitingOnAdded({
-          taskId: cmd.taskId,
-          on: cmd.on,
-          followUpOn,
-          ...(yield* attribution(cmd)),
-        }),
+        ...asked.map(
+          (personId) => new ToAskCleared({ taskId: cmd.taskId, personId, ...attributed }),
+        ),
+        ...(unchanged
+          ? []
+          : [new WaitingOnAdded({ taskId: cmd.taskId, on: cmd.on, followUpOn, ...attributed })]),
       ];
     }),
     ClearWaitingOn: Effect.fn(function* (state, cmd) {
@@ -1057,6 +1100,7 @@ export class Project extends Domain.Aggregate("Project", {
                 sectionId: e.sectionId,
                 parentId: e.parentId,
                 requestedBy: [],
+                toAsk: [],
                 waitingOn: [],
                 blockedBy: [],
                 followUpOf: [],
@@ -1094,6 +1138,12 @@ export class Project extends Domain.Aggregate("Project", {
       }))(s),
     TaskPrioritySet: (s, e) => withTask(e.taskId, (t) => ({ ...t, level: e.level }))(s),
     RequestedBySet: (s, e) => withTask(e.taskId, (t) => ({ ...t, requestedBy: e.requestedBy }))(s),
+    ToAskAdded: (s, e) => withTask(e.taskId, (t) => ({ ...t, toAsk: [...t.toAsk, e.personId] }))(s),
+    ToAskCleared: (s, e) =>
+      withTask(e.taskId, (t) => ({
+        ...t,
+        toAsk: t.toAsk.filter((personId) => personId !== e.personId),
+      }))(s),
     WaitingOnAdded: (s, e) =>
       withTask(e.taskId, (t) => ({
         ...t,

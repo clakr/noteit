@@ -613,8 +613,9 @@ describe("WaitingByPerson", () => {
                 waiting(website, footer, june8),
                 waiting(website, homepage, null),
               ],
+              toAsk: [],
             },
-            { personId: dan, name: "Dan Ito", tasks: [waiting(website, footer, june1)] },
+            { personId: dan, name: "Dan Ito", tasks: [waiting(website, footer, june1)], toAsk: [] },
           ],
         });
       }),
@@ -626,7 +627,9 @@ describe("WaitingByPerson", () => {
       ...twoProjectsWaiting,
       Story.query(WaitingByPerson, { personId: dan }, (result) => {
         expect(result).toEqual({
-          people: [{ personId: dan, name: "Dan Ito", tasks: [waiting(website, footer, june1)] }],
+          people: [
+            { personId: dan, name: "Dan Ito", tasks: [waiting(website, footer, june1)], toAsk: [] },
+          ],
         });
       }),
     ),
@@ -668,12 +671,15 @@ describe("WaitingByPerson", () => {
               personId: carla,
               name: "Carla Diaz",
               tasks: [waiting(shop, checkout, june1), waiting(website, footer, june8)],
+              toAsk: [],
             },
           ],
         });
       }),
       Story.query(WaitingByPerson, { personId: dan }, (result) => {
-        expect(result).toEqual({ people: [{ personId: dan, name: "Dan Ito", tasks: [] }] });
+        expect(result).toEqual({
+          people: [{ personId: dan, name: "Dan Ito", tasks: [], toAsk: [] }],
+        });
       }),
     ),
   );

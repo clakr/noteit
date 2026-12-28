@@ -8,6 +8,7 @@ import { NoAccess } from "../project/no-access.rejection.ts";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
 import { InProject } from "../project/project.id.ts";
 import { toolDescription } from "../tool-description.ts";
+import { ToAskCleared } from "./clear-to-ask.command.ts";
 import { FollowUpDate } from "./follow-up-date.ts";
 import { NoSuchTask } from "./no-such-task.rejection.ts";
 import { TaskIsCompleted } from "./task-is-completed.rejection.ts";
@@ -35,7 +36,7 @@ export class AddWaitingOn extends Domain.Command(
       }),
       ...Provenance,
     },
-    events: [WaitingOnAdded],
+    events: [ToAskCleared, WaitingOnAdded],
     rejects: [
       NoAccess,
       NoSuchProject,
@@ -49,7 +50,7 @@ export class AddWaitingOn extends Domain.Command(
     description: toolDescription(
       "Mark a task as waiting on a person from your people directory, or on something described in text. " +
         "A task can wait on several. followUpOn (YYYY-MM-DD) is optional: the day to chase it, shown in WaitingByPerson; no reminder is sent. " +
-        "Adding a wait the task already has changes its followUpOn. The task stays where it is in the tree.",
+        "Adding a wait the task already has changes its followUpOn. A wait on a person clears their to ask on the task. The task stays where it is in the tree.",
       "people",
       {
         spaceId: "<your userId>",

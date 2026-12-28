@@ -153,8 +153,12 @@ A task with at least one open blocker.
 _Avoid_: Stuck, on hold
 
 **Waiting on**:
-A relation from a task to a person, or to something described in text, that the task cannot move without. It may have a follow-up date.
+A relation from a task to a person, or to something described in text, that the task cannot move without. It may have a follow-up date. A question not asked yet is a to ask, not a wait.
 _Avoid_: Waiting section, on hold, pending
+
+**To ask**:
+A link from a task to a person in the directory, for a question still to ask them; the task holds the question. Asking turns it into waiting on them. It isn't requested by, which is who asked us. A task with a to ask can still be ready.
+_Avoid_: Pending question, follow-up, waiting on
 
 **Follow-up date**:
 The day to chase a waiting-on relation, given as a calendar day. It is shown in queries; nothing sends a reminder.
@@ -191,7 +195,7 @@ A note marked out of date by a newer note on the same task. It keeps its body an
 _Avoid_: Superseded note, outdated note, deleted note
 
 **Late note**:
-A note, a change to one (such as an edit or a replacement), an FYI resolution, an incoming relation, a revisit date, a reference added or removed, or a wait cleared, that reached its task after the task was completed. It is allowed, and flagged.
+A note, a change to one (such as an edit or a replacement), an FYI resolution, an incoming relation, a revisit date, a reference added or removed, or a wait or to ask cleared, that reached its task after the task was completed. It is allowed, and flagged.
 _Avoid_: Post-completion comment
 
 **Attachment**:
