@@ -7,6 +7,7 @@ import { NoAccess } from "../project/no-access.rejection.ts";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
 import { InProject } from "../project/project.id.ts";
 import { toolDescription } from "../tool-description.ts";
+import { WaitingOnCleared } from "./clear-waiting-on.command.ts";
 import { FollowUpDate } from "./follow-up-date.ts";
 import { ForceNeedsReason } from "./force-needs-reason.rejection.ts";
 import { ForceInput, OverrodeBlockers, OverrodeOpenSubtasks } from "./forced-override.ts";
@@ -44,7 +45,7 @@ export class CompleteTask extends Domain.Command(
   {
     middleware: WriteMiddleware,
     input: { ...InProject, taskId: TaskId, ...Completion, ...ForceInput, ...Provenance },
-    events: [TaskCompleted],
+    events: [WaitingOnCleared, TaskCompleted],
     rejects: [
       NoAccess,
       NoSuchProject,
@@ -64,7 +65,8 @@ export class CompleteTask extends Domain.Command(
       "Complete an open or in-progress task. A completed task can't be changed until it is reopened. " +
         "A task with an open blocker, or a subtask at any depth that isn't completed, can't be completed unless forced with a reason. " +
         "outcome says what came of it, and revisitOn is the day to check it again; TaskContext shows both in task.completion. " +
-        "The reply's parentReady names the parent once nothing under it is left open; it isn't completed for you.",
+        "The reply's parentReady names the parent once nothing under it is left open; it isn't completed for you. " +
+        "Clears the task's waits.",
       "tasks",
       {
         spaceId: "<your userId>",

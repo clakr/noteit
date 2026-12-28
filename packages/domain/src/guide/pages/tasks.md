@@ -4,6 +4,8 @@ There is no `RenameTask`, `UpdateTask`, `GetTask` or `ListTasks`: rename or upda
 
 noteit records when every write happens: the activity log has when a task was created and each edit, and `completion.at` has when it was completed. So a title, description or outcome needs no date of its own writing: read topic `writing`.
 
+`CompleteTask` clears the task's waits, each logged as a `WaitingOnCleared` before the completion, and reopening the task doesn't bring them back. `ClearWaitingOn` still works on a completed task, flagged as a late note: read topic `people`.
+
 ## Calls
 
 ### Commands

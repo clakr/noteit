@@ -27,6 +27,7 @@ The chief of staff's memory. These pages are a historical record: every claim is
 - [Guide: the writing topic (2026-12-28)](writing-guide-2026-12-28.md): #128; a `writing` guide topic for readable Markdown, the date-of-write rule moved there, and every Markdown write pointing to it.
 - [Guide: each call points to its topic (2026-12-28)](guide-topic-pointers-2026-12-28.md): #143; every call's description names its guide topic, and the `tasks` page says why writes take `spaceId` and `projectId`.
 - [CompleteTask says when the parent is ready (2026-12-28)](parent-ready-2026-12-28.md): #144; `CompleteTask` replies `{ parentReady }` once the direct parent has nothing left open.
+- [Completing a task clears its waits (2026-12-28)](complete-clears-waits-2026-12-28.md): #145; `CompleteTask` clears the task's waits, and `ClearWaitingOn` works on a completed task as a late note.
 - [Copy task (2026-12-26)](copy-task-2026-12-26.md): the task page copies the title, project name and both ids instead of a bare task id.
 - [Refetch on focus (2026-12-26)](refetch-on-focus-2026-12-26.md): the web app reads again when its window gets focus back, not only when its tab becomes visible.
 
