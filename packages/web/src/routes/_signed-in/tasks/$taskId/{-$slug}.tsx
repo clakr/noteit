@@ -1,5 +1,4 @@
 import type { AttachmentRef } from "@noteit/domain/note/attachment-path";
-import type { ShownNote } from "@noteit/domain/note/shown-note";
 import type { Reference } from "@noteit/domain/reference/reference";
 import type { TaskContextResult } from "@noteit/domain/task/task-context.query";
 import { TaskId } from "@noteit/domain/task/task.id";
@@ -20,7 +19,7 @@ import * as Result from "effect/Result";
 import { useEffect, useId, useState } from "react";
 import { Markdown } from "@/components/markdown.tsx";
 import { Attachments } from "@/components/attachments.tsx";
-import { NoteTime, useNow } from "@/components/note-time.tsx";
+import { useNow } from "@/components/note-time.tsx";
 import { ReadError } from "@/components/read-error.tsx";
 import { TaskActivity } from "@/components/task-activity.tsx";
 import { hasConnections, TaskConnections } from "@/components/task-connections.tsx";
@@ -47,7 +46,6 @@ import type { NoteitReads } from "@/noteit-reads.ts";
 import { taskContext } from "@/queries.ts";
 
 export interface ViewSearch {
-  readonly outdated?: "show";
   readonly removed?: "show";
 }
 
@@ -61,10 +59,6 @@ const viewOptions: {
     readonly appliesTo: (context: TaskContextResult) => boolean;
   };
 } = {
-  outdated: {
-    label: "Show out-of-date notes",
-    appliesTo: ({ notes }) => notes.some((note) => note.replacedBy !== null),
-  },
   removed: {
     label: "Show removed references",
     appliesTo: ({ references }) => references.some((reference) => reference.removed),
@@ -203,58 +197,6 @@ function ViewOptions({
   );
 }
 
-const earlierVersions = (
-  notes: ReadonlyArray<ShownNote>,
-  noteId: ShownNote["noteId"],
-): ReadonlyArray<ShownNote> =>
-  notes
-    .filter((note) => note.replacedBy === noteId)
-    .toReversed()
-    .flatMap((note) => [note, ...earlierVersions(notes, note.noteId)]);
-
-function NoteTimes({ note, now }: { note: ShownNote; now: number }) {
-  if (note.addedAt === null && note.editedAt === null) return null;
-  return (
-    <p className="flex justify-end gap-1 text-xs text-muted-foreground">
-      {note.addedAt !== null && <NoteTime at={note.addedAt} now={now} />}
-      {note.addedAt !== null && note.editedAt !== null && <span aria-hidden>·</span>}
-      {note.editedAt !== null && (
-        <span>
-          edited <NoteTime at={note.editedAt} now={now} />
-        </span>
-      )}
-    </p>
-  );
-}
-
-function NoteEntry({
-  note,
-  at,
-  now,
-}: {
-  note: ShownNote;
-  at: Omit<AttachmentRef, "attachmentId">;
-  now: number;
-}) {
-  return (
-    <>
-      <Card className={note.replacedBy === null ? undefined : "text-muted-foreground"}>
-        <CardContent className="flex flex-col gap-2">
-          {(note.fyi !== null || note.late) && (
-            <div className="flex gap-1">
-              {note.fyi !== null && <Badge variant="secondary">FYI {note.fyi.status}</Badge>}
-              {note.late && <Badge variant="secondary">after completion</Badge>}
-            </div>
-          )}
-          <Markdown source={note.body} />
-          <Attachments at={at} attachments={note.attachments} />
-        </CardContent>
-      </Card>
-      <NoteTimes note={note} now={now} />
-    </>
-  );
-}
-
 function ReferenceEntry({
   reference,
   at,
@@ -358,9 +300,8 @@ function Task() {
   if (context.isPending) return <Skeleton aria-label="Loading task" className="h-48" />;
   if (context.isError)
     return <ReadError error={context.error} onRetry={() => void context.refetch()} />;
-  const { project, task, notes, references } = context.data;
+  const { project, task, references } = context.data;
   const at = { spaceId: me.userId, projectId: project.projectId, taskId: task.taskId };
-  const currentNotes = notes.filter((note) => note.replacedBy === null);
   const shownReferences = references.filter((reference) => view.removed || !reference.removed);
   const applicableViews = Record.keys(viewOptions).filter((key) =>
     viewOptions[key].appliesTo(context.data),
@@ -408,40 +349,8 @@ function Task() {
           <Markdown source={task.completion.outcome} />
         </section>
       )}
-      <section aria-labelledby="notes" className="flex flex-col gap-2">
-        <h2 id="notes" className="text-sm font-medium text-muted-foreground">
-          Notes
-          {currentNotes.length > 0 && <span aria-hidden="true"> · {currentNotes.length}</span>}
-        </h2>
-        {notes.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No notes yet.</p>
-        ) : (
-          <ol aria-labelledby="notes" className="flex flex-col gap-4">
-            {currentNotes.map((note) => {
-              const earlier = view.outdated ? earlierVersions(notes, note.noteId) : [];
-              return (
-                <li key={note.noteId} className="flex flex-col gap-2">
-                  <NoteEntry note={note} at={at} now={now} />
-                  {earlier.length > 0 && (
-                    <ol
-                      aria-label="Earlier versions"
-                      className="ml-2 flex flex-col gap-2 border-l-2 pl-4"
-                    >
-                      {earlier.map((version) => (
-                        <li key={version.noteId} className="flex flex-col gap-1">
-                          <NoteEntry note={version} at={at} now={now} />
-                        </li>
-                      ))}
-                    </ol>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </section>
       <References references={shownReferences} at={at} />
-      <TaskActivity reads={reads} context={context.data} />
+      <TaskActivity key={task.taskId} reads={reads} context={context.data} at={at} />
     </>
   );
 }

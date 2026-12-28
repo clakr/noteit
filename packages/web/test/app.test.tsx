@@ -41,11 +41,9 @@ import {
   launch,
   menuAttachment,
   mockups,
-  newNote,
   note1,
   note2,
   oldAttachment,
-  oldNote,
   pages,
   quoteAttachment,
   releaseNotes,
@@ -61,12 +59,17 @@ import {
   clientChat,
 } from "./fixtures.ts";
 
-// jsdom has no scrolling; TanStack Router restores scroll after each navigation.
+// jsdom has no scrolling; TanStack Router restores scroll after each navigation, and the
+// activity scrolls to a note's card.
 window.scrollTo = () => {};
+const scrolledIntoView = vi.fn<(options?: boolean | ScrollIntoViewOptions) => void>();
+Element.prototype.scrollIntoView = scrolledIntoView;
 // jsdom has no media queries; the sidebar reads one to switch to its mobile sheet, the task page
-// reads one to show its side pane, and the theme follows the system's colour scheme.
+// reads one to show its side pane, the theme follows the system's colour scheme, and the
+// activity follows the system's reduced motion setting.
 const systemColourScheme = Object.assign(new EventTarget(), { dark: false });
 const screenSize = { wide: true };
+const motion = { reduced: false };
 const viewport = new EventTarget();
 const desktopWidth = window.innerWidth;
 const setViewportWidth = (width: number) => {
@@ -82,6 +85,7 @@ window.matchMedia = (query) => {
   const sidebarBreakpoint = query.startsWith("(max-width:");
   return {
     get matches() {
+      if (query === "(prefers-reduced-motion: reduce)") return motion.reduced;
       return query === WIDE_SCREEN_QUERY
         ? screenSize.wide
         : colourScheme && systemColourScheme.dark;
@@ -190,60 +194,87 @@ const mockupsContext = (
 
 const emptyDay = { tasksCreated: [], tasksCompleted: [], notesAdded: [] };
 
-const fakeReads = (overrides: Partial<NoteitReads> = {}): NoteitReads => ({
-  WhoAmI: () =>
-    Effect.succeed({ userId: ana, client: { id: "noteit-web", name: "noteit web app" } }),
-  ListProjects: () =>
-    Effect.succeed({
-      projects: [
-        { projectId: website, name: "Website" },
-        { projectId: errands, name: "Errands" },
-      ],
-    }),
-  ListPeople: () =>
-    Effect.succeed({
-      people: [
-        { personId: customer, name: "Ana" },
-        { personId: supplier, name: "Ben" },
-      ],
-    }),
-  ProjectOutline: () =>
-    Effect.succeed({
-      project: { id: website, name: "Website" },
-      sections: [
-        { id: design, name: "Design" },
-        { id: launch, name: "Launch" },
-        { id: later, name: "Later" },
-      ],
-      tasks: [
-        outlineTask(mockups, "Draw mockups", "in progress", design, null),
-        outlineTask(colours, "Pick colours", "open", design, mockups),
-        outlineTask(triage, "Triage the inbox", "open", null, null),
-        outlineTask(ship, "Ship v1", "completed", launch, null),
-        outlineTask(releaseNotes, "Write release notes", "open", null, ship),
-        outlineTask(venue, "Book the venue", "completed", launch, null),
-      ],
-    }),
-  TaskContext: () =>
-    Effect.succeed(
-      mockupsContext("Sketch the **home** page first.", [
-        {
-          noteId: note1,
-          body: "Shared the first sketch with the team.",
-          late: false,
-          attachments: [],
-          fyi: null,
-          replacedBy: null,
-          addedAt: null,
-          editedAt: null,
-        },
-      ]),
-    ),
-  TaskActivityLog: () => Effect.succeed({ entries: [], cursor: null }),
-  Day: () => Effect.succeed(emptyDay),
-  ActiveDays: () => Effect.succeed({ days: [] }),
-  ...overrides,
-});
+const noteLog = (context: TaskContextResult): ReadonlyArray<typeof ShownActivityEntry.Type> =>
+  context.notes.map((note) => ({
+    at: note.addedAt ?? DateTime.makeUnsafe(Date.parse("2026-06-01T09:00:00.000Z")),
+    commandId: null,
+    actor: { userId: ana, client: null },
+    outcome: {
+      _tag: "Applied",
+      event:
+        note.fyi === null
+          ? { _tag: "NoteAdded", taskId: context.task.taskId, noteId: note.noteId, body: note.body }
+          : {
+              _tag: "FyiAdded",
+              taskId: context.task.taskId,
+              noteId: note.noteId,
+              body: note.body,
+              to: note.fyi.to,
+            },
+    },
+  }));
+
+const fakeReads = (overrides: Partial<NoteitReads> = {}): NoteitReads => {
+  const reads: NoteitReads = {
+    WhoAmI: () =>
+      Effect.succeed({ userId: ana, client: { id: "noteit-web", name: "noteit web app" } }),
+    ListProjects: () =>
+      Effect.succeed({
+        projects: [
+          { projectId: website, name: "Website" },
+          { projectId: errands, name: "Errands" },
+        ],
+      }),
+    ListPeople: () =>
+      Effect.succeed({
+        people: [
+          { personId: customer, name: "Ana" },
+          { personId: supplier, name: "Ben" },
+        ],
+      }),
+    ProjectOutline: () =>
+      Effect.succeed({
+        project: { id: website, name: "Website" },
+        sections: [
+          { id: design, name: "Design" },
+          { id: launch, name: "Launch" },
+          { id: later, name: "Later" },
+        ],
+        tasks: [
+          outlineTask(mockups, "Draw mockups", "in progress", design, null),
+          outlineTask(colours, "Pick colours", "open", design, mockups),
+          outlineTask(triage, "Triage the inbox", "open", null, null),
+          outlineTask(ship, "Ship v1", "completed", launch, null),
+          outlineTask(releaseNotes, "Write release notes", "open", null, ship),
+          outlineTask(venue, "Book the venue", "completed", launch, null),
+        ],
+      }),
+    TaskContext: () =>
+      Effect.succeed(
+        mockupsContext("Sketch the **home** page first.", [
+          {
+            noteId: note1,
+            body: "Shared the first sketch with the team.",
+            late: false,
+            attachments: [],
+            fyi: null,
+            replacedBy: null,
+            addedAt: null,
+            editedAt: null,
+          },
+        ]),
+      ),
+    TaskActivityLog: ({ taskId }) =>
+      Effect.map(reads.TaskContext({ taskId }), (context) => ({
+        entries: noteLog(context),
+        cursor: null,
+      })),
+    Day: () => Effect.succeed(emptyDay),
+    ActiveDays: () => Effect.succeed({ days: [] }),
+    ...overrides,
+  };
+  return reads;
+};
 
 const open = (path: string, reads: NoteitReads) =>
   render(<App reads={reads} history={createMemoryHistory({ initialEntries: [path] })} />);
@@ -273,6 +304,8 @@ const trail = (nav: Awaited<ReturnType<typeof breadcrumb>>) =>
 
 afterEach(() => {
   screenSize.wide = true;
+  motion.reduced = false;
+  scrolledIntoView.mockClear();
   Object.defineProperty(window, "innerWidth", { value: desktopWidth, configurable: true });
   vi.useRealTimers();
   cleanup();
@@ -1374,6 +1407,7 @@ describe("project tree", () => {
             asked.push(input);
             return fakeReads().TaskContext(input);
           },
+          TaskActivityLog: () => Effect.succeed({ entries: [], cursor: null }),
         })}
         history={history}
       />,
@@ -1879,7 +1913,7 @@ describe("task page", () => {
     const main = await page();
     expect(
       main.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
-    ).toEqual(["Description", "Notes", "Activity"]);
+    ).toEqual(["Description", "Activity"]);
     expect(main.queryByRole("heading", { level: 3 })).toBeNull();
     expect(main.queryByRole("link", { name: /^Sibling task/ })).toBeNull();
     expect(main.queryByRole("button", { name: "Connections" })).toBeNull();
@@ -1916,7 +1950,7 @@ describe("task page", () => {
       screenSize.wide = wide;
       open(`/tasks/${mockups}`, withFamily({ ancestors: [], subtree: [], siblings: [] }));
       expect(await screen.findByRole("heading", { level: 1, name: "Draw mockups" })).toBeTruthy();
-      expect(screen.getByRole("heading", { name: "Notes" })).toBeTruthy();
+      expect(screen.getByRole("heading", { name: "Activity" })).toBeTruthy();
       expect(screen.queryByRole("complementary", { name: "Connections" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Connections" })).toBeNull();
       expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
@@ -2011,51 +2045,23 @@ describe("task page", () => {
     const description = section("Description");
     expect(description.getByRole("heading", { name: "Scope" })).toBeTruthy();
     expect(items(description)).toEqual(["Home page", "Menu"]);
-    const notes = section("Notes");
-    expect(notes.getByText("first").tagName).toBe("STRONG");
-    expect(notes.getByText("#1d4ed8").tagName).toBe("CODE");
+    const activity = section("Activity");
+    expect(await activity.findByText("first")).toBeTruthy();
+    expect(activity.getByText("first").tagName).toBe("STRONG");
+    expect(activity.getByText("#1d4ed8").tagName).toBe("CODE");
     expect(items(section("Outcome"))).toEqual(["Home", "Menu"]);
   });
 
-  it("hides the description's label and mutes the other section labels, counting current notes", async () => {
+  it("hides the description's label and mutes the Activity label", async () => {
     open(
       `/tasks/${mockups}`,
-      fakeReads({
-        TaskContext: () =>
-          Effect.succeed(
-            mockupsContext("## Scope", [
-              {
-                noteId: oldNote,
-                body: "Old",
-                late: false,
-                attachments: [],
-                fyi: null,
-                replacedBy: newNote,
-                addedAt: null,
-                editedAt: null,
-              },
-              {
-                noteId: newNote,
-                body: "New",
-                late: false,
-                attachments: [],
-                fyi: null,
-                replacedBy: null,
-                addedAt: null,
-                editedAt: null,
-              },
-            ]),
-          ),
-      }),
+      fakeReads({ TaskContext: () => Effect.succeed(mockupsContext("## Scope", [])) }),
     );
     const main = await page();
     await main.findByRole("heading", { name: "Scope" });
     const label = (name: string) => main.getByRole("heading", { level: 2, name });
     expect(label("Description").className).toContain("sr-only");
-    expect(label("Notes").textContent).toBe("Notes · 1");
-    for (const name of ["Notes", "Activity"]) {
-      expect(label(name).className).toContain("text-muted-foreground");
-    }
+    expect(label("Activity").className).toContain("text-muted-foreground");
   });
 
   it("puts the title on the left and the copy id and view options buttons together on the right", async () => {
@@ -2063,30 +2069,20 @@ describe("task page", () => {
       `/tasks/${mockups}`,
       fakeReads({
         TaskContext: () =>
-          Effect.succeed(
-            mockupsContext("", [
+          Effect.succeed({
+            ...mockupsContext("", []),
+            references: [
               {
-                noteId: oldNote,
-                body: "Old",
+                referenceId: ReferenceId.make("7050698c-d478-4a00-ad20-c2cd8e558dff"),
+                title: "Old brand guide",
+                url: null,
+                body: null,
+                files: [],
                 late: false,
-                attachments: [],
-                fyi: null,
-                replacedBy: newNote,
-                addedAt: null,
-                editedAt: null,
+                removed: true,
               },
-              {
-                noteId: newNote,
-                body: "New",
-                late: false,
-                attachments: [],
-                fyi: null,
-                replacedBy: null,
-                addedAt: null,
-                editedAt: null,
-              },
-            ]),
-          ),
+            ],
+          }),
       }),
     );
     const title = await screen.findByRole("heading", { name: "Draw mockups" });
@@ -2390,13 +2386,12 @@ describe("task page", () => {
     );
   });
 
-  it("says when a task has no description or notes", async () => {
+  it("says when a task has no description", async () => {
     open(
       `/tasks/${mockups}`,
       fakeReads({ TaskContext: () => Effect.succeed(mockupsContext("", [])) }),
     );
     expect(await screen.findByText("No description.")).toBeTruthy();
-    expect(screen.getByText("No notes yet.")).toBeTruthy();
   });
 
   it("moves to the task's current address without a new history entry", async () => {
@@ -2494,12 +2489,17 @@ describe("activity", () => {
       },
     });
   const activity = async () => within(await screen.findByRole("list", { name: "Activity" }));
+  const showAll = async () => {
+    await activity();
+    const button = screen.queryByRole("button", { name: /^Show all/ });
+    if (button !== null) await userEvent.click(button);
+  };
   const titles = async () =>
     (await activity())
       .getAllByRole("listitem")
       .map((item) => item.querySelector("[data-slot=timeline-title]")?.textContent);
 
-  it("lists the task's activity below its notes, newest first, with Created last", async () => {
+  it("lists the task's activity below its description, newest first, with Created last", async () => {
     open(
       `/tasks/${mockups}`,
       withLog([
@@ -2513,8 +2513,185 @@ describe("activity", () => {
     expect(await titles()).toEqual(["Stopped", "Started", "Created"]);
     expect(
       (await page()).getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
-    ).toEqual(["Description", "Notes", "Activity"]);
+    ).toEqual(["Description", "Activity"]);
   });
+
+  const shownNote = (
+    noteId: NoteId,
+    body: string,
+    details: Partial<TaskContextResult["notes"][number]> = {},
+  ): TaskContextResult["notes"][number] => ({
+    noteId,
+    body,
+    late: false,
+    attachments: [],
+    fyi: null,
+    replacedBy: null,
+    addedAt: null,
+    editedAt: null,
+    ...details,
+  });
+  const noteAdded = (noteId: NoteId, body: string): Event => ({
+    _tag: "NoteAdded",
+    taskId: mockups,
+    noteId,
+    body,
+  });
+  const itemTitled = async (title: string) => {
+    const item = (await activity())
+      .getAllByRole("listitem")
+      .find((each) => each.querySelector("[data-slot=timeline-title]")?.textContent === title);
+    expect(item).toBeDefined();
+    return item!;
+  };
+  const detailsOf = (item: HTMLElement) =>
+    item.querySelector("[data-slot=timeline-description]")?.parentElement?.textContent;
+
+  it("shows each note as a card at its entry, with its badges, attachments and the entry's details", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    open(
+      `/tasks/${mockups}`,
+      withLog(
+        [
+          [
+            applied(created),
+            applied(noteAdded(note1, "Shared the **first** sketch.")),
+            applied({
+              _tag: "FyiAdded",
+              taskId: mockups,
+              noteId: blue,
+              body: "The client prefers `#1d4ed8`.",
+              to: [customer],
+            }),
+          ],
+        ],
+        {
+          notes: [
+            shownNote(note1, "Shared the **first** sketch.", {
+              late: true,
+              editedAt: DateTime.makeUnsafe(now - 20 * 60 * 1000),
+              attachments: [
+                {
+                  attachmentId: homeAttachment,
+                  fileName: "home.png",
+                  contentType: "image/png",
+                  size: 1024,
+                  deleted: false,
+                },
+              ],
+            }),
+            shownNote(blue, "The client prefers `#1d4ed8`.", {
+              fyi: { to: [customer], status: "open" },
+            }),
+          ],
+        },
+      ),
+    );
+    const sketchItem = await itemTitled("Note added");
+    const sketch = within(sketchItem);
+    expect(sketch.getByText("first").tagName).toBe("STRONG");
+    expect(sketch.getByText("after completion")).toBeTruthy();
+    expect(sketch.getByRole("link", { name: "View home.png" })).toBeTruthy();
+    expect(detailsOf(sketchItem)).toBe("You·1 hour ago·edited 20 minutes ago");
+    const fyiItem = await itemTitled("FYI added");
+    const fyi = within(fyiItem);
+    expect(fyi.getByText("#1d4ed8").tagName).toBe("CODE");
+    expect(fyi.getByText("FYI open")).toBeTruthy();
+    expect(detailsOf(fyiItem)).toBe("You·1 hour ago");
+    const main = await page();
+    expect(main.queryByRole("region", { name: "Notes" })).toBeNull();
+    expect(
+      main.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
+    ).toEqual(["Description", "Activity"]);
+  });
+
+  it("shows the 5 latest entries, then 10 more or all of them, moving focus to the first new one and saying how many", async () => {
+    const user = userEvent.setup();
+    const flips = Array.from({ length: 7 }, () => [
+      applied({ _tag: "TaskStarted", taskId: mockups }),
+      applied({ _tag: "TaskStopped", taskId: mockups }),
+    ]).flat();
+    open(
+      `/tasks/${mockups}`,
+      withLog([[applied(created), applied(noteAdded(note1, "First sketch")), ...flips]], {
+        notes: [shownNote(note1, "First sketch")],
+      }),
+    );
+    const list = await activity();
+    const items = () => list.getAllByRole("listitem");
+    expect(await titles()).toEqual(["Stopped", "Started", "Stopped", "Started", "Stopped"]);
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("");
+
+    await user.click(screen.getByRole("button", { name: "Show 10 more" }));
+    expect(items()).toHaveLength(15);
+    await waitFor(() => expect(document.activeElement).toBe(items()[5]));
+    expect(status.textContent).toBe("10 more entries shown");
+    expect(items()[14]?.textContent).toContain("First sketch");
+
+    await user.click(screen.getByRole("button", { name: "Show all (16)" }));
+    expect(items()).toHaveLength(16);
+    await waitFor(() => expect(document.activeElement).toBe(items()[15]));
+    expect(status.textContent).toBe("1 more entry shown");
+    expect(screen.queryByRole("button", { name: "Show 10 more" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Show all/ })).toBeNull();
+  });
+
+  it.each([
+    ["smoothly", false, "smooth"],
+    ["at once with reduced motion", true, "auto"],
+  ])(
+    "jumps from a replacement to either note's card %s, showing and expanding it first, then focusing and highlighting it",
+    async (_, reduced, behavior) => {
+      motion.reduced = reduced;
+      const user = userEvent.setup();
+      const flips = Array.from({ length: 3 }, () => [
+        applied({ _tag: "TaskStarted", taskId: mockups }),
+        applied({ _tag: "TaskStopped", taskId: mockups }),
+      ]).flat();
+      open(
+        `/tasks/${mockups}`,
+        withLog(
+          [
+            [
+              applied(created),
+              applied(noteAdded(blue, "Use the blue palette")),
+              ...flips,
+              applied(noteAdded(green, "Use the green palette")),
+              applied({ _tag: "NoteReplaced", taskId: mockups, noteId: blue, replacedBy: green }),
+            ],
+          ],
+          {
+            notes: [
+              shownNote(blue, "Use the blue palette", { replacedBy: green }),
+              shownNote(green, "Use the green palette"),
+            ],
+          },
+        ),
+      );
+      const list = await activity();
+      const replaced = within(
+        await itemTitled("Note replaced: “Use the blue palette” → “Use the green palette”"),
+      );
+      expect(list.getAllByRole("listitem")).toHaveLength(5);
+      expect(list.queryByText("Out of date note")).toBeNull();
+
+      await user.click(replaced.getByRole("link", { name: "Use the blue palette" }));
+      const items = list.getAllByRole("listitem");
+      expect(items).toHaveLength(9);
+      const card = items[8]!;
+      expect(within(card).getByText("Use the blue palette")).toBeTruthy();
+      expect(within(card).getByRole("button", { name: "Hide" })).toBeTruthy();
+      expect(scrolledIntoView.mock.contexts).toEqual([card]);
+      expect(scrolledIntoView.mock.calls).toEqual([[{ behavior, block: "center" }]]);
+      expect(document.activeElement).toBe(card);
+      expect(card.querySelector("[data-slot=card]")?.hasAttribute("data-highlighted")).toBe(true);
+
+      await user.click(replaced.getByRole("link", { name: "Use the green palette" }));
+      expect(scrolledIntoView.mock.contexts.at(-1)).toBe(items[1]);
+      expect(document.activeElement).toBe(items[1]);
+    },
+  );
 
   it("shows title and priority changes from their previous value", async () => {
     open(
@@ -2538,23 +2715,32 @@ describe("activity", () => {
     ]);
   });
 
-  it("keeps a description edit's new and previous text behind a toggle", async () => {
+  it.each<[string, Event, string]>([
+    [
+      "description",
+      {
+        _tag: "TaskDescriptionEdited",
+        taskId: mockups,
+        description: "Start with the home page.",
+        previousDescription: "Sketch every page.",
+      },
+      "Description edited",
+    ],
+    [
+      "note",
+      {
+        _tag: "NoteEdited",
+        taskId: mockups,
+        noteId: note1,
+        body: "Start with the home page.",
+        previousBody: "Sketch every page.",
+      },
+      "Note edited",
+    ],
+  ])("keeps a %s edit's new and previous text behind a toggle", async (_, edit, title) => {
     const user = userEvent.setup();
-    open(
-      `/tasks/${mockups}`,
-      withLog([
-        [
-          applied(created),
-          applied({
-            _tag: "TaskDescriptionEdited",
-            taskId: mockups,
-            description: "Start with the home page.",
-            previousDescription: "Sketch every page.",
-          }),
-        ],
-      ]),
-    );
-    expect(await titles()).toEqual(["Description edited", "Created"]);
+    open(`/tasks/${mockups}`, withLog([[applied(created), applied(edit)]]));
+    expect(await titles()).toEqual([title, "Created"]);
     const list = await activity();
     expect(list.queryByText("Start with the home page.")).toBeNull();
     expect(list.queryByText("Sketch every page.")).toBeNull();
@@ -2636,6 +2822,7 @@ describe("activity", () => {
         },
       ),
     );
+    await showAll();
     expect((await titles()).toReversed()).toEqual([
       "Created",
       "Started",
@@ -2683,7 +2870,7 @@ describe("activity", () => {
     ).toEqual([`/tasks/${venue}`, `/tasks/${venue}`]);
   });
 
-  it("shows note events as one line each, without the note's body", async () => {
+  it("shows events for notes the task no longer lists as one line each, without the body", async () => {
     const file = (attachmentId: AttachmentId, fileName: string) => ({
       attachmentId,
       fileName,
@@ -2732,11 +2919,12 @@ describe("activity", () => {
         ],
       ]),
     );
+    await showAll();
     expect((await titles()).toReversed()).toEqual([
       "Created",
       "Note added",
       "Note edited",
-      "Note replaced",
+      "Note replaced: a note → a note",
       "FYI added",
       "FYI resolved",
       "2 files attached",
@@ -2846,6 +3034,7 @@ describe("activity", () => {
         },
       ),
     );
+    await showAll();
     expect((await titles()).toReversed()).toEqual([
       "Created",
       "Requested by: nobody → a person",
@@ -2882,6 +3071,7 @@ describe("activity", () => {
         ],
       ]),
     );
+    await showAll();
     expect((await markers()).map(({ icon }) => icon).toReversed()).toEqual([
       "plus",
       "circle-half-2",
@@ -2990,7 +3180,7 @@ describe("relations", () => {
     const main = await page();
     expect(
       main.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
-    ).toEqual(["Description", "Notes", "Activity"]);
+    ).toEqual(["Description", "Activity"]);
     expect(main.queryByRole("group", { name: "Blocking" })).toBeNull();
     expect(main.queryByRole("link", { name: /^Blocked by/ })).toBeNull();
   });
@@ -3314,46 +3504,6 @@ describe("note times", () => {
       `/tasks/${mockups}`,
       fakeReads({ TaskContext: () => Effect.succeed(mockupsContext("", notes)) }),
     );
-  const exact = (at: number) =>
-    new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(at);
-
-  it("shows when a note was added and last edited, with the exact local time on hover", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now });
-    const user = userEvent.setup();
-    openWith([
-      note(note1, "Shared the first sketch", {
-        addedAt: ago(minutes(3 * 60)),
-        editedAt: ago(minutes(20)),
-      }),
-      note(note2, "Sent to the client", { addedAt: ago(minutes(2 * 24 * 60)) }),
-    ]);
-    const main = await page();
-    await main.findByText("Shared the first sketch");
-    const added = main.getByText("3 hours ago");
-    expect(added.tagName).toBe("TIME");
-    expect(added.getAttribute("datetime")).toBe("2026-06-10T09:00:00.000Z");
-    expect(added.closest("[data-slot=card]")).toBeNull();
-    expect(added.parentElement?.textContent).toBe("3 hours ago·edited 20 minutes ago");
-    expect(added.parentElement?.previousElementSibling?.getAttribute("data-slot")).toBe("card");
-    expect(added.parentElement?.classList).toContain("justify-end");
-    expect(main.getByText("20 minutes ago").parentElement?.textContent).toBe(
-      "edited 20 minutes ago",
-    );
-    expect(main.getByText("2 days ago")).toBeTruthy();
-    expect(main.getAllByText(/^edited/)).toHaveLength(1);
-
-    await user.hover(added);
-    expect((await screen.findByRole("tooltip")).textContent).toBe(exact(now - minutes(3 * 60)));
-  });
-
-  it("shows no time for a note whose time isn't known", async () => {
-    openWith([note(note1, "Written before times were kept")]);
-    const main = await page();
-    await main.findByText("Written before times were kept");
-    expect(main.queryByRole("time")).toBeNull();
-    expect(document.querySelector("time")).toBeNull();
-  });
-
   it("refreshes relative times while the page is open", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"], now });
     openWith([note(note1, "Shared the first sketch", { addedAt: ago(0) })]);
@@ -3388,84 +3538,47 @@ describe("out-of-date notes", () => {
     version(green, "Use the green palette", null, "2026-06-04T09:00:00.000Z"),
   ];
   const reads = () => fakeReads({ TaskContext: () => Effect.succeed(mockupsContext("", notes)) });
-  const cardOf = (body: HTMLElement) => body.closest<HTMLElement>("[data-slot=card]");
-  const topLevelBodies = (main: ReturnType<typeof within>) =>
-    within(main.getByRole("list", { name: "Notes" }))
-      .getAllByText(/palette|settled/)
-      .filter((body) => body.closest("[aria-label='Earlier versions']") === null)
-      .map((body) => body.textContent);
+  const entryOf = async (text: string) => {
+    const list = within(await screen.findByRole("list", { name: "Activity" }));
+    const item = (await list.findByText(text)).closest<HTMLElement>("[data-slot=timeline-item]");
+    expect(item).not.toBeNull();
+    return within(item!);
+  };
 
-  it("hides them by default, and nests them muted under their current note from the view menu, remembering it in the URL", async () => {
+  it("collapses each to a muted line at its own entry, with Show and Hide", async () => {
     const user = userEvent.setup();
-    const history = createMemoryHistory({
-      initialEntries: [`/tasks/${mockups}`],
-    });
-    render(<App reads={reads()} history={history} />);
-    const main = await page();
-    await main.findByText("Use the green palette");
-    expect(main.queryByText("Use the blue palette")).toBeNull();
-    expect(main.queryByText("Use the teal palette")).toBeNull();
-    expect(main.queryByRole("list", { name: "Earlier versions" })).toBeNull();
+    open(`/tasks/${mockups}`, reads());
+    const list = within(await screen.findByRole("list", { name: "Activity" }));
+    expect(await list.findByText("Use the green palette")).toBeTruthy();
+    expect(list.getByText("Fonts are settled")).toBeTruthy();
+    expect(list.queryByText("Use the teal palette")).toBeNull();
+    expect(list.queryByText("Use the blue palette")).toBeNull();
+    const collapsed = list.getAllByText("Out of date note");
+    expect(collapsed).toHaveLength(2);
+    for (const line of collapsed) expect(line.className).toContain("text-muted-foreground");
 
-    await user.hover(screen.getByRole("button", { name: "View options" }));
-    expect((await screen.findByRole("tooltip")).textContent).toBe("View options");
-    await user.click(screen.getByRole("button", { name: "View options" }));
-    const showOutdated = await screen.findByRole("menuitemcheckbox", {
-      name: "Show out-of-date notes",
-    });
-    expect(showOutdated.getAttribute("aria-checked")).toBe("false");
-    await user.click(showOutdated);
-    const earlier = await main.findByRole("list", { name: "Earlier versions" });
-    expect(history.location.search).toBe("?outdated=show");
-
-    expect(topLevelBodies(main)).toEqual(["Fonts are settled", "Use the green palette"]);
-    const greenItem = main.getByText("Use the green palette").closest("li");
-    expect(greenItem?.contains(earlier)).toBe(true);
-    const versions = within(earlier).getAllByRole("listitem");
-    expect(versions.map((item) => within(item).getByText(/palette/).textContent)).toEqual([
-      "Use the teal palette",
-      "Use the blue palette",
-    ]);
-    for (const item of versions)
-      expect(cardOf(within(item).getByText(/palette/))?.classList).toContain(
-        "text-muted-foreground",
-      );
-    const times = versions.map((item) => item.querySelector("time"));
-    expect(times.map((time) => time?.getAttribute("datetime"))).toEqual([
-      "2026-06-03T09:00:00.000Z",
-      "2026-06-01T09:00:00.000Z",
-    ]);
-    expect(times.map((time) => time?.closest("[data-slot=card]"))).toEqual([null, null]);
+    const teal = within(collapsed[0]!.closest<HTMLElement>("[data-slot=timeline-item]")!);
+    const show = teal.getByRole("button", { name: "Show" });
+    expect(show.getAttribute("aria-expanded")).toBe("false");
+    await user.click(show);
+    const body = teal.getByText("Use the teal palette");
+    expect(body.closest("[data-slot=card]")?.classList).toContain("text-muted-foreground");
+    const hide = teal.getByRole("button", { name: "Hide" });
+    expect(hide.getAttribute("aria-expanded")).toBe("true");
+    await user.click(hide);
+    expect(teal.queryByText("Use the teal palette")).toBeNull();
     expect(
-      times.map((time) => time?.parentElement?.previousElementSibling?.getAttribute("data-slot")),
-    ).toEqual(["card", "card"]);
-    expect(cardOf(main.getByText("Use the green palette"))?.classList).not.toContain(
-      "text-muted-foreground",
-    );
-    expect(main.queryByText("out of date")).toBeNull();
-
-    await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "View options" }));
-    const checked = await screen.findByRole("menuitemcheckbox", { name: "Show out-of-date notes" });
-    expect(checked.getAttribute("aria-checked")).toBe("true");
-    await user.click(checked);
-    await waitFor(() => expect(main.queryByText("Use the blue palette")).toBeNull());
-    expect(main.queryByText("Use the teal palette")).toBeNull();
-    expect(history.location.search).toBe("");
+      (await entryOf("Use the green palette")).queryByRole("button", { name: "Show" }),
+    ).toBeNull();
   });
 
-  it("shows them, checked in the view menu, when the URL asks for them", async () => {
-    const user = userEvent.setup();
+  it("has no view option for them, and loads old links that asked for them", async () => {
     open(`/tasks/${mockups}?outdated=show`, reads());
-    const main = await page();
-    const earlier = await main.findByRole("list", { name: "Earlier versions" });
-    expect(within(earlier).getByText("Use the blue palette")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "View options" }));
-    expect(
-      (
-        await screen.findByRole("menuitemcheckbox", { name: "Show out-of-date notes" })
-      ).getAttribute("aria-checked"),
-    ).toBe("true");
+    const list = within(await screen.findByRole("list", { name: "Activity" }));
+    await list.findByText("Use the green palette");
+    expect(list.getAllByText("Out of date note")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "View options" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Earlier versions" })).toBeNull();
   });
 });
 
@@ -3542,16 +3655,16 @@ describe("references", () => {
     expect(guide.getAttribute("target")).toBe("_blank");
   });
 
-  it("lists each reference as a card below the notes and above the activity", async () => {
+  it("lists each reference as a card below the description and above the activity", async () => {
     open(`/tasks/${mockups}`, withReferences([brand, printerQuote]));
     const main = await page();
     await main.findByText("Brand website");
     const references = section(main);
     expect(references.querySelector("h2")?.textContent).toBe("References · 2");
-    const notes = main.getByRole("region", { name: "Notes" });
+    const description = main.getByRole("region", { name: "Description" });
     const activity = main.getByRole("region", { name: "Activity" });
     expect(
-      notes.compareDocumentPosition(references) & Node.DOCUMENT_POSITION_FOLLOWING,
+      description.compareDocumentPosition(references) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
       references.compareDocumentPosition(activity) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -3594,7 +3707,7 @@ describe("references", () => {
   it("hides the section, and View options, when the task has no references to show", async () => {
     open(`/tasks/${mockups}`, withReferences([]));
     const main = await page();
-    await main.findByText("No notes yet.");
+    await main.findByRole("list", { name: "Activity" });
     expect(main.queryByRole("region", { name: "References" })).toBeNull();
     expect(screen.queryByRole("button", { name: "View options" })).toBeNull();
   });
@@ -3635,7 +3748,7 @@ describe("references", () => {
     const user = userEvent.setup();
     open(`/tasks/${mockups}`, withReferences([removed]));
     const main = await page();
-    await main.findByText("No notes yet.");
+    await main.findByRole("list", { name: "Activity" });
     expect(main.queryByRole("region", { name: "References" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "View options" }));
     await user.click(
@@ -3643,62 +3756,6 @@ describe("references", () => {
     );
     expect(await main.findByText("Old brand guide")).toBeTruthy();
     expect(section(main).querySelector("h2")?.textContent).toBe("References · 1");
-  });
-
-  it("keeps showing out-of-date notes and removed references apart in the URL", async () => {
-    const user = userEvent.setup();
-    const notes: TaskContextResult["notes"] = [
-      {
-        noteId: blue,
-        body: "Use the blue palette",
-        late: false,
-        attachments: [],
-        fyi: null,
-        replacedBy: green,
-        addedAt: null,
-        editedAt: null,
-      },
-      {
-        noteId: green,
-        body: "Use the green palette",
-        late: false,
-        attachments: [],
-        fyi: null,
-        replacedBy: null,
-        addedAt: null,
-        editedAt: null,
-      },
-    ];
-    const history = createMemoryHistory({
-      initialEntries: [`/tasks/${mockups}?outdated=show&removed=show`],
-    });
-    render(<App reads={withReferences([brand, removed], notes)} history={history} />);
-    const main = await page();
-    expect(await main.findByText("Old brand guide")).toBeTruthy();
-    expect(main.getByText("Use the blue palette")).toBeTruthy();
-
-    await user.click(screen.getByRole("button", { name: "View options" }));
-    await user.click(
-      await screen.findByRole("menuitemcheckbox", { name: "Show removed references" }),
-    );
-    await waitFor(() => expect(main.queryByText("Old brand guide")).toBeNull());
-    expect(main.getByText("Use the blue palette")).toBeTruthy();
-    expect(history.location.search).toBe("?outdated=show");
-
-    await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "View options" }));
-    await user.click(
-      await screen.findByRole("menuitemcheckbox", { name: "Show out-of-date notes" }),
-    );
-    await waitFor(() => expect(main.queryByText("Use the blue palette")).toBeNull());
-    await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "View options" }));
-    await user.click(
-      await screen.findByRole("menuitemcheckbox", { name: "Show removed references" }),
-    );
-    expect(await main.findByText("Old brand guide")).toBeTruthy();
-    expect(main.queryByText("Use the blue palette")).toBeNull();
-    expect(history.location.search).toBe("?removed=show");
   });
 });
 

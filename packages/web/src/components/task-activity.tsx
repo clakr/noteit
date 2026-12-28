@@ -1,3 +1,6 @@
+import type { AttachmentRef } from "@noteit/domain/note/attachment-path";
+import type { NoteId } from "@noteit/domain/note/note.id";
+import type { ShownNote } from "@noteit/domain/note/shown-note";
 import type { TaskContextResult } from "@noteit/domain/task/task-context.query";
 import type { TaskId } from "@noteit/domain/task/task.id";
 import {
@@ -16,15 +19,22 @@ import {
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { createTimelineController } from "@ui-sdk/react/timeline";
+import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
-import { useId, useState } from "react";
+import * as Option from "effect/Option";
+import { type ReactNode, useEffect, useId, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   type ActivityKind,
   type ActivityLine,
+  type BodyChange as ActivityBodyChange,
   aboutOf,
   activityLines,
+  shownToReach,
   type TextPart,
 } from "@/activity.ts";
+import { NoteCard } from "@/components/note-card.tsx";
 import { NoteTime, useNow } from "@/components/note-time.tsx";
 import { ReadError } from "@/components/read-error.tsx";
 import { connectionIcons } from "@/components/connection-label.tsx";
@@ -109,10 +119,47 @@ const knownTitles = (context: TaskContextResult): ReadonlyMap<TaskId, string> =>
   );
 };
 
-function LineText({ parts }: { parts: ReadonlyArray<TextPart> }) {
+const firstPage = 5;
+const pageSize = 10;
+const highlightFor = 2000;
+
+const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const toggled = (
+  expanded: ReadonlySet<NoteId>,
+  noteId: NoteId,
+  open: boolean,
+): ReadonlySet<NoteId> => {
+  const next = new Set(expanded);
+  if (open) next.add(noteId);
+  else next.delete(noteId);
+  return next;
+};
+
+const noteAnchor = (noteId: NoteId): string => `note-${noteId}`;
+
+function LineText({
+  parts,
+  onJump,
+}: {
+  parts: ReadonlyArray<TextPart>;
+  onJump: (noteId: NoteId) => void;
+}) {
   return parts.map((part, index) =>
     typeof part === "string" ? (
       part
+    ) : "noteId" in part ? (
+      <a
+        key={index}
+        href={`#${noteAnchor(part.noteId)}`}
+        className="underline underline-offset-2"
+        onClick={(event) => {
+          event.preventDefault();
+          onJump(part.noteId);
+        }}
+      >
+        {part.excerpt}
+      </a>
     ) : part.title === undefined ? (
       <Link key={index} {...taskIdLink(part.taskId)} className="underline underline-offset-2">
         a task
@@ -129,27 +176,45 @@ function LineText({ parts }: { parts: ReadonlyArray<TextPart> }) {
   );
 }
 
-function DescriptionChange({ change }: { change: NonNullable<ActivityLine["descriptionChange"]> }) {
+function RevealButton({
+  open,
+  controls,
+  onClick,
+  children,
+}: {
+  open: boolean;
+  controls: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Button
+      variant="link"
+      size="sm"
+      className="h-auto self-start p-0 text-xs"
+      aria-expanded={open}
+      aria-controls={controls}
+      onClick={onClick}
+    >
+      {children}
+    </Button>
+  );
+}
+
+function BodyChange({ change }: { change: ActivityBodyChange }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
     <div className="col-start-2 flex flex-col gap-2">
-      <Button
-        variant="link"
-        size="sm"
-        className="h-auto self-start p-0 text-xs"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen(!open)}
-      >
+      <RevealButton open={open} controls={id} onClick={() => setOpen(!open)}>
         {open ? "Hide changes" : "Show changes"}
-      </Button>
+      </RevealButton>
       <div id={id} hidden={!open} className="flex flex-col gap-2 text-sm">
         {open && (
           <>
             <div>
               <p className="text-xs text-muted-foreground">New</p>
-              <p className="whitespace-pre-wrap">{change.description}</p>
+              <p className="whitespace-pre-wrap">{change.body}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Previous</p>
@@ -162,16 +227,160 @@ function DescriptionChange({ change }: { change: NonNullable<ActivityLine["descr
   );
 }
 
+function NoteAtEntry({
+  note,
+  at,
+  open,
+  onOpenChange,
+  highlighted,
+}: {
+  note: ShownNote;
+  at: Omit<AttachmentRef, "attachmentId">;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  highlighted: boolean;
+}) {
+  const id = useId();
+  if (note.replacedBy === null)
+    return <NoteCard note={note} at={at} className="col-start-2 my-1" highlighted={highlighted} />;
+  return (
+    <div className="col-start-2 my-1 flex flex-col gap-2">
+      <div className="flex items-baseline gap-2">
+        <span className="text-sm text-muted-foreground">Out of date note</span>
+        <RevealButton open={open} controls={id} onClick={() => onOpenChange(!open)}>
+          {open ? "Hide" : "Show"}
+        </RevealButton>
+      </div>
+      <div id={id} hidden={!open}>
+        {open && (
+          <NoteCard
+            note={note}
+            at={at}
+            className="text-muted-foreground"
+            highlighted={highlighted}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function EntryDetails({ line, now }: { line: ActivityLine; now: number }) {
+  return (
+    <div className="col-start-2 flex flex-wrap items-baseline gap-1 text-xs text-muted-foreground">
+      <TimelineDescription render={<span />}>{aboutOf(line.entry)}</TimelineDescription>
+      <span aria-hidden>·</span>
+      <NoteTime
+        at={line.entry.at}
+        now={now}
+        render={<TimelineTime dateTime={DateTime.formatIso(line.entry.at)} />}
+      />
+      {line.note?.editedAt != null && (
+        <>
+          <span aria-hidden>·</span>
+          <span>
+            edited <NoteTime at={line.note.editedAt} now={now} />
+          </span>
+        </>
+      )}
+    </div>
+  );
+}
+
+function ActivityTimeline({
+  lines,
+  at,
+}: {
+  lines: ReadonlyArray<ActivityLine>;
+  at: Omit<AttachmentRef, "attachmentId">;
+}) {
+  const now = useNow();
+  const [expanded, setExpanded] = useState<ReadonlySet<NoteId>>(new Set());
+  const [shown, setShown] = useState(firstPage);
+  const [announcement, setAnnouncement] = useState("");
+  const [controller] = useState(createTimelineController);
+  const [highlighted, setHighlighted] = useState<Option.Option<NoteId>>(Option.none());
+  useEffect(() => {
+    if (Option.isNone(highlighted)) return;
+    const timer = window.setTimeout(() => setHighlighted(Option.none()), highlightFor);
+    return () => window.clearTimeout(timer);
+  }, [highlighted]);
+  const showMore = (count: number) => {
+    const next = Math.min(lines.length, shown + count);
+    const added = next - shown;
+    setShown(next);
+    setAnnouncement(added === 1 ? "1 more entry shown" : `${added} more entries shown`);
+    const first = Arr.get(lines, shown);
+    if (Option.isSome(first)) controller.focus(first.value.key);
+  };
+  const jumpTo = (noteId: NoteId) => {
+    flushSync(() => {
+      setShown(shownToReach(lines, shown, noteId));
+      setExpanded(toggled(expanded, noteId, true));
+    });
+    const entry = document.getElementById(noteAnchor(noteId));
+    if (entry === null) return;
+    entry.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
+    entry.focus({ preventScroll: true });
+    setHighlighted(Option.some(noteId));
+  };
+  const noteAt = (note: ShownNote) => (
+    <NoteAtEntry
+      note={note}
+      at={at}
+      open={expanded.has(note.noteId)}
+      onOpenChange={(open) => setExpanded(toggled(expanded, note.noteId, open))}
+      highlighted={Option.contains(highlighted, note.noteId)}
+    />
+  );
+  return (
+    <>
+      <Timeline aria-labelledby="activity" controller={controller}>
+        {lines.slice(0, shown).map((line) => (
+          <TimelineItem
+            key={line.key}
+            value={line.key}
+            {...(line.note === undefined ? {} : { id: noteAnchor(line.note.noteId) })}
+          >
+            <Marker kind={line.kind} />
+            <TimelineConnector />
+            <TimelineTitle>
+              <LineText parts={line.text} onJump={jumpTo} />
+            </TimelineTitle>
+            {line.note !== undefined && noteAt(line.note)}
+            <EntryDetails line={line} now={now} />
+            {line.change !== undefined && <BodyChange change={line.change} />}
+          </TimelineItem>
+        ))}
+      </Timeline>
+      {shown < lines.length && (
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => showMore(pageSize)}>
+            Show {pageSize} more
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => showMore(lines.length)}>
+            Show all ({lines.length})
+          </Button>
+        </div>
+      )}
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
+    </>
+  );
+}
+
 export function TaskActivity({
   reads,
   context,
+  at,
 }: {
   reads: NoteitReads;
   context: TaskContextResult;
+  at: Omit<AttachmentRef, "attachmentId">;
 }) {
   const taskId = context.task.taskId;
   const activity = useQuery(taskActivity(reads, taskId));
-  const now = useNow();
   return (
     <section aria-labelledby="activity" className="flex flex-col gap-2">
       <h2 id="activity" className="text-sm font-medium text-muted-foreground">
@@ -182,31 +391,14 @@ export function TaskActivity({
       ) : activity.isError ? (
         <ReadError error={activity.error} onRetry={() => void activity.refetch()} />
       ) : (
-        <Timeline aria-labelledby="activity">
-          {activityLines(activity.data, { taskId, knownTitles: knownTitles(context) }).map(
-            (line) => (
-              <TimelineItem key={line.key}>
-                <Marker kind={line.kind} />
-                <TimelineConnector />
-                <TimelineTitle>
-                  <LineText parts={line.text} />
-                </TimelineTitle>
-                <div className="col-start-2 flex flex-wrap items-baseline gap-1 text-xs text-muted-foreground">
-                  <TimelineDescription render={<span />}>{aboutOf(line.entry)}</TimelineDescription>
-                  <span aria-hidden>·</span>
-                  <NoteTime
-                    at={line.entry.at}
-                    now={now}
-                    render={<TimelineTime dateTime={DateTime.formatIso(line.entry.at)} />}
-                  />
-                </div>
-                {line.descriptionChange !== undefined && (
-                  <DescriptionChange change={line.descriptionChange} />
-                )}
-              </TimelineItem>
-            ),
-          )}
-        </Timeline>
+        <ActivityTimeline
+          lines={activityLines(activity.data, {
+            taskId,
+            knownTitles: knownTitles(context),
+            notes: context.notes,
+          })}
+          at={at}
+        />
       )}
     </section>
   );
