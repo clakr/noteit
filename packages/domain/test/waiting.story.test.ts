@@ -525,8 +525,9 @@ describe("CompleteTask on a waiting task", () => {
     ),
   );
 
-  it.effect("clears the waits on a forced completion too", () =>
-    story(
+  it.effect("clears the waits on a forced completion too", () => {
+    const forced = { ...byCompletion, reason: "Hero dropped" };
+    return story(
       ...homepageWithPeople,
       Story.given(anasWebsite, created(hero, homepage)),
       waitingOnCarlaAndLegal,
@@ -536,28 +537,17 @@ describe("CompleteTask on a waiting task", () => {
       ),
       Story.then(
         anasWebsite,
-        new WaitingOnCleared({
-          ...byCompletion,
-          reason: "Hero dropped",
-          taskId: homepage,
-          on: onCarla,
-        }),
-        new WaitingOnCleared({
-          ...byCompletion,
-          reason: "Hero dropped",
-          taskId: homepage,
-          on: onLegal,
-        }),
+        new WaitingOnCleared({ ...forced, taskId: homepage, on: onCarla }),
+        new WaitingOnCleared({ ...forced, taskId: homepage, on: onLegal }),
         new TaskCompleted({
-          ...byCompletion,
-          reason: "Hero dropped",
+          ...forced,
           taskId: homepage,
           completedAt: storyStart,
           overrodeOpenSubtasks: [hero],
         }),
       ),
-    ),
-  );
+    );
+  });
 });
 
 describe("WaitingByPerson", () => {

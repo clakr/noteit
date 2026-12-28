@@ -89,7 +89,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 - **`waitingOn`**: from a task to a person or to free text. A task can wait on several at once. Each has an optional follow-up date (a calendar day), which is stored and shown in queries. The MVP sends no reminders. Waiting doesn't move a task: a waiting subtask stays under its parent. Completing a task clears its waits, and reopening it doesn't bring them back.
 - **`followUpOf`**: task to task, within one project. Its reason (`kind`, since `reason` is every write's own field) is one of `split`, `side effect` or `replaces`. A task can be a follow-up of several tasks, and it enforces nothing.
 - **`relatesTo`**: task to task, with no direction. It is the only relation that can cross projects, and it enforces nothing. Both tasks list the other, recorded on both projects at once by a decision ([ADR 0005](adr/0005-relates-to-recorded-on-both-projects.md)).
-- A relation is added and removed from the task it belongs to, which must not be completed. The task at its other end may be completed.
+- A relation is added and removed from the task it belongs to, which must not be completed. The task at its other end may be completed. Clearing a wait is the exception: it is allowed on a completed task, as a late note.
 - Built-in queries: **ready** (status `open`, so not `in progress`; not blocked; not waiting on anything), **blocked**, and **waiting by person** (each person's waiting tasks that aren't completed, across the user's projects, soonest follow-up first).
 
 ### Notes
