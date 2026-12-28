@@ -1,6 +1,6 @@
 # Notes in the activity timeline (2026-12-28)
 
-[#156](https://github.com/clakr/noteit/issues/156). Web only: notes move from their own section into Activity, which shows the newest entries first, a page at a time.
+[#156](https://github.com/clakr/noteit/issues/156), PR #160, merged as `clakr/noteit@bb598a6`. Web only: notes move from their own section into Activity, which shows the newest entries first, a page at a time.
 
 ## Research
 - Issue trackers show comments and events in one feed, newest or oldest first, rather than in two lists.
