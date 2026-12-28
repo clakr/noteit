@@ -15,16 +15,6 @@ import { TaskStatus } from "./task-status.ts";
 import { TaskId } from "./task.id.ts";
 import { currentSpace } from "../current-actor.context.ts";
 
-export const WaitingTask = Schema.Struct({
-  projectId: ProjectId,
-  taskId: TaskId,
-  title: Schema.NonEmptyString,
-  status: TaskStatus,
-  parentId: Schema.NullOr(TaskId),
-  followUpOn: Schema.NullOr(FollowUpDate),
-});
-type WaitingTask = typeof WaitingTask.Type;
-
 export const AskingTask = Schema.Struct({
   projectId: ProjectId,
   taskId: TaskId,
@@ -33,6 +23,12 @@ export const AskingTask = Schema.Struct({
   parentId: Schema.NullOr(TaskId),
 });
 type AskingTask = typeof AskingTask.Type;
+
+export const WaitingTask = Schema.Struct({
+  ...AskingTask.fields,
+  followUpOn: Schema.NullOr(FollowUpDate),
+});
+type WaitingTask = typeof WaitingTask.Type;
 
 export const PersonWaits = Schema.Struct({
   personId: PersonId,
@@ -100,29 +96,22 @@ export const WaitingByPersonLive = WaitingByPerson.toLayer(
         if (project._tag !== "Active") continue;
         for (const task of project.tasks) {
           if (task.status === "completed") continue;
+          const entry: AskingTask = {
+            projectId,
+            taskId: task.taskId,
+            title: task.title,
+            status: task.status,
+            parentId: task.parentId,
+          };
           for (const asked of task.toAsk) {
-            asks.set(asked, [
-              ...(asks.get(asked) ?? []),
-              {
-                projectId,
-                taskId: task.taskId,
-                title: task.title,
-                status: task.status,
-                parentId: task.parentId,
-              },
-            ]);
+            const tasks = asks.get(asked) ?? [];
+            tasks.push(entry);
+            asks.set(asked, tasks);
           }
           for (const wait of task.waitingOn) {
             if (wait.on._tag !== "Person") continue;
             const tasks = waits.get(wait.on.personId) ?? [];
-            tasks.push({
-              projectId,
-              taskId: task.taskId,
-              title: task.title,
-              status: task.status,
-              parentId: task.parentId,
-              followUpOn: wait.followUpOn,
-            });
+            tasks.push({ ...entry, followUpOn: wait.followUpOn });
             waits.set(wait.on.personId, tasks);
           }
         }
