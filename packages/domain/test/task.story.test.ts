@@ -439,7 +439,13 @@ describe("Task status", () => {
       Story.when(new CompleteTask({ ...cites, ...at, taskId: homepage })),
       Story.then(
         anasWebsite,
-        new TaskCompleted({ ...cites, taskId: homepage, completedAt: storyStart, actor }),
+        new TaskCompleted({
+          resolution: "done",
+          ...cites,
+          taskId: homepage,
+          completedAt: storyStart,
+          actor,
+        }),
       ),
     ),
   );
@@ -452,7 +458,13 @@ describe("Task status", () => {
       Story.when(new CompleteTask({ ...cites, ...at, taskId: homepage })),
       Story.then(
         anasWebsite,
-        new TaskCompleted({ ...cites, taskId: homepage, completedAt: storyStart, actor }),
+        new TaskCompleted({
+          resolution: "done",
+          ...cites,
+          taskId: homepage,
+          completedAt: storyStart,
+          actor,
+        }),
       ),
     ),
   );
@@ -490,7 +502,7 @@ describe("Task status", () => {
         anasWebsite,
         ...website_,
         created(hero),
-        new TaskCompleted({ ...cites, taskId: homepage, actor }),
+        new TaskCompleted({ resolution: "done", ...cites, taskId: homepage, actor }),
       ),
       Story.provide(CurrentActor, actor),
       citing,
@@ -553,7 +565,7 @@ describe("Priority", () => {
         created(hero, { parentId: homepage, sectionId: designSection }),
         created(footer),
         created(heroCopy),
-        new TaskCompleted({ ...cites, taskId: heroCopy, actor }),
+        new TaskCompleted({ resolution: "done", ...cites, taskId: heroCopy, actor }),
       ),
       Story.provide(CurrentActor, actor),
       citing,

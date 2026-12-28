@@ -148,7 +148,10 @@ describe("AddFyi", () => {
   it.effect("flags an FYI on a completed task as a late note", () =>
     story(
       ...homepageWithPeople,
-      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.given(
+        anasWebsite,
+        new TaskCompleted({ resolution: "done", ...cites, taskId: homepage, actor }),
+      ),
       Story.when(
         new AddFyi({ ...cites, ...onHomepage, noteId: copyNote, body: "Shipped", to: [carla] }),
       ),
@@ -220,7 +223,11 @@ describe("ResolveFyi", () => {
   it.effect("flags a resolution on a completed task as a late note", () =>
     story(
       ...homepageWithPeople,
-      Story.given(anasWebsite, copyFyi, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.given(
+        anasWebsite,
+        copyFyi,
+        new TaskCompleted({ resolution: "done", ...cites, taskId: homepage, actor }),
+      ),
       Story.when(new ResolveFyi({ ...cites, ...onHomepage, noteId: copyNote })),
       Story.then(
         anasWebsite,
@@ -283,7 +290,7 @@ describe("OpenFyis", () => {
         to: [carla],
         actor,
       }),
-      new TaskCompleted({ ...cites, taskId: checkout, actor }),
+      new TaskCompleted({ resolution: "done", ...cites, taskId: checkout, actor }),
       new FyiAdded({
         ...cites,
         taskId: checkout,

@@ -73,7 +73,14 @@ const homepageTask = [
 ] as const;
 
 const completedAt = (taskId: TaskId, fields: { outcome?: string; revisitOn?: FollowUpDate } = {}) =>
-  new TaskCompleted({ ...cites, taskId, completedAt: storyStart, ...fields, actor });
+  new TaskCompleted({
+    resolution: "done",
+    ...cites,
+    taskId,
+    completedAt: storyStart,
+    ...fields,
+    actor,
+  });
 
 const revisitSet = (taskId: TaskId, revisitOn: FollowUpDate | null) =>
   new TaskRevisitSet({ ...cites, taskId, revisitOn, late: true, actor });
@@ -92,6 +99,7 @@ describe("CompleteTask with revisitOn", () => {
           at: storyStart,
           outcome: "Shipped",
           revisitOn: june1,
+          resolution: "done",
         });
       }),
       Story.query(ProjectOutline, { projectId: website }, (outline) => {
@@ -159,6 +167,7 @@ describe("SetRevisit", () => {
           at: storyStart,
           outcome: "Shipped",
           revisitOn: june1,
+          resolution: "done",
         });
       }),
       Story.query(TaskActivityLog, { taskId: homepage }, (page) => {
@@ -220,11 +229,19 @@ describe("SetRevisit", () => {
     story(
       Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageTask,
-      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.given(
+        anasWebsite,
+        new TaskCompleted({ resolution: "done", ...cites, taskId: homepage, actor }),
+      ),
       Story.when(new SetRevisit({ ...cites, ...onHomepage, revisitOn: june1 })),
       Story.then(anasWebsite, revisitSet(homepage, june1)),
       Story.query(TaskContext, { taskId: homepage }, (context) => {
-        expect(context.task.completion).toEqual({ at: null, outcome: null, revisitOn: june1 });
+        expect(context.task.completion).toEqual({
+          at: null,
+          outcome: null,
+          revisitOn: june1,
+          resolution: "done",
+        });
       }),
     ),
   );
@@ -260,7 +277,7 @@ describe("RevisitsDue", () => {
     revisitOn: FollowUpDate,
     outcome: string | null = null,
     parentId: TaskId | null = null,
-  ) => ({ projectId, taskId, title: taskId, parentId, revisitOn, outcome });
+  ) => ({ projectId, taskId, title: taskId, parentId, revisitOn, outcome, resolution: "done" });
 
   it.effect("lists completed tasks across projects due on or before the day, earliest first", () =>
     story(
@@ -360,6 +377,7 @@ describe("a stored completion", () => {
       at: null,
       outcome: null,
       revisitOn: june1,
+      resolution: "done",
     });
   });
 });

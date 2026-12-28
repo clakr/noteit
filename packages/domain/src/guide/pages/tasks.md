@@ -6,6 +6,8 @@ noteit records when every write happens: the activity log has when a task was cr
 
 `CompleteTask` clears the task's waits, each logged as a `WaitingOnCleared` before the completion, and reopening the task doesn't bring them back. `ClearWaitingOn` still works on a completed task, flagged as a late note: read topic `people`.
 
+`CompleteTask` takes an optional `resolution`: `done`, the default, when the task's work was done, or `notPlanned` when it was dropped without being done. Send `notPlanned` rather than writing "Not planned" in the outcome; an outcome is still allowed with either. `notPlanned` follows the same rules as `done`: open blockers or open subtasks still need `force` with a `reason`. `TaskContext` shows the resolution in `completion`, `ProjectOutline` and `RevisitsDue` on each completed task, and `Day` on each completion. Reopening clears it with the rest of the completion.
+
 ## Calls
 
 ### Commands

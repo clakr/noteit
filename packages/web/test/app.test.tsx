@@ -131,6 +131,7 @@ const outlineTask = (
   followUpOf: [],
   relatesTo: [],
   revisitOn: null,
+  resolution: null,
 });
 
 const numbered = (n: number) =>
@@ -1021,6 +1022,7 @@ describe("day page", () => {
         title: "Ship v1",
         ...onWebsite,
         status: "open",
+        resolution: "done",
         at: at("2026-12-27T17:30:00Z"),
       },
       {
@@ -1028,6 +1030,7 @@ describe("day page", () => {
         title: "Book the venue",
         ...onErrands,
         status: "completed",
+        resolution: "done",
         at: at("2026-12-27T16:20:00Z"),
       },
     ],
@@ -1986,7 +1989,12 @@ describe("task page", () => {
               ...context.task,
               title: "Draw *mockups*",
               status: "completed",
-              completion: { at: null, outcome: "Sent:\n\n1. Home\n2. Menu", revisitOn: null },
+              completion: {
+                at: null,
+                outcome: "Sent:\n\n1. Home\n2. Menu",
+                revisitOn: null,
+                resolution: "done",
+              },
             },
           });
         },

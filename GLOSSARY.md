@@ -54,7 +54,11 @@ _Avoid_: Uncomplete, undo
 
 **Outcome**:
 Markdown given when completing a task, saying what came of it: what was done, what was decided. It is shown with the task's completion until the task is reopened, and can't be edited afterwards; a late note adds to it.
-_Avoid_: Resolution, result, summary
+_Avoid_: Result, summary
+
+**Resolution**:
+How a completed task ended: done, the default, when its work was done, or not planned when it was dropped without being done. It is kept with the task's completion until the task is reopened, and each completion in the activity log keeps its own. Not planned follows the same rules as done.
+_Avoid_: Cancelled, won't do, closed reason
 
 **Revisit**:
 The day to check a completed task again, given as a calendar day when completing it or set later as a late note. Reopening clears it. It is shown in queries; nothing sends a reminder.

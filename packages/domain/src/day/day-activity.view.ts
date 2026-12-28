@@ -4,17 +4,21 @@ import * as Schema from "effect/Schema";
 import { NoteId } from "../note/note.id.ts";
 import { Project } from "../project/project.aggregate.ts";
 import { ProjectKey } from "../project/project.id.ts";
+import { RecordedResolution } from "../task/resolution.ts";
 import { TaskId } from "../task/task.id.ts";
 
 const TaskWrite = Schema.Struct({ taskId: TaskId, at: Schema.DateTimeUtc });
 export type TaskWrite = typeof TaskWrite.Type;
+
+const CompletedWrite = Schema.Struct({ ...TaskWrite.fields, resolution: RecordedResolution });
+export type CompletedWrite = typeof CompletedWrite.Type;
 
 const NoteWrite = Schema.Struct({ ...TaskWrite.fields, noteId: NoteId });
 export type NoteWrite = typeof NoteWrite.Type;
 
 export const DayWrites = Schema.Struct({
   tasksCreated: Schema.Array(TaskWrite),
-  tasksCompleted: Schema.Array(TaskWrite),
+  tasksCompleted: Schema.Array(CompletedWrite),
   notesAdded: Schema.Array(NoteWrite),
 });
 export type DayWrites = typeof DayWrites.Type;
@@ -48,7 +52,10 @@ export class DayActivity extends Domain.View("DayActivity", {
     }),
     TaskCompleted: (history, e, { at }) => ({
       ...history,
-      tasksCompleted: [...history.tasksCompleted, { taskId: e.taskId, at }],
+      tasksCompleted: [
+        ...history.tasksCompleted,
+        { taskId: e.taskId, at, resolution: e.resolution },
+      ],
     }),
     NoteAdded: (history, e, { at }) => withNote(history, e, at),
     FyiAdded: (history, e, { at }) => withNote(history, e, at),

@@ -152,7 +152,7 @@ describe("LogRead for one task", () => {
         anasWebsite,
         websiteCreated,
         created(prices, "Update the price list"),
-        new TaskCompleted({ ...cites, taskId: prices, actor }),
+        new TaskCompleted({ resolution: "done", ...cites, taskId: prices, actor }),
       ),
       Story.given(anasChat, chatCreated),
       Story.provide(CurrentActor, actor),

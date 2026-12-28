@@ -201,7 +201,10 @@ describe("AddReference", () => {
   it.effect("flags a reference added to a completed task as late", () =>
     story(
       ...homepageTask,
-      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.given(
+        anasWebsite,
+        new TaskCompleted({ resolution: "done", ...cites, taskId: homepage, actor }),
+      ),
       Story.when(
         new AddReference({
           ...cites,
@@ -494,7 +497,10 @@ describe("RemoveReference", () => {
     story(
       ...homepageTask,
       withBoth,
-      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.given(
+        anasWebsite,
+        new TaskCompleted({ resolution: "done", ...cites, taskId: homepage, actor }),
+      ),
       Story.when(new RemoveReference({ ...cites, ...onHomepage, referenceId: brandSite })),
       Story.then(
         anasWebsite,

@@ -115,7 +115,13 @@ describe("ReadyTasks", () => {
       Story.when(new CompleteTask({ ...cites, ...at, taskId: designTask })),
       Story.then(
         anasWebsite,
-        new TaskCompleted({ ...cites, taskId: designTask, completedAt: storyStart, actor }),
+        new TaskCompleted({
+          resolution: "done",
+          ...cites,
+          taskId: designTask,
+          completedAt: storyStart,
+          actor,
+        }),
       ),
       Story.query(ReadyTasks, { projectId: website }, (result) => {
         expect(readyIds(result)).toEqual([buildTask]);
@@ -192,7 +198,13 @@ describe("Ready and blocked as the work moves", () => {
       Story.when(new CompleteTask({ ...cites, ...at, taskId: designTask })),
       Story.then(
         anasWebsite,
-        new TaskCompleted({ ...cites, taskId: designTask, completedAt: storyStart, actor }),
+        new TaskCompleted({
+          resolution: "done",
+          ...cites,
+          taskId: designTask,
+          completedAt: storyStart,
+          actor,
+        }),
       ),
       Story.query(ReadyTasks, { projectId: website }, (result) =>
         expect(readyIds(result)).toEqual([buildTask]),
@@ -215,12 +227,24 @@ describe("Ready and blocked as the work moves", () => {
       Story.when(new CompleteTask({ ...cites, ...at, taskId: buildTask })),
       Story.then(
         anasWebsite,
-        new TaskCompleted({ ...cites, taskId: buildTask, completedAt: storyStart, actor }),
+        new TaskCompleted({
+          resolution: "done",
+          ...cites,
+          taskId: buildTask,
+          completedAt: storyStart,
+          actor,
+        }),
       ),
       Story.when(new CompleteTask({ ...cites, ...at, taskId: copyTask })),
       Story.then(
         anasWebsite,
-        new TaskCompleted({ ...cites, taskId: copyTask, completedAt: storyStart, actor }),
+        new TaskCompleted({
+          resolution: "done",
+          ...cites,
+          taskId: copyTask,
+          completedAt: storyStart,
+          actor,
+        }),
       ),
       Story.query(ReadyTasks, { projectId: website }, (result) =>
         expect(readyIds(result)).toEqual([launchTask]),

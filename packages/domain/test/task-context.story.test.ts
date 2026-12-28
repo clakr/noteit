@@ -87,7 +87,7 @@ const websiteEvents = [
   created(research),
   created(analytics),
   new BlockerAdded({ ...cites, taskId: homepage, blockerId: designTask, actor }),
-  new TaskCompleted({ ...cites, taskId: research, actor }),
+  new TaskCompleted({ resolution: "done", ...cites, taskId: research, actor }),
   new FollowUpOfAdded({ ...cites, taskId: homepage, of: research, kind: "split", actor }),
   new BlockerAdded({ ...cites, taskId: analytics, blockerId: homepage, actor }),
   new FollowUpOfAdded({ ...cites, taskId: analytics, of: homepage, kind: "side effect", actor }),
@@ -141,7 +141,7 @@ const shopEvents = [
     related: { projectId: website, taskId: homepage },
     actor,
   }),
-  new TaskCompleted({ ...cites, taskId: checkout, actor }),
+  new TaskCompleted({ resolution: "done", ...cites, taskId: checkout, actor }),
 ];
 
 const givenWebsiteAndShop = [
@@ -267,7 +267,7 @@ describe("TaskContext", () => {
           created(hero, homepage),
           created(heroCopy, footer),
           created(designTask, launchTask),
-          new TaskCompleted({ ...cites, taskId: designTask, actor }),
+          new TaskCompleted({ resolution: "done", ...cites, taskId: designTask, actor }),
           created(research),
         ),
         Story.provide(CurrentActor, actor),

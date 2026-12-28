@@ -108,7 +108,10 @@ describe("AddNote", () => {
     story(
       Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageTask,
-      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.given(
+        anasWebsite,
+        new TaskCompleted({ resolution: "done", ...cites, taskId: homepage, actor }),
+      ),
       Story.when(
         new AddNote({ ...cites, ...onHomepage, noteId: evidence, body: "Hero copy **updated**" }),
       ),
@@ -229,7 +232,7 @@ describe("EditNote", () => {
       Story.given(
         anasWebsite,
         evidenceAdded,
-        new TaskCompleted({ ...cites, taskId: homepage, actor }),
+        new TaskCompleted({ resolution: "done", ...cites, taskId: homepage, actor }),
       ),
       Story.when(new EditNote({ ...cites, ...onHomepage, noteId: evidence, body: "Typo fixed" })),
       Story.then(
