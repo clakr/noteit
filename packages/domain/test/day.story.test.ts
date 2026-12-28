@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Story } from "@alchemy.run/domain/Story";
+import type { Actor } from "../src/current-actor.context.ts";
 import * as DateTime from "effect/DateTime";
 import { ActiveDays } from "../src/day/active-days.query.ts";
 import { Day } from "../src/day/day.query.ts";
@@ -49,7 +50,7 @@ const utc = DateTime.zoneMakeNamedUnsafe("UTC");
 const asAna = Story.provide(CurrentActor, actor);
 const shopCreated = new ProjectCreated({ ...cites, name: "Shop", actor });
 
-const created = (taskId: TaskId, title: string) =>
+const created = (taskId: TaskId, title: string, by: Actor = actor) =>
   new TaskCreated({
     ...cites,
     taskId,
@@ -57,7 +58,7 @@ const created = (taskId: TaskId, title: string) =>
     description: "",
     sectionId: null,
     parentId: null,
-    actor,
+    actor: by,
   });
 const completed = (taskId: TaskId) => new TaskCompleted({ ...cites, taskId, actor });
 const reopened = (taskId: TaskId) => new TaskReopened({ ...cites, taskId, actor });
@@ -81,30 +82,11 @@ describe("Day", () => {
       Story.clock("2026-02-10T11:00:00.000Z"),
       Story.given(anasShop, completed(cart)),
       Story.clock("2026-02-10T12:00:00.000Z"),
-      Story.given(
-        anasWebsite,
-        new TaskCreated({
-          ...cites,
-          taskId: hero,
-          title: "Hero",
-          description: "",
-          sectionId: null,
-          parentId: null,
-          actor: anaInOpenCode,
-        }),
-      ),
+      Story.given(anasWebsite, created(hero, "Hero", anaInOpenCode)),
       Story.given(
         bensWebsite,
         new ProjectCreated({ ...cites, name: "Ben's site", actor: benInClaudeCode }),
-        new TaskCreated({
-          ...cites,
-          taskId: checkout,
-          title: "Ben's checkout",
-          description: "",
-          sectionId: null,
-          parentId: null,
-          actor: benInClaudeCode,
-        }),
+        created(checkout, "Ben's checkout", benInClaudeCode),
       ),
       Story.clock("2026-02-11T09:00:00.000Z"),
       Story.given(anasWebsite, created(footer, "Footer")),
@@ -294,6 +276,36 @@ describe("Day", () => {
         expect(day.tasksCreated.map(({ taskId }) => taskId)).toEqual([footer, homepage]);
       }),
     ),
+  );
+
+  it.effect(
+    "puts writes around the switch to summer time on their local days, the 23-hour day included",
+    () =>
+      story(
+        asAna,
+        Story.clock("2026-03-28T22:59:59.999Z"),
+        Story.given(anasWebsite, websiteCreated, created(homepage, "Homepage")),
+        Story.clock("2026-03-28T23:00:00.000Z"),
+        Story.given(anasWebsite, created(footer, "Footer")),
+        Story.clock("2026-03-29T21:59:59.999Z"),
+        Story.given(anasWebsite, created(checkout, "Checkout")),
+        Story.clock("2026-03-29T22:00:00.000Z"),
+        Story.given(anasWebsite, created(hero, "Hero")),
+        Story.query(Day, { on: "2026-03-28", timeZone: berlin }, (day) => {
+          expect(day.tasksCreated.map(({ taskId }) => taskId)).toEqual([homepage]);
+        }),
+        Story.query(Day, { on: "2026-03-29", timeZone: berlin }, (day) => {
+          expect(day.tasksCreated.map(({ taskId }) => taskId)).toEqual([checkout, footer]);
+        }),
+        Story.query(Day, { on: "2026-03-30", timeZone: berlin }, (day) => {
+          expect(day.tasksCreated.map(({ taskId }) => taskId)).toEqual([hero]);
+        }),
+        Story.query(
+          ActiveDays,
+          { month: "2026-03", timeZone: berlin },
+          { days: ["2026-03-28", "2026-03-29", "2026-03-30"] },
+        ),
+      ),
   );
 
   it.effect("shows titles, project names and note bodies as they are now", () =>

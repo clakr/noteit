@@ -1,19 +1,22 @@
 import * as Domain from "@alchemy.run/domain";
+import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Order from "effect/Order";
 import * as Schema from "effect/Schema";
 import { CalendarDay } from "../calendar-day.ts";
 import { ProjectList } from "../project/project-list.view.ts";
 import { currentSpace } from "../current-actor.context.ts";
 import { NoteId } from "../note/note.id.ts";
-import { Project } from "../project/project.aggregate.ts";
+import { type Active, Project, type Task } from "../project/project.aggregate.ts";
 import { ProjectId, projectKey } from "../project/project.id.ts";
 import { Session } from "../session.middleware.ts";
 import { TaskStatus } from "../task/task-status.ts";
 import { TaskId } from "../task/task.id.ts";
 import { TimeZone } from "../time-zone.ts";
 import { toolDescription } from "../tool-description.ts";
-import { DayActivity, type TaskWrite } from "./day-activity.view.ts";
+import { DayActivity, type DayWrites, type TaskWrite } from "./day-activity.view.ts";
 import { localDayOf, projectWritesReader } from "./day-writes.ts";
 
 export const DayTask = Schema.Struct({
@@ -32,8 +35,48 @@ export const DayNote = Schema.Struct({
 
 const newestFirst = <A extends { readonly at: DateTime.Utc }>(
   entries: ReadonlyArray<A>,
-): ReadonlyArray<A> =>
-  entries.toSorted((a, b) => DateTime.toEpochMillis(b.at) - DateTime.toEpochMillis(a.at));
+): Array<A> =>
+  Arr.sort(entries, Order.flip(Order.mapInput(DateTime.Order, (entry: A) => entry.at)));
+
+interface ProjectOnDay {
+  readonly projectId: ProjectId;
+  readonly project: Active;
+  readonly writes: DayWrites;
+}
+
+type DayTaskEntry = typeof DayTask.Type;
+
+const entriesOn = <W extends TaskWrite, E extends { readonly at: DateTime.Utc }>(
+  projects: ReadonlyArray<ProjectOnDay>,
+  isOn: (write: TaskWrite) => boolean,
+  writesOf: (writes: DayWrites) => ReadonlyArray<W>,
+  show: (entry: DayTaskEntry, task: Task, write: W) => Option.Option<E>,
+): Array<E> =>
+  newestFirst(
+    Arr.flatten(
+      projects.map(({ projectId, project, writes }) =>
+        Arr.flatMap(writesOf(writes).filter(isOn), (write) =>
+          Option.toArray(
+            Option.flatMap(
+              Arr.findFirst(project.tasks, (task) => task.taskId === write.taskId),
+              (task) =>
+                show(
+                  {
+                    taskId: write.taskId,
+                    title: task.title,
+                    projectId,
+                    projectName: project.name,
+                    at: write.at,
+                  },
+                  task,
+                  write,
+                ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 
 export class Day extends Domain.Query(
   "Day",
@@ -70,46 +113,39 @@ export const DayLive = Day.toLayer(
     return Effect.fn(function* ({ on, timeZone }) {
       const spaceId = yield* currentSpace;
       const isOn = (write: TaskWrite) => localDayOf(write.at, timeZone) === on;
-      const tasksCreated = [];
-      const tasksCompleted = [];
-      const notesAdded = [];
-      for (const { projectId, writes } of yield* readProjectWrites()) {
-        const created = writes.tasksCreated.filter(isOn);
-        const completed = writes.tasksCompleted.filter(isOn);
-        const notes = writes.notesAdded.filter(isOn);
-        if (created.length + completed.length + notes.length === 0) continue;
-        const project = yield* projects.get(projectKey(spaceId, projectId));
-        if (project._tag !== "Active") continue;
-        const entryOf = ({ taskId, at }: TaskWrite) => {
-          const task = project.tasks.find((candidate) => candidate.taskId === taskId);
-          return task === undefined
-            ? []
-            : [
-                {
-                  task,
-                  entry: { taskId, title: task.title, projectId, projectName: project.name, at },
-                },
-              ];
-        };
-        tasksCreated.push(...created.flatMap(entryOf).map(({ entry }) => entry));
-        tasksCompleted.push(
-          ...completed
-            .flatMap(entryOf)
-            .map(({ task, entry }) => ({ ...entry, status: task.status })),
-        );
-        notesAdded.push(
-          ...notes.flatMap((write) =>
-            entryOf(write).flatMap(({ task, entry }) => {
-              const note = task.notes.find((candidate) => candidate.noteId === write.noteId);
-              return note === undefined ? [] : [{ ...entry, noteId: note.noteId, body: note.body }];
-            }),
+      const withWritesOn = (yield* readProjectWrites()).filter(({ writes }) =>
+        [...writes.tasksCreated, ...writes.tasksCompleted, ...writes.notesAdded].some(isOn),
+      );
+      const projectsOnDay = Arr.flatten(
+        yield* Effect.forEach(withWritesOn, ({ projectId, writes }) =>
+          Effect.map(projects.get(projectKey(spaceId, projectId)), (project) =>
+            project._tag === "Active" ? [{ projectId, project, writes }] : [],
           ),
-        );
-      }
+        ),
+      );
       return {
-        tasksCreated: newestFirst(tasksCreated),
-        tasksCompleted: newestFirst(tasksCompleted),
-        notesAdded: newestFirst(notesAdded),
+        tasksCreated: entriesOn(
+          projectsOnDay,
+          isOn,
+          (writes) => writes.tasksCreated,
+          (entry) => Option.some(entry),
+        ),
+        tasksCompleted: entriesOn(
+          projectsOnDay,
+          isOn,
+          (writes) => writes.tasksCompleted,
+          (entry, task) => Option.some({ ...entry, status: task.status }),
+        ),
+        notesAdded: entriesOn(
+          projectsOnDay,
+          isOn,
+          (writes) => writes.notesAdded,
+          (entry, task, write) =>
+            Option.map(
+              Arr.findFirst(task.notes, (note) => note.noteId === write.noteId),
+              (note) => ({ ...entry, noteId: note.noteId, body: note.body }),
+            ),
+        ),
       };
     });
   }),

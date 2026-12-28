@@ -1,5 +1,8 @@
 import * as Domain from "@alchemy.run/domain";
+import * as Arr from "effect/Array";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Order from "effect/Order";
 import * as Schema from "effect/Schema";
 import { CalendarDay } from "../calendar-day.ts";
 import { CalendarMonth } from "../calendar-month.ts";
@@ -8,7 +11,7 @@ import { Session } from "../session.middleware.ts";
 import { TimeZone } from "../time-zone.ts";
 import { toolDescription } from "../tool-description.ts";
 import { DayActivity } from "./day-activity.view.ts";
-import { localDayOf, projectWritesReader } from "./day-writes.ts";
+import { localTimeOf, projectWritesReader } from "./day-writes.ts";
 
 export class ActiveDays extends Domain.Query(
   "ActiveDays",
@@ -38,17 +41,19 @@ export const ActiveDaysLive = ActiveDays.toLayer(
   Effect.gen(function* () {
     const readProjectWrites = yield* projectWritesReader;
     return Effect.fn(function* ({ month, timeZone }) {
-      const days = new Set(
-        (yield* readProjectWrites())
-          .flatMap(({ writes }) => [
-            ...writes.tasksCreated,
-            ...writes.tasksCompleted,
-            ...writes.notesAdded,
-          ])
-          .map(({ at }) => localDayOf(at, timeZone))
-          .filter((day) => day.startsWith(`${month}-`)),
-      );
-      return { days: [...days].toSorted() };
+      const monthStart = DateTime.makeUnsafe(`${month}-01`);
+      const inMonth = (local: DateTime.Zoned) =>
+        DateTime.getPart(local, "year") === DateTime.getPartUtc(monthStart, "year") &&
+        DateTime.getPart(local, "month") === DateTime.getPartUtc(monthStart, "month");
+      const localTimes = (yield* readProjectWrites())
+        .flatMap(({ writes }) => [
+          ...writes.tasksCreated,
+          ...writes.tasksCompleted,
+          ...writes.notesAdded,
+        ])
+        .map(({ at }) => localTimeOf(at, timeZone))
+        .filter(inMonth);
+      return { days: Arr.sort(Arr.dedupe(localTimes.map(DateTime.formatIsoDate)), Order.String) };
     });
   }),
 );

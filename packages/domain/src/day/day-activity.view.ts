@@ -1,4 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
+import type * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { NoteId } from "../note/note.id.ts";
 import { Project } from "../project/project.aggregate.ts";
@@ -23,6 +24,12 @@ export const NoDayWrites: DayWrites = { tasksCreated: [], tasksCompleted: [], no
 const projectOf = ({ source }: { readonly source: { readonly id: ProjectKey } }): ProjectKey =>
   source.id;
 
+const withNote = (
+  history: DayWrites,
+  { taskId, noteId }: { readonly taskId: TaskId; readonly noteId: NoteId },
+  at: DateTime.Utc,
+): DayWrites => ({ ...history, notesAdded: [...history.notesAdded, { taskId, noteId, at }] });
+
 export class DayActivity extends Domain.View("DayActivity", {
   from: [Project],
   key: ProjectKey,
@@ -35,21 +42,15 @@ export class DayActivity extends Domain.View("DayActivity", {
   state: DayWrites,
   initial: NoDayWrites,
   evolve: {
-    TaskCreated: (day, e, { at }) => ({
-      ...day,
-      tasksCreated: [...day.tasksCreated, { taskId: e.taskId, at }],
+    TaskCreated: (history, e, { at }) => ({
+      ...history,
+      tasksCreated: [...history.tasksCreated, { taskId: e.taskId, at }],
     }),
-    TaskCompleted: (day, e, { at }) => ({
-      ...day,
-      tasksCompleted: [...day.tasksCompleted, { taskId: e.taskId, at }],
+    TaskCompleted: (history, e, { at }) => ({
+      ...history,
+      tasksCompleted: [...history.tasksCompleted, { taskId: e.taskId, at }],
     }),
-    NoteAdded: (day, e, { at }) => ({
-      ...day,
-      notesAdded: [...day.notesAdded, { taskId: e.taskId, noteId: e.noteId, at }],
-    }),
-    FyiAdded: (day, e, { at }) => ({
-      ...day,
-      notesAdded: [...day.notesAdded, { taskId: e.taskId, noteId: e.noteId, at }],
-    }),
+    NoteAdded: (history, e, { at }) => withNote(history, e, at),
+    FyiAdded: (history, e, { at }) => withNote(history, e, at),
   },
 }) {}
