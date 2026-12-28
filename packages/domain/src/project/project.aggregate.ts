@@ -67,7 +67,7 @@ import { EditTask, TaskDescriptionEdited, TaskRetitled } from "../task/edit-task
 import { FollowUp } from "../task/follow-up.ts";
 import { FollowUpDate } from "../task/follow-up-date.ts";
 import { lateOn } from "../task/late-note.ts";
-import { RecordedResolution } from "../task/resolution.ts";
+import { DefaultResolution, RecordedResolution } from "../task/resolution.ts";
 import { ForceNeedsReason } from "../task/force-needs-reason.rejection.ts";
 import { MoveTask, TaskMoved, TaskUnderItself } from "../task/move-task.command.ts";
 import { NoSuchParentTask } from "../task/no-such-parent-task.rejection.ts";
@@ -151,8 +151,11 @@ export const NoCompletion = {
   at: null,
   outcome: null,
   revisitOn: null,
-  resolution: "done",
+  resolution: DefaultResolution,
 } as const;
+
+export const completionOf = (task: Task) =>
+  task.status === "completed" ? (task.completion ?? NoCompletion) : null;
 
 export const ProjectState = Schema.Union([
   Schema.TaggedStruct("Unborn", {}),
@@ -666,7 +669,7 @@ export class Project extends Domain.Aggregate("Project", {
         new TaskCompleted({
           taskId: cmd.taskId,
           completedAt: yield* DateTime.now,
-          resolution: cmd.resolution ?? "done",
+          resolution: cmd.resolution ?? DefaultResolution,
           ...(cmd.outcome === undefined ? {} : { outcome: cmd.outcome }),
           ...(cmd.revisitOn === undefined ? {} : { revisitOn: cmd.revisitOn }),
           ...override,

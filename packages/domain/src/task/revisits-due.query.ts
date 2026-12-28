@@ -2,7 +2,7 @@ import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Project } from "../project/project.aggregate.ts";
+import { completionOf, Project } from "../project/project.aggregate.ts";
 import { ProjectId, projectKey } from "../project/project.id.ts";
 import { ProjectList } from "../project/project-list.view.ts";
 import { Session } from "../session.middleware.ts";
@@ -64,16 +64,18 @@ export const RevisitsDueLive = RevisitsDue.toLayer(
         const project = yield* projects.get(projectKey(spaceId, projectId));
         if (project._tag !== "Active") continue;
         for (const task of project.tasks) {
-          const revisitOn = task.completion?.revisitOn ?? null;
-          if (task.status !== "completed" || revisitOn === null || revisitOn > on) continue;
+          const completion = completionOf(task);
+          if (completion === null) continue;
+          const { revisitOn, outcome, resolution } = completion;
+          if (revisitOn === null || revisitOn > on) continue;
           tasks.push({
             projectId,
             taskId: task.taskId,
             title: task.title,
             parentId: task.parentId,
             revisitOn,
-            outcome: task.completion?.outcome ?? null,
-            resolution: task.completion?.resolution ?? "done",
+            outcome,
+            resolution,
           });
         }
       }

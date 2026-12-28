@@ -10,8 +10,7 @@
 - **Docs:** the `tasks`, `catch-up` and `activity` guide pages, the call descriptions, `GLOSSARY.md` (new Resolution entry; "Resolution" is off Outcome's _Avoid_ list) and `docs/design.md`.
 
 ## Judgement calls
-- **`ProjectTasks` dropped:** the issue named it, but no such agent call exists; `ProjectOutline` is the per-project list.
-- **`RevisitsDue` added:** not in the issue; the owner agreed during triage.
+- **Issue edited in triage:** it first listed `ProjectTasks`, which isn't an agent call (`ProjectOutline` is the per-project list), so triage dropped it and added `RevisitsDue`.
 - **Old completions show `done`:** a completed task with no stored completion shows `done` in `ProjectOutline` and `RevisitsDue`, as `TaskContext` already did.
 
 ## Tests

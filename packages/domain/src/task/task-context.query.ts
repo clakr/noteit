@@ -14,8 +14,8 @@ import { PersonId } from "../people/person.id.ts";
 import { Reference } from "../reference/reference.ts";
 import {
   type Active,
+  completionOf,
   findTask,
-  NoCompletion,
   openBlockers,
   Project,
   type Task,
@@ -135,9 +135,6 @@ const summaryOf = (task: Task) => ({
   sectionId: task.sectionId,
   parentId: task.parentId,
 });
-
-export const completionOf = (task: Task) =>
-  task.status === "completed" ? (task.completion ?? NoCompletion) : null;
 
 const relatedOf = (task: Task) => ({ taskId: task.taskId, title: task.title, status: task.status });
 

@@ -105,7 +105,7 @@ export class Day extends Domain.Query(
     description: toolDescription(
       "What happened on one day across all your projects, by every actor: the tasks created, every completion recorded (even if the task was reopened later) and the notes added that day, FYIs and late notes included, each newest first. " +
         "The day runs from midnight to midnight in timeZone; nothing stores the user's timezone, so pass it. A note edited that day counts only on the day it was added. " +
-        "It answers { tasksCreated, tasksCompleted, notesAdded }, each entry { taskId, title, projectId, projectName, at }; created tasks and completions add the task's status now, completions also the resolution that completion recorded, notes add noteId and body. Titles, names, status and bodies are as they are now.",
+        "It answers { tasksCreated, tasksCompleted, notesAdded }, each entry { taskId, title, projectId, projectName, at }; created tasks and completions add the task's status now, a completion also adds the resolution it recorded, and notes add noteId and body. Titles, names, status and bodies are as they are now.",
       "activity",
       { on: "<YYYY-MM-DD>", timeZone: "<IANA timezone, such as Europe/Berlin>" },
     ),

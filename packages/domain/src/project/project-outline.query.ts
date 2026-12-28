@@ -15,6 +15,7 @@ import { toolDescription } from "../tool-description.ts";
 import { NoSuchProject } from "./no-such-project.rejection.ts";
 import { ProjectId } from "./project.id.ts";
 import { SectionId } from "./section.id.ts";
+import { completionOf } from "./project.aggregate.ts";
 import { projectReader } from "./project-reader.ts";
 
 export const Outline = Schema.Struct({
@@ -74,21 +75,24 @@ export const ProjectOutlineLive = ProjectOutline.toLayer(
           id: section.sectionId,
           name: section.name,
         })),
-        tasks: project.tasks.map((task) => ({
-          id: task.taskId,
-          title: task.title,
-          status: task.status,
-          priority: task.level,
-          sectionId: task.sectionId,
-          parentId: task.parentId,
-          requestedBy: task.requestedBy,
-          waitingOn: task.waitingOn,
-          blockedBy: task.blockedBy,
-          followUpOf: task.followUpOf,
-          relatesTo: task.relatesTo,
-          revisitOn: task.status === "completed" ? (task.completion?.revisitOn ?? null) : null,
-          resolution: task.status === "completed" ? (task.completion?.resolution ?? "done") : null,
-        })),
+        tasks: project.tasks.map((task) => {
+          const completion = completionOf(task);
+          return {
+            id: task.taskId,
+            title: task.title,
+            status: task.status,
+            priority: task.level,
+            sectionId: task.sectionId,
+            parentId: task.parentId,
+            requestedBy: task.requestedBy,
+            waitingOn: task.waitingOn,
+            blockedBy: task.blockedBy,
+            followUpOf: task.followUpOf,
+            relatesTo: task.relatesTo,
+            revisitOn: completion?.revisitOn ?? null,
+            resolution: completion?.resolution ?? null,
+          };
+        }),
       };
     });
   }),

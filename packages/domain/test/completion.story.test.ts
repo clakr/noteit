@@ -7,18 +7,15 @@ import { DayWrites } from "../src/day/day-activity.view.ts";
 import { Day } from "../src/day/day.query.ts";
 import { TaskActivityLog } from "../src/activity/task-activity-log.query.ts";
 import { CurrentActor } from "../src/current-actor.context.ts";
-import { Task } from "../src/project/project.aggregate.ts";
+import { completionOf, Task } from "../src/project/project.aggregate.ts";
 import { ProjectOutline } from "../src/project/project-outline.query.ts";
 import { CompleteTask, TaskCompleted } from "../src/task/complete-task.command.ts";
 import { FollowUpDate } from "../src/task/follow-up-date.ts";
 import { RevisitsDue } from "../src/task/revisits-due.query.ts";
+import type { Resolution } from "../src/task/resolution.ts";
 import { TaskCreated } from "../src/task/create-task.command.ts";
 import { ReopenTask, TaskReopened } from "../src/task/reopen-task.command.ts";
-import {
-  completionOf,
-  TaskContext,
-  type TaskContextResult,
-} from "../src/task/task-context.query.ts";
+import { TaskContext, type TaskContextResult } from "../src/task/task-context.query.ts";
 import {
   ana,
   anaInClaudeCode,
@@ -186,7 +183,7 @@ describe("a task's completion", () => {
 });
 
 describe("a completion's resolution", () => {
-  const completedAs = (resolution: "done" | "notPlanned", outcome?: string) =>
+  const completedAs = (resolution: Resolution, outcome?: string) =>
     Story.then(
       anasWebsite,
       new TaskCompleted({
@@ -199,7 +196,7 @@ describe("a completion's resolution", () => {
       }),
     );
 
-  const loggedResolutions = (resolutions: ReadonlyArray<"done" | "notPlanned">) =>
+  const loggedResolutions = (resolutions: ReadonlyArray<Resolution>) =>
     Story.query(TaskActivityLog, { taskId: homepage }, (page) => {
       expect(
         page.entries.flatMap(({ outcome }) =>
