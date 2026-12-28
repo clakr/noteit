@@ -2135,7 +2135,7 @@ describe("task page", () => {
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
   });
 
-  it("shows image attachments as thumbnails that open full size, and PDFs as links", async () => {
+  it("shows image attachments as thumbnails that link to the original, and PDFs as links", async () => {
     const attachment = (attachmentId: string, fileName: string, contentType: string) => ({
       attachmentId: AttachmentId.make(attachmentId),
       fileName,
@@ -2177,7 +2177,7 @@ describe("task page", () => {
       ["home.png", `/attachments/u-ana/${website}/${mockups}/${homeAttachment}`],
       ["menu.jpg", `/attachments/u-ana/${website}/${mockups}/${menuAttachment}`],
     ]);
-    const fullSize = images.getByRole("link", { name: "Open home.png full size" });
+    const fullSize = images.getByRole("link", { name: "View home.png" });
     expect(fullSize.getAttribute("href")).toBe(
       `/attachments/u-ana/${website}/${mockups}/${homeAttachment}`,
     );
@@ -2191,6 +2191,123 @@ describe("task page", () => {
     expect(quote.getAttribute("target")).toBe("_blank");
     expect(main.queryByText("old.png")).toBeNull();
     expect(main.queryByRole("img", { name: "old.png" })).toBeNull();
+  });
+
+  describe("image dialog", () => {
+    const image = (attachmentId: string, fileName: string, contentType = "image/png") => ({
+      attachmentId: AttachmentId.make(attachmentId),
+      fileName,
+      contentType,
+      size: 1024,
+      deleted: false,
+    });
+    const pathOf = (attachmentId: string) =>
+      `/attachments/u-ana/${website}/${mockups}/${attachmentId}`;
+    const noteWith = (attachments: ReadonlyArray<ReturnType<typeof image>>) =>
+      fakeReads({
+        TaskContext: () =>
+          Effect.succeed(
+            mockupsContext("", [
+              {
+                noteId: note1,
+                body: "Mockups",
+                late: false,
+                attachments,
+                fyi: null,
+                replacedBy: null,
+                addedAt: null,
+                editedAt: null,
+              },
+            ]),
+          ),
+      });
+    const twoImages = [image(homeAttachment, "home.png"), image(menuAttachment, "menu.jpg")];
+
+    it("opens a clicked thumbnail in a dialog titled with its file name, its position and a link to the original", async () => {
+      const user = userEvent.setup();
+      open(`/tasks/${mockups}`, noteWith(twoImages));
+      const main = await page();
+      await user.click(await main.findByRole("link", { name: "View home.png" }));
+      const dialog = within(await screen.findByRole("dialog", { name: "home.png" }));
+      expect(dialog.getByText("1 / 2")).toBeTruthy();
+      expect(dialog.getByRole("img", { name: "home.png" }).getAttribute("src")).toBe(
+        pathOf(homeAttachment),
+      );
+      const original = dialog.getByRole("link", { name: "Open original" });
+      expect(original.getAttribute("href")).toBe(pathOf(homeAttachment));
+      expect(original.getAttribute("target")).toBe("_blank");
+    });
+
+    it("moves between the note's images with previous, next and the arrow keys, without wrapping", async () => {
+      const user = userEvent.setup();
+      open(`/tasks/${mockups}`, noteWith([...twoImages, image(quoteAttachment, "quote.png")]));
+      const main = await page();
+      await user.click(await main.findByRole("link", { name: "View home.png" }));
+      const shown = async (fileName: string, position: string) => {
+        const dialog = within(await screen.findByRole("dialog", { name: fileName }));
+        expect(dialog.getByText(position)).toBeTruthy();
+        return dialog;
+      };
+      const disabled = (dialog: ReturnType<typeof within>, name: string) =>
+        dialog.getByRole("button", { name }).matches(":disabled");
+      const button = (dialog: ReturnType<typeof within>, name: string) =>
+        dialog.getByRole("button", { name });
+      const first = await shown("home.png", "1 / 3");
+      expect(disabled(first, "Previous image")).toBe(true);
+      await user.keyboard("{ArrowLeft}");
+      await shown("home.png", "1 / 3");
+      await user.click(button(first, "Next image"));
+      const second = await shown("menu.jpg", "2 / 3");
+      expect(disabled(second, "Previous image")).toBe(false);
+      await user.keyboard("{ArrowRight}");
+      const last = await shown("quote.png", "3 / 3");
+      expect(disabled(last, "Next image")).toBe(true);
+      await user.keyboard("{ArrowRight}");
+      await shown("quote.png", "3 / 3");
+      await user.keyboard("{ArrowLeft}");
+      const back = await shown("menu.jpg", "2 / 3");
+      await user.click(button(back, "Previous image"));
+      await shown("home.png", "1 / 3");
+    });
+
+    it("hides previous and next for a single image", async () => {
+      const user = userEvent.setup();
+      open(`/tasks/${mockups}`, noteWith([image(homeAttachment, "home.png")]));
+      await user.click(await (await page()).findByRole("link", { name: "View home.png" }));
+      const dialog = within(await screen.findByRole("dialog", { name: "home.png" }));
+      expect(dialog.getByText("1 / 1")).toBeTruthy();
+      expect(dialog.queryByRole("button", { name: "Previous image" })).toBeNull();
+      expect(dialog.queryByRole("button", { name: "Next image" })).toBeNull();
+    });
+
+    it("closes on Esc", async () => {
+      const user = userEvent.setup();
+      open(`/tasks/${mockups}`, noteWith(twoImages));
+      await user.click(await (await page()).findByRole("link", { name: "View home.png" }));
+      await screen.findByRole("dialog", { name: "home.png" });
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    });
+
+    it("leaves a Ctrl- or Cmd-click to the link, so the browser opens it in a new tab", async () => {
+      const user = userEvent.setup();
+      open(`/tasks/${mockups}`, noteWith(twoImages));
+      const main = await page();
+      const thumbnail = await main.findByRole("link", { name: "View home.png" });
+      const prevented: Array<boolean> = [];
+      const record = (event: Event) => void prevented.push(event.defaultPrevented);
+      window.addEventListener("click", record);
+      for (const key of ["Control", "Meta"]) {
+        await user.keyboard(`{${key}>}`);
+        await user.click(thumbnail);
+        await user.keyboard(`{/${key}}`);
+      }
+      await user.click(main.getByRole("link", { name: "View menu.jpg" }));
+      window.removeEventListener("click", record);
+      expect(prevented).toEqual([false, false, true]);
+      expect(await screen.findByRole("dialog", { name: "menu.jpg" })).toBeTruthy();
+      expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    });
   });
 
   it("shows the task under its own project, in the breadcrumb and attachment links", async () => {
@@ -2231,7 +2348,7 @@ describe("task page", () => {
       { text: "Draw mockups", href: null, current: true },
     ]);
     const main = await page();
-    expect(main.getByRole("link", { name: "Open home.png full size" }).getAttribute("href")).toBe(
+    expect(main.getByRole("link", { name: "View home.png" }).getAttribute("href")).toBe(
       `/attachments/u-ana/${errands}/${mockups}/${homeAttachment}`,
     );
   });
@@ -3372,6 +3489,22 @@ describe("references", () => {
       element?.querySelectorAll("svg") ?? [],
       (svg) => svg.getAttribute("class")?.match(/tabler-icon-[a-z-]+/)?.[0],
     );
+
+  it("opens a reference's image in the dialog, keeping its PDF a plain link", async () => {
+    const user = userEvent.setup();
+    open(`/tasks/${mockups}`, withReferences([brand]));
+    const main = await page();
+    await user.click(await main.findByRole("link", { name: "View logo.png" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "logo.png" }));
+    expect(dialog.getByText("1 / 1")).toBeTruthy();
+    expect(dialog.getByRole("img", { name: "logo.png" }).getAttribute("src")).toBe(
+      `/attachments/u-ana/${website}/${mockups}/${logoShot}`,
+    );
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const guide = within(section(main)).getByRole("link", { name: "brand guide.pdf" });
+    expect(guide.getAttribute("target")).toBe("_blank");
+  });
 
   it("lists each reference as a card below the notes and above the activity", async () => {
     open(`/tasks/${mockups}`, withReferences([brand, printerQuote]));
