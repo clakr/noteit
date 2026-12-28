@@ -26,6 +26,7 @@ export class TaskNotes extends Domain.Query(
         "replacedBy is null for a current note, and the id of the note that replaces it once ReplaceNote marked it out of date. " +
         "addedAt is when the note was added and editedAt when its body was last edited (null if never), as ISO-8601 UTC date-times. " +
         "Earlier versions of a note are in TaskActivityLog.",
+      "notes",
       { taskId: "<task id>" },
     ),
   },

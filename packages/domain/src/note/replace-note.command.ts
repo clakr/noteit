@@ -76,6 +76,7 @@ export class ReplaceNote extends Domain.Command(
       "Mark a note as replaced by a newer note (replacedBy) on the same task, so readers know which one is current. " +
         "The old note keeps its body; TaskNotes shows its replacedBy. Replacing it again with the same note changes nothing. " +
         "Allowed on a completed task, flagged as a late note.",
+      "notes",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

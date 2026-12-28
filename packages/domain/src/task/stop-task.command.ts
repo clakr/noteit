@@ -53,6 +53,7 @@ export class StopTask extends Domain.Command(
     description: toolDescription(
       "Stop an in-progress task without completing it: it moves back to open. Its ancestors stay in progress. " +
         "A started task stays in progress while parked, so stop one only when it was started by mistake, and say why in reason.",
+      "tasks",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

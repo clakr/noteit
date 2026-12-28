@@ -46,6 +46,7 @@ export class SetTaskPriority extends Domain.Command(
   {
     description: toolDescription(
       "Set a task's priority level: p1, p2 or p3, from most to least important. New tasks are untriaged until a level is set.",
+      "tasks",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

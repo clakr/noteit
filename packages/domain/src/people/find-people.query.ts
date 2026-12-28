@@ -20,6 +20,7 @@ export class FindPeople extends Domain.Query(
     description: toolDescription(
       "Find people in your people directory whose name contains the given text, ignoring case, oldest first. " +
         "Use it to reuse a person instead of adding them twice.",
+      "people",
       { name: "<part of a name>" },
     ),
   },

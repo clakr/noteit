@@ -41,6 +41,7 @@ export class BlockedTasks extends Domain.Query(
     description: toolDescription(
       "A project's blocked tasks that aren't completed, each with the open blockers holding it up, so you can see what is stuck and on what. " +
         "A blocker stops counting once it is completed. In the order they were created.",
+      "relations",
       { projectId: "<project id>" },
     ),
   },

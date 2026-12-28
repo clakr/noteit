@@ -23,7 +23,7 @@ export class RenameProject extends Domain.Command(
     rejects: [NoAccess, NoSuchProject, ...CitationRejections],
   },
   {
-    description: toolDescription("Rename a project.", {
+    description: toolDescription("Rename a project.", "projects", {
       spaceId: "<your userId>",
       projectId: "<project id>",
       name: "<new name>",

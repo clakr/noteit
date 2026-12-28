@@ -46,6 +46,7 @@ export class ClearWaitingOn extends Domain.Command(
   {
     description: toolDescription(
       "Clear one wait from a task when it is over. on is the wait as ProjectOutline lists it in the task's waitingOn.",
+      "people",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

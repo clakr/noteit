@@ -17,7 +17,11 @@ export class ListPeople extends Domain.Query(
     middleware: [Session],
   },
   {
-    description: toolDescription("List the people in your people directory, oldest first.", {}),
+    description: toolDescription(
+      "List the people in your people directory, oldest first.",
+      "people",
+      {},
+    ),
   },
 ) {}
 

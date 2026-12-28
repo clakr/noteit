@@ -43,6 +43,7 @@ export class UploadUrl extends Domain.Query(
         "PUT the file's bytes to url with exactly the headers given, before expiresAt (15 minutes), " +
         'such as curl -X PUT -H "content-type: <type>" --data-binary @<file> "<url>". ' +
         "Then attach it to a note with AddNote or AttachFiles, or to a reference with AddReference, under the same attachmentId.",
+      "notes",
       {
         projectId: "<project id>",
         attachmentId: "<new id>",

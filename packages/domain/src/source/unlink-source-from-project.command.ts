@@ -36,7 +36,7 @@ export class UnlinkSourceFromProject extends Domain.Command(
     rejects: [NoAccess, SourceNotLinkedToProject, ...CitationRejections],
   },
   {
-    description: toolDescription("Unlink a source from a project it is linked to.", {
+    description: toolDescription("Unlink a source from a project it is linked to.", "sources", {
       spaceId: "<your userId>",
       sourceId: "<source id>",
       projectId: "<project id>",

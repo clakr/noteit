@@ -36,7 +36,7 @@ export class UnlinkSourceFromPerson extends Domain.Command(
     rejects: [NoAccess, SourceNotLinkedToPerson, ...CitationRejections],
   },
   {
-    description: toolDescription("Unlink a source from a person it is linked to.", {
+    description: toolDescription("Unlink a source from a person it is linked to.", "sources", {
       spaceId: "<your userId>",
       sourceId: "<source id>",
       personId: "<person id>",

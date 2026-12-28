@@ -56,6 +56,7 @@ export class WaitingByPerson extends Domain.Query(
       "The tasks waiting on each person, across all your projects, so you know whom to chase and when. " +
         "Lists each person with at least one waiting task that isn't completed, in your directory's order, with their tasks soonest followUpOn first and those with none last. " +
         "Give a personId for just that person. Waits on text aren't included: ProjectOutline shows every task's waitingOn.",
+      "people",
       { personId: "<person id, optional>" },
     ),
   },

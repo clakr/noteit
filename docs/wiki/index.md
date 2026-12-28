@@ -25,6 +25,7 @@ The chief of staff's memory. These pages are a historical record: every claim is
 - [Day read (2026-12-27)](day-read-2026-12-27.md): #120; `Day` and `ActiveDays` across a space in the caller's timezone, a view per project, and why a view keyed by UTC date broke strong writes.
 - [The day page (2026-12-28)](day-page-2026-12-28.md): #121; `/days/<date>` showing Created, Completed and Notes grouped by project, `status` added to `Day`'s created tasks, and active-day dots on the sidebar calendar.
 - [Guide: the writing topic (2026-12-28)](writing-guide-2026-12-28.md): #128; a `writing` guide topic for readable Markdown, the date-of-write rule moved there, and every Markdown write pointing to it.
+- [Guide: each call points to its topic (2026-12-28)](guide-topic-pointers-2026-12-28.md): #143; every call's description names its guide topic, and the `tasks` page says why writes take `spaceId` and `projectId`.
 - [Copy task (2026-12-26)](copy-task-2026-12-26.md): the task page copies the title, project name and both ids instead of a bare task id.
 - [Refetch on focus (2026-12-26)](refetch-on-focus-2026-12-26.md): the web app reads again when its window gets focus back, not only when its tab becomes visible.
 

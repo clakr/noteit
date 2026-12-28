@@ -81,6 +81,7 @@ export class AddReference extends Domain.Command(
         "Give a title and at least one of url, files (uploaded first, see UploadUrl) and body, Markdown that may copy the material's exact words. " +
         "A reference can't be edited: to fix one, remove it with RemoveReference and add it again. " +
         "A reference on a completed task is allowed, and flagged late.",
+      "references",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

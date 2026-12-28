@@ -43,6 +43,7 @@ export class AddFollowUpOf extends Domain.Command(
     description: toolDescription(
       "Record that taskId is a follow-up of another task in the same project (of), and why (kind). " +
         "It enforces nothing. A task can follow up several; adding one it already has changes its kind. of may be completed.",
+      "relations",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

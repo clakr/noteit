@@ -56,6 +56,7 @@ export class DeleteAttachment extends Domain.Command(
   {
     description: toolDescription(
       "Delete an attachment's file. The note keeps a record that the attachment existed, marked deleted.",
+      "notes",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

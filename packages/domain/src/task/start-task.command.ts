@@ -53,6 +53,7 @@ export class StartTask extends Domain.Command(
   {
     description: toolDescription(
       "Start an open task: it moves to in progress, and so do its open ancestors (completed ones are reopened first). An open blocker on any of them needs force and a reason.",
+      "tasks",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

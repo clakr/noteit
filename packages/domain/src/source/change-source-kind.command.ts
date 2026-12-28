@@ -30,6 +30,7 @@ export class ChangeSourceKind extends Domain.Command(
     description: toolDescription(
       "Reclassify a source as another kind, with all of the new kind's fields. The change is logged and GetSource keeps the kinds it had. " +
         "Every write that cites the source shows its new kind.",
+      "sources",
       {
         spaceId: "<your userId>",
         sourceId: "<source id>",

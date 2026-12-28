@@ -16,7 +16,7 @@ export class ListProjects extends Domain.Query(
     middleware: [Session],
   },
   {
-    description: toolDescription("List the projects in your space, oldest first.", {}),
+    description: toolDescription("List the projects in your space, oldest first.", "projects", {}),
   },
 ) {}
 

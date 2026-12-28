@@ -48,6 +48,7 @@ export class RemoveReference extends Domain.Command(
     description: toolDescription(
       "Remove a reference from a task and delete its files. The task keeps a record that the reference existed, marked removed. " +
         "A reference can't be edited: to fix one, remove it and add it again under a new referenceId.",
+      "references",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

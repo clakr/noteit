@@ -51,6 +51,7 @@ export class TaskActivityLog extends Domain.Query(
       "A task's activity log, oldest first: every write to it, applied or rejected, with its actor and the reason, source and session sent with it. source is the cited source with its name and kind now. " +
         `A page holds ${DefaultActivityPageSize} entries unless you pass take (at most ${MaxActivityPageSize}) next to input; ` +
         'pass the page\'s cursor as after for the next page. The cursor is null on the last page. Example: {"input":{...},"take":20,"after":"<cursor>"}.',
+      "activity",
       { taskId: "<task id>" },
     ),
   },

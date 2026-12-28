@@ -50,6 +50,7 @@ export class AddWaitingOn extends Domain.Command(
       "Mark a task as waiting on a person from your people directory, or on something described in text. " +
         "A task can wait on several. followUpOn (YYYY-MM-DD) is optional: the day to chase it, shown in WaitingByPerson; no reminder is sent. " +
         "Adding a wait the task already has changes its followUpOn. The task stays where it is in the tree.",
+      "people",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

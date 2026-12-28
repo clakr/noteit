@@ -46,6 +46,7 @@ export class RemoveBlocker extends Domain.Command(
     description: toolDescription(
       "Remove a blocks relation added by mistake: blockerId no longer blocks taskId. " +
         "A blocker that is completed stops blocking by itself, so there's no need to remove it then.",
+      "relations",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

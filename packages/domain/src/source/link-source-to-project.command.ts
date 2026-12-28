@@ -29,6 +29,7 @@ export class LinkSourceToProject extends Domain.Command(
   {
     description: toolDescription(
       "Link a source to one of your projects. Linking one already linked changes nothing.",
+      "sources",
       { spaceId: "<your userId>", sourceId: "<source id>", projectId: "<project id>" },
     ),
   },

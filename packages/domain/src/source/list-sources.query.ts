@@ -19,6 +19,7 @@ export class ListSources extends Domain.Query(
     description: toolDescription(
       "List the sources in your space, oldest first, each { sourceId, name, kind, projectIds, personIds }. " +
         "Use it to reuse a source instead of creating it twice.",
+      "sources",
       { spaceId: "<your userId>" },
     ),
   },

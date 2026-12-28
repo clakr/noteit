@@ -39,6 +39,7 @@ export class SetRequestedBy extends Domain.Command(
     description: toolDescription(
       "Set the people a task is for or who asked for it. requestedBy replaces the whole list; an empty list clears it. " +
         "Each personId must be in your people directory (ListPeople, FindPeople, CreatePerson).",
+      "people",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

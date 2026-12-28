@@ -35,6 +35,7 @@ export class ReorderSections extends Domain.Command(
   {
     description: toolDescription(
       "Put a project's sections in a new order. List every section of the project exactly once, first to last.",
+      "projects",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

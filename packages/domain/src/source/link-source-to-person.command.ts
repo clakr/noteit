@@ -29,6 +29,7 @@ export class LinkSourceToPerson extends Domain.Command(
   {
     description: toolDescription(
       "Link a source to a person in your people directory, such as someone in the chat. Linking one already linked changes nothing.",
+      "sources",
       { spaceId: "<your userId>", sourceId: "<source id>", personId: "<person id>" },
     ),
   },

@@ -55,6 +55,7 @@ export class AttachFiles extends Domain.Command(
     description: toolDescription(
       "Attach files you have uploaded (see UploadUrl) to an existing note. " +
         "Files already attached to this note are left as they are.",
+      "notes",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

@@ -62,6 +62,7 @@ export class CreateTask extends Domain.Command(
         "sectionId is optional and independent of the parent's section. " +
         "For a task made from chat messages, source cites the chat with from and to, the first and last message it came from. " +
         "Choose a new taskId and reuse it, with the same commandId, when you retry.",
+      "tasks",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

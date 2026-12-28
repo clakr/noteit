@@ -46,6 +46,7 @@ export class RemoveFollowUpOf extends Domain.Command(
   {
     description: toolDescription(
       "Remove a followUpOf relation added by mistake: taskId is no longer a follow-up of of.",
+      "relations",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

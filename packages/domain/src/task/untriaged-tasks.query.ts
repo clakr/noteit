@@ -30,6 +30,7 @@ export class UntriagedTasks extends Domain.Query(
   {
     description: toolDescription(
       "List a project's untriaged tasks that aren't completed, so their priority can be decided with SetTaskPriority.",
+      "tasks",
       { projectId: "<project id>" },
     ),
   },
