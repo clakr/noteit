@@ -1,6 +1,6 @@
 # CLI: add a reference with files (2026-12-27)
 
-[#118](https://github.com/clakr/noteit/issues/118), PR #138, merged as `clakr/noteit@50a41f0`, not yet deployed. CLI only.
+[#118](https://github.com/clakr/noteit/issues/118), PR #138, merged as `clakr/noteit@50a41f0`; the server calls it uses were deployed to prod on 2026-12-28 from `clakr/noteit@c54398c`. CLI only.
 
 ## Built
 - **`noteit reference`** adds a reference with local files in one step, like `noteit attach` does for notes ([#117](references-2026-12-27.md)). It reads each file's type from its contents and its size on disk, checks every file against the upload rules before uploading any, asks `UploadUrl` for each and PUTs it, then calls `AddReference` with `files: [{ attachmentId, fileName }]`. It never prints the upload URL.

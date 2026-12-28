@@ -1,6 +1,6 @@
 # References on tasks (2026-12-27)
 
-[#117](https://github.com/clakr/noteit/issues/117), PR #137, merged as `clakr/noteit@9000f0e`, not yet deployed. Domain only.
+[#117](https://github.com/clakr/noteit/issues/117), PR #137, merged as `clakr/noteit@9000f0e`, deployed to prod on 2026-12-28 from `clakr/noteit@c54398c`. Domain only.
 
 ## Built
 - **Two logged commands:** `AddReference` records `ReferenceAdded`, and `RemoveReference` records `ReferenceRemoved`. Both cite a source like every other write, and both land in the task's activity log.

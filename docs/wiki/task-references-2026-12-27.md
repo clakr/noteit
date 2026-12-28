@@ -1,6 +1,6 @@
 # A task's references in the web app (2026-12-27)
 
-[#119](https://github.com/clakr/noteit/issues/119), PR #139, merged as `clakr/noteit@7d93577`, not yet deployed. Web and server. Folds in #136.
+[#119](https://github.com/clakr/noteit/issues/119), PR #139, merged as `clakr/noteit@7d93577`, deployed to prod on 2026-12-28 from `clakr/noteit@c54398c`. Web and server. Folds in #136.
 
 ## Built
 - **References section:** the task page shows a read-only "References · N" section below Notes and above Activity, N counting the references shown. It's hidden when there are none to show.

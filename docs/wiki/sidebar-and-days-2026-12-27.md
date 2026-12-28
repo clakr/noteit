@@ -1,6 +1,6 @@
 # Sidebar switcher, calendar and days (2026-12-27)
 
-[#116](https://github.com/clakr/noteit/issues/116), PR #131, merged as `clakr/noteit@37a8809`, not yet deployed. Web only. Follow-up decisions went into #120, #121 and a new issue, #132, below.
+[#116](https://github.com/clakr/noteit/issues/116), PR #131, merged as `clakr/noteit@37a8809`, deployed to prod on 2026-12-28 from `clakr/noteit@c54398c`. Web only. Follow-up decisions went into #120, #121 and a new issue, #132, below.
 
 ## Decided (#116)
 - **Switcher:** the sidebar header's Home button became a project switcher, styled like the user menu. It names the open project (the task's project on a task page), or "All projects" elsewhere. Its menu lists "All projects", then every project, with a check and `aria-current="true"` on the open one. It has loading, error (with Retry) and empty states. In icon mode only its icon shows. The Projects list left the sidebar; the home page keeps it.
@@ -48,4 +48,4 @@ The owner asked for up to five top-level tasks in the sidebar, with subtasks lik
 - **Left out:** moving the ready and blocked rules into `@noteit/domain` for the web to share, since #132 is web only.
 
 ## Deploy
-Not deployed yet. Prod still runs the #85 code.
+Deployed to prod on 2026-12-28 from `clakr/noteit@c54398c`.

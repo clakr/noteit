@@ -1,6 +1,6 @@
 # Markdown fields and task connections (2026-12-27)
 
-Three web changes merged on 2026-12-27, not yet deployed:
+Three web changes merged on 2026-12-27, deployed to prod on 2026-12-28 from `clakr/noteit@c54398c`:
 - The Family pane widened to 20rem (`w-80`), PR #127, merged as `clakr/noteit@fd6e8ee`.
 - [#114](https://github.com/clakr/noteit/issues/114), PR #129, merged as `clakr/noteit@8bacb34`.
 - [#115](https://github.com/clakr/noteit/issues/115), PR #130, merged as `clakr/noteit@9ecae2a`. It replaces #64's Family pane: see [Task family side pane](task-family-2026-12-27.md).

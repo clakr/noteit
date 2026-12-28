@@ -1,6 +1,6 @@
 # Guide: the writing topic (2026-12-28)
 
-[#128](https://github.com/clakr/noteit/issues/128), not yet merged. Domain only: the guide and call descriptions.
+[#128](https://github.com/clakr/noteit/issues/128), PR #142, merged as `clakr/noteit@c54398c`, deployed to prod on 2026-12-28 from `clakr/noteit@c54398c`. Domain only: the guide and call descriptions.
 
 ## Built
 - **`writing` topic:** a new guide page, `packages/domain/src/guide/pages/writing.md`, on readable Markdown in descriptions, notes, FYIs, outcomes and reference bodies, for people and agents alike. It opens with the date rule, then five rules: bottom line first, headings once there's more than one part, one fact per list item, no private shorthand (spell out abbreviations, name the task or person an id stands for), and several short notes over one long one. It ends with a short bad and good note.
