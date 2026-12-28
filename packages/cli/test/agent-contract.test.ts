@@ -773,6 +773,7 @@ it.effect("answers a strong write once Day has it, and lists the write in Day an
             title: "Homepage",
             projectId: website,
             projectName: "Website",
+            status: "open",
             at: "<at>",
           },
         ],

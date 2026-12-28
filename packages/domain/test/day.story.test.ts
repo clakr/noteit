@@ -97,6 +97,7 @@ describe("Day", () => {
             title: "Hero",
             projectId: website,
             projectName: "Website",
+            status: "open",
             at: "2026-02-10T12:00:00.000Z",
           },
           {
@@ -104,6 +105,7 @@ describe("Day", () => {
             title: "Cart",
             projectId: shop,
             projectName: "Shop",
+            status: "completed",
             at: "2026-02-10T09:00:00.000Z",
           },
           {
@@ -111,6 +113,7 @@ describe("Day", () => {
             title: "Homepage",
             projectId: website,
             projectName: "Website",
+            status: "open",
             at: "2026-02-10T08:00:00.000Z",
           },
         ]);

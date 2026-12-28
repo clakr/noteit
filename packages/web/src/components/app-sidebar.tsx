@@ -17,7 +17,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useLinkProps, useNavigate, useParams } from "@tanstack/react-router";
 import * as Option from "effect/Option";
-import { type ComponentPropsWithRef, type ReactNode, useRef } from "react";
+import { type ComponentPropsWithRef, type ReactNode, useRef, useState } from "react";
 import { isTheme, useTheme } from "@/components/theme-provider.tsx";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Calendar } from "@/components/ui/calendar";
@@ -47,7 +47,8 @@ import {
 import { SidebarTasks } from "@/components/sidebar-tasks.tsx";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { NoteitReads } from "@/noteit-reads.ts";
-import { listProjects, projectOutline, taskContext } from "@/queries.ts";
+import { browserTimeZone } from "@/local-time.ts";
+import { activeDays, listProjects, projectOutline, taskContext } from "@/queries.ts";
 import {
   calendarDayToday,
   calendarLocale,
@@ -191,19 +192,34 @@ function Switcher({ reads }: { reads: NoteitReads }) {
   return <ProjectSwitcher reads={reads} name="All projects" open="all projects" />;
 }
 
-function SidebarCalendar() {
-  const navigate = useNavigate();
+function SidebarCalendar({ reads }: { reads: NoteitReads }) {
   const { date } = useParams({ strict: false });
   const today = calendarDayToday(Date.now());
   const open = date === undefined ? undefined : Option.getOrUndefined(parseCalendarDay(date));
+  return <MonthCalendar key={open ?? "no open day"} reads={reads} today={today} open={open} />;
+}
+
+function MonthCalendar({
+  reads,
+  today,
+  open,
+}: {
+  reads: NoteitReads;
+  today: string;
+  open: string | undefined;
+}) {
+  const navigate = useNavigate();
+  const [month, setMonth] = useState(() => monthOfCalendarDay(open ?? today));
+  const active = useQuery(activeDays(reads, month, browserTimeZone()));
   return (
     <Calendar
-      key={open ?? "no open day"}
       className="w-full bg-transparent px-0"
       locale={calendarLocale(navigator.language)}
       today={today}
       value={open ?? null}
-      defaultMonth={monthOfCalendarDay(open ?? today)}
+      defaultMonth={month}
+      onMonthChange={setMonth}
+      marked={{ days: new Set(active.data?.days ?? []), description: "Active day" }}
       onValueChange={(value) => {
         if (typeof value === "string")
           void navigate({ to: "/days/$date", params: { date: value } });
@@ -328,7 +344,7 @@ export function AppSidebar({
       </SidebarHeader>
       <SidebarContent>{showsLabels && <SidebarTasks reads={reads} />}</SidebarContent>
       <SidebarFooter>
-        {showsLabels && <SidebarCalendar />}
+        {showsLabels && <SidebarCalendar reads={reads} />}
         <SignedInUser profile={profile} />
       </SidebarFooter>
       <SidebarRail />

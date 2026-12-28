@@ -26,7 +26,7 @@ export const DayTask = Schema.Struct({
   projectName: Schema.NonEmptyString,
   at: Schema.DateTimeUtc,
 });
-export const DayCompletion = Schema.Struct({ ...DayTask.fields, status: TaskStatus });
+export const DayTaskWithStatus = Schema.Struct({ ...DayTask.fields, status: TaskStatus });
 export const DayNote = Schema.Struct({
   ...DayTask.fields,
   noteId: NoteId,
@@ -89,8 +89,8 @@ export class Day extends Domain.Query(
       }),
     },
     success: Schema.Struct({
-      tasksCreated: Schema.Array(DayTask),
-      tasksCompleted: Schema.Array(DayCompletion),
+      tasksCreated: Schema.Array(DayTaskWithStatus),
+      tasksCompleted: Schema.Array(DayTaskWithStatus),
       notesAdded: Schema.Array(DayNote),
     }),
     waitsFor: [DayActivity, ProjectList],
@@ -100,7 +100,7 @@ export class Day extends Domain.Query(
     description: toolDescription(
       "What happened on one day across all your projects, by every actor: the tasks created, every completion recorded (even if the task was reopened later) and the notes added that day, FYIs and late notes included, each newest first. " +
         "The day runs from midnight to midnight in timeZone; nothing stores the user's timezone, so pass it. A note edited that day counts only on the day it was added. " +
-        "It answers { tasksCreated, tasksCompleted, notesAdded }, each entry { taskId, title, projectId, projectName, at }; completions add the task's status now, notes add noteId and body. Titles, names, status and bodies are as they are now.",
+        "It answers { tasksCreated, tasksCompleted, notesAdded }, each entry { taskId, title, projectId, projectName, at }; created tasks and completions add the task's status now, notes add noteId and body. Titles, names, status and bodies are as they are now.",
       { on: "<YYYY-MM-DD>", timeZone: "<IANA timezone, such as Europe/Berlin>" },
     ),
   },
@@ -128,7 +128,7 @@ export const DayLive = Day.toLayer(
           projectsOnDay,
           isOn,
           (writes) => writes.tasksCreated,
-          (entry) => Option.some(entry),
+          (entry, task) => Option.some({ ...entry, status: task.status }),
         ),
         tasksCompleted: entriesOn(
           projectsOnDay,

@@ -23,6 +23,7 @@ The chief of staff's memory. These pages are a historical record: every claim is
 - [CLI: add a reference with files (2026-12-27)](cli-reference-2026-12-27.md): #118; `noteit reference` uploads local files and adds a reference in one step, sharing its check and upload steps with `noteit attach`.
 - [A task's references in the web app (2026-12-27)](task-references-2026-12-27.md): #119, folding in #136; the task page's References section with links, Markdown and files, removed references behind View options, and the attachment route serving reference files.
 - [Day read (2026-12-27)](day-read-2026-12-27.md): #120; `Day` and `ActiveDays` across a space in the caller's timezone, a view per project, and why a view keyed by UTC date broke strong writes.
+- [The day page (2026-12-28)](day-page-2026-12-28.md): #121; `/days/<date>` showing Created, Completed and Notes grouped by project, `status` added to `Day`'s created tasks, and active-day dots on the sidebar calendar.
 - [Copy task (2026-12-26)](copy-task-2026-12-26.md): the task page copies the title, project name and both ids instead of a bare task id.
 - [Refetch on focus (2026-12-26)](refetch-on-focus-2026-12-26.md): the web app reads again when its window gets focus back, not only when its tab becomes visible.
 

@@ -12,12 +12,15 @@ function Calendar({
   captionLayout = "label",
   buttonVariant = "ghost",
   weekdayFormat,
+  marked,
   children,
   ...props
 }: React.ComponentProps<typeof CalendarPrimitive.Calendar> & {
   captionLayout?: "label" | "dropdown";
   buttonVariant?: React.ComponentProps<typeof Button>["variant"];
+  marked?: CalendarMarks;
 }) {
+  const markId = React.useId();
   return (
     <CalendarPrimitive.Calendar
       months={months}
@@ -56,8 +59,14 @@ function Calendar({
               months={months}
               captionLayout={captionLayout}
               shortWeekdays={weekdayFormat === undefined}
+              mark={marked === undefined ? undefined : { days: marked.days, id: markId }}
             />
           ))}
+          {marked !== undefined && (
+            <span id={markId} hidden>
+              {marked.description}
+            </span>
+          )}
         </div>
       )}
     </CalendarPrimitive.Calendar>
@@ -69,11 +78,13 @@ function CalendarMonth({
   months,
   captionLayout,
   shortWeekdays,
+  mark,
 }: {
   offset: number;
   months: number;
   captionLayout: "label" | "dropdown";
   shortWeekdays: boolean;
+  mark: { readonly days: ReadonlySet<string>; readonly id: string } | undefined;
 }) {
   return (
     <CalendarPrimitive.CalendarGrid offset={offset} className="w-full border-collapse">
@@ -109,12 +120,33 @@ function CalendarMonth({
             )}
           </CalendarPrimitive.CalendarWeekdays>
           <CalendarPrimitive.CalendarWeeks className="[&>tr]:mt-2 [&>tr]:flex [&>tr]:w-full [&>tr>td]:flex-1">
-            {(cell) => <CalendarDay value={cell.date} />}
+            {(cell) =>
+              mark !== undefined && !cell.outside && mark.days.has(cell.date) ? (
+                <CalendarDay value={cell.date} aria-describedby={mark.id}>
+                  {(state) => (
+                    <>
+                      {state.label}
+                      <span
+                        aria-hidden="true"
+                        className="absolute bottom-0.5 size-1 rounded-full bg-current opacity-70!"
+                      />
+                    </>
+                  )}
+                </CalendarDay>
+              ) : (
+                <CalendarDay value={cell.date} />
+              )
+            }
           </CalendarPrimitive.CalendarWeeks>
         </>
       )}
     </CalendarPrimitive.CalendarGrid>
   );
+}
+
+interface CalendarMarks {
+  readonly days: ReadonlySet<string>;
+  readonly description: string;
 }
 
 function CalendarDropdown({ kind }: { kind: "month" | "year" }) {
@@ -184,4 +216,4 @@ function CalendarDay({
   );
 }
 
-export { Calendar, CalendarDay };
+export { Calendar, CalendarDay, type CalendarMarks };
