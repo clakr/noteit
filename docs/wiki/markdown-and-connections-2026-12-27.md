@@ -52,4 +52,4 @@ All web only, with no domain changes.
 - **Glossary:** "Connections" added.
 
 ## Deploy
-Not deployed yet. Prod still runs the #85 code.
+Deployed to prod on 2026-12-28 from `clakr/noteit@c54398c`.
