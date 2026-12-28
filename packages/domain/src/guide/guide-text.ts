@@ -14,5 +14,6 @@ export const GuidePages: { readonly [T in GuideTopic]: string } = {
   "catch-up": guidePages["catch-up"],
   activity: guidePages.activity,
   writing: guidePages.writing,
+  conventions: guidePages.conventions,
   rejections: guidePages.rejections,
 };

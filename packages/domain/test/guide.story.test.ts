@@ -23,6 +23,20 @@ describe("Guide", () => {
     ),
   );
 
+  it.effect("answers the conventions, each pointing to the topic for its calls", () =>
+    story(
+      Story.query(Guide, { topic: "conventions" }, ({ guide }) => {
+        expect(
+          ["`AddToAsk`", "`notPlanned`", "`parentReady`", "`outcome`"].filter(
+            (name) => !guide.includes(name),
+          ),
+        ).toEqual([]);
+        expect(guide).toContain("Read topic `people`");
+        expect(guide).toContain("Read topic `tasks`");
+      }),
+    ),
+  );
+
   it("refuses an unknown topic, naming the topics there are", () => {
     const decode = Schema.decodeUnknownExit(Schema.Struct(GuideInput));
     const refused = decode({ topic: "billing" });
