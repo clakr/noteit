@@ -37,6 +37,7 @@ export class CreateSection extends Domain.Command(
       "Create a section, a named grouping of a project's tasks, at the end of the project's sections. " +
         "Sections are for categorising, not for status. " +
         "Choose a new sectionId and reuse it, with the same commandId, when you retry.",
+      "projects",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

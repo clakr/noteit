@@ -55,6 +55,7 @@ export class CreateSource extends Domain.Command(
         "kind is one of whatsapp {}, meeting { date }, session { harness, sessionId }, agent { harness, sessionId } or relayed { date }. " +
         "projectIds and personIds optionally link it to your projects and people. " +
         "Choose a new sourceId and reuse it, with the same commandId, when you retry.",
+      "sources",
       {
         spaceId: "<your userId>",
         sourceId: "<new id>",

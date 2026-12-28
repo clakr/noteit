@@ -32,6 +32,7 @@ export class ActiveDays extends Domain.Query(
       "The days of a month that have anything in Day, across all your projects: a task created, a task completed or a note added. " +
         "Each day runs from midnight to midnight in timeZone; nothing stores the user's timezone, so pass it. " +
         "It answers { days }, ascending YYYY-MM-DD.",
+      "activity",
       { month: "<YYYY-MM>", timeZone: "<IANA timezone, such as Europe/Berlin>" },
     ),
   },

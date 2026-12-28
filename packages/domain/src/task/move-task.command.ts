@@ -60,6 +60,7 @@ export class MoveTask extends Domain.Command(
       "Move a task to another section or another parent within its project. " +
         "Leave out what stays the same; null takes the task out of its section, or makes it a top-level task. " +
         "Completed ancestors of its new place are reopened, each logged with viaSubtaskId.",
+      "tasks",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

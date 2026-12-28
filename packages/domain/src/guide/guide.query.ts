@@ -26,6 +26,7 @@ export class Guide extends Domain.Query(
       "How to use noteit, in Markdown. With no topic, the index: how arguments nest under input, " +
         "ids and retries, citing a source, and which topic to read when. " +
         "With a topic, that page, such as rejections after a call is rejected. Read the index before your first call.",
+      null,
       {},
     ),
   },

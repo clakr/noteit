@@ -41,6 +41,7 @@ export class RevisitsDue extends Domain.Query(
       "The completed tasks to check again, across all your projects: each one whose revisitOn is on or before on, earliest revisitOn first. " +
         "Pass today's date in the user's timezone as on. Each task comes with its outcome. Nothing reminds anyone, so ask this to find them. " +
         "It answers { tasks }, each { projectId, taskId, title, parentId, revisitOn, outcome }.",
+      "tasks",
       { on: "<today, YYYY-MM-DD in the user's timezone>" },
     ),
   },

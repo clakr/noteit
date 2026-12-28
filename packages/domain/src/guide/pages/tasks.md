@@ -31,3 +31,7 @@ A parent's status follows its subtasks:
 - `StartTask` on a subtask also starts every open ancestor, up to the top. Ancestors already in progress stay as they are. If an ancestor it would start has an open blocker, the start needs `force` and a `reason`, as starting that ancestor would; that ancestor's event lists `overrodeBlockers`. Stopping a subtask leaves its ancestors in progress.
 - A write that leaves a task that isn't completed under a completed ancestor reopens that ancestor: `ReopenTask` or `StartTask` on a subtask, `CreateTask` with a `parentId`, and `MoveTask`.
 - Each automatic start or reopen is its own `TaskStarted` or `TaskReopened` in that ancestor's activity log, with `viaSubtaskId` naming the task your write was about, and your actor, `reason`, `source` and `session`.
+
+## Why writes take spaceId and projectId
+
+Reads such as `TaskContext` take a `taskId` alone, but writes take `spaceId` and `projectId` too. A write goes to its project, and noteit picks the project from the write's own fields before anything can look the task up. See [ADR 0012](https://github.com/clakr/noteit/blob/main/docs/adr/0012-uuid-ids-and-a-task-index-per-space.md).

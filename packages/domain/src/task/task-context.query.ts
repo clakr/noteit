@@ -119,6 +119,7 @@ export class TaskContext extends Domain.Query(
         "reads are the reads of sources logged for this task, each { sourceId, from, to, at }, ordered by from. " +
         `activity is the first page of TaskActivityLog (${DefaultActivityPageSize} entries, oldest first): ` +
         "if its cursor isn't null, pass it as after to TaskActivityLog for the rest.",
+      "catch-up",
       { taskId: "<task id>" },
     ),
   },

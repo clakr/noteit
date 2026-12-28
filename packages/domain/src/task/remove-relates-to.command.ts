@@ -46,6 +46,7 @@ export class RemoveRelatesTo extends Domain.Command(
   {
     description: toolDescription(
       "Remove a relatesTo link from both tasks. Send it from either side.",
+      "relations",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

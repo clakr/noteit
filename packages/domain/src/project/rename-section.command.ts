@@ -26,7 +26,7 @@ export class RenameSection extends Domain.Command(
     rejects: [NoAccess, NoSuchProject, NoSuchSection, ...CitationRejections],
   },
   {
-    description: toolDescription("Rename a section.", {
+    description: toolDescription("Rename a section.", "projects", {
       spaceId: "<your userId>",
       projectId: "<project id>",
       sectionId: "<section id>",

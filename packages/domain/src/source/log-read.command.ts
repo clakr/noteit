@@ -70,6 +70,7 @@ export class LogRead extends Domain.Command(
         "Log every read, including one that found nothing. GetProjectReads then answers the project's cursor, where the next read starts. " +
         "For a read done for one task alone, pass its forTaskId: it is logged but doesn't move the cursor. " +
         "If that task is open, the read also starts it as StartTask would, unless it or an ancestor it would start is blocked.",
+      "sources",
       {
         spaceId: "<your userId>",
         sourceId: "<source id>",

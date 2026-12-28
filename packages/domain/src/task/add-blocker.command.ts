@@ -54,6 +54,7 @@ export class AddBlocker extends Domain.Command(
     description: toolDescription(
       "Record that blockerId blocks taskId: taskId can't be started or completed while blockerId is open or in progress, unless forced with a reason. " +
         "Both tasks must be in the same project.",
+      "relations",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

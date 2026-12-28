@@ -55,6 +55,7 @@ export class ProjectOutline extends Domain.Query(
         "{ id, title, status, priority, sectionId, parentId, requestedBy, waitingOn, blockedBy, followUpOf, relatesTo, revisitOn }. " +
         "requestedBy lists person ids; waitingOn lists { on, followUpOn }; followUpOf lists { taskId, kind }; relatesTo lists { projectId, taskId }. " +
         "Descriptions aren't included.",
+      "projects",
       { projectId: "<project id>" },
     ),
   },

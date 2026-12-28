@@ -40,6 +40,7 @@ export class EditNote extends Domain.Command(
   {
     description: toolDescription(
       "Replace a note's Markdown body. The previous body is kept in the task's activity log.",
+      "notes",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

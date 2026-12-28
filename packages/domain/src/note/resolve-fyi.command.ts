@@ -41,6 +41,7 @@ export class ResolveFyi extends Domain.Command(
     description: toolDescription(
       'Resolve an FYI once the people it is for have been told; say how in reason, such as "Told them on a call". ' +
         "Resolving one already resolved changes nothing. Allowed on a completed task, flagged as a late note.",
+      "notes",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

@@ -31,6 +31,7 @@ export class GetSource extends Domain.Query(
     description: toolDescription(
       "One source as { sourceId, name, kind, projectIds, personIds, kindHistory }. " +
         "kindHistory lists every kind it has had, oldest first, each { at, commandId, kind, actor, reason?, source?, session? }; the last is its kind now. source is the cited source with its name and kind now.",
+      "sources",
       { sourceId: "<source id>" },
     ),
   },

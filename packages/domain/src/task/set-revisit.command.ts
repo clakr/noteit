@@ -42,6 +42,7 @@ export class SetRevisit extends Domain.Command(
       "Set or clear the revisit date of a completed task: the day to check it again. " +
         "It is a late note, and works only on a completed task. RevisitsDue lists the tasks due; nothing reminds anyone. " +
         "Reopening the task clears it. Sending the date it has changes nothing.",
+      "tasks",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

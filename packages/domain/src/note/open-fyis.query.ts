@@ -47,6 +47,7 @@ export class OpenFyis extends Domain.Query(
         "Each names its task and note; resolve one with ResolveFyi once they have been told. " +
         "replacedBy is the note that replaces it, or null while it is current. " +
         "In your projects' order, then in the order they were written.",
+      "notes",
       { personId: "<person id>" },
     ),
   },

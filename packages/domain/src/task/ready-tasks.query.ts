@@ -34,6 +34,7 @@ export class ReadyTasks extends Domain.Query(
     description: toolDescription(
       "A project's ready tasks: the work that can move now. A task is ready when its status is open (not in progress or completed), " +
         "no task blocking it is still open, and it isn't waiting on anything. In the order they were created.",
+      "relations",
       { projectId: "<project id>" },
     ),
   },

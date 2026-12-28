@@ -34,6 +34,7 @@ export class CreateProject extends Domain.Command(
     description: toolDescription(
       "Create a project, an area of work that holds tasks. " +
         "Choose a new projectId and reuse it, with the same commandId, when you retry.",
+      "projects",
       {
         spaceId: "<your userId>",
         projectId: "<new id>",

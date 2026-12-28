@@ -198,6 +198,21 @@ describe("Guide", () => {
     expect(pointed.filter((topic) => !GuideTopics.some((known) => known === topic))).toEqual([]);
   });
 
+  it("points each call to the topic whose page lists it, and Guide and WhoAmI to none", () => {
+    const pointedTo = (description: string) =>
+      Array.from(description.matchAll(/Read topic `([^`]+)`(?! for readable Markdown)/g), ([, topic]) => topic);
+    expect(
+      Object.fromEntries(
+        agentCalls.map((entry) => [entry.rpc._tag, pointedTo(entry.annotations.description ?? "")]),
+      ),
+    ).toEqual(
+      Object.fromEntries([
+        ...listings.map(({ name, topic }) => [name, [topic]]),
+        ...[...onIndexOnly].map((call) => [call, []]),
+      ]),
+    );
+  });
+
   const descriptionsOf = (entry: (typeof AgentApi.serves)[number]) => ({
     call: entry.rpc._tag,
     description: entry.annotations.description ?? "",

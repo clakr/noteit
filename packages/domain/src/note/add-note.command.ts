@@ -57,6 +57,7 @@ export class AddNote extends Domain.Command(
     description: toolDescription(
       "Write a Markdown note on a task, optionally with files you have uploaded (see UploadUrl). " +
         "A note on a completed task is allowed, and flagged as a late note.",
+      "notes",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

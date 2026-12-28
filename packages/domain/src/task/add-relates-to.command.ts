@@ -40,6 +40,7 @@ export class AddRelatesTo extends Domain.Command(
     description: toolDescription(
       "Link two tasks for context with relatesTo. It has no direction, enforces nothing, and may link a task in another of your projects. " +
         "Both tasks list the other in relatesTo. The related task may be completed.",
+      "relations",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",

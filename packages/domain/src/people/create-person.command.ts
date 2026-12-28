@@ -37,6 +37,7 @@ export class CreatePerson extends Domain.Command(
       "Add a person, such as a client or a collaborator, to your people directory, so tasks can name them in requestedBy and waitingOn. " +
         "Check FindPeople first so you don't add someone twice. " +
         "Choose a new personId and reuse it, with the same commandId, when you retry.",
+      "people",
       {
         spaceId: "<your userId>",
         personId: "<new id>",
