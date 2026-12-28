@@ -1,6 +1,8 @@
 import * as Domain from "@alchemy.run/domain";
+import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { attribution, checkCitation } from "../activity/provenance.ts";
 import type { Citation } from "../source/citation.ts";
@@ -478,6 +480,19 @@ const withTask =
       tasks: project.tasks.map((task) => (task.taskId === taskId ? change(task) : task)),
     };
   };
+
+const parentReady = (state: ProjectState, taskId: TaskId) =>
+  state._tag !== "Active"
+    ? Option.none()
+    : Option.fromNullishOr(findTask(state, taskId)?.parentId).pipe(
+        Option.flatMap((parentId) => Option.fromNullishOr(findTask(state, parentId))),
+        Option.filter(
+          (parent) =>
+            parent.status !== "completed" &&
+            Arr.isReadonlyArrayEmpty(openSubtasks(state, parent.taskId)),
+        ),
+        Option.map((parent) => ({ taskId: parent.taskId, title: parent.title })),
+      );
 
 export class Project extends Domain.Aggregate("Project", {
   id: ProjectKey,
@@ -1185,5 +1200,13 @@ export class Project extends Domain.Aggregate("Project", {
         ...n,
         fyi: n.fyi === null ? null : { ...n.fyi, status: "resolved" as const },
       }))(s),
+  },
+  reply: {
+    CompleteTask: (state, events) => ({
+      parentReady: Arr.findFirst(events, (event) => event._tag === "TaskCompleted").pipe(
+        Option.flatMap((event) => parentReady(state, event.taskId)),
+        Option.getOrNull,
+      ),
+    }),
   },
 }) {}
