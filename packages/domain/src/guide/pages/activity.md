@@ -9,6 +9,23 @@ Every write is recorded with its actor (you, as your agent client) in an append-
 - The log can trail a write by a moment. To read your own write at once, send the write with `"consistency": "strong"` next to `input` (`--consistency strong`); its reply then waits until the log has it, whether the write went through or was rejected.
 - A write you make in another user's space is refused, and is logged in your own space, not in theirs.
 
+## A day across your projects
+
+`Day` answers what happened on one day across all your projects, by every actor: `{ tasksCreated, tasksCompleted, notesAdded }`, each newest first. `ActiveDays` answers which days of a month have anything in `Day`, as `{ days }`, ascending `YYYY-MM-DD`.
+
+- Both take `timeZone`, the user's IANA timezone such as `Europe/Berlin`, and each day runs from midnight to midnight there. Nothing stores the user's timezone: pass it every time. `Day` takes `on` (`YYYY-MM-DD`); `ActiveDays` takes `month` (`YYYY-MM`).
+- Each entry is `{ taskId, title, projectId, projectName, at }`, with `at` when the write was recorded. A completion adds the task's `status` now, and a note adds `noteId` and `body`. Titles, names, status and bodies are as they are now, not as they were that day.
+- `tasksCompleted` has every completion recorded that day, even if the task was reopened later. A task created and completed the same day is in both lists.
+- `notesAdded` has FYIs and late notes. A note counts on the day it was added; editing it later doesn't add it to another day.
+- `Day` isn't paged. Like the activity log, it can trail a write by a moment.
+
+```sh
+noteit api day --on 2027-06-01 --time-zone Europe/Berlin
+noteit api active-days --month 2027-06 --time-zone Europe/Berlin
+```
+
 ## Calls
 
 - `TaskActivityLog` (`taskId`): a task's log.
+- `Day` (`on`, `timeZone`): what happened on a day.
+- `ActiveDays` (`month`, `timeZone`): the days of a month with anything in `Day`.

@@ -63,6 +63,8 @@ export const AgentCalls = [
   "GetSource",
   "LogRead",
   "GetProjectReads",
+  "Day",
+  "ActiveDays",
 ] as const;
 
 export class AgentApi extends Domain.Api(
@@ -135,6 +137,8 @@ export class AgentApi extends Domain.Api(
       "ListSources",
       "GetSource",
       "GetProjectReads",
+      "Day",
+      "ActiveDays",
     ],
   },
   {

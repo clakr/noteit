@@ -11,7 +11,10 @@ import { AgentMcp } from "@noteit/server/agent-mcp";
 import { McpProtocol, McpTest } from "effect/ai";
 import * as Command from "effect/cli/Command";
 import * as Console from "effect/Console";
+import * as Arr from "effect/Array";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { apiCommand } from "../src/api-command.ts";
 import { actor, world } from "./world.ts";
@@ -55,6 +58,8 @@ const queries: ReadonlyArray<string> = [
   "ListSources",
   "GetSource",
   "GetProjectReads",
+  "Day",
+  "ActiveDays",
 ];
 
 const session = { harness: "<harness>", sessionId: "<session id>" };
@@ -221,7 +226,14 @@ const withoutTimes = (json: string): unknown =>
     key === "at" || key === "expiresAt" || key === "addedAt" ? `<${key}>` : value,
   );
 
-type Calls = ReadonlyArray<readonly [call: string, args: object]>;
+class FromEarlier {
+  constructor(readonly argsOf: (earlier: ReadonlyArray<string>) => object) {}
+}
+
+type Calls = ReadonlyArray<readonly [call: string, args: object | FromEarlier]>;
+
+const argsFor = (args: object | FromEarlier, earlier: ReadonlyArray<string>) =>
+  args instanceof FromEarlier ? args.argsOf(earlier) : args;
 
 const viaMcp = (calls: Calls) =>
   Effect.gen(function* () {
@@ -229,30 +241,39 @@ const viaMcp = (calls: Calls) =>
     const tools = (yield* mcp.listTools({})).tools;
     const names = tools.map((tool) => tool.name);
     const out: Array<unknown> = [];
+    const raw: Array<string> = [];
     for (const [call, args] of calls) {
       const operation = queries.includes(call) ? "ask" : "send";
       const result = yield* mcp.callTool({
         name: DomainAi.toolName({ api: "AgentApi", name: call, operation }),
-        arguments: args,
+        arguments: argsFor(args, raw),
       });
       const [content] = result.content;
       if (content?.type !== "text") return yield* Effect.die("Expected a text result.");
+      raw.push(content.text);
       out.push(content.text.startsWith("Invalid") ? content.text : withoutTimes(content.text));
     }
-    return { names, tools, out };
+    return { names, tools, out, raw };
   }).pipe(Effect.scoped, Effect.provide(World));
 
 const viaCli = (calls: Calls) =>
   Effect.gen(function* () {
     const run = Command.runWith(apiCommand, { version: "0.0.0" });
     const out: Array<unknown> = [];
-    const push = (text: string) => void out.push(withoutTimes(text));
+    const raw: Array<string> = [];
+    const push = (text: string) => {
+      raw.push(text);
+      out.push(withoutTimes(text));
+    };
     const capture = Effect.provideService(Console.Console, { ...console, log: push, error: push });
     for (const [call, args] of calls) {
-      yield* run([kebab(call), "--json", JSON.stringify(args)]).pipe(capture, Effect.ignore);
+      yield* run([kebab(call), "--json", JSON.stringify(argsFor(args, raw))]).pipe(
+        capture,
+        Effect.ignore,
+      );
     }
     const names = apiCommand.subcommands.flatMap(({ commands }) => commands.map((c) => c.name));
-    return { names, out };
+    return { names, out, raw };
   }).pipe(
     Effect.provide(Domain.protocolInProcess(AgentApi)),
     Effect.provide(World),
@@ -708,6 +729,59 @@ it.effect("still answers an old read that sends spaceId and projectId, as it ans
     expect(
       mcp.old.filter((answer) => typeof answer !== "object" || "_tag" in (answer ?? {})),
     ).toEqual([]);
+  }),
+);
+
+const ActivityPage = Schema.fromJsonString(
+  Schema.Struct({ entries: Schema.Array(Schema.Struct({ at: Schema.DateTimeUtcFromString })) }),
+);
+const writtenOn = (earlier: ReadonlyArray<string>) =>
+  Arr.findFirst(earlier, (text) =>
+    Option.flatMap(Schema.decodeUnknownOption(ActivityPage)(text), (page) =>
+      Arr.head(page.entries),
+    ),
+  ).pipe(
+    Option.map(({ at }) => DateTime.formatIsoDateUtc(at)),
+    Option.getOrElse(() => "<no write read back>"),
+  );
+
+it.effect("answers a strong write once Day has it, and lists the write in Day and ActiveDays", () =>
+  Effect.gen(function* () {
+    const calls: Calls = [
+      ...setup,
+      ["TaskActivityLog", { input: { taskId: task1 }, take: 1 }],
+      [
+        "Day",
+        new FromEarlier((earlier) => ({ input: { on: writtenOn(earlier), timeZone: "UTC" } })),
+      ],
+      [
+        "ActiveDays",
+        new FromEarlier((earlier) => ({
+          input: { month: writtenOn(earlier).slice(0, 7), timeZone: "UTC" },
+        })),
+      ],
+    ];
+    const mcp = yield* viaMcp(calls);
+    const cli = yield* viaCli(calls);
+    const answers = (out: ReadonlyArray<unknown>) => out.slice(setup.length + 1);
+    expect(setup.map(([call]) => call)).toContain("CreateTask");
+    expect(answers(mcp.out)).toEqual([
+      {
+        tasksCreated: [
+          {
+            taskId: task1,
+            title: "Homepage",
+            projectId: website,
+            projectName: "Website",
+            at: "<at>",
+          },
+        ],
+        tasksCompleted: [],
+        notesAdded: [],
+      },
+      { days: [writtenOn(mcp.raw)] },
+    ]);
+    expect(answers(cli.out)).toEqual(answers(mcp.out).with(1, { days: [writtenOn(cli.raw)] }));
   }),
 );
 

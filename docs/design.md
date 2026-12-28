@@ -151,6 +151,7 @@ See [ADR 0008](adr/0008-typed-sources-with-reads-and-cursors.md).
 - Context queries:
   - `taskContext`: the task with its completion (when it was completed, its outcome and its revisit date) while it is completed, its ancestors, subtree and siblings (the other subtasks of its parent), its relations and their status, its notes and open FYIs, and its paginated activity log.
   - Equivalents for a person and for a project.
+  - `Day`: what happened in the space on one calendar day in a timezone the caller passes: the tasks created, every completion recorded and the notes added, each newest first, with titles, names, status and bodies as they are now. `ActiveDays` answers the days of a month that have any.
 - The tree/timeline view is the subtask tree interleaved with events and notes, like `git log --graph`.
 
 ### Agents
