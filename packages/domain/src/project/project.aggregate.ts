@@ -481,11 +481,10 @@ const withTask =
     };
   };
 
-const parentReady = (state: ProjectState, events: ReadonlyArray<unknown>) =>
+const parentReady = (state: ProjectState, taskId: TaskId) =>
   state._tag !== "Active"
-    ? null
-    : Arr.findFirst(events, (event) => event instanceof TaskCompleted).pipe(
-        Option.flatMap((event) => Option.fromNullishOr(findTask(state, event.taskId)?.parentId)),
+    ? Option.none()
+    : Option.fromNullishOr(findTask(state, taskId)?.parentId).pipe(
         Option.flatMap((parentId) => Option.fromNullishOr(findTask(state, parentId))),
         Option.filter(
           (parent) =>
@@ -493,7 +492,6 @@ const parentReady = (state: ProjectState, events: ReadonlyArray<unknown>) =>
             Arr.isReadonlyArrayEmpty(openSubtasks(state, parent.taskId)),
         ),
         Option.map((parent) => ({ taskId: parent.taskId, title: parent.title })),
-        Option.getOrNull,
       );
 
 export class Project extends Domain.Aggregate("Project", {
@@ -1204,6 +1202,11 @@ export class Project extends Domain.Aggregate("Project", {
       }))(s),
   },
   reply: {
-    CompleteTask: (state, events) => ({ parentReady: parentReady(state, events) }),
+    CompleteTask: (state, events) => ({
+      parentReady: Arr.findFirst(events, (event) => event._tag === "TaskCompleted").pipe(
+        Option.flatMap((event) => parentReady(state, event.taskId)),
+        Option.getOrNull,
+      ),
+    }),
   },
 }) {}

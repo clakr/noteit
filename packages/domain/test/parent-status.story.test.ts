@@ -157,8 +157,8 @@ describe("CompleteTask on a task with subtasks", () => {
 });
 
 describe("CompleteTask's reply", () => {
-  const complete = (taskId: TaskId, force: { force?: boolean; reason?: string } = {}) =>
-    Story.when(new CompleteTask({ ...cites, ...at, taskId, ...force }));
+  const complete = (taskId: TaskId, options: { force?: boolean; reason?: string } = {}) =>
+    Story.when(new CompleteTask({ ...cites, ...at, taskId, ...options }));
 
   it.effect("names the parent once its last open subtask is completed", () =>
     story(
@@ -190,7 +190,7 @@ describe("CompleteTask's reply", () => {
     ),
   );
 
-  it.effect("is null when the parent is already completed", () =>
+  it.effect("is null when the parent was force-completed", () =>
     story(
       ...homepageTree,
       Story.given(anasWebsite, completed(heroCopy), completed(hero), completed(homepage)),
