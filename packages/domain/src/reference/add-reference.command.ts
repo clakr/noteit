@@ -80,7 +80,7 @@ export class AddReference extends Domain.Command(
       "Add a reference to a task: material its work drew on, such as a website or a file it was sent. " +
         "Give a title and at least one of url, files (uploaded first, see UploadUrl) and body, Markdown that may copy the material's exact words. " +
         "A reference can't be edited: to fix one, remove it with RemoveReference and add it again. " +
-        "A reference on a completed task is allowed, and flagged late. Read topic writing for readable Markdown.",
+        "A reference on a completed task is allowed, and flagged late.",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",
@@ -92,6 +92,7 @@ export class AddReference extends Domain.Command(
         files: [{ attachmentId: "<uploaded attachment id>", fileName: "<name>" }],
         source: { sourceId: "<source id>" },
       },
+      { takesMarkdown: true },
     ),
   },
 ) {}

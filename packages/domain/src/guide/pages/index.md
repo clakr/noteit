@@ -1,6 +1,6 @@
 # Using noteit
 
-This is the index of noteit's guide for agents, as the `Guide` call answers it over MCP, the CLI and HTTP. Each topic below has its own page.
+This is the index of noteit's guide for agents, as `Guide` answers it over MCP, the CLI and HTTP. Each topic below has its own page.
 
 noteit holds a user's projects, people and sources. A project has sections (for categorising, never for status) and tasks. A task can have a parent task, at any depth, and sits in at most one section of its project; a subtask's section is independent of its parent's. People (such as clients and collaborators) live in the user's people directory, apart from projects, and tasks refer to them by id. Sources, where writes come from (such as one WhatsApp chat or one meeting), also belong to the user's space. The words used here are defined in noteit's `GLOSSARY.md`.
 
@@ -25,7 +25,7 @@ The CLI prints the reply as JSON on stdout. A rejection is printed as JSON on st
 
 ## Start here
 
-1. Call `WhoAmI`. Its `userId` is your space's id: pass it as `spaceId` to every write. You can only use your own space. Its `profile`, when there is one, has the user's display name, to address them by: `{ name, handle, email, avatarUrl }`, copied from your login provider each time you sign in. `handle` is the user's username there. `email` is their public email there, `null` when they keep it private. `avatarUrl` is `null` when the login provider gave no image. A user who hasn't signed in since profiles were added has none; since handles and emails were added, a profile without them.
+1. Call `WhoAmI`. Its `userId` is your space's id: pass it as `spaceId` to every write. You can only use your own space. Its `profile`, when there is one, has the user's display name, to address them by: `{ name, handle, email, avatarUrl }`, copied from your login provider each time you sign in. `handle` is the user's username there. `email` is their public email there, `null` when they keep it private. `avatarUrl` is `null` when the login provider gave no image. A user who hasn't signed in since profiles were added has none, and one who last signed in before handles and emails were added has a profile without them.
 2. Create the source for this harness session with `CreateSource`, unless `ListSources` already has it: kind `session` when the owner tells you what to do, `agent` when you act on your own. Every write cites a source: see "Say why: reason, source and session".
 3. Call `ListProjects` to find the project a request belongs to, or `CreateProject` to start one.
 4. Call `ProjectOutline` to see the project's sections and tasks, with their ids.

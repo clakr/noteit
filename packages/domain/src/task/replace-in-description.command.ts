@@ -37,7 +37,7 @@ export class ReplaceInDescription extends Domain.Command(
   {
     description: toolDescription(
       "Find and replace text in a task's Markdown description, for a small change without sending the whole description. " +
-        "find is exact and case-sensitive, and must match once unless replaceAll is true. The previous description is kept. Read topic writing for readable Markdown.",
+        "find is exact and case-sensitive, and must match once unless replaceAll is true. The previous description is kept.",
       {
         spaceId: "<your userId>",
         projectId: "<project id>",
@@ -46,6 +46,7 @@ export class ReplaceInDescription extends Domain.Command(
         replace: "<new text>",
         source: { sourceId: "<source id>" },
       },
+      { takesMarkdown: true },
     ),
   },
 ) {}

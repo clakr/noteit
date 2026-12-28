@@ -4,7 +4,7 @@ Descriptions, notes, FYIs, outcomes and reference bodies are Markdown. People an
 
 ## Never put the date of the write in the text
 
-noteit already records when every write happens: a note's `addedAt` and `editedAt`, a completion's `at`, and every write's time in the activity log. So never write the date you wrote or edited something into the text: not in a heading, a label or a sentence. Don't write:
+noteit already records when every write happens: a note's `addedAt` and `editedAt`, a completion's `at`, and every write's time in the activity log. So never write the date you wrote or edited something into a title, description, note, FYI, outcome or reference: not in a heading, a label or a sentence. Don't write:
 
 - `Evidence, 2026-12-20:`
 - `## Reactive-step research (2026-12-20)`
