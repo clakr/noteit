@@ -1,6 +1,6 @@
 # Image dialog (2026-12-28)
 
-[#155](https://github.com/clakr/noteit/issues/155), PR #157, merged as `clakr/noteit@11d36db`; the position moved below the image in PR #158, merged as `clakr/noteit@81f7dc3`. Web only: clicking an image on a note or a reference opens it in a dialog.
+[#155](https://github.com/clakr/noteit/issues/155), PR #157, merged as `clakr/noteit@11d36db`; the position moved below the image in PR #158, merged as `clakr/noteit@81f7dc3`; the header bar came in PR #159, merged as `clakr/noteit@4c64b78`. Web only: clicking an image on a note or a reference opens it in a dialog.
 
 ## Built
 - **Dialog:** `packages/web/src/components/ui/dialog.tsx`, from `shadcn add dialog` with the project's preset, on `@ui-sdk/react/dialog` like `sheet.tsx`, with `z-50` added as in `sheet.tsx`.
