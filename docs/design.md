@@ -57,7 +57,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 - Completing a task can carry an optional Markdown **outcome**: what came of it. It also carries a **resolution**, `done` (the default) or `notPlanned` for a task dropped without being done; not planned follows the same rules as done. The task keeps its completion, `{ at, outcome, revisitOn, resolution }`, until it is reopened, which clears it; earlier completions stay in the activity log. Tasks completed before completions were kept have `at: null`. An outcome can't be edited; a late note adds to it.
 - Completing a task can also carry an optional **revisit** date (`revisitOn`, a calendar day): when to check the completed task again. `SetRevisit` sets or clears it on a task that is already completed, as a late note. **Revisits due** lists the completed tasks across the user's projects whose date is on or before a given day, earliest first; the agent passes today in the user's timezone. Nothing sends a reminder.
 - Completed tasks can't be edited. Reopen a task to change it, and rules apply again from that point.
-- Some things can still happen to a completed task: adding notes (and editing or replacing them, or changing their attachments), resolving FYIs, becoming the target of new relations, setting or clearing its revisit date, adding or removing references, and clearing a wait. Each of these is flagged as a late note: its event has `late: true`, and so does its entry in the completed task's activity log. A note written after its task was completed stays `late` in queries.
+- Some things can still happen to a completed task: adding notes (and editing or replacing them, or changing their attachments), resolving FYIs, becoming the target of new relations, setting or clearing its revisit date, adding or removing references, and clearing a wait or a to ask. Each of these is flagged as a late note: its event has `late: true`, and so does its entry in the completed task's activity log. A note written after its task was completed stays `late` in queries.
 - Deleting a task is a soft delete. The history is kept and the task can be restored.
 
 ### Users
@@ -73,7 +73,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 - People are entities, not labels.
 - People belong to one user, not to a project, because one person can be involved in several of that user's projects. Each user has one directory, which is its own aggregate.
 - A project refers to a person by id. The id is checked against the read side, not in the same transaction as the project's write: the Api's middleware reads the actor's own directory from the read side and hands it to the project's `decide`. A person who isn't in that directory, including another user's person, is rejected. The read side can trail a new person by a moment, so a person is created with strong consistency before a task refers to them.
-- A task's `requestedBy` lists the people it is for or who asked for it.
+- A task's `requestedBy` lists the people it is for or who asked for it. Its `toAsk` lists the people it has a question still to ask, which the task itself holds; it doesn't stop the task being ready.
 - People are created, listed and found by name. They can't be renamed or removed yet.
 
 ### Priority
@@ -86,11 +86,11 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 
 ### Relations
 - **`blocks`**: task to task, within one project. Completing or starting a blocked task is rejected unless the write is forced with a reason, and the override is logged: the event records the open blockers it went past. A task counts as blocked only while its blocker is open (open or in progress), so completing the blocker unblocks it and reopening the blocker blocks it again. A `blocks` relation that would create a cycle is rejected, whatever the status of the tasks in it. The blocked task lists its blockers in `blockedBy`.
-- **`waitingOn`**: from a task to a person or to free text. A task can wait on several at once. Each has an optional follow-up date (a calendar day), which is stored and shown in queries. The MVP sends no reminders. Waiting doesn't move a task: a waiting subtask stays under its parent. Completing a task clears its waits, and reopening it doesn't bring them back.
+- **`waitingOn`**: from a task to a person or to free text. A task can wait on several at once. Each has an optional follow-up date (a calendar day), which is stored and shown in queries. The MVP sends no reminders. Waiting doesn't move a task: a waiting subtask stays under its parent. Adding a wait on a person clears their to ask on the task. Completing a task clears its waits and to asks, and reopening it doesn't bring them back.
 - **`followUpOf`**: task to task, within one project. Its reason (`kind`, since `reason` is every write's own field) is one of `split`, `side effect` or `replaces`. A task can be a follow-up of several tasks, and it enforces nothing.
 - **`relatesTo`**: task to task, with no direction. It is the only relation that can cross projects, and it enforces nothing. Both tasks list the other, recorded on both projects at once by a decision ([ADR 0005](adr/0005-relates-to-recorded-on-both-projects.md)).
 - A relation is added and removed from the task it belongs to, which must not be completed. The task at its other end may be completed. Clearing a wait is the exception: it is allowed on a completed task, as a late note.
-- Built-in queries: **ready** (status `open`, so not `in progress`; not blocked; not waiting on anything), **blocked**, and **waiting by person** (each person's waiting tasks that aren't completed, across the user's projects, soonest follow-up first).
+- Built-in queries: **ready** (status `open`, so not `in progress`; not blocked; not waiting on anything), **blocked**, and **waiting by person** (each person's waiting tasks that aren't completed, across the user's projects, soonest follow-up first, and the tasks with a question still to ask them, by project and task order).
 
 ### Notes
 - A note is Markdown on one task, with an id the client chooses. Editing it keeps the previous body in the activity log.

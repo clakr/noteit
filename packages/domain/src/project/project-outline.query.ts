@@ -30,6 +30,7 @@ export const Outline = Schema.Struct({
       sectionId: Schema.NullOr(SectionId),
       parentId: Schema.NullOr(TaskId),
       requestedBy: Schema.Array(PersonId),
+      toAsk: Schema.Array(PersonId),
       waitingOn: Schema.Array(Wait),
       blockedBy: Schema.Array(TaskId),
       followUpOf: Schema.Array(FollowUp),
@@ -51,12 +52,12 @@ export class ProjectOutline extends Domain.Query(
   {
     description: toolDescription(
       "A project's structure: its name, its sections in order, and every task, completed ones too, in the order they were created. " +
-        "Tasks are flat: a subtask names its parent in parentId. Each task lists its requestedBy people, what it is waitingOn, the tasks it is blockedBy (completed ones too), " +
+        "Tasks are flat: a subtask names its parent in parentId. Each task lists its requestedBy people, the people it has a question still toAsk, what it is waitingOn, the tasks it is blockedBy (completed ones too), " +
         "the tasks it is a followUpOf, the tasks it relatesTo (with their projectId), revisitOn, the day to check a completed task again, and resolution, how a completed task ended (both null unless completed). " +
         "Use it to find the ids of sections and tasks. " +
         "It answers { project, sections, tasks }: project is { id, name }; sections are { id, name }; each task is " +
-        "{ id, title, status, priority, sectionId, parentId, requestedBy, waitingOn, blockedBy, followUpOf, relatesTo, revisitOn, resolution }. " +
-        "requestedBy lists person ids; waitingOn lists { on, followUpOn }; followUpOf lists { taskId, kind }; relatesTo lists { projectId, taskId }. " +
+        "{ id, title, status, priority, sectionId, parentId, requestedBy, toAsk, waitingOn, blockedBy, followUpOf, relatesTo, revisitOn, resolution }. " +
+        "requestedBy and toAsk list person ids; waitingOn lists { on, followUpOn }; followUpOf lists { taskId, kind }; relatesTo lists { projectId, taskId }. " +
         "Descriptions aren't included.",
       "projects",
       { projectId: "<project id>" },
@@ -85,6 +86,7 @@ export const ProjectOutlineLive = ProjectOutline.toLayer(
             sectionId: task.sectionId,
             parentId: task.parentId,
             requestedBy: task.requestedBy,
+            toAsk: task.toAsk,
             waitingOn: task.waitingOn,
             blockedBy: task.blockedBy,
             followUpOf: task.followUpOf,

@@ -4,7 +4,7 @@ There is no `RenameTask`, `UpdateTask`, `GetTask` or `ListTasks`: rename or upda
 
 noteit records when every write happens: the activity log has when a task was created and each edit, and `completion.at` has when it was completed. So a title, description or outcome needs no date of its own writing: read topic `writing`.
 
-`CompleteTask` clears the task's waits, each logged as a `WaitingOnCleared` before the completion, and reopening the task doesn't bring them back. `ClearWaitingOn` still works on a completed task, flagged as a late note: read topic `people`.
+`CompleteTask` clears the task's waits and then its to asks, each logged as a `WaitingOnCleared` or `ToAskCleared` before the completion, and reopening the task doesn't bring them back. `ClearWaitingOn` and `ClearToAsk` still work on a completed task, flagged as a late note: read topic `people`.
 
 `CompleteTask` takes an optional `resolution`: `done`, the default, when the task's work was done, or `notPlanned` when it was dropped without being done. Send `notPlanned` rather than writing "Not planned" in the outcome; an outcome is still allowed with either. `notPlanned` follows the same rules as `done`: open blockers or open subtasks still need `force` with a `reason`. `TaskContext` shows the resolution in `completion`, `ProjectOutline` and `RevisitsDue` on each completed task, and `Day` on each completion. Reopening clears it with the rest of the completion.
 

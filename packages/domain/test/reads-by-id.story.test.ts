@@ -199,7 +199,7 @@ describe("reads by id alone", () => {
         WaitingByPerson,
         { personId: dan },
         {
-          people: [{ personId: dan, name: "Dan", tasks: [] }],
+          people: [{ personId: dan, name: "Dan", tasks: [], toAsk: [] }],
         },
       ),
       Story.query(OpenFyis, { personId: dan }, (result) => {

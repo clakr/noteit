@@ -15,12 +15,17 @@ import { TaskStatus } from "./task-status.ts";
 import { TaskId } from "./task.id.ts";
 import { currentSpace } from "../current-actor.context.ts";
 
-export const WaitingTask = Schema.Struct({
+export const AskingTask = Schema.Struct({
   projectId: ProjectId,
   taskId: TaskId,
   title: Schema.NonEmptyString,
   status: TaskStatus,
   parentId: Schema.NullOr(TaskId),
+});
+type AskingTask = typeof AskingTask.Type;
+
+export const WaitingTask = Schema.Struct({
+  ...AskingTask.fields,
   followUpOn: Schema.NullOr(FollowUpDate),
 });
 type WaitingTask = typeof WaitingTask.Type;
@@ -29,6 +34,7 @@ export const PersonWaits = Schema.Struct({
   personId: PersonId,
   name: Schema.NonEmptyString,
   tasks: Schema.Array(WaitingTask),
+  toAsk: Schema.Array(AskingTask),
 });
 
 const byFollowUp = (a: WaitingTask, b: WaitingTask): number =>
@@ -53,8 +59,9 @@ export class WaitingByPerson extends Domain.Query(
   },
   {
     description: toolDescription(
-      "The tasks waiting on each person, across all your projects, so you know whom to chase and when. " +
-        "Lists each person with at least one waiting task that isn't completed, in your directory's order, with their tasks soonest followUpOn first and those with none last. " +
+      "The tasks waiting on each person, and those with a question still to ask them, across all your projects, so you know whom to chase and what to ask. " +
+        "Lists each person with at least one waiting task or task to ask that isn't completed, in your directory's order, with their tasks soonest followUpOn first and those with none last, " +
+        "and their toAsk, each { projectId, taskId, title, status, parentId }, by project and then by the task's order in it. " +
         "Give a personId for just that person. Waits on text aren't included: ProjectOutline shows every task's waitingOn.",
       "people",
       { personId: "<person id, optional>" },
@@ -83,22 +90,28 @@ export const WaitingByPersonLive = WaitingByPerson.toLayer(
         onSome: (l) => l.projects,
       });
       const waits = new Map<PersonId, Array<WaitingTask>>();
+      const asks = new Map<PersonId, Array<AskingTask>>();
       for (const { projectId } of summaries) {
         const project = yield* projects.get(projectKey(spaceId, projectId));
         if (project._tag !== "Active") continue;
         for (const task of project.tasks) {
           if (task.status === "completed") continue;
+          const entry: AskingTask = {
+            projectId,
+            taskId: task.taskId,
+            title: task.title,
+            status: task.status,
+            parentId: task.parentId,
+          };
+          for (const asked of task.toAsk) {
+            const tasks = asks.get(asked) ?? [];
+            tasks.push(entry);
+            asks.set(asked, tasks);
+          }
           for (const wait of task.waitingOn) {
             if (wait.on._tag !== "Person") continue;
             const tasks = waits.get(wait.on.personId) ?? [];
-            tasks.push({
-              projectId,
-              taskId: task.taskId,
-              title: task.title,
-              status: task.status,
-              parentId: task.parentId,
-              followUpOn: wait.followUpOn,
-            });
+            tasks.push({ ...entry, followUpOn: wait.followUpOn });
             waits.set(wait.on.personId, tasks);
           }
         }
@@ -106,7 +119,10 @@ export const WaitingByPersonLive = WaitingByPerson.toLayer(
       return {
         people: wanted.flatMap((person) => {
           const tasks = (waits.get(person.personId) ?? []).toSorted(byFollowUp);
-          return personId === undefined && tasks.length === 0 ? [] : [{ ...person, tasks }];
+          const toAsk = asks.get(person.personId) ?? [];
+          return personId === undefined && tasks.length === 0 && toAsk.length === 0
+            ? []
+            : [{ ...person, tasks, toAsk }];
         }),
       };
     });

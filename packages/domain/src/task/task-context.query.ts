@@ -66,6 +66,7 @@ export const TaskContextResult = Schema.Struct({
     sectionId: Schema.NullOr(SectionId),
     parentId: Schema.NullOr(TaskId),
     requestedBy: Schema.Array(PersonId),
+    toAsk: Schema.Array(PersonId),
     blocked: Schema.Boolean,
     completion: Schema.NullOr(
       Schema.Struct({
@@ -111,7 +112,7 @@ export class TaskContext extends Domain.Query(
     description: toolDescription(
       "Everything about one task in a single read, to catch up before working on it: " +
         "{ project, task, ancestors, subtree, siblings, relations, notes, references, openFyis, reads, activity }. " +
-        "task includes its description, requestedBy, whether it is blocked, and completion: { at, outcome, revisitOn, resolution } while it is completed, else null. ancestors run from the top-level task down to its parent; " +
+        "task includes its description, requestedBy, toAsk (the people it has a question still to ask), whether it is blocked, and completion: { at, outcome, revisitOn, resolution } while it is completed, else null. ancestors run from the top-level task down to its parent; " +
         "subtree lists every subtask at any depth, flat with parentId. " +
         "siblings are the other subtasks of its parent, empty for a top-level task. " +
         "relations has blockedBy, blocks, followUpOf and followedUpBy (each task with its status, and kind for follow-ups), " +
@@ -215,6 +216,7 @@ export const TaskContextLive = TaskContext.toLayer(
           sectionId: task.sectionId,
           parentId: task.parentId,
           requestedBy: task.requestedBy,
+          toAsk: task.toAsk,
           blocked: openBlockers(project, task).length > 0,
           completion: completionOf(task),
         },

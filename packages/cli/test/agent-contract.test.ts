@@ -323,6 +323,7 @@ it.effect("MCP and the CLI expose the same calls and answer with the same wire J
               followUpOn: "2027-06-01",
             },
           ],
+          toAsk: [],
         },
       ],
     });
@@ -744,6 +745,55 @@ const writtenOn = (earlier: ReadonlyArray<string>) =>
     Option.map(({ at }) => DateTime.formatIsoDateUtc(at)),
     Option.getOrElse(() => "<no write read back>"),
   );
+
+it.effect(
+  "answers a strong AddToAsk, and shows the person to ask in WaitingByPerson and TaskContext",
+  () =>
+    Effect.gen(function* () {
+      const calls: Calls = [
+        ...setup,
+        [
+          "AddToAsk",
+          {
+            input: { source, ...at, taskId: task1, personId: person1 },
+            commandId: "c-add-to-ask",
+            consistency: "strong",
+          },
+        ],
+        ["WaitingByPerson", { input: {} }],
+        ["TaskContext", { input: { taskId: task1 } }],
+      ];
+      const mcp = yield* viaMcp(calls);
+      const cli = yield* viaCli(calls);
+      expect(setup.map(([call]) => call)).toEqual([
+        "CreateSource",
+        "CreateProject",
+        "CreateTask",
+        "CreatePerson",
+      ]);
+      const [waiting, context] = mcp.out.slice(setup.length + 1);
+      expect(waiting).toEqual({
+        people: [
+          {
+            personId: person1,
+            name: "Carla",
+            tasks: [],
+            toAsk: [
+              {
+                projectId: website,
+                taskId: task1,
+                title: "Homepage",
+                status: "open",
+                parentId: null,
+              },
+            ],
+          },
+        ],
+      });
+      expect(context).toMatchObject({ task: { toAsk: [person1] } });
+      expect(cli.out).toEqual(mcp.out);
+    }),
+);
 
 it.effect("answers a strong write once Day has it, and lists the write in Day and ActiveDays", () =>
   Effect.gen(function* () {

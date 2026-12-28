@@ -41,7 +41,7 @@ To retry a create safely, resend the same `commandId` (the `--command-id` flag, 
 
 ## Say why: reason, source and session
 
-Every write (each call except `Guide`, `WhoAmI` and the queries) takes these fields in `input`, which land in the activity log with the write:
+Every write (every call but a query) takes these fields in `input`, which land in the activity log with the write:
 
 - `source`: required. The source the write came from, as `{ "sourceId": "<source id>" }`. Read topic `sources` for which one to cite.
 - `reason`: optional. Why you're making the write, when it isn't obvious from the change itself.
@@ -71,13 +71,13 @@ The activity log, `GetSource` and `GetProjectReads` show each `source` with the 
 
 ## Topics
 
-Call `Guide` with a `topic` to read its page: `{ "input": { "topic": "sources" } }`, or `noteit api guide --topic sources`.
+Call `Guide` with a `topic` to read its page: `{ "input": { "topic": "sources" } }`.
 
 Every write takes `spaceId` and no read does, project reads and writes about a project take `projectId`, and writes take `source` (see "Say why"), optional only on `CreateSource`, `LinkSourceToProject`, `UnlinkSourceFromProject`, `LinkSourceToPerson`, `UnlinkSourceFromPerson` and `ChangeSourceKind`. Each topic's page lists its calls, each with its other required fields.
 
 - `projects`: before creating or renaming a project or a section, or finding a project and its tasks. Calls: `CreateProject`, `RenameProject`, `CreateSection`, `RenameSection`, `ReorderSections`, `ListProjects`, `ProjectOutline`.
 - `tasks`: before creating, changing, starting, stopping, completing or reopening a task, setting its priority or revisit date, working with subtasks. Calls: `CreateTask`, `EditTask`, `MoveTask`, `StartTask`, `StopTask`, `CompleteTask`, `ReopenTask`, `SetRevisit`, `SetTaskPriority`, `RevisitsDue`, `UntriagedTasks`.
-- `people`: before adding a person, or marking a task as waiting on someone. Calls: `CreatePerson`, `SetRequestedBy`, `AddWaitingOn`, `ClearWaitingOn`, `ListPeople`, `FindPeople`, `WaitingByPerson`.
+- `people`: before adding a person, marking a task as waiting on someone, or noting a question to ask them. Calls: `CreatePerson`, `SetRequestedBy`, `AddWaitingOn`, `ClearWaitingOn`, `AddToAsk`, `ClearToAsk`, `ListPeople`, `FindPeople`, `WaitingByPerson`.
 - `sources`: before creating a source, before intake from a chat, or before logging a read. Calls: `CreateSource`, `LinkSourceToProject`, `UnlinkSourceFromProject`, `LinkSourceToPerson`, `UnlinkSourceFromPerson`, `ChangeSourceKind`, `LogRead`, `ListSources`, `GetSource`, `GetProjectReads`.
 - `relations`: before working with blockers, follow-ups or related tasks, or picking what can move. Calls: `AddBlocker`, `RemoveBlocker`, `AddFollowUpOf`, `RemoveFollowUpOf`, `AddRelatesTo`, `RemoveRelatesTo`, `ReadyTasks`, `BlockedTasks`.
 - `notes`: before writing or changing notes, attaching files, sending FYIs, or changing a description in place. Calls: `AddNote`, `EditNote`, `ReplaceInNote`, `ReplaceInDescription`, `ReplaceNote`, `AttachFiles`, `DeleteAttachment`, `AddFyi`, `ResolveFyi`, `UploadUrl`, `TaskNotes`, `OpenFyis`.

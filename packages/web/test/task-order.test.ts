@@ -39,6 +39,7 @@ const newOutline = () => {
     sectionId: details.section ?? null,
     parentId: details.parent === undefined ? null : idOf(details.parent),
     requestedBy: [],
+    toAsk: [],
     waitingOn:
       details.waiting === true ? [{ on: { _tag: "Text", text: "A reply" }, followUpOn: null }] : [],
     blockedBy: (details.blockedBy ?? []).map(idOf),
