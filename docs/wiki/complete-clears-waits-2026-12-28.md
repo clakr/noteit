@@ -1,6 +1,6 @@
 # Completing a task clears its waits (2026-12-28)
 
-[#145](https://github.com/clakr/noteit/issues/145), PR #151, merged as `clakr/noteit@d12ce8c`, not yet deployed. Domain only: `CompleteTask`, `ClearWaitingOn` and the guide pages.
+[#145](https://github.com/clakr/noteit/issues/145), PR #151, merged as `clakr/noteit@d12ce8c`, deployed 2026-12-28 from `clakr/noteit@abfc4ab`. Domain only: `CompleteTask`, `ClearWaitingOn` and the guide pages.
 
 ## Built
 - **Completion clears waits:** `CompleteTask`, forced or not, records one `WaitingOnCleared` per wait still on the task, in `waitingOn` order, before `TaskCompleted`. Each clear carries the completion's actor, source, session and reason, and isn't flagged late. Reopening the task doesn't bring the waits back.

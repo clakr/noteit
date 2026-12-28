@@ -1,6 +1,6 @@
 # CompleteTask says when the parent is ready (2026-12-28)
 
-[#144](https://github.com/clakr/noteit/issues/144), PR #150, merged as `clakr/noteit@1ccaeca`, not yet deployed. Domain only: `CompleteTask`'s reply and the `tasks` guide page.
+[#144](https://github.com/clakr/noteit/issues/144), PR #150, merged as `clakr/noteit@1ccaeca`, deployed 2026-12-28 from `clakr/noteit@abfc4ab`. Domain only: `CompleteTask`'s reply and the `tasks` guide page.
 
 ## Built
 - **Reply:** `CompleteTask` replies `{ parentReady }` instead of `null`. `parentReady` is the direct parent's `{ taskId, title }` when that parent isn't completed and has no subtask, at any depth, that isn't completed; otherwise `null`. The project aggregate computes it from the state after the `TaskCompleted` event (`parentReady` in `packages/domain/src/project/project.aggregate.ts`, reusing `openSubtasks`). Receipts store the reply, so a retry with the same `commandId` gets the same reply.

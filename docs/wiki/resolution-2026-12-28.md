@@ -1,6 +1,6 @@
 # Not planned as a completion resolution (2026-12-28)
 
-[#146](https://github.com/clakr/noteit/issues/146), PR #152, merged as `clakr/noteit@30a78a1`, not yet deployed. Domain only: `CompleteTask`, its reads and the guide pages.
+[#146](https://github.com/clakr/noteit/issues/146), PR #152, merged as `clakr/noteit@30a78a1`, deployed 2026-12-28 from `clakr/noteit@abfc4ab`. Domain only: `CompleteTask`, its reads and the guide pages.
 
 ## Built
 - **Resolution:** `CompleteTask` takes an optional `resolution`, `done` (the default) or `notPlanned`, and `TaskCompleted` always records it. One shared `Resolution` schema lives in `packages/domain/src/task/resolution.ts`.

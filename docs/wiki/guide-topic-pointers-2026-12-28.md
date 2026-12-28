@@ -1,6 +1,6 @@
 # Guide: each call points to its topic (2026-12-28)
 
-[#143](https://github.com/clakr/noteit/issues/143), PR #149, merged as `clakr/noteit@0137e44`, not yet deployed. Domain only: call descriptions and the `tasks` guide page.
+[#143](https://github.com/clakr/noteit/issues/143), PR #149, merged as `clakr/noteit@0137e44`, deployed 2026-12-28 from `clakr/noteit@abfc4ab`. Domain only: call descriptions and the `tasks` guide page.
 
 ## Built
 - **Topic pointers:** `toolDescription` (`packages/domain/src/tool-description.ts`) takes the call's topic as a required second argument, typed `GuideTopic | null`, and adds "Read topic `<topic>`." straight after the call's own description, before the Markdown pointer and the example input. Every agent call passes the topic whose page lists it under "Calls". `Guide` and `WhoAmI`, which only the index covers, pass `null` and get no pointer.
