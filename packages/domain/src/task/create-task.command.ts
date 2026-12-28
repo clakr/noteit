@@ -72,6 +72,7 @@ export class CreateTask extends Domain.Command(
         parentId: "<parent task id, optional>",
         source: { sourceId: "<source id>" },
       },
+      { takesMarkdown: true },
     ),
   },
 ) {}

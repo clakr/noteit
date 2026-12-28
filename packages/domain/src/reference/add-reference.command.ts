@@ -92,6 +92,7 @@ export class AddReference extends Domain.Command(
         files: [{ attachmentId: "<uploaded attachment id>", fileName: "<name>" }],
         source: { sourceId: "<source id>" },
       },
+      { takesMarkdown: true },
     ),
   },
 ) {}

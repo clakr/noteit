@@ -71,6 +71,7 @@ export class CompleteTask extends Domain.Command(
         reason: "<why, needed with force>",
         source: { sourceId: "<source id>" },
       },
+      { takesMarkdown: true },
     ),
   },
 ) {}

@@ -66,6 +66,7 @@ export class AddNote extends Domain.Command(
         attachments: [{ attachmentId: "<uploaded attachment id>", fileName: "<name>" }],
         source: { sourceId: "<source id>" },
       },
+      { takesMarkdown: true },
     ),
   },
 ) {}

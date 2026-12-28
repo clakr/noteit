@@ -60,6 +60,7 @@ export class AddFyi extends Domain.Command(
         to: ["<person id>"],
         source: { sourceId: "<source id>" },
       },
+      { takesMarkdown: true },
     ),
   },
 ) {}

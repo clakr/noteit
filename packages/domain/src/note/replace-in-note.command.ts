@@ -60,6 +60,7 @@ export class ReplaceInNote extends Domain.Command(
         replace: "<new text>",
         source: { sourceId: "<source id>" },
       },
+      { takesMarkdown: true },
     ),
   },
 ) {}

@@ -10,6 +10,7 @@ export const GuideTopics = [
   "references",
   "catch-up",
   "activity",
+  "writing",
   "rejections",
 ] as const;
 

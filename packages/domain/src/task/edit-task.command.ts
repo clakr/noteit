@@ -52,6 +52,7 @@ export class EditTask extends Domain.Command(
         description: "<new Markdown, optional>",
         source: { sourceId: "<source id>" },
       },
+      { takesMarkdown: true },
     ),
   },
 ) {}

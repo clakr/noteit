@@ -48,6 +48,7 @@ export class EditNote extends Domain.Command(
         body: "<new Markdown>",
         source: { sourceId: "<source id>" },
       },
+      { takesMarkdown: true },
     ),
   },
 ) {}

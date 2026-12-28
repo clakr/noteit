@@ -93,20 +93,22 @@ describe("Guide", () => {
 
   const propertiesOf = (ast: SchemaAST.AST) =>
     SchemaAST.isObjects(ast) ? ast.propertySignatures : [];
+  const agentCalls = AgentApi.serves.filter((entry) =>
+    AgentCalls.some((call) => call === entry.rpc._tag),
+  );
+  const inputFieldsOf = (entry: (typeof AgentApi.serves)[number]) => {
+    const payload = "payloadSchema" in entry.rpc ? entry.rpc.payloadSchema : undefined;
+    const payloadAst = Schema.isSchema(payload) ? payload.ast : undefined;
+    const input = payloadAst && propertiesOf(payloadAst).find((p) => p.name === "input");
+    return input ? propertiesOf(input.type) : [];
+  };
   const inputs = new Map(
-    AgentApi.serves
-      .filter((entry) => AgentCalls.some((call) => call === entry.rpc._tag))
-      .map((entry) => {
-        const payload = "payloadSchema" in entry.rpc ? entry.rpc.payloadSchema : undefined;
-        const payloadAst = Schema.isSchema(payload) ? payload.ast : undefined;
-        const input = payloadAst && propertiesOf(payloadAst).find((p) => p.name === "input");
-        const fields = input ? propertiesOf(input.type) : [];
-        const named = (optional: boolean) =>
-          fields
-            .filter((p) => SchemaAST.isOptional(p.type) === optional)
-            .map((p) => String(p.name));
-        return [entry.rpc._tag, { required: named(false), optional: named(true) }];
-      }),
+    agentCalls.map((entry) => {
+      const fields = inputFieldsOf(entry);
+      const named = (optional: boolean) =>
+        fields.filter((p) => SchemaAST.isOptional(p.type) === optional).map((p) => String(p.name));
+      return [entry.rpc._tag, { required: named(false), optional: named(true) }];
+    }),
   );
   const callsWhere = (holds: (input: { required: string[]; optional: string[] }) => boolean) =>
     [...inputs]
@@ -183,13 +185,71 @@ describe("Guide", () => {
     });
   });
 
-  it("points only to topics there are", () => {
-    const pages = [GuideIndex, ...Object.values(GuidePages)];
-    const pointed = pages.flatMap((page) =>
-      Array.from(page.matchAll(/read topic `([^`]+)`/g), ([, topic]) => topic),
+  it("points only to topics there are, from the guide and from call descriptions", () => {
+    const texts = [
+      GuideIndex,
+      ...Object.values(GuidePages),
+      ...agentCalls.map((entry) => entry.annotations.description ?? ""),
+    ];
+    const pointed = texts.flatMap((text) =>
+      Array.from(text.matchAll(/read topic `([^`]+)`/gi), ([, topic]) => topic),
     );
     expect(pointed.length).toBeGreaterThan(0);
     expect(pointed.filter((topic) => !GuideTopics.some((known) => known === topic))).toEqual([]);
+  });
+
+  const descriptionsOf = (entry: (typeof AgentApi.serves)[number]) => ({
+    call: entry.rpc._tag,
+    description: entry.annotations.description ?? "",
+    // Effect keeps `annotate` descriptions on the field's type and `annotateKey` ones on its key
+    // context (effect/src/SchemaAST.ts `annotateKey`, `resolveDescription`).
+    fieldDescriptions: inputFieldsOf(entry).flatMap((p) => [
+      SchemaAST.resolveDescription(p.type) ?? "",
+      String(p.type.context?.annotations?.["description"] ?? ""),
+    ]),
+  });
+
+  it("points every write that takes Markdown to topic writing", () => {
+    const takingMarkdown = agentCalls
+      .map(descriptionsOf)
+      .filter(
+        ({ call, description, fieldDescriptions }) =>
+          kindOf(call) === "command" &&
+          [description, ...fieldDescriptions].some((text) => text.includes("Markdown")),
+      );
+    expect(takingMarkdown.length).toBeGreaterThan(0);
+    expect(
+      takingMarkdown
+        .filter(({ description }) => !description.includes("Read topic `writing`"))
+        .map(({ call }) => call),
+    ).toEqual([]);
+  });
+
+  const writeDates = [
+    "`Evidence, 2026-12-20:`",
+    "`## Reactive-step research (2026-12-20)`",
+    "`## Decision (2026-12-20)`",
+    "`## <person> told (2026-12-20)`",
+  ];
+  const statesTheDateRule = (page: string) => /never (write|put) the date/i.test(page);
+
+  it("states the date rule once, on the writing page, with what not to write", () => {
+    expect(writeDates.filter((example) => !GuidePages.writing.includes(example))).toEqual([]);
+    expect(statesTheDateRule(GuidePages.writing)).toBe(true);
+    expect(GuidePages.writing).toContain("a title, description, note, FYI, outcome or reference");
+    expect(
+      [
+        GuideIndex,
+        ...GuideTopics.filter((topic) => topic !== "writing").map((topic) => GuidePages[topic]),
+      ].filter(statesTheDateRule),
+    ).toEqual([]);
+  });
+
+  it("keeps the timestamps on the notes and tasks pages, which point to topic writing for the date rule", () => {
+    expect(GuidePages.notes).toContain("`addedAt`");
+    expect(GuidePages.notes).toContain("`editedAt`");
+    expect(GuidePages.notes).toContain("read topic `writing`");
+    expect(GuidePages.tasks).toContain("read topic `writing`");
   });
 
   describe("Rejections table", () => {
