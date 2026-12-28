@@ -83,11 +83,13 @@ export type ActivityKind = LoggedEvent["_tag"];
 const decodeEvent = Schema.decodeUnknownResult(LoggedEvent);
 
 export interface TaskMention {
+  readonly _tag: "TaskMention";
   readonly taskId: TaskId;
   readonly title: string | undefined;
 }
 
 export interface NoteMention {
+  readonly _tag: "NoteMention";
   readonly noteId: NoteId;
   readonly excerpt: string;
 }
@@ -165,8 +167,7 @@ const waitTarget = (on: WaitTarget): string => (on._tag === "Person" ? "a person
 
 const excerptLength = 40;
 
-const excerptOf = (note: ShownNote): string => {
-  const text = Option.getOrElse(firstLineText(note.body), () => "");
+const excerptOf = (text: string): string => {
   const chars = [...text];
   return chars.length > excerptLength
     ? `${chars.slice(0, excerptLength).join("").trimEnd()}…`
@@ -176,26 +177,25 @@ const excerptOf = (note: ShownNote): string => {
 const noteParts = (
   noteId: NoteId,
   cards: ReadonlyMap<NoteId, ShownNote>,
-): readonly [TextPart, string, string] => {
-  const note = cards.get(noteId);
-  return note === undefined ? ["a note", "", ""] : [{ noteId, excerpt: excerptOf(note) }, "“", "”"];
-};
+): ReadonlyArray<TextPart> =>
+  Option.fromUndefinedOr(cards.get(noteId)).pipe(
+    Option.flatMap((note) => firstLineText(note.body)),
+    Option.match({
+      onNone: () => ["a note"],
+      onSome: (text) => ["“", { _tag: "NoteMention", noteId, excerpt: excerptOf(text) }, "”"],
+    }),
+  );
 
 const replacementText = (
   noteId: NoteId,
   replacedBy: NoteId,
   cards: ReadonlyMap<NoteId, ShownNote>,
-): ReadonlyArray<TextPart> => {
-  const [old, openOld, closeOld] = noteParts(noteId, cards);
-  const [replacement, openNew, closeNew] = noteParts(replacedBy, cards);
-  return [
-    `Note replaced: ${openOld}`,
-    old,
-    `${closeOld} → ${openNew}`,
-    replacement,
-    closeNew,
-  ].filter((part) => part !== "");
-};
+): ReadonlyArray<TextPart> => [
+  "Note replaced: ",
+  ...noteParts(noteId, cards),
+  " → ",
+  ...noteParts(replacedBy, cards),
+];
 
 const textOf = (
   before: FieldValues,
@@ -204,6 +204,7 @@ const textOf = (
   cards: ReadonlyMap<NoteId, ShownNote>,
 ): ReadonlyArray<TextPart> => {
   const mention = (taskId: TaskId): TaskMention => ({
+    _tag: "TaskMention",
     taskId,
     title: onPage.knownTitles.get(taskId),
   });
@@ -334,17 +335,23 @@ export const activityLines = (
       : Result.failVoid,
   );
   const decoded = Arr.filterMap(applied, ({ entry, index, event }) =>
-    Result.map(decodeEvent(event), (logged) => ({ entry, index, event: logged })),
+    Result.map(decodeEvent(event), (logged) => ({
+      entry,
+      index,
+      event: logged,
+      card: cardOf(logged, onPage.notes),
+    })),
   );
   const cards = new Map(
-    Arr.getSomes(decoded.map(({ event }) => cardOf(event, onPage.notes))).map(
-      (note): readonly [NoteId, ShownNote] => [note.noteId, note],
-    ),
+    Arr.getSomes(decoded.map(({ card }) => card)).map((note): readonly [NoteId, ShownNote] => [
+      note.noteId,
+      note,
+    ]),
   );
   const [, lines] = Arr.mapAccum(
     decoded,
     fieldsBeforeCreated,
-    (before, { entry, index, event }): readonly [FieldValues, ActivityLine] => [
+    (before, { entry, index, event, card }): readonly [FieldValues, ActivityLine] => [
       replay(before, event),
       {
         key: String(index),
@@ -355,7 +362,7 @@ export const activityLines = (
           onNone: () => ({}),
           onSome: (change) => ({ change }),
         }),
-        ...Option.match(cardOf(event, onPage.notes), {
+        ...Option.match(card, {
           onNone: () => ({}),
           onSome: (note) => ({ note }),
         }),

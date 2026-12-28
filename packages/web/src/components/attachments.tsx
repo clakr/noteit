@@ -1,4 +1,4 @@
-import { type AttachmentRef, attachmentPath } from "@noteit/domain/note/attachment-path";
+import { type AttachmentScope, attachmentPath } from "@noteit/domain/note/attachment-path";
 import type { AttachmentRecord } from "@noteit/domain/note/note";
 import { isImage } from "@noteit/domain/note/upload-rules";
 import { IconChevronLeft, IconChevronRight, IconExternalLink, IconX } from "@tabler/icons-react";
@@ -136,7 +136,7 @@ export function Attachments({
   at,
   attachments,
 }: {
-  at: Omit<AttachmentRef, "attachmentId">;
+  at: AttachmentScope;
   attachments: ReadonlyArray<AttachmentRecord>;
 }) {
   const [cursor, setCursor] = useState<Option.Option<{ index: number; open: boolean }>>(

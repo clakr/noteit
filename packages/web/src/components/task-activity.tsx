@@ -1,4 +1,4 @@
-import type { AttachmentRef } from "@noteit/domain/note/attachment-path";
+import type { AttachmentScope } from "@noteit/domain/note/attachment-path";
 import type { NoteId } from "@noteit/domain/note/note.id";
 import type { ShownNote } from "@noteit/domain/note/shown-note";
 import type { TaskContextResult } from "@noteit/domain/task/task-context.query";
@@ -23,12 +23,12 @@ import { createTimelineController } from "@ui-sdk/react/timeline";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { type ReactElement, type ReactNode, useEffect, useId, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   type ActivityKind,
   type ActivityLine,
-  type BodyChange as ActivityBodyChange,
+  type BodyChange,
   aboutOf,
   activityLines,
   shownToReach,
@@ -138,6 +138,44 @@ const toggled = (
 
 const noteAnchor = (noteId: NoteId): string => `note-${noteId}`;
 
+function Part({
+  part,
+  onJump,
+}: {
+  part: TextPart;
+  onJump: (noteId: NoteId) => void;
+}): ReactElement | string {
+  if (typeof part === "string") return part;
+  switch (part._tag) {
+    case "NoteMention":
+      return (
+        <a
+          href={`#${noteAnchor(part.noteId)}`}
+          className="underline underline-offset-2"
+          onClick={(event) => {
+            event.preventDefault();
+            onJump(part.noteId);
+          }}
+        >
+          {part.excerpt}
+        </a>
+      );
+    case "TaskMention":
+      return part.title === undefined ? (
+        <Link {...taskIdLink(part.taskId)} className="underline underline-offset-2">
+          a task
+        </Link>
+      ) : (
+        <Link
+          {...taskLink({ taskId: part.taskId, title: part.title })}
+          className="underline underline-offset-2"
+        >
+          {part.title}
+        </Link>
+      );
+  }
+}
+
 function LineText({
   parts,
   onJump,
@@ -145,35 +183,7 @@ function LineText({
   parts: ReadonlyArray<TextPart>;
   onJump: (noteId: NoteId) => void;
 }) {
-  return parts.map((part, index) =>
-    typeof part === "string" ? (
-      part
-    ) : "noteId" in part ? (
-      <a
-        key={index}
-        href={`#${noteAnchor(part.noteId)}`}
-        className="underline underline-offset-2"
-        onClick={(event) => {
-          event.preventDefault();
-          onJump(part.noteId);
-        }}
-      >
-        {part.excerpt}
-      </a>
-    ) : part.title === undefined ? (
-      <Link key={index} {...taskIdLink(part.taskId)} className="underline underline-offset-2">
-        a task
-      </Link>
-    ) : (
-      <Link
-        key={index}
-        {...taskLink({ taskId: part.taskId, title: part.title })}
-        className="underline underline-offset-2"
-      >
-        {part.title}
-      </Link>
-    ),
-  );
+  return parts.map((part, index) => <Part key={index} part={part} onJump={onJump} />);
 }
 
 function RevealButton({
@@ -201,7 +211,7 @@ function RevealButton({
   );
 }
 
-function BodyChange({ change }: { change: ActivityBodyChange }) {
+function BodyChangeToggle({ change }: { change: BodyChange }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
@@ -235,7 +245,7 @@ function NoteAtEntry({
   highlighted,
 }: {
   note: ShownNote;
-  at: Omit<AttachmentRef, "attachmentId">;
+  at: AttachmentScope;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   highlighted: boolean;
@@ -246,7 +256,7 @@ function NoteAtEntry({
   return (
     <div className="col-start-2 my-1 flex flex-col gap-2">
       <div className="flex items-baseline gap-2">
-        <span className="text-sm text-muted-foreground">Out of date note</span>
+        <span className="text-sm text-muted-foreground">Replaced note</span>
         <RevealButton open={open} controls={id} onClick={() => onOpenChange(!open)}>
           {open ? "Hide" : "Show"}
         </RevealButton>
@@ -292,7 +302,7 @@ function ActivityTimeline({
   at,
 }: {
   lines: ReadonlyArray<ActivityLine>;
-  at: Omit<AttachmentRef, "attachmentId">;
+  at: AttachmentScope;
 }) {
   const now = useNow();
   const [expanded, setExpanded] = useState<ReadonlySet<NoteId>>(new Set());
@@ -349,7 +359,7 @@ function ActivityTimeline({
             </TimelineTitle>
             {line.note !== undefined && noteAt(line.note)}
             <EntryDetails line={line} now={now} />
-            {line.change !== undefined && <BodyChange change={line.change} />}
+            {line.change !== undefined && <BodyChangeToggle change={line.change} />}
           </TimelineItem>
         ))}
       </Timeline>
@@ -377,7 +387,7 @@ export function TaskActivity({
 }: {
   reads: NoteitReads;
   context: TaskContextResult;
-  at: Omit<AttachmentRef, "attachmentId">;
+  at: AttachmentScope;
 }) {
   const taskId = context.task.taskId;
   const activity = useQuery(taskActivity(reads, taskId));

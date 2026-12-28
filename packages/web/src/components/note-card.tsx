@@ -1,4 +1,4 @@
-import type { AttachmentRef } from "@noteit/domain/note/attachment-path";
+import type { AttachmentScope } from "@noteit/domain/note/attachment-path";
 import type { ShownNote } from "@noteit/domain/note/shown-note";
 import { cn } from "cn";
 import { Attachments } from "@/components/attachments.tsx";
@@ -13,7 +13,7 @@ export function NoteCard({
   highlighted = false,
 }: {
   note: ShownNote;
-  at: Omit<AttachmentRef, "attachmentId">;
+  at: AttachmentScope;
   className?: string;
   highlighted?: boolean;
 }) {

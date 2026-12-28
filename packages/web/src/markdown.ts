@@ -73,6 +73,7 @@ const plainText = (node: TextNode): string =>
       : node.children.map(plainText).join("");
 
 export const firstLineText = (markdown: string): Option.Option<string> =>
-  Arr.findFirst(markdown.split("\n"), (line) =>
-    Option.liftPredicate(plainText(markdownToMdast(line)).trim(), (text) => text !== ""),
+  Arr.findFirst(markdown.split("\n"), (line) => line.trim() !== "").pipe(
+    Option.map((line) => plainText(markdownToMdast(line)).trim()),
+    Option.filter((text) => text !== ""),
   );

@@ -14,7 +14,7 @@ import { TaskId } from "@noteit/domain/task/task.id";
 import type { CopiedProfile } from "@noteit/domain/user/profile";
 import { UserId } from "@noteit/domain/user/user.id";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { focusManager } from "@tanstack/react-query";
 import * as DateTime from "effect/DateTime";
@@ -285,6 +285,14 @@ const treeItem = (name: string) =>
     .find((item) => item.querySelector("[data-slot=tree-label]")?.textContent?.includes(name));
 
 const page = async () => within(await screen.findByRole("main"));
+
+const found = <T,>(value: T | null | undefined, what: string): T => {
+  if (value === null || value === undefined) throw new Error(`Found no ${what}`);
+  return value;
+};
+
+const timelineItemOf = (element: Element) =>
+  found(element.closest<HTMLElement>("[data-slot=timeline-item]"), "timeline item");
 
 const sidebar = async () => {
   await screen.findByRole("main");
@@ -2392,6 +2400,8 @@ describe("task page", () => {
       fakeReads({ TaskContext: () => Effect.succeed(mockupsContext("", [])) }),
     );
     expect(await screen.findByText("No description.")).toBeTruthy();
+    await screen.findByRole("list", { name: "Activity" });
+    expect(screen.queryByText("No notes yet.")).toBeNull();
   });
 
   it("moves to the task's current address without a new history entry", async () => {
@@ -2541,8 +2551,7 @@ describe("activity", () => {
     const item = (await activity())
       .getAllByRole("listitem")
       .find((each) => each.querySelector("[data-slot=timeline-title]")?.textContent === title);
-    expect(item).toBeDefined();
-    return item!;
+    return found(item, `entry titled ${title}`);
   };
   const detailsOf = (item: HTMLElement) =>
     item.querySelector("[data-slot=timeline-description]")?.parentElement?.textContent;
@@ -2611,11 +2620,16 @@ describe("activity", () => {
       applied({ _tag: "TaskStarted", taskId: mockups }),
       applied({ _tag: "TaskStopped", taskId: mockups }),
     ]).flat();
-    open(
-      `/tasks/${mockups}`,
-      withLog([[applied(created), applied(noteAdded(note1, "First sketch")), ...flips]], {
-        notes: [shownNote(note1, "First sketch")],
-      }),
+    const history = createMemoryHistory({
+      initialEntries: [`/tasks/${mockups}/draw-mockups?removed=show`],
+    });
+    render(
+      <App
+        reads={withLog([[applied(created), applied(noteAdded(note1, "First sketch")), ...flips]], {
+          notes: [shownNote(note1, "First sketch")],
+        })}
+        history={history}
+      />,
     );
     const list = await activity();
     const items = () => list.getAllByRole("listitem");
@@ -2627,12 +2641,15 @@ describe("activity", () => {
     expect(items()).toHaveLength(15);
     await waitFor(() => expect(document.activeElement).toBe(items()[5]));
     expect(status.textContent).toBe("10 more entries shown");
+    expect(history.location.search).toBe("?removed=show");
     expect(items()[14]?.textContent).toContain("First sketch");
 
     await user.click(screen.getByRole("button", { name: "Show all (16)" }));
     expect(items()).toHaveLength(16);
     await waitFor(() => expect(document.activeElement).toBe(items()[15]));
     expect(status.textContent).toBe("1 more entry shown");
+    expect(history.location.search).toBe("?removed=show");
+    expect(history.length).toBe(1);
     expect(screen.queryByRole("button", { name: "Show 10 more" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Show all/ })).toBeNull();
   });
@@ -2674,12 +2691,12 @@ describe("activity", () => {
         await itemTitled("Note replaced: “Use the blue palette” → “Use the green palette”"),
       );
       expect(list.getAllByRole("listitem")).toHaveLength(5);
-      expect(list.queryByText("Out of date note")).toBeNull();
+      expect(list.queryByText("Replaced note")).toBeNull();
 
       await user.click(replaced.getByRole("link", { name: "Use the blue palette" }));
       const items = list.getAllByRole("listitem");
       expect(items).toHaveLength(9);
-      const card = items[8]!;
+      const card = found(items[8], "ninth entry");
       expect(within(card).getByText("Use the blue palette")).toBeTruthy();
       expect(within(card).getByRole("button", { name: "Hide" })).toBeTruthy();
       expect(scrolledIntoView.mock.contexts).toEqual([card]);
@@ -2692,6 +2709,34 @@ describe("activity", () => {
       expect(document.activeElement).toBe(items[1]);
     },
   );
+
+  it("clears a jumped-to card's highlight after 2 seconds", async () => {
+    open(
+      `/tasks/${mockups}`,
+      withLog(
+        [
+          [
+            applied(created),
+            applied(noteAdded(green, "Use the green palette")),
+            applied({ _tag: "NoteReplaced", taskId: mockups, noteId: blue, replacedBy: green }),
+          ],
+        ],
+        { notes: [shownNote(green, "Use the green palette")] },
+      ),
+    );
+    const replaced = await itemTitled("Note replaced: a note → “Use the green palette”");
+    const card = found(
+      (await itemTitled("Note added")).querySelector("[data-slot=card]"),
+      "green card",
+    );
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fireEvent.click(within(replaced).getByRole("link", { name: "Use the green palette" }));
+    expect(card.hasAttribute("data-highlighted")).toBe(true);
+    act(() => vi.advanceTimersByTime(1999));
+    expect(card.hasAttribute("data-highlighted")).toBe(true);
+    act(() => vi.advanceTimersByTime(1));
+    expect(card.hasAttribute("data-highlighted")).toBe(false);
+  });
 
   it("shows title and priority changes from their previous value", async () => {
     open(
@@ -3514,7 +3559,7 @@ describe("note times", () => {
   });
 });
 
-describe("out-of-date notes", () => {
+describe("replaced notes", () => {
   const added = (iso: string) => DateTime.makeUnsafe(iso);
   const version = (
     noteId: NoteId,
@@ -3540,9 +3585,7 @@ describe("out-of-date notes", () => {
   const reads = () => fakeReads({ TaskContext: () => Effect.succeed(mockupsContext("", notes)) });
   const entryOf = async (text: string) => {
     const list = within(await screen.findByRole("list", { name: "Activity" }));
-    const item = (await list.findByText(text)).closest<HTMLElement>("[data-slot=timeline-item]");
-    expect(item).not.toBeNull();
-    return within(item!);
+    return within(timelineItemOf(await list.findByText(text)));
   };
 
   it("collapses each to a muted line at its own entry, with Show and Hide", async () => {
@@ -3553,11 +3596,11 @@ describe("out-of-date notes", () => {
     expect(list.getByText("Fonts are settled")).toBeTruthy();
     expect(list.queryByText("Use the teal palette")).toBeNull();
     expect(list.queryByText("Use the blue palette")).toBeNull();
-    const collapsed = list.getAllByText("Out of date note");
+    const collapsed = list.getAllByText("Replaced note");
     expect(collapsed).toHaveLength(2);
     for (const line of collapsed) expect(line.className).toContain("text-muted-foreground");
 
-    const teal = within(collapsed[0]!.closest<HTMLElement>("[data-slot=timeline-item]")!);
+    const teal = within(timelineItemOf(found(collapsed[0], "replaced note")));
     const show = teal.getByRole("button", { name: "Show" });
     expect(show.getAttribute("aria-expanded")).toBe("false");
     await user.click(show);
@@ -3576,7 +3619,7 @@ describe("out-of-date notes", () => {
     open(`/tasks/${mockups}?outdated=show`, reads());
     const list = within(await screen.findByRole("list", { name: "Activity" }));
     await list.findByText("Use the green palette");
-    expect(list.getAllByText("Out of date note")).toHaveLength(2);
+    expect(list.getAllByText("Replaced note")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: "View options" })).toBeNull();
     expect(screen.queryByRole("list", { name: "Earlier versions" })).toBeNull();
   });

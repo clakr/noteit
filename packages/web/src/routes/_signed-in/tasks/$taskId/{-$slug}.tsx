@@ -1,4 +1,4 @@
-import type { AttachmentRef } from "@noteit/domain/note/attachment-path";
+import type { AttachmentScope } from "@noteit/domain/note/attachment-path";
 import type { Reference } from "@noteit/domain/reference/reference";
 import type { TaskContextResult } from "@noteit/domain/task/task-context.query";
 import { TaskId } from "@noteit/domain/task/task.id";
@@ -197,13 +197,7 @@ function ViewOptions({
   );
 }
 
-function ReferenceEntry({
-  reference,
-  at,
-}: {
-  reference: Reference;
-  at: Omit<AttachmentRef, "attachmentId">;
-}) {
+function ReferenceEntry({ reference, at }: { reference: Reference; at: AttachmentScope }) {
   return (
     <Card className={reference.removed ? "text-muted-foreground" : undefined}>
       <CardContent className="flex flex-col gap-2">
@@ -241,7 +235,7 @@ function References({
   at,
 }: {
   references: ReadonlyArray<Reference>;
-  at: Omit<AttachmentRef, "attachmentId">;
+  at: AttachmentScope;
 }) {
   if (references.length === 0) return null;
   return (

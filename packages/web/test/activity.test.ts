@@ -144,16 +144,21 @@ describe("activityLines replacements", () => {
       ],
       [red, blue, unseen],
     );
-    const blueMention = { noteId: bluePalette, excerpt: "Use blue" };
+    const toBlue = ["“", { _tag: "NoteMention", noteId: bluePalette, excerpt: "Use blue" }, "”"];
     expect(lines.slice(0, 3).map((line) => line.text)).toEqual([
-      ["Note replaced: ", "a note", " → “", blueMention, "”"],
-      ["Note replaced: ", "a note", " → “", blueMention, "”"],
+      ["Note replaced: ", "a note", " → ", ...toBlue],
+      ["Note replaced: ", "a note", " → ", ...toBlue],
       [
-        "Note replaced: “",
-        { noteId: palette, excerpt: "Use the red palette for every page heade…" },
-        "” → “",
-        blueMention,
+        "Note replaced: ",
+        "“",
+        {
+          _tag: "NoteMention",
+          noteId: palette,
+          excerpt: "Use the red palette for every page heade…",
+        },
         "”",
+        " → ",
+        ...toBlue,
       ],
     ]);
   });
@@ -175,5 +180,31 @@ describe("shownToReach", () => {
     expect(shownToReach(lines, 5, bluePalette)).toBe(5);
     expect(shownToReach(lines, 9, palette)).toBe(9);
     expect(shownToReach(lines, 5, forgotten)).toBe(5);
+  });
+});
+
+describe("activityLines empty excerpts", () => {
+  it("names a note whose first line has no text as a plain note, without a link", () => {
+    const picture = note(palette, "![](https://example.com/sketch.png)\nThe sketch", {
+      replacedBy: bluePalette,
+    });
+    const blue = note(bluePalette, "Use blue");
+    const lines = linesOf(
+      [
+        created,
+        { _tag: "NoteAdded", taskId, noteId: palette, body: picture.body },
+        { _tag: "NoteAdded", taskId, noteId: bluePalette, body: blue.body },
+        { _tag: "NoteReplaced", taskId, noteId: palette, replacedBy: bluePalette },
+      ],
+      [picture, blue],
+    );
+    expect(lines[0]?.text).toEqual([
+      "Note replaced: ",
+      "a note",
+      " → ",
+      "“",
+      { _tag: "NoteMention", noteId: bluePalette, excerpt: "Use blue" },
+      "”",
+    ]);
   });
 });

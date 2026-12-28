@@ -12,6 +12,7 @@ export const AttachmentRef = Schema.Struct({
   attachmentId: AttachmentId,
 });
 export type AttachmentRef = typeof AttachmentRef.Type;
+export type AttachmentScope = Omit<AttachmentRef, "attachmentId">;
 
 export const attachmentPath = ({ spaceId, projectId, taskId, attachmentId }: AttachmentRef) =>
   AttachmentPathPrefix +
