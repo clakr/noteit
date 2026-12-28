@@ -1,12 +1,18 @@
 import { type AttachmentRef, attachmentPath } from "@noteit/domain/note/attachment-path";
 import type { AttachmentRecord } from "@noteit/domain/note/note";
 import { isImage } from "@noteit/domain/note/upload-rules";
-import { IconChevronLeft, IconChevronRight, IconExternalLink } from "@tabler/icons-react";
+import { IconChevronLeft, IconChevronRight, IconExternalLink, IconX } from "@tabler/icons-react";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import { type MouseEvent, type ReactNode, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 const isPlainClick = (event: MouseEvent) =>
@@ -62,14 +68,15 @@ function ImageViewer({
   return (
     <DialogContent
       initialFocus="content"
-      className="w-max max-w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-2rem)]"
+      showCloseButton={false}
+      className="w-max max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0 sm:max-w-[calc(100vw-2rem)]"
       onKeyDown={(event) => {
         if (event.key === "ArrowLeft") previous();
         if (event.key === "ArrowRight") next();
       }}
     >
-      <DialogHeader className="min-w-0 flex-row items-center gap-2 pe-16">
-        <DialogTitle className="truncate">{image.fileName}</DialogTitle>
+      <DialogHeader className="min-w-0 flex-row items-center gap-1 border-b py-2 ps-4 pe-2">
+        <DialogTitle className="min-w-0 flex-1 truncate">{image.fileName}</DialogTitle>
         <Tooltip>
           <TooltipTrigger
             render={
@@ -86,8 +93,12 @@ function ImageViewer({
           </TooltipTrigger>
           <TooltipContent>Open original</TooltipContent>
         </Tooltip>
+        <DialogClose render={<Button variant="ghost" size="icon-sm" />}>
+          <IconX />
+          <span className="sr-only">Close</span>
+        </DialogClose>
       </DialogHeader>
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2 bg-muted/40 p-2">
         {images.length > 1 && (
           <StepButton label="Previous image" disabled={!hasPrevious} onClick={previous}>
             <IconChevronLeft />
@@ -105,7 +116,10 @@ function ImageViewer({
         )}
       </div>
       {images.length > 1 && (
-        <p aria-live="polite" className="text-center text-muted-foreground tabular-nums">
+        <p
+          aria-live="polite"
+          className="border-t py-2 text-center text-muted-foreground tabular-nums"
+        >
           <span aria-hidden>
             {index + 1} / {images.length}
           </span>
