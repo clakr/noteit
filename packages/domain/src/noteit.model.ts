@@ -37,6 +37,9 @@ import { Source } from "./source/source.aggregate.ts";
 import { SourceKindHistory } from "./source/source-kind-history.view.ts";
 import { SourceList } from "./source/source-list.view.ts";
 import { LoginIdentity } from "./user/login-identity.aggregate.ts";
+import { ActiveDays, ActiveDaysLive } from "./day/active-days.query.ts";
+import { DayActivity } from "./day/day-activity.view.ts";
+import { Day, DayLive } from "./day/day.query.ts";
 import { UserProfile } from "./user/user-profile.view.ts";
 import { WhoAmI, WhoAmILive } from "./user/who-am-i.query.ts";
 
@@ -58,6 +61,7 @@ export class Noteit extends Domain.Model("Noteit", {
     ProjectReads,
     TaskActivity,
     UserProfile,
+    DayActivity,
   ],
   policies: [AttachmentFiling],
   queries: [
@@ -80,6 +84,8 @@ export class Noteit extends Domain.Model("Noteit", {
     ListSources,
     GetSource,
     GetProjectReads,
+    Day,
+    ActiveDays,
   ],
 }) {}
 
@@ -103,5 +109,7 @@ export const NoteitHandlers = Layer.mergeAll(
   ListSourcesLive,
   GetSourceLive,
   GetProjectReadsLive,
+  DayLive,
+  ActiveDaysLive,
   AttachmentFilingLive,
 );

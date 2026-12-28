@@ -83,5 +83,5 @@ Send a command as `AgentApi_<Call>_send` and a query as `AgentApi_<Call>_ask`. E
 - `notes`: before writing or changing notes, attaching files, sending FYIs, or changing a description in place. Calls: `AddNote`, `EditNote`, `ReplaceInNote`, `ReplaceInDescription`, `ReplaceNote`, `AttachFiles`, `DeleteAttachment`, `AddFyi`, `ResolveFyi`, `UploadUrl`, `TaskNotes`, `OpenFyis`.
 - `references`: before recording material a task's work used, such as data from a website or a file. Calls: `AddReference`, `RemoveReference`.
 - `catch-up`: before working on a task, to read what `TaskContext` answers. Calls: `TaskContext`.
-- `activity`: before reading a task's activity log. Calls: `TaskActivityLog`.
+- `activity`: before reading a task's activity log, or what happened on a day. Calls: `TaskActivityLog`, `Day`, `ActiveDays`.
 - `rejections`: after a call is rejected, for what each rejection means and how to fix the call.

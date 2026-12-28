@@ -11,6 +11,7 @@ import { AgentMcp } from "@noteit/server/agent-mcp";
 import { McpProtocol, McpTest } from "effect/ai";
 import * as Command from "effect/cli/Command";
 import * as Console from "effect/Console";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { apiCommand } from "../src/api-command.ts";
@@ -55,6 +56,8 @@ const queries: ReadonlyArray<string> = [
   "ListSources",
   "GetSource",
   "GetProjectReads",
+  "Day",
+  "ActiveDays",
 ];
 
 const session = { harness: "<harness>", sessionId: "<session id>" };
@@ -708,6 +711,37 @@ it.effect("still answers an old read that sends spaceId and projectId, as it ans
     expect(
       mcp.old.filter((answer) => typeof answer !== "object" || "_tag" in (answer ?? {})),
     ).toEqual([]);
+  }),
+);
+
+it.effect("answers a strong write once Day has it, and lists the write in Day and ActiveDays", () =>
+  Effect.gen(function* () {
+    const on = DateTime.formatIsoDateUtc(DateTime.nowUnsafe());
+    const calls: Calls = [
+      ...setup,
+      ["Day", { input: { on, timeZone: "UTC" } }],
+      ["ActiveDays", { input: { month: on.slice(0, 7), timeZone: "UTC" } }],
+    ];
+    const mcp = (yield* viaMcp(calls)).out.slice(setup.length);
+    const cli = (yield* viaCli(calls)).out.slice(setup.length);
+    expect(setup.map(([call]) => call)).toContain("CreateTask");
+    expect(mcp).toEqual([
+      {
+        tasksCreated: [
+          {
+            taskId: task1,
+            title: "Homepage",
+            projectId: website,
+            projectName: "Website",
+            at: "<at>",
+          },
+        ],
+        tasksCompleted: [],
+        notesAdded: [],
+      },
+      { days: [on] },
+    ]);
+    expect(cli).toEqual(mcp);
   }),
 );
 
