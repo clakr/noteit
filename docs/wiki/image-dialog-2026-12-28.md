@@ -1,6 +1,6 @@
 # Image dialog (2026-12-28)
 
-[#155](https://github.com/clakr/noteit/issues/155). Web only: clicking an image on a note or a reference opens it in a dialog.
+[#155](https://github.com/clakr/noteit/issues/155), PR #157, merged as `clakr/noteit@11d36db`. Web only: clicking an image on a note or a reference opens it in a dialog.
 
 ## Built
 - **Dialog:** `packages/web/src/components/ui/dialog.tsx`, from `shadcn add dialog` with the project's preset, on `@ui-sdk/react/dialog` like `sheet.tsx`, with `z-50` added as in `sheet.tsx`.
