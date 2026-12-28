@@ -16,6 +16,7 @@ import { UserId } from "@noteit/domain/user/user.id";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { focusManager } from "@tanstack/react-query";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { RpcClientDefect, RpcClientError } from "effect/rpc/RpcClientError";
@@ -2135,14 +2136,15 @@ describe("task page", () => {
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
   });
 
+  const attachment = (attachmentId: string, fileName: string, contentType: string) => ({
+    attachmentId: AttachmentId.make(attachmentId),
+    fileName,
+    contentType,
+    size: 1024,
+    deleted: false,
+  });
+
   it("shows image attachments as thumbnails that link to the original, and PDFs as links", async () => {
-    const attachment = (attachmentId: string, fileName: string, contentType: string) => ({
-      attachmentId: AttachmentId.make(attachmentId),
-      fileName,
-      contentType,
-      size: 1024,
-      deleted: false,
-    });
     open(
       `/tasks/${mockups}`,
       fakeReads({
@@ -2194,34 +2196,25 @@ describe("task page", () => {
   });
 
   describe("image dialog", () => {
-    const image = (attachmentId: string, fileName: string, contentType = "image/png") => ({
-      attachmentId: AttachmentId.make(attachmentId),
-      fileName,
-      contentType,
-      size: 1024,
-      deleted: false,
-    });
     const pathOf = (attachmentId: string) =>
       `/attachments/u-ana/${website}/${mockups}/${attachmentId}`;
-    const noteWith = (attachments: ReadonlyArray<ReturnType<typeof image>>) =>
-      fakeReads({
-        TaskContext: () =>
-          Effect.succeed(
-            mockupsContext("", [
-              {
-                noteId: note1,
-                body: "Mockups",
-                late: false,
-                attachments,
-                fyi: null,
-                replacedBy: null,
-                addedAt: null,
-                editedAt: null,
-              },
-            ]),
-          ),
-      });
-    const twoImages = [image(homeAttachment, "home.png"), image(menuAttachment, "menu.jpg")];
+    const contextWith = (attachments: ReadonlyArray<ReturnType<typeof attachment>>) =>
+      mockupsContext("", [
+        {
+          noteId: note1,
+          body: "Mockups",
+          late: false,
+          attachments,
+          fyi: null,
+          replacedBy: null,
+          addedAt: null,
+          editedAt: null,
+        },
+      ]);
+    const noteWith = (attachments: ReadonlyArray<ReturnType<typeof attachment>>) =>
+      fakeReads({ TaskContext: () => Effect.succeed(contextWith(attachments)) });
+    const home = attachment(homeAttachment, "home.png", "image/png");
+    const twoImages = [home, attachment(menuAttachment, "menu.jpg", "image/jpeg")];
 
     it("opens a clicked thumbnail in a dialog titled with its file name, its position and a link to the original", async () => {
       const user = userEvent.setup();
@@ -2240,7 +2233,10 @@ describe("task page", () => {
 
     it("moves between the note's images with previous, next and the arrow keys, without wrapping", async () => {
       const user = userEvent.setup();
-      open(`/tasks/${mockups}`, noteWith([...twoImages, image(quoteAttachment, "quote.png")]));
+      open(
+        `/tasks/${mockups}`,
+        noteWith([...twoImages, attachment(quoteAttachment, "quote.png", "image/png")]),
+      );
       const main = await page();
       await user.click(await main.findByRole("link", { name: "View home.png" }));
       const shown = async (fileName: string, position: string) => {
@@ -2248,10 +2244,10 @@ describe("task page", () => {
         expect(dialog.getByText(position)).toBeTruthy();
         return dialog;
       };
-      const disabled = (dialog: ReturnType<typeof within>, name: string) =>
-        dialog.getByRole("button", { name }).matches(":disabled");
       const button = (dialog: ReturnType<typeof within>, name: string) =>
         dialog.getByRole("button", { name });
+      const disabled = (dialog: ReturnType<typeof within>, name: string) =>
+        button(dialog, name).matches(":disabled");
       const first = await shown("home.png", "1 / 3");
       expect(disabled(first, "Previous image")).toBe(true);
       await user.keyboard("{ArrowLeft}");
@@ -2272,12 +2268,39 @@ describe("task page", () => {
 
     it("hides previous and next for a single image", async () => {
       const user = userEvent.setup();
-      open(`/tasks/${mockups}`, noteWith([image(homeAttachment, "home.png")]));
+      open(`/tasks/${mockups}`, noteWith([home]));
       await user.click(await (await page()).findByRole("link", { name: "View home.png" }));
       const dialog = within(await screen.findByRole("dialog", { name: "home.png" }));
       expect(dialog.getByText("1 / 1")).toBeTruthy();
       expect(dialog.queryByRole("button", { name: "Previous image" })).toBeNull();
       expect(dialog.queryByRole("button", { name: "Next image" })).toBeNull();
+    });
+
+    it("closes when a refresh removes the image it shows, and stays closed when it comes back", async () => {
+      const user = userEvent.setup();
+      let attachments = twoImages;
+      open(
+        `/tasks/${mockups}`,
+        fakeReads({ TaskContext: () => Effect.sync(() => contextWith(attachments)) }),
+      );
+      await user.click(await (await page()).findByRole("link", { name: "View menu.jpg" }));
+      await screen.findByRole("dialog", { name: "menu.jpg" });
+      const refresh = async (next: typeof attachments) => {
+        attachments = next;
+        act(() => {
+          focusManager.setFocused(false);
+          focusManager.setFocused(true);
+        });
+        await waitFor(() =>
+          expect(screen.getByRole("main").querySelectorAll("[aria-label='Images'] li").length).toBe(
+            next.length,
+          ),
+        );
+      };
+      await refresh([home]);
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      await refresh(twoImages);
+      expect(screen.queryByRole("dialog")).toBeNull();
     });
 
     it("closes on Esc", async () => {
