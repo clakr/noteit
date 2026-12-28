@@ -12,6 +12,7 @@ import { NoteId } from "../note/note.id.ts";
 import { type Active, Project, type Task } from "../project/project.aggregate.ts";
 import { ProjectId, projectKey } from "../project/project.id.ts";
 import { Session } from "../session.middleware.ts";
+import { Resolution } from "../task/resolution.ts";
 import { TaskStatus } from "../task/task-status.ts";
 import { TaskId } from "../task/task.id.ts";
 import { TimeZone } from "../time-zone.ts";
@@ -27,6 +28,10 @@ export const DayTask = Schema.Struct({
   at: Schema.DateTimeUtc,
 });
 export const DayTaskWithStatus = Schema.Struct({ ...DayTask.fields, status: TaskStatus });
+export const DayCompletion = Schema.Struct({
+  ...DayTaskWithStatus.fields,
+  resolution: Resolution,
+});
 export const DayNote = Schema.Struct({
   ...DayTask.fields,
   noteId: NoteId,
@@ -90,7 +95,7 @@ export class Day extends Domain.Query(
     },
     success: Schema.Struct({
       tasksCreated: Schema.Array(DayTaskWithStatus),
-      tasksCompleted: Schema.Array(DayTaskWithStatus),
+      tasksCompleted: Schema.Array(DayCompletion),
       notesAdded: Schema.Array(DayNote),
     }),
     waitsFor: [DayActivity, ProjectList],
@@ -100,7 +105,7 @@ export class Day extends Domain.Query(
     description: toolDescription(
       "What happened on one day across all your projects, by every actor: the tasks created, every completion recorded (even if the task was reopened later) and the notes added that day, FYIs and late notes included, each newest first. " +
         "The day runs from midnight to midnight in timeZone; nothing stores the user's timezone, so pass it. A note edited that day counts only on the day it was added. " +
-        "It answers { tasksCreated, tasksCompleted, notesAdded }, each entry { taskId, title, projectId, projectName, at }; created tasks and completions add the task's status now, notes add noteId and body. Titles, names, status and bodies are as they are now.",
+        "It answers { tasksCreated, tasksCompleted, notesAdded }, each entry { taskId, title, projectId, projectName, at }; created tasks and completions add the task's status now, completions also the resolution that completion recorded, notes add noteId and body. Titles, names, status and bodies are as they are now.",
       "activity",
       { on: "<YYYY-MM-DD>", timeZone: "<IANA timezone, such as Europe/Berlin>" },
     ),
@@ -135,7 +140,8 @@ export const DayLive = Day.toLayer(
           projectsOnDay,
           isOn,
           (writes) => writes.tasksCompleted,
-          (entry, task) => Option.some({ ...entry, status: task.status }),
+          (entry, task, write) =>
+            Option.some({ ...entry, status: task.status, resolution: write.resolution }),
         ),
         notesAdded: entriesOn(
           projectsOnDay,

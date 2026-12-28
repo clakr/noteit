@@ -153,7 +153,10 @@ describe("AddRelatesTo", () => {
     story(
       Story.given(anasTaskIndex, indexed(checkout, shop), indexed(homepage)),
       ...twoProjects,
-      Story.given(anasShop, new TaskCompleted({ ...cites, taskId: checkout, actor })),
+      Story.given(
+        anasShop,
+        new TaskCompleted({ resolution: "done", ...cites, taskId: checkout, actor }),
+      ),
       Story.when(new AddRelatesTo({ ...cites, ...onHomepage, related: toCheckout })),
       Story.then(
         anasWebsite,
@@ -333,7 +336,10 @@ describe("RemoveRelatesTo", () => {
   it.effect("rejects a completed task and another user's space", () =>
     story(
       ...linked,
-      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.given(
+        anasWebsite,
+        new TaskCompleted({ resolution: "done", ...cites, taskId: homepage, actor }),
+      ),
       Story.when(new RemoveRelatesTo({ ...cites, ...onHomepage, related: toCheckout })),
       Story.rejected(new TaskIsCompleted({ taskId: homepage })),
       Story.provide(CurrentActor, benInClaudeCode),

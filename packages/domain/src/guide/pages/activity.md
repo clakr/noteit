@@ -14,7 +14,7 @@ Every write is recorded with its actor (you, as your agent client) in an append-
 `Day` answers what happened on one day across all your projects, by every actor: `{ tasksCreated, tasksCompleted, notesAdded }`, each newest first. `ActiveDays` answers which days of a month have anything in `Day`, as `{ days }`, ascending `YYYY-MM-DD`.
 
 - Both take `timeZone`, the user's IANA timezone such as `Europe/Berlin`, and each day runs from midnight to midnight there. Nothing stores the user's timezone: pass it every time. `Day` takes `on` (`YYYY-MM-DD`); `ActiveDays` takes `month` (`YYYY-MM`).
-- Each entry is `{ taskId, title, projectId, projectName, at }`, with `at` when the write was recorded. A created task and a completion add the task's `status` now, and a note adds `noteId` and `body`. Titles, names, status and bodies are as they are now, not as they were that day.
+- Each entry is `{ taskId, title, projectId, projectName, at }`, with `at` when the write was recorded. A created task and a completion add the task's `status` now, a completion also adds the `resolution` it recorded, and a note adds `noteId` and `body`. Titles, names, status and bodies are as they are now, not as they were that day.
 - `tasksCompleted` has every completion recorded that day, even if the task was reopened later. A task created and completed the same day is in both lists.
 - `notesAdded` has FYIs and late notes. A note counts on the day it was added; editing it later doesn't add it to another day.
 - `Day` isn't paged. Like the activity log, it can trail a write by a moment.

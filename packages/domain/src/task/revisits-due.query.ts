@@ -8,6 +8,7 @@ import { ProjectList } from "../project/project-list.view.ts";
 import { Session } from "../session.middleware.ts";
 import { toolDescription } from "../tool-description.ts";
 import { FollowUpDate } from "./follow-up-date.ts";
+import { Resolution } from "./resolution.ts";
 import { TaskId } from "./task.id.ts";
 import { currentSpace } from "../current-actor.context.ts";
 
@@ -18,6 +19,7 @@ export const DueRevisit = Schema.Struct({
   parentId: Schema.NullOr(TaskId),
   revisitOn: FollowUpDate,
   outcome: Schema.NullOr(Schema.NonEmptyString),
+  resolution: Resolution,
 });
 type DueRevisit = typeof DueRevisit.Type;
 
@@ -39,8 +41,8 @@ export class RevisitsDue extends Domain.Query(
   {
     description: toolDescription(
       "The completed tasks to check again, across all your projects: each one whose revisitOn is on or before on, earliest revisitOn first. " +
-        "Pass today's date in the user's timezone as on. Each task comes with its outcome. Nothing reminds anyone, so ask this to find them. " +
-        "It answers { tasks }, each { projectId, taskId, title, parentId, revisitOn, outcome }.",
+        "Pass today's date in the user's timezone as on. Each task comes with its outcome and resolution. Nothing reminds anyone, so ask this to find them. " +
+        "It answers { tasks }, each { projectId, taskId, title, parentId, revisitOn, outcome, resolution }.",
       "tasks",
       { on: "<today, YYYY-MM-DD in the user's timezone>" },
     ),
@@ -71,6 +73,7 @@ export const RevisitsDueLive = RevisitsDue.toLayer(
             parentId: task.parentId,
             revisitOn,
             outcome: task.completion?.outcome ?? null,
+            resolution: task.completion?.resolution ?? "done",
           });
         }
       }

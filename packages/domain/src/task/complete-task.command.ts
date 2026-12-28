@@ -12,6 +12,7 @@ import { FollowUpDate } from "./follow-up-date.ts";
 import { ForceNeedsReason } from "./force-needs-reason.rejection.ts";
 import { ForceInput, OverrodeBlockers, OverrodeOpenSubtasks } from "./forced-override.ts";
 import { NoSuchTask } from "./no-such-task.rejection.ts";
+import { RecordedResolution, Resolution } from "./resolution.ts";
 import { TaskHasOpenSubtasks } from "./task-has-open-subtasks.rejection.ts";
 import { TaskIsBlocked } from "./task-is-blocked.rejection.ts";
 import { TaskIsCompleted } from "./task-is-completed.rejection.ts";
@@ -33,6 +34,7 @@ const Completion = {
 export class TaskCompleted extends Domain.Event("TaskCompleted", {
   taskId: TaskId,
   completedAt: Schema.optionalKey(Schema.DateTimeUtc),
+  resolution: RecordedResolution,
   ...Completion,
   ...OverrodeBlockers,
   ...OverrodeOpenSubtasks,
@@ -44,7 +46,17 @@ export class CompleteTask extends Domain.Command(
   "CompleteTask",
   {
     middleware: WriteMiddleware,
-    input: { ...InProject, taskId: TaskId, ...Completion, ...ForceInput, ...Provenance },
+    input: {
+      ...InProject,
+      taskId: TaskId,
+      resolution: Schema.optionalKey(Resolution).annotateKey({
+        description:
+          "How it ended: done (the default) if its work was done, notPlanned if dropped without being done.",
+      }),
+      ...Completion,
+      ...ForceInput,
+      ...Provenance,
+    },
     events: [WaitingOnCleared, TaskCompleted],
     rejects: [
       NoAccess,
@@ -64,7 +76,7 @@ export class CompleteTask extends Domain.Command(
     description: toolDescription(
       "Complete an open or in-progress task. A completed task can't be changed until it is reopened. " +
         "A task with an open blocker, or a subtask at any depth that isn't completed, can't be completed unless forced with a reason. " +
-        "outcome says what came of it, and revisitOn is the day to check it again; TaskContext shows both in task.completion. " +
+        "resolution is done (the default) or notPlanned, outcome says what came of it, and revisitOn is the day to check it again; TaskContext shows them in task.completion. " +
         "The reply's parentReady names the parent once nothing under it is left open; it isn't completed for you. " +
         "Clears the task's waits.",
       "tasks",

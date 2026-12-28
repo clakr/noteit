@@ -9,6 +9,7 @@ import { SectionsReordered } from "../src/project/reorder-sections.command.ts";
 import { SectionId } from "../src/project/section.id.ts";
 import { TaskCompleted } from "../src/task/complete-task.command.ts";
 import { TaskCreated } from "../src/task/create-task.command.ts";
+import type { Resolution } from "../src/task/resolution.ts";
 import { MoveTask, TaskMoved } from "../src/task/move-task.command.ts";
 import { TaskPrioritySet } from "../src/task/set-task-priority.command.ts";
 import { StartTask, TaskStarted } from "../src/task/start-task.command.ts";
@@ -51,6 +52,7 @@ const row = (
   id: TaskId,
   fields: Partial<{
     status: "open" | "in progress" | "completed";
+    resolution: Resolution | null;
     priority: "untriaged" | "p1" | "p2" | "p3";
     sectionId: SectionId | null;
     parentId: TaskId | null;
@@ -68,6 +70,7 @@ const row = (
   followUpOf: [],
   relatesTo: [],
   revisitOn: null,
+  resolution: null,
   ...fields,
 });
 
@@ -116,7 +119,7 @@ describe("ProjectOutline", () => {
         anasWebsite,
         new SectionsReordered({ ...cites, sectionIds: [buildSection, designSection], actor }),
         new TaskPrioritySet({ ...cites, taskId: homepage, level: "p1", actor }),
-        new TaskCompleted({ ...cites, taskId: unsectioned, actor }),
+        new TaskCompleted({ resolution: "done", ...cites, taskId: unsectioned, actor }),
       ),
       Story.provide(CurrentActor, actor),
       citing,
@@ -153,7 +156,7 @@ describe("ProjectOutline", () => {
             row(homepage, { sectionId: buildSection, priority: "p1", status: "in progress" }),
             row(hero, { parentId: homepage, sectionId: designSection, status: "in progress" }),
             row(heroCopy, { parentId: homepage, sectionId: buildSection }),
-            row(unsectioned, { status: "completed" }),
+            row(unsectioned, { status: "completed", resolution: "done" }),
           ],
           [
             { id: buildSection, name: "Build" },

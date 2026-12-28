@@ -212,7 +212,10 @@ describe("ReplaceInDescription", () => {
   it.effect("rejects a completed task, a missing task and another user's space", () =>
     story(
       ...homepageTask,
-      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.given(
+        anasWebsite,
+        new TaskCompleted({ resolution: "done", ...cites, taskId: homepage, actor }),
+      ),
       Story.when(inDescription("Hero copy", "Hero")),
       Story.rejected(new TaskIsCompleted({ taskId: homepage })),
       Story.when(
@@ -290,7 +293,10 @@ describe("ReplaceInNote", () => {
   it.effect("flags a replacement on a completed task as a late note", () =>
     story(
       ...homepageTask,
-      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.given(
+        anasWebsite,
+        new TaskCompleted({ resolution: "done", ...cites, taskId: homepage, actor }),
+      ),
       Story.when(inNote("Hero copy: draft", "Hero copy: final")),
       Story.then(anasWebsite, noteEdited("Hero copy: final. Footer copy: draft.", true)),
     ),

@@ -156,7 +156,7 @@ describe("AddBlocker", () => {
       Story.given(
         anasWebsite,
         new BlockerAdded({ ...cites, taskId: buildTask, blockerId: designTask, actor }),
-        new TaskCompleted({ ...cites, taskId: buildTask, actor }),
+        new TaskCompleted({ resolution: "done", ...cites, taskId: buildTask, actor }),
       ),
       Story.when(new AddBlocker({ ...cites, ...at, taskId: designTask, blockerId: buildTask })),
       Story.rejected(
@@ -175,7 +175,10 @@ describe("AddBlocker", () => {
       story(
         Story.given(anasTaskIndex, indexed(designTask), indexed(buildTask)),
         ...threeTasks,
-        Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: designTask, actor })),
+        Story.given(
+          anasWebsite,
+          new TaskCompleted({ resolution: "done", ...cites, taskId: designTask, actor }),
+        ),
         Story.when(new AddBlocker({ ...cites, ...at, taskId: buildTask, blockerId: designTask })),
         Story.then(
           anasWebsite,
@@ -246,13 +249,22 @@ describe("Starting or completing a blocked task", () => {
   it.effect("lets it move once every blocker is completed", () =>
     story(
       ...buildBlockedByDesign,
-      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: designTask, actor })),
+      Story.given(
+        anasWebsite,
+        new TaskCompleted({ resolution: "done", ...cites, taskId: designTask, actor }),
+      ),
       Story.when(new StartTask({ ...onBuild, ...cites })),
       Story.then(anasWebsite, new TaskStarted({ ...cites, taskId: buildTask, actor })),
       Story.when(new CompleteTask({ ...onBuild, ...cites })),
       Story.then(
         anasWebsite,
-        new TaskCompleted({ ...cites, taskId: buildTask, completedAt: storyStart, actor }),
+        new TaskCompleted({
+          resolution: "done",
+          ...cites,
+          taskId: buildTask,
+          completedAt: storyStart,
+          actor,
+        }),
       ),
     ),
   );
@@ -262,7 +274,7 @@ describe("Starting or completing a blocked task", () => {
       ...buildBlockedByDesign,
       Story.given(
         anasWebsite,
-        new TaskCompleted({ ...cites, taskId: designTask, actor }),
+        new TaskCompleted({ resolution: "done", ...cites, taskId: designTask, actor }),
         new TaskReopened({ ...cites, taskId: designTask, actor }),
       ),
       Story.when(new StartTask({ ...onBuild, ...cites })),
@@ -293,6 +305,7 @@ describe("Starting or completing a blocked task", () => {
       Story.then(
         anasWebsite,
         new TaskCompleted({
+          resolution: "done",
           ...cites,
           taskId: buildTask,
           completedAt: storyStart,
@@ -314,7 +327,12 @@ describe("Starting or completing a blocked task", () => {
             reason: "Shipped behind a flag",
             outcome: {
               _tag: "Applied",
-              event: { _tag: "TaskCompleted", taskId: buildTask, overrodeBlockers: [designTask] },
+              event: {
+                _tag: "TaskCompleted",
+                taskId: buildTask,
+                resolution: "done",
+                overrodeBlockers: [designTask],
+              },
             },
           },
         ]);
@@ -487,7 +505,7 @@ describe("RemoveBlocker", () => {
       Story.given(
         anasWebsite,
         new BlockerAdded({ ...cites, taskId: launchTask, blockerId: buildTask, actor }),
-        new TaskCompleted({ ...cites, taskId: launchTask, actor }),
+        new TaskCompleted({ resolution: "done", ...cites, taskId: launchTask, actor }),
       ),
       Story.when(new RemoveBlocker({ ...cites, ...at, taskId: launchTask, blockerId: buildTask })),
       Story.rejected(new TaskIsCompleted({ taskId: launchTask })),

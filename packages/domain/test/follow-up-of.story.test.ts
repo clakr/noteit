@@ -127,7 +127,10 @@ describe("AddFollowUpOf", () => {
     story(
       Story.given(anasTaskIndex, indexed(homepage)),
       ...threeTasks,
-      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.given(
+        anasWebsite,
+        new TaskCompleted({ resolution: "done", ...cites, taskId: homepage, actor }),
+      ),
       Story.when(new AddFollowUpOf({ ...cites, ...onHero, of: homepage, kind: "side effect" })),
       Story.then(
         anasWebsite,
@@ -168,7 +171,10 @@ describe("AddFollowUpOf", () => {
   it.effect("rejects a completed task and another user's space", () =>
     story(
       ...threeTasks,
-      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: hero, actor })),
+      Story.given(
+        anasWebsite,
+        new TaskCompleted({ resolution: "done", ...cites, taskId: hero, actor }),
+      ),
       Story.when(new AddFollowUpOf({ ...cites, ...onHero, of: homepage, kind: "split" })),
       Story.rejected(new TaskIsCompleted({ taskId: hero })),
       Story.provide(CurrentActor, benInClaudeCode),
@@ -273,7 +279,7 @@ describe("RemoveFollowUpOf", () => {
       Story.given(
         anasWebsite,
         new FollowUpOfAdded({ ...cites, taskId: hero, of: homepage, kind: "split", actor }),
-        new TaskCompleted({ ...cites, taskId: hero, actor }),
+        new TaskCompleted({ resolution: "done", ...cites, taskId: hero, actor }),
       ),
       Story.when(new RemoveFollowUpOf({ ...cites, ...onHero, of: homepage })),
       Story.rejected(new TaskIsCompleted({ taskId: hero })),

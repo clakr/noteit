@@ -142,7 +142,10 @@ describe("SetRequestedBy", () => {
   it.effect("rejects a completed task, a missing task and another user's space", () =>
     story(
       ...homepageWithPeople,
-      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.given(
+        anasWebsite,
+        new TaskCompleted({ resolution: "done", ...cites, taskId: homepage, actor }),
+      ),
       Story.when(new SetRequestedBy({ ...cites, ...onHomepage, requestedBy: [carla] })),
       Story.rejected(new TaskIsCompleted({ taskId: homepage })),
       Story.when(new SetRequestedBy({ ...cites, ...at, taskId: footer, requestedBy: [carla] })),
@@ -242,7 +245,10 @@ describe("AddWaitingOn", () => {
   it.effect("rejects a completed task, a missing project and another user's space", () =>
     story(
       ...homepageWithPeople,
-      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.given(
+        anasWebsite,
+        new TaskCompleted({ resolution: "done", ...cites, taskId: homepage, actor }),
+      ),
       Story.when(new AddWaitingOn({ ...cites, ...onHomepage, on: onLegal })),
       Story.rejected(new TaskIsCompleted({ taskId: homepage })),
       Story.when(new AddWaitingOn({ ...cites, ...onHomepage, projectId: shop, on: onLegal })),
@@ -403,7 +409,7 @@ describe("ClearWaitingOn", () => {
       Story.given(
         anasWebsite,
         new WaitingOnAdded({ ...cites, taskId: homepage, on: onCarla, followUpOn: null, actor }),
-        new TaskCompleted({ ...cites, taskId: homepage, actor }),
+        new TaskCompleted({ resolution: "done", ...cites, taskId: homepage, actor }),
       ),
       Story.when(new ClearWaitingOn({ ...cites, ...onHomepage, on: onCarla })),
       Story.then(
@@ -429,7 +435,7 @@ describe("ClearWaitingOn", () => {
       Story.given(
         anasWebsite,
         new WaitingOnAdded({ ...cites, taskId: homepage, on: onCarla, followUpOn: null, actor }),
-        new TaskCompleted({ ...cites, taskId: homepage, actor }),
+        new TaskCompleted({ resolution: "done", ...cites, taskId: homepage, actor }),
       ),
       Story.when(new ClearWaitingOn({ ...cites, ...onHomepage, on: onDan })),
       Story.rejected(
@@ -483,7 +489,12 @@ describe("CompleteTask on a waiting task", () => {
           anasWebsite,
           new WaitingOnCleared({ ...byCompletion, taskId: homepage, on: onCarla }),
           new WaitingOnCleared({ ...byCompletion, taskId: homepage, on: onLegal }),
-          new TaskCompleted({ ...byCompletion, taskId: homepage, completedAt: storyStart }),
+          new TaskCompleted({
+            resolution: "done",
+            ...byCompletion,
+            taskId: homepage,
+            completedAt: storyStart,
+          }),
         ),
         Story.query(ProjectOutline, { projectId: website }, (outline) => {
           expect(outline.tasks[0]?.waitingOn).toEqual([]);
@@ -500,7 +511,13 @@ describe("CompleteTask on a waiting task", () => {
         anasWebsite,
         new WaitingOnCleared({ ...cites, taskId: homepage, on: onCarla, actor }),
         new WaitingOnCleared({ ...cites, taskId: homepage, on: onLegal, actor }),
-        new TaskCompleted({ ...cites, taskId: homepage, completedAt: storyStart, actor }),
+        new TaskCompleted({
+          resolution: "done",
+          ...cites,
+          taskId: homepage,
+          completedAt: storyStart,
+          actor,
+        }),
       ),
       Story.when(new ReopenTask({ ...cites, ...onHomepage, reason: "Client wants changes" })),
       Story.then(
@@ -520,7 +537,12 @@ describe("CompleteTask on a waiting task", () => {
       Story.when(new CompleteTask({ ...cites, ...onHomepage })),
       Story.then(
         anasWebsite,
-        new TaskCompleted({ ...byCompletion, taskId: homepage, completedAt: storyStart }),
+        new TaskCompleted({
+          resolution: "done",
+          ...byCompletion,
+          taskId: homepage,
+          completedAt: storyStart,
+        }),
       ),
     ),
   );
@@ -540,6 +562,7 @@ describe("CompleteTask on a waiting task", () => {
         new WaitingOnCleared({ ...forced, taskId: homepage, on: onCarla }),
         new WaitingOnCleared({ ...forced, taskId: homepage, on: onLegal }),
         new TaskCompleted({
+          resolution: "done",
           ...forced,
           taskId: homepage,
           completedAt: storyStart,
@@ -618,13 +641,25 @@ describe("WaitingByPerson", () => {
       Story.then(
         anasWebsite,
         new WaitingOnCleared({ ...cites, taskId: hero, on: onLegal, actor }),
-        new TaskCompleted({ ...cites, taskId: hero, completedAt: storyStart, actor }),
+        new TaskCompleted({
+          resolution: "done",
+          ...cites,
+          taskId: hero,
+          completedAt: storyStart,
+          actor,
+        }),
       ),
       Story.when(new CompleteTask({ ...cites, ...at, taskId: homepage })),
       Story.then(
         anasWebsite,
         new WaitingOnCleared({ ...cites, taskId: homepage, on: onCarla, actor }),
-        new TaskCompleted({ ...cites, taskId: homepage, completedAt: storyStart, actor }),
+        new TaskCompleted({
+          resolution: "done",
+          ...cites,
+          taskId: homepage,
+          completedAt: storyStart,
+          actor,
+        }),
       ),
       Story.query(WaitingByPerson, {}, (result) => {
         expect(result).toEqual({

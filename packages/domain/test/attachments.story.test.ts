@@ -293,7 +293,10 @@ describe("AttachFiles", () => {
   it.effect("flags files attached on a completed task as a late note", () =>
     story(
       ...evidenceNote,
-      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.given(
+        anasWebsite,
+        new TaskCompleted({ resolution: "done", ...cites, taskId: homepage, actor }),
+      ),
       Story.when(new AttachFiles({ ...cites, ...onEvidence, attachments: [beforeFile] })),
       Story.then(
         anasWebsite,
@@ -552,7 +555,10 @@ describe("DeleteAttachment", () => {
     story(
       ...evidenceNote,
       withBoth,
-      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.given(
+        anasWebsite,
+        new TaskCompleted({ resolution: "done", ...cites, taskId: homepage, actor }),
+      ),
       Story.when(new DeleteAttachment({ ...cites, ...onEvidence, attachmentId: afterAttachment })),
       Story.then(
         anasWebsite,

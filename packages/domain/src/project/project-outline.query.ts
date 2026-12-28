@@ -8,6 +8,7 @@ import { TaskStatus } from "../task/task-status.ts";
 import { TaskId } from "../task/task.id.ts";
 import { FollowUp } from "../task/follow-up.ts";
 import { FollowUpDate } from "../task/follow-up-date.ts";
+import { Resolution } from "../task/resolution.ts";
 import { TaskRef } from "../task/task-ref.ts";
 import { Wait } from "../task/wait.ts";
 import { toolDescription } from "../tool-description.ts";
@@ -33,6 +34,7 @@ export const Outline = Schema.Struct({
       followUpOf: Schema.Array(FollowUp),
       relatesTo: Schema.Array(TaskRef),
       revisitOn: Schema.NullOr(FollowUpDate),
+      resolution: Schema.NullOr(Resolution),
     }),
   ),
 });
@@ -49,10 +51,10 @@ export class ProjectOutline extends Domain.Query(
     description: toolDescription(
       "A project's structure: its name, its sections in order, and every task, completed ones too, in the order they were created. " +
         "Tasks are flat: a subtask names its parent in parentId. Each task lists its requestedBy people, what it is waitingOn, the tasks it is blockedBy (completed ones too), " +
-        "the tasks it is a followUpOf, the tasks it relatesTo (with their projectId), and revisitOn, the day to check a completed task again (else null). " +
+        "the tasks it is a followUpOf, the tasks it relatesTo (with their projectId), revisitOn, the day to check a completed task again, and resolution, how a completed task ended (both null unless completed). " +
         "Use it to find the ids of sections and tasks. " +
         "It answers { project, sections, tasks }: project is { id, name }; sections are { id, name }; each task is " +
-        "{ id, title, status, priority, sectionId, parentId, requestedBy, waitingOn, blockedBy, followUpOf, relatesTo, revisitOn }. " +
+        "{ id, title, status, priority, sectionId, parentId, requestedBy, waitingOn, blockedBy, followUpOf, relatesTo, revisitOn, resolution }. " +
         "requestedBy lists person ids; waitingOn lists { on, followUpOn }; followUpOf lists { taskId, kind }; relatesTo lists { projectId, taskId }. " +
         "Descriptions aren't included.",
       "projects",
@@ -85,6 +87,7 @@ export const ProjectOutlineLive = ProjectOutline.toLayer(
           followUpOf: task.followUpOf,
           relatesTo: task.relatesTo,
           revisitOn: task.status === "completed" ? (task.completion?.revisitOn ?? null) : null,
+          resolution: task.status === "completed" ? (task.completion?.resolution ?? "done") : null,
         })),
       };
     });

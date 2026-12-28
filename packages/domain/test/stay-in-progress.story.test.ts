@@ -114,7 +114,10 @@ describe("LogRead for an open task", () => {
   it.effect("reopens and starts a completed ancestor, crediting the subtask", () =>
     story(
       ...homepageTree,
-      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: hero, actor })),
+      Story.given(
+        anasWebsite,
+        new TaskCompleted({ resolution: "done", ...cites, taskId: hero, actor }),
+      ),
       readFor(heroCopy),
       Story.then(anasChat, readLogged(heroCopy)),
       ...thenOnly(
@@ -155,7 +158,10 @@ describe("LogRead for a task that isn't open", () => {
   it.effect("only logs the read for a completed task", () =>
     story(
       ...homepageTree,
-      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: footer, actor })),
+      Story.given(
+        anasWebsite,
+        new TaskCompleted({ resolution: "done", ...cites, taskId: footer, actor }),
+      ),
       readFor(footer),
       Story.then(anasChat, readLogged(footer)),
       Story.then(anasWebsite),
@@ -190,7 +196,7 @@ describe("LogRead for a blocked task", () => {
       Story.given(
         anasWebsite,
         blocked(hero, footer),
-        new TaskCompleted({ ...cites, taskId: hero, actor }),
+        new TaskCompleted({ resolution: "done", ...cites, taskId: hero, actor }),
       ),
       readFor(heroCopy),
       Story.then(anasChat, readLogged(heroCopy)),

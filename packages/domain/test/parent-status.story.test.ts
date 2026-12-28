@@ -55,7 +55,13 @@ const created = (taskId: TaskId, parentId: TaskId | null = null) =>
   });
 
 const completed = (taskId: TaskId) =>
-  new TaskCompleted({ ...cites, taskId, completedAt: DateTime.makeUnsafe(done), actor });
+  new TaskCompleted({
+    resolution: "done",
+    ...cites,
+    taskId,
+    completedAt: DateTime.makeUnsafe(done),
+    actor,
+  });
 
 const thenOnly = (...events: ReadonlyArray<Domain.Aggregate.EventOf<typeof Project>>) =>
   [Story.then(anasWebsite, ...events), Story.then(anasWebsite)] as const;
@@ -103,6 +109,7 @@ describe("CompleteTask on a task with subtasks", () => {
       ),
       ...thenOnly(
         new TaskCompleted({
+          resolution: "done",
           ...cites,
           taskId: hero,
           completedAt: DateTime.makeUnsafe(done),
@@ -134,6 +141,7 @@ describe("CompleteTask on a task with subtasks", () => {
       ),
       ...thenOnly(
         new TaskCompleted({
+          resolution: "done",
           ...cites,
           taskId: hero,
           completedAt: DateTime.makeUnsafe(done),
@@ -217,6 +225,7 @@ describe("CompleteTask's reply", () => {
       complete(hero, { force: true, reason: "Copy dropped" }),
       ...thenOnly(
         new TaskCompleted({
+          resolution: "done",
           ...cites,
           taskId: hero,
           completedAt: DateTime.makeUnsafe(done),

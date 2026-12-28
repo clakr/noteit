@@ -67,6 +67,7 @@ import { EditTask, TaskDescriptionEdited, TaskRetitled } from "../task/edit-task
 import { FollowUp } from "../task/follow-up.ts";
 import { FollowUpDate } from "../task/follow-up-date.ts";
 import { lateOn } from "../task/late-note.ts";
+import { RecordedResolution } from "../task/resolution.ts";
 import { ForceNeedsReason } from "../task/force-needs-reason.rejection.ts";
 import { MoveTask, TaskMoved, TaskUnderItself } from "../task/move-task.command.ts";
 import { NoSuchParentTask } from "../task/no-such-parent-task.rejection.ts";
@@ -140,12 +141,18 @@ export const Task = Schema.Struct({
       revisitOn: Schema.NullOr(FollowUpDate).pipe(
         Schema.withDecodingDefaultKey(Effect.succeed(null)),
       ),
+      resolution: RecordedResolution,
     }),
   ).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 });
 export type Task = typeof Task.Type;
 
-export const NoCompletion = { at: null, outcome: null, revisitOn: null } as const;
+export const NoCompletion = {
+  at: null,
+  outcome: null,
+  revisitOn: null,
+  resolution: "done",
+} as const;
 
 export const ProjectState = Schema.Union([
   Schema.TaggedStruct("Unborn", {}),
@@ -659,6 +666,7 @@ export class Project extends Domain.Aggregate("Project", {
         new TaskCompleted({
           taskId: cmd.taskId,
           completedAt: yield* DateTime.now,
+          resolution: cmd.resolution ?? "done",
           ...(cmd.outcome === undefined ? {} : { outcome: cmd.outcome }),
           ...(cmd.revisitOn === undefined ? {} : { revisitOn: cmd.revisitOn }),
           ...override,
@@ -1072,6 +1080,7 @@ export class Project extends Domain.Aggregate("Project", {
           at: e.completedAt ?? null,
           outcome: e.outcome ?? null,
           revisitOn: e.revisitOn ?? null,
+          resolution: e.resolution,
         },
       }))(s),
     TaskReopened: (s, e) => withTask(e.taskId, reopenedTask)(s),

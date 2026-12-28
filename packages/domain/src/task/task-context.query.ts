@@ -29,6 +29,7 @@ import { toolDescription } from "../tool-description.ts";
 import { FollowUpKind } from "./follow-up.ts";
 import { taskReader } from "./locate-task.ts";
 import { FollowUpDate } from "./follow-up-date.ts";
+import { Resolution } from "./resolution.ts";
 import { PriorityLevel } from "./priority-level.ts";
 import { TaskStatus } from "./task-status.ts";
 import { TaskId } from "./task.id.ts";
@@ -71,6 +72,7 @@ export const TaskContextResult = Schema.Struct({
         at: Schema.NullOr(Schema.DateTimeUtc),
         outcome: Schema.NullOr(Schema.NonEmptyString),
         revisitOn: Schema.NullOr(FollowUpDate),
+        resolution: Resolution,
       }),
     ),
   }),
@@ -109,7 +111,7 @@ export class TaskContext extends Domain.Query(
     description: toolDescription(
       "Everything about one task in a single read, to catch up before working on it: " +
         "{ project, task, ancestors, subtree, siblings, relations, notes, references, openFyis, reads, activity }. " +
-        "task includes its description, requestedBy, whether it is blocked, and completion: { at, outcome, revisitOn } while it is completed, else null. ancestors run from the top-level task down to its parent; " +
+        "task includes its description, requestedBy, whether it is blocked, and completion: { at, outcome, revisitOn, resolution } while it is completed, else null. ancestors run from the top-level task down to its parent; " +
         "subtree lists every subtask at any depth, flat with parentId. " +
         "siblings are the other subtasks of its parent, empty for a top-level task. " +
         "relations has blockedBy, blocks, followUpOf and followedUpBy (each task with its status, and kind for follow-ups), " +

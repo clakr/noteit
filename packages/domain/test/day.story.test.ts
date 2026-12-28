@@ -60,7 +60,8 @@ const created = (taskId: TaskId, title: string, by: Actor = actor) =>
     parentId: null,
     actor: by,
   });
-const completed = (taskId: TaskId) => new TaskCompleted({ ...cites, taskId, actor });
+const completed = (taskId: TaskId) =>
+  new TaskCompleted({ resolution: "done", ...cites, taskId, actor });
 const reopened = (taskId: TaskId) => new TaskReopened({ ...cites, taskId, actor });
 const noteAdded = (taskId: TaskId, noteId: NoteId, body: string, late = false) =>
   new NoteAdded({ ...cites, taskId, noteId, body, ...(late ? { late: true } : {}), actor });
@@ -124,6 +125,7 @@ describe("Day", () => {
             projectId: shop,
             projectName: "Shop",
             status: "completed",
+            resolution: "done",
             at: "2026-02-10T11:00:00.000Z",
           },
         ]);

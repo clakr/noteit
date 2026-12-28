@@ -183,7 +183,10 @@ describe("ReplaceNote", () => {
     story(
       Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageNotes,
-      Story.given(anasWebsite, new TaskCompleted({ ...cites, taskId: homepage, actor })),
+      Story.given(
+        anasWebsite,
+        new TaskCompleted({ resolution: "done", ...cites, taskId: homepage, actor }),
+      ),
       Story.when(replace(draftNote, finalNote)),
       Story.then(
         anasWebsite,
