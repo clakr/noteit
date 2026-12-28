@@ -55,12 +55,16 @@ export class CompleteTask extends Domain.Command(
       ForceNeedsReason,
       ...CitationRejections,
     ],
+    reply: {
+      parentReady: Schema.NullOr(Schema.Struct({ taskId: TaskId, title: Schema.NonEmptyString })),
+    },
   },
   {
     description: toolDescription(
       "Complete an open or in-progress task. A completed task can't be changed until it is reopened. " +
         "A task with an open blocker, or a subtask at any depth that isn't completed, can't be completed unless forced with a reason. " +
-        "outcome says what came of it, and revisitOn is the day to check it again; TaskContext shows both in task.completion.",
+        "outcome says what came of it, and revisitOn is the day to check it again; TaskContext shows both in task.completion. " +
+        "The reply's parentReady names the parent once nothing under it is left open; it isn't completed for you.",
       "tasks",
       {
         spaceId: "<your userId>",

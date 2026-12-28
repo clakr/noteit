@@ -156,6 +156,80 @@ describe("CompleteTask on a task with subtasks", () => {
   );
 });
 
+describe("CompleteTask's reply", () => {
+  const complete = (taskId: TaskId, force: { force?: boolean; reason?: string } = {}) =>
+    Story.when(new CompleteTask({ ...cites, ...at, taskId, ...force }));
+
+  it.effect("names the parent once its last open subtask is completed", () =>
+    story(
+      ...homepageTree,
+      Story.given(anasWebsite, completed(heroCopy), completed(hero)),
+      complete(footer),
+      ...thenOnly(completed(footer)),
+      Story.replied({ parentReady: { taskId: homepage, title: homepage } }),
+    ),
+  );
+
+  it.effect("is null while another subtask of the parent, at any depth, isn't completed", () =>
+    story(
+      ...homepageTree,
+      Story.given(anasWebsite, completed(heroCopy)),
+      complete(footer),
+      ...thenOnly(completed(footer)),
+      Story.replied({ parentReady: null }),
+    ),
+  );
+
+  it.effect("is null for a task with no parent", () =>
+    story(
+      ...homepageTree,
+      Story.given(anasWebsite, completed(heroCopy), completed(hero), completed(footer)),
+      complete(homepage),
+      ...thenOnly(completed(homepage)),
+      Story.replied({ parentReady: null }),
+    ),
+  );
+
+  it.effect("is null when the parent is already completed", () =>
+    story(
+      ...homepageTree,
+      Story.given(anasWebsite, completed(heroCopy), completed(hero), completed(homepage)),
+      complete(footer),
+      ...thenOnly(completed(footer)),
+      Story.replied({ parentReady: null }),
+    ),
+  );
+
+  it.effect("names only the direct parent, not a grandparent", () =>
+    story(
+      ...homepageTree,
+      Story.given(anasWebsite, completed(footer)),
+      complete(heroCopy),
+      ...thenOnly(completed(heroCopy)),
+      Story.replied({ parentReady: { taskId: hero, title: hero } }),
+    ),
+  );
+
+  it.effect("is null after a forced completion that leaves the task's own subtasks open", () =>
+    story(
+      ...homepageTree,
+      Story.given(anasWebsite, completed(footer)),
+      complete(hero, { force: true, reason: "Copy dropped" }),
+      ...thenOnly(
+        new TaskCompleted({
+          ...cites,
+          taskId: hero,
+          completedAt: DateTime.makeUnsafe(done),
+          overrodeOpenSubtasks: [heroCopy],
+          actor,
+          reason: "Copy dropped",
+        }),
+      ),
+      Story.replied({ parentReady: null }),
+    ),
+  );
+});
+
 const allCompleted = Story.given(
   anasWebsite,
   completed(heroCopy),
