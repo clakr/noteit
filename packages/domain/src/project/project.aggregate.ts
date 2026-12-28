@@ -651,14 +651,18 @@ export class Project extends Domain.Aggregate("Project", {
       const project = yield* activeProject(state, cmd);
       const task = yield* changeableTask(project, cmd.taskId);
       const override = yield* pastBlockersAndSubtasks(project, task, cmd);
+      const attributed = yield* attribution(cmd);
       return [
+        ...task.waitingOn.map(
+          (wait) => new WaitingOnCleared({ taskId: cmd.taskId, on: wait.on, ...attributed }),
+        ),
         new TaskCompleted({
           taskId: cmd.taskId,
           completedAt: yield* DateTime.now,
           ...(cmd.outcome === undefined ? {} : { outcome: cmd.outcome }),
           ...(cmd.revisitOn === undefined ? {} : { revisitOn: cmd.revisitOn }),
           ...override,
-          ...(yield* attribution(cmd)),
+          ...attributed,
         }),
       ];
     }),
@@ -725,7 +729,7 @@ export class Project extends Domain.Aggregate("Project", {
     }),
     ClearWaitingOn: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);
-      const task = yield* changeableTask(project, cmd.taskId);
+      const task = yield* taskIn(project, cmd.taskId);
       if (!task.waitingOn.some((wait) => sameTarget(wait.on, cmd.on)))
         return yield* new NotWaitingOn({
           taskId: cmd.taskId,
@@ -733,7 +737,12 @@ export class Project extends Domain.Aggregate("Project", {
           waitingOn: task.waitingOn,
         });
       return [
-        new WaitingOnCleared({ taskId: cmd.taskId, on: cmd.on, ...(yield* attribution(cmd)) }),
+        new WaitingOnCleared({
+          taskId: cmd.taskId,
+          on: cmd.on,
+          ...lateOn(task),
+          ...(yield* attribution(cmd)),
+        }),
       ];
     }),
     AddBlocker: Effect.fn(function* (state, cmd) {

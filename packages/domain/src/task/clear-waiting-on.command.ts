@@ -7,14 +7,15 @@ import { NoSuchProject } from "../project/no-such-project.rejection.ts";
 import { InProject } from "../project/project.id.ts";
 import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import { toolDescription } from "../tool-description.ts";
+import { LateNote } from "./late-note.ts";
 import { NoSuchTask } from "./no-such-task.rejection.ts";
-import { TaskIsCompleted } from "./task-is-completed.rejection.ts";
 import { TaskId } from "./task.id.ts";
 import { Wait, WaitTarget } from "./wait.ts";
 
 export class WaitingOnCleared extends Domain.Event("WaitingOnCleared", {
   taskId: TaskId,
   on: WaitTarget,
+  ...LateNote,
   actor: Actor,
   ...RecordedProvenance,
 }) {}
@@ -34,18 +35,12 @@ export class ClearWaitingOn extends Domain.Command(
     middleware: WriteMiddleware,
     input: { ...InProject, taskId: TaskId, on: WaitTarget, ...Provenance },
     events: [WaitingOnCleared],
-    rejects: [
-      NoAccess,
-      NoSuchProject,
-      NoSuchTask,
-      TaskIsCompleted,
-      NotWaitingOn,
-      ...CitationRejections,
-    ],
+    rejects: [NoAccess, NoSuchProject, NoSuchTask, NotWaitingOn, ...CitationRejections],
   },
   {
     description: toolDescription(
-      "Clear one wait from a task when it is over. on is the wait as ProjectOutline lists it in the task's waitingOn.",
+      "Clear one wait from a task when it is over. on is the wait as ProjectOutline lists it in the task's waitingOn. " +
+        "Allowed on a completed task, flagged as a late note.",
       "people",
       {
         spaceId: "<your userId>",

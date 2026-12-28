@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { Story } from "@alchemy.run/domain/Story";
 import { Noteit } from "../src/noteit.model.ts";
 import { TaskActivityLog } from "../src/activity/task-activity-log.query.ts";
+import { HarnessSession } from "../src/activity/harness-session.context.ts";
 import { CurrentActor } from "../src/current-actor.context.ts";
 import { KnownPeople } from "../src/known-people.context.ts";
 import { PersonCreated } from "../src/people/create-person.command.ts";
@@ -21,6 +22,7 @@ import { CompleteTask, TaskCompleted } from "../src/task/complete-task.command.t
 import { TaskCreated } from "../src/task/create-task.command.ts";
 import { FollowUpDate } from "../src/task/follow-up-date.ts";
 import { NoSuchTask } from "../src/task/no-such-task.rejection.ts";
+import { ReopenTask, TaskReopened } from "../src/task/reopen-task.command.ts";
 import { RequestedBySet, SetRequestedBy } from "../src/task/set-requested-by.command.ts";
 import { TaskIsCompleted } from "../src/task/task-is-completed.rejection.ts";
 import { TaskId } from "../src/task/task.id.ts";
@@ -394,8 +396,9 @@ describe("ClearWaitingOn", () => {
     ),
   );
 
-  it.effect("rejects a completed task and another user's space", () =>
+  it.effect("clears a wait left on a completed task, flagged late in the activity log", () =>
     story(
+      Story.given(anasTaskIndex, indexed(homepage)),
       ...homepageWithPeople,
       Story.given(
         anasWebsite,
@@ -403,11 +406,156 @@ describe("ClearWaitingOn", () => {
         new TaskCompleted({ ...cites, taskId: homepage, actor }),
       ),
       Story.when(new ClearWaitingOn({ ...cites, ...onHomepage, on: onCarla })),
-      Story.rejected(new TaskIsCompleted({ taskId: homepage })),
+      Story.then(
+        anasWebsite,
+        new WaitingOnCleared({ ...cites, taskId: homepage, on: onCarla, late: true, actor }),
+      ),
+      Story.query(ProjectOutline, { projectId: website }, (outline) => {
+        expect(outline.tasks[0]?.waitingOn).toEqual([]);
+      }),
+      Story.query(TaskActivityLog, { taskId: homepage }, (page) => {
+        expect(page.entries.at(-1)?.outcome).toEqual({
+          _tag: "Applied",
+          event: { _tag: "WaitingOnCleared", taskId: homepage, on: onCarla, late: true },
+          late: true,
+        });
+      }),
+    ),
+  );
+
+  it.effect("rejects a wait a completed task doesn't have", () =>
+    story(
+      ...homepageWithPeople,
+      Story.given(
+        anasWebsite,
+        new WaitingOnAdded({ ...cites, taskId: homepage, on: onCarla, followUpOn: null, actor }),
+        new TaskCompleted({ ...cites, taskId: homepage, actor }),
+      ),
+      Story.when(new ClearWaitingOn({ ...cites, ...onHomepage, on: onDan })),
+      Story.rejected(
+        new NotWaitingOn({
+          taskId: homepage,
+          on: onDan,
+          waitingOn: [{ on: onCarla, followUpOn: null }],
+        }),
+      ),
+    ),
+  );
+
+  it.effect("rejects another user's space", () =>
+    story(
+      ...homepageWithPeople,
+      Story.given(
+        anasWebsite,
+        new WaitingOnAdded({ ...cites, taskId: homepage, on: onCarla, followUpOn: null, actor }),
+      ),
       Story.provide(CurrentActor, benInClaudeCode),
       citing,
       Story.when(new ClearWaitingOn({ ...cites, ...onHomepage, on: onCarla })),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
+    ),
+  );
+});
+
+describe("CompleteTask on a waiting task", () => {
+  const session = { harness: "<harness>", sessionId: "<harness session id>" };
+  const byCompletion = { ...cites, actor: anaInOpenCode, session };
+  const completingAs = [
+    Story.provide(CurrentActor, anaInOpenCode),
+    Story.provide(HarnessSession, session),
+    citing,
+  ] as const;
+  const waitingOnCarlaAndLegal = Story.given(
+    anasWebsite,
+    new WaitingOnAdded({ ...cites, taskId: homepage, on: onCarla, followUpOn: june1, actor }),
+    new WaitingOnAdded({ ...cites, taskId: homepage, on: onLegal, followUpOn: null, actor }),
+  );
+
+  it.effect(
+    "clears each wait, in order and with the completion's attribution, before completing",
+    () =>
+      story(
+        ...homepageWithPeople,
+        waitingOnCarlaAndLegal,
+        ...completingAs,
+        Story.when(new CompleteTask({ ...cites, ...onHomepage })),
+        Story.then(
+          anasWebsite,
+          new WaitingOnCleared({ ...byCompletion, taskId: homepage, on: onCarla }),
+          new WaitingOnCleared({ ...byCompletion, taskId: homepage, on: onLegal }),
+          new TaskCompleted({ ...byCompletion, taskId: homepage, completedAt: storyStart }),
+        ),
+        Story.query(ProjectOutline, { projectId: website }, (outline) => {
+          expect(outline.tasks[0]?.waitingOn).toEqual([]);
+        }),
+      ),
+  );
+
+  it.effect("leaves the waits cleared after the task is reopened", () =>
+    story(
+      ...homepageWithPeople,
+      waitingOnCarlaAndLegal,
+      Story.when(new CompleteTask({ ...cites, ...onHomepage })),
+      Story.then(
+        anasWebsite,
+        new WaitingOnCleared({ ...cites, taskId: homepage, on: onCarla, actor }),
+        new WaitingOnCleared({ ...cites, taskId: homepage, on: onLegal, actor }),
+        new TaskCompleted({ ...cites, taskId: homepage, completedAt: storyStart, actor }),
+      ),
+      Story.when(new ReopenTask({ ...cites, ...onHomepage, reason: "Client wants changes" })),
+      Story.then(
+        anasWebsite,
+        new TaskReopened({ ...cites, taskId: homepage, reason: "Client wants changes", actor }),
+      ),
+      Story.query(ProjectOutline, { projectId: website }, (outline) => {
+        expect(outline.tasks[0]?.waitingOn).toEqual([]);
+      }),
+    ),
+  );
+
+  it.effect("records only the completion for a task with no waits", () =>
+    story(
+      ...homepageWithPeople,
+      ...completingAs,
+      Story.when(new CompleteTask({ ...cites, ...onHomepage })),
+      Story.then(
+        anasWebsite,
+        new TaskCompleted({ ...byCompletion, taskId: homepage, completedAt: storyStart }),
+      ),
+    ),
+  );
+
+  it.effect("clears the waits on a forced completion too", () =>
+    story(
+      ...homepageWithPeople,
+      Story.given(anasWebsite, created(hero, homepage)),
+      waitingOnCarlaAndLegal,
+      ...completingAs,
+      Story.when(
+        new CompleteTask({ ...cites, ...onHomepage, force: true, reason: "Hero dropped" }),
+      ),
+      Story.then(
+        anasWebsite,
+        new WaitingOnCleared({
+          ...byCompletion,
+          reason: "Hero dropped",
+          taskId: homepage,
+          on: onCarla,
+        }),
+        new WaitingOnCleared({
+          ...byCompletion,
+          reason: "Hero dropped",
+          taskId: homepage,
+          on: onLegal,
+        }),
+        new TaskCompleted({
+          ...byCompletion,
+          reason: "Hero dropped",
+          taskId: homepage,
+          completedAt: storyStart,
+          overrodeOpenSubtasks: [hero],
+        }),
+      ),
     ),
   );
 });
@@ -479,11 +627,13 @@ describe("WaitingByPerson", () => {
       Story.when(new CompleteTask({ ...cites, ...at, taskId: hero })),
       Story.then(
         anasWebsite,
+        new WaitingOnCleared({ ...cites, taskId: hero, on: onLegal, actor }),
         new TaskCompleted({ ...cites, taskId: hero, completedAt: storyStart, actor }),
       ),
       Story.when(new CompleteTask({ ...cites, ...at, taskId: homepage })),
       Story.then(
         anasWebsite,
+        new WaitingOnCleared({ ...cites, taskId: homepage, on: onCarla, actor }),
         new TaskCompleted({ ...cites, taskId: homepage, completedAt: storyStart, actor }),
       ),
       Story.query(WaitingByPerson, {}, (result) => {
