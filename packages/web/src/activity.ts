@@ -4,6 +4,8 @@ import { NoteAdded } from "@noteit/domain/note/add-note.command";
 import { FilesAttached } from "@noteit/domain/note/attach-files.command";
 import { AttachmentDeleted } from "@noteit/domain/note/delete-attachment.command";
 import { NoteEdited } from "@noteit/domain/note/edit-note.command";
+import type { NoteId } from "@noteit/domain/note/note.id";
+import type { ShownNote } from "@noteit/domain/note/shown-note";
 import { NoteReplaced } from "@noteit/domain/note/replace-note.command";
 import { FyiResolved } from "@noteit/domain/note/resolve-fyi.command";
 import { ReferenceAdded } from "@noteit/domain/reference/add-reference.command";
@@ -30,9 +32,11 @@ import { TaskStopped } from "@noteit/domain/task/stop-task.command";
 import type { TaskId } from "@noteit/domain/task/task.id";
 import type { WaitTarget } from "@noteit/domain/task/wait";
 import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
+import { firstLineText } from "@/markdown.ts";
 
 type Entry = typeof ShownActivityEntry.Type;
 
@@ -79,18 +83,31 @@ export type ActivityKind = LoggedEvent["_tag"];
 const decodeEvent = Schema.decodeUnknownResult(LoggedEvent);
 
 export interface TaskMention {
+  readonly _tag: "TaskMention";
   readonly taskId: TaskId;
   readonly title: string | undefined;
 }
 
-export type TextPart = string | TaskMention;
+export interface NoteMention {
+  readonly _tag: "NoteMention";
+  readonly noteId: NoteId;
+  readonly excerpt: string;
+}
+
+export type TextPart = string | TaskMention | NoteMention;
+
+export interface BodyChange {
+  readonly body: string;
+  readonly previous: string;
+}
 
 export interface ActivityLine {
   readonly key: string;
   readonly kind: ActivityKind;
   readonly entry: Entry;
   readonly text: ReadonlyArray<TextPart>;
-  readonly descriptionChange?: { readonly description: string; readonly previous: string };
+  readonly change?: BodyChange;
+  readonly note?: ShownNote;
 }
 
 interface FieldValues {
@@ -140,6 +157,7 @@ const replay = (state: FieldValues, event: LoggedEvent): FieldValues => {
 interface TaskOnPage {
   readonly taskId: TaskId;
   readonly knownTitles: ReadonlyMap<TaskId, string>;
+  readonly notes: ReadonlyArray<ShownNote>;
 }
 
 const people = (count: number): string =>
@@ -147,12 +165,46 @@ const people = (count: number): string =>
 
 const waitTarget = (on: WaitTarget): string => (on._tag === "Person" ? "a person" : on.text);
 
+const excerptLength = 40;
+
+const excerptOf = (text: string): string => {
+  const chars = [...text];
+  return chars.length > excerptLength
+    ? `${chars.slice(0, excerptLength).join("").trimEnd()}…`
+    : text;
+};
+
+const noteParts = (
+  noteId: NoteId,
+  cards: ReadonlyMap<NoteId, ShownNote>,
+): ReadonlyArray<TextPart> =>
+  Option.fromUndefinedOr(cards.get(noteId)).pipe(
+    Option.flatMap((note) => firstLineText(note.body)),
+    Option.match({
+      onNone: () => ["a note"],
+      onSome: (text) => ["“", { _tag: "NoteMention", noteId, excerpt: excerptOf(text) }, "”"],
+    }),
+  );
+
+const replacementText = (
+  noteId: NoteId,
+  replacedBy: NoteId,
+  cards: ReadonlyMap<NoteId, ShownNote>,
+): ReadonlyArray<TextPart> => [
+  "Note replaced: ",
+  ...noteParts(noteId, cards),
+  " → ",
+  ...noteParts(replacedBy, cards),
+];
+
 const textOf = (
   before: FieldValues,
   event: LoggedEvent,
   onPage: TaskOnPage,
+  cards: ReadonlyMap<NoteId, ShownNote>,
 ): ReadonlyArray<TextPart> => {
   const mention = (taskId: TaskId): TaskMention => ({
+    _tag: "TaskMention",
     taskId,
     title: onPage.knownTitles.get(taskId),
   });
@@ -218,7 +270,7 @@ const textOf = (
     case "NoteEdited":
       return ["Note edited"];
     case "NoteReplaced":
-      return ["Note replaced"];
+      return replacementText(event.noteId, event.replacedBy, cards);
     case "FyiAdded":
       return ["FYI added"];
     case "FyiResolved":
@@ -237,6 +289,22 @@ const textOf = (
       return ["Reference removed"];
   }
 };
+
+const changeOf = (event: LoggedEvent): Option.Option<BodyChange> => {
+  switch (event._tag) {
+    case "TaskDescriptionEdited":
+      return Option.some({ body: event.description, previous: event.previousDescription });
+    case "NoteEdited":
+      return Option.some({ body: event.body, previous: event.previousBody });
+    default:
+      return Option.none();
+  }
+};
+
+const cardOf = (event: LoggedEvent, notes: ReadonlyArray<ShownNote>) =>
+  event._tag === "NoteAdded" || event._tag === "FyiAdded"
+    ? Arr.findFirst(notes, (note) => note.noteId === event.noteId)
+    : Option.none();
 
 const actorName = ({ client }: Entry["actor"]): string =>
   client === null ? "You" : client.name === "" ? client.id : client.name;
@@ -267,28 +335,49 @@ export const activityLines = (
       : Result.failVoid,
   );
   const decoded = Arr.filterMap(applied, ({ entry, index, event }) =>
-    Result.map(decodeEvent(event), (logged) => ({ entry, index, event: logged })),
+    Result.map(decodeEvent(event), (logged) => ({
+      entry,
+      index,
+      event: logged,
+      card: cardOf(logged, onPage.notes),
+    })),
+  );
+  const cards = new Map(
+    Arr.getSomes(decoded.map(({ card }) => card)).map((note): readonly [NoteId, ShownNote] => [
+      note.noteId,
+      note,
+    ]),
   );
   const [, lines] = Arr.mapAccum(
     decoded,
     fieldsBeforeCreated,
-    (before, { entry, index, event }): readonly [FieldValues, ActivityLine] => [
+    (before, { entry, index, event, card }): readonly [FieldValues, ActivityLine] => [
       replay(before, event),
       {
         key: String(index),
         kind: event._tag,
         entry,
-        text: textOf(before, event, onPage),
-        ...(event._tag === "TaskDescriptionEdited"
-          ? {
-              descriptionChange: {
-                description: event.description,
-                previous: event.previousDescription,
-              },
-            }
-          : {}),
+        text: textOf(before, event, onPage, cards),
+        ...Option.match(changeOf(event), {
+          onNone: () => ({}),
+          onSome: (change) => ({ change }),
+        }),
+        ...Option.match(card, {
+          onNone: () => ({}),
+          onSome: (note) => ({ note }),
+        }),
       },
     ],
   );
   return lines.toReversed();
 };
+
+export const shownToReach = (
+  lines: ReadonlyArray<ActivityLine>,
+  shown: number,
+  noteId: NoteId,
+): number =>
+  Option.match(
+    Arr.findFirstIndex(lines, (line) => line.note?.noteId === noteId),
+    { onNone: () => shown, onSome: (index) => Math.max(shown, index + 1) },
+  );

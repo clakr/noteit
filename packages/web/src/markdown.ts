@@ -1,4 +1,6 @@
-import { defineHastPlugin, defineMdastPlugin, markdownToHtml } from "satteri";
+import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
+import { defineHastPlugin, defineMdastPlugin, markdownToHtml, markdownToMdast } from "satteri";
 
 // Satteri re-emits raw HTML verbatim unless it is turned into text.
 const rawHtmlAsText = defineMdastPlugin({
@@ -55,3 +57,23 @@ export const renderMarkdown = (markdown: string): string =>
     mdastPlugins: [rawHtmlAsText],
     hastPlugins: [allowedUrls],
   }).html;
+
+interface TextNode {
+  readonly type: string;
+  readonly value?: string;
+  readonly alt?: string | null | undefined;
+  readonly children?: ReadonlyArray<TextNode>;
+}
+
+const plainText = (node: TextNode): string =>
+  node.type === "image"
+    ? (node.alt ?? "")
+    : node.children === undefined
+      ? (node.value ?? "")
+      : node.children.map(plainText).join("");
+
+export const firstLineText = (markdown: string): Option.Option<string> =>
+  Arr.findFirst(markdown.split("\n"), (line) => line.trim() !== "").pipe(
+    Option.map((line) => plainText(markdownToMdast(line)).trim()),
+    Option.filter((text) => text !== ""),
+  );
