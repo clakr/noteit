@@ -1,6 +1,6 @@
 # Conventions topic (2026-12-28)
 
-[#148](https://github.com/clakr/noteit/issues/148). Guide only: a new topic page, its index line and a test.
+[#148](https://github.com/clakr/noteit/issues/148), PR #154, merged as `clakr/noteit@6f2bc31`, not yet deployed. Guide only: a new topic page, its index line and a test.
 
 ## Built
 - **Topic `conventions`:** an app-wide, static page, the same in every space. The index maps it to "before your first write", with no calls, like `writing`. "Start here" has no new step.
