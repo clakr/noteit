@@ -2216,16 +2216,20 @@ describe("task page", () => {
     const home = attachment(homeAttachment, "home.png", "image/png");
     const twoImages = [home, attachment(menuAttachment, "menu.jpg", "image/jpeg")];
 
-    it("opens a clicked thumbnail in a dialog titled with its file name, its position and a link to the original", async () => {
+    it("opens a clicked thumbnail in a dialog titled with its file name, its position below the image and a link to the original", async () => {
       const user = userEvent.setup();
       open(`/tasks/${mockups}`, noteWith(twoImages));
       const main = await page();
       await user.click(await main.findByRole("link", { name: "View home.png" }));
       const dialog = within(await screen.findByRole("dialog", { name: "home.png" }));
-      expect(dialog.getByText("1 / 2")).toBeTruthy();
-      expect(dialog.getByRole("img", { name: "home.png" }).getAttribute("src")).toBe(
-        pathOf(homeAttachment),
-      );
+      const image = dialog.getByRole("img", { name: "home.png" });
+      expect(image.getAttribute("src")).toBe(pathOf(homeAttachment));
+      const position = dialog.getByText("1 / 2");
+      expect(
+        image.compareDocumentPosition(position) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(position.closest("[data-slot=dialog-header]")).toBeNull();
+      expect(dialog.getByText("Image 1 of 2").closest("[aria-live=polite]")).not.toBeNull();
       const original = dialog.getByRole("link", { name: "Open original" });
       expect(original.getAttribute("href")).toBe(pathOf(homeAttachment));
       expect(original.getAttribute("target")).toBe("_blank");
@@ -2242,6 +2246,8 @@ describe("task page", () => {
       const shown = async (fileName: string, position: string) => {
         const dialog = within(await screen.findByRole("dialog", { name: fileName }));
         expect(dialog.getByText(position)).toBeTruthy();
+        const [at, of] = position.split(" / ");
+        expect(dialog.getByText(`Image ${at} of ${of}`)).toBeTruthy();
         return dialog;
       };
       const button = (dialog: ReturnType<typeof within>, name: string) =>
@@ -2266,12 +2272,13 @@ describe("task page", () => {
       await shown("home.png", "1 / 3");
     });
 
-    it("hides previous and next for a single image", async () => {
+    it("hides the position, previous and next for a single image", async () => {
       const user = userEvent.setup();
       open(`/tasks/${mockups}`, noteWith([home]));
       await user.click(await (await page()).findByRole("link", { name: "View home.png" }));
       const dialog = within(await screen.findByRole("dialog", { name: "home.png" }));
-      expect(dialog.getByText("1 / 1")).toBeTruthy();
+      expect(dialog.queryByText("1 / 1")).toBeNull();
+      expect(dialog.queryByText("Image 1 of 1")).toBeNull();
       expect(dialog.queryByRole("button", { name: "Previous image" })).toBeNull();
       expect(dialog.queryByRole("button", { name: "Next image" })).toBeNull();
     });
@@ -3519,7 +3526,6 @@ describe("references", () => {
     const main = await page();
     await user.click(await main.findByRole("link", { name: "View logo.png" }));
     const dialog = within(await screen.findByRole("dialog", { name: "logo.png" }));
-    expect(dialog.getByText("1 / 1")).toBeTruthy();
     expect(dialog.getByRole("img", { name: "logo.png" }).getAttribute("src")).toBe(
       `/attachments/u-ana/${website}/${mockups}/${logoShot}`,
     );

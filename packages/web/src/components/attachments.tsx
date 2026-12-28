@@ -70,9 +70,6 @@ function ImageViewer({
     >
       <DialogHeader className="min-w-0 flex-row items-center gap-2 pe-16">
         <DialogTitle className="truncate">{image.fileName}</DialogTitle>
-        <span className="shrink-0 text-muted-foreground tabular-nums">
-          {index + 1} / {images.length}
-        </span>
         <Tooltip>
           <TooltipTrigger
             render={
@@ -107,6 +104,16 @@ function ImageViewer({
           </StepButton>
         )}
       </div>
+      {images.length > 1 && (
+        <p aria-live="polite" className="text-center text-muted-foreground tabular-nums">
+          <span aria-hidden>
+            {index + 1} / {images.length}
+          </span>
+          <span className="sr-only">
+            Image {index + 1} of {images.length}
+          </span>
+        </p>
+      )}
     </DialogContent>
   );
 }

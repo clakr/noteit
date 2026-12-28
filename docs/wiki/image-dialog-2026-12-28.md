@@ -6,7 +6,8 @@
 - **Dialog:** `packages/web/src/components/ui/dialog.tsx`, from `shadcn add dialog` with the project's preset, on `@ui-sdk/react/dialog` like `sheet.tsx`, with `z-50` added as in `sheet.tsx`.
 - **Thumbnails** stay links to the original, labelled "View <file name>". Only a plain primary click opens the dialog; modifier and middle clicks fall through to the link.
 - **Navigation** is per note or per reference: chevron buttons and ←/→, no wrap-around, the buttons disabled at the ends and hidden for a single image.
-- **Header:** the file name as the title, "1 / 2", and an "Open original" icon link with a tooltip. Esc closes.
+- **Header:** the file name as the title and an "Open original" icon link with a tooltip. Esc closes.
+- **Position:** "1 / 2", small and muted, centred below the image (the owner's pick, after a survey of other viewers and four local-dev variants). Screen readers hear "Image 1 of 2" through a polite live region. Hidden for a single image, like previous and next.
 - PDFs stay plain links.
 
 ## Judgement calls
