@@ -2231,6 +2231,13 @@ describe("task page", () => {
       expect(position.closest("[data-slot=dialog-header]")).toBeNull();
       expect(dialog.getByText("Image 1 of 2").closest("[aria-live=polite]")).not.toBeNull();
       const original = dialog.getByRole("link", { name: "Open original" });
+      const close = dialog.getByRole("button", { name: "Close" });
+      const header = original.closest("[data-slot=dialog-header]");
+      expect(header).not.toBeNull();
+      expect(close.closest("[data-slot=dialog-header]")).toBe(header);
+      expect(
+        original.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
       expect(original.getAttribute("href")).toBe(pathOf(homeAttachment));
       expect(original.getAttribute("target")).toBe("_blank");
     });
