@@ -184,6 +184,8 @@ const mockupsContext = (
   activity: { entries: [], cursor: null },
 });
 
+const emptyDay = { tasksCreated: [], tasksCompleted: [], notesAdded: [] };
+
 const fakeReads = (overrides: Partial<NoteitReads> = {}): NoteitReads => ({
   WhoAmI: () =>
     Effect.succeed({ userId: ana, client: { id: "noteit-web", name: "noteit web app" } }),
@@ -234,6 +236,8 @@ const fakeReads = (overrides: Partial<NoteitReads> = {}): NoteitReads => ({
       ]),
     ),
   TaskActivityLog: () => Effect.succeed({ entries: [], cursor: null }),
+  Day: () => Effect.succeed(emptyDay),
+  ActiveDays: () => Effect.succeed({ days: [] }),
   ...overrides,
 });
 
@@ -868,6 +872,84 @@ describe("calendar", () => {
     expect(headers[0]?.getAttribute("aria-label")).toBe("Monday");
   });
 
+  const activeDaysAsked = () => {
+    const asked: Array<{ month: string; timeZone: string }> = [];
+    const reads = fakeReads({
+      ActiveDays: ({ month, timeZone }) => {
+        asked.push({ month, timeZone: DateTime.zoneToString(timeZone) });
+        return Effect.succeed({
+          days: [
+            "2026-11-30",
+            "2026-12-03",
+            "2026-12-15",
+            "2026-12-27",
+            "2027-01-02",
+            "2027-01-20",
+          ],
+        });
+      },
+    });
+    return { asked, reads };
+  };
+  const activeDay = (grid: Awaited<ReturnType<typeof calendar>>, name: string) =>
+    grid.queryByRole("gridcell", { name, description: "Active day" });
+
+  it("marks the shown month's active days from ActiveDays, asked in the browser's time zone", async () => {
+    earlyOnDec27InKiribati();
+    const { asked, reads } = activeDaysAsked();
+    open("/", reads);
+    const grid = await calendar();
+    await waitFor(() => expect(activeDay(grid, "Thursday, December 3, 2026")).not.toBeNull());
+    expect(asked).toEqual([{ month: "2026-12", timeZone: "Pacific/Kiritimati" }]);
+    const today = activeDay(grid, "Sunday, December 27, 2026");
+    expect(today).not.toBeNull();
+    expect(today?.getAttribute("aria-current")).toBe("date");
+    expect(activeDay(grid, "Friday, December 4, 2026")).toBeNull();
+    expect(day(grid, "Monday, November 30, 2026")).toBeTruthy();
+    expect(activeDay(grid, "Monday, November 30, 2026")).toBeNull();
+    expect(day(grid, "Saturday, January 2, 2027")).toBeTruthy();
+    expect(activeDay(grid, "Saturday, January 2, 2027")).toBeNull();
+  });
+
+  it("marks the selected day when it is active", async () => {
+    earlyOnDec27InKiribati();
+    open("/days/2026-12-15", activeDaysAsked().reads);
+    const grid = await calendar();
+    await waitFor(() => expect(activeDay(grid, "Tuesday, December 15, 2026")).not.toBeNull());
+    expect(day(grid, "Tuesday, December 15, 2026").getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("asks ActiveDays again when the month changes, and marks that month's days", async () => {
+    earlyOnDec27InKiribati();
+    const user = userEvent.setup();
+    const { asked, reads } = activeDaysAsked();
+    open("/", reads);
+    const nav = await sidebar();
+    await waitFor(() => expect(asked).toHaveLength(1));
+    await user.click(nav.getByRole("button", { name: "Next month" }));
+    const grid = await calendar();
+    await waitFor(() => expect(activeDay(grid, "Wednesday, January 20, 2027")).not.toBeNull());
+    expect(asked).toEqual([
+      { month: "2026-12", timeZone: "Pacific/Kiritimati" },
+      { month: "2027-01", timeZone: "Pacific/Kiritimati" },
+    ]);
+    expect(activeDay(grid, "Saturday, January 2, 2027")).not.toBeNull();
+    expect(activeDay(grid, "Thursday, December 31, 2026")).toBeNull();
+  });
+
+  it("shows no calendar and no marks in icon mode", async () => {
+    earlyOnDec27InKiribati();
+    const user = userEvent.setup();
+    open("/", activeDaysAsked().reads);
+    await waitFor(async () =>
+      expect(activeDay(await calendar(), "Thursday, December 3, 2026")).not.toBeNull(),
+    );
+    await user.click((await page()).getByRole("button", { name: "Toggle Sidebar" }));
+    const nav = await sidebar();
+    expect(nav.queryByRole("grid")).toBeNull();
+    expect(screen.queryByText("Active day")).toBeNull();
+  });
+
   it("shows no Calendar item", async () => {
     earlyOnDec27InKiribati();
     open("/", fakeReads());
@@ -888,11 +970,226 @@ describe("day page", () => {
   });
 
   it.each(["2026-13-40", "2026-02-30", "tomorrow"])("says %s is not a valid day", async (param) => {
-    open(`/days/${param}`, fakeReads());
+    const asked = vi.fn(() => Effect.succeed(emptyDay));
+    open(`/days/${param}`, fakeReads({ Day: asked }));
     expect(await (await page()).findByRole("heading", { name: "Not a valid day" })).toBeTruthy();
     expect(trail(await breadcrumb())).toEqual([
       { text: "Not a valid day", href: null, current: true },
     ]);
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  const browserZone = process.env["TZ"];
+  afterEach(() => {
+    if (browserZone === undefined) delete process.env["TZ"];
+    else process.env["TZ"] = browserZone;
+  });
+  const inBerlin = () => {
+    process.env["TZ"] = "Europe/Berlin";
+  };
+
+  const at = (iso: string) => DateTime.makeUnsafe(iso);
+  const onWebsite = { projectId: website, projectName: "Website" };
+  const onErrands = { projectId: errands, projectName: "Errands" };
+  const busyDay = {
+    tasksCreated: [
+      {
+        taskId: venue,
+        title: "Book the venue",
+        ...onErrands,
+        status: "completed",
+        at: at("2026-12-27T16:05:00Z"),
+      },
+      {
+        taskId: colours,
+        title: "Pick colours",
+        ...onWebsite,
+        status: "in progress",
+        at: at("2026-12-27T14:42:00Z"),
+      },
+      {
+        taskId: triage,
+        title: "Triage the inbox",
+        ...onWebsite,
+        status: "open",
+        at: at("2026-12-27T08:15:00Z"),
+      },
+    ],
+    tasksCompleted: [
+      {
+        taskId: ship,
+        title: "Ship v1",
+        ...onWebsite,
+        status: "open",
+        at: at("2026-12-27T17:30:00Z"),
+      },
+      {
+        taskId: venue,
+        title: "Book the venue",
+        ...onErrands,
+        status: "completed",
+        at: at("2026-12-27T16:20:00Z"),
+      },
+    ],
+    notesAdded: [
+      {
+        taskId: mockups,
+        title: "Draw mockups",
+        ...onWebsite,
+        noteId: note1,
+        body: "Sketched the **home** page.",
+        at: at("2026-12-27T10:00:00Z"),
+      },
+    ],
+  } as const;
+
+  const section = (main: Awaited<ReturnType<typeof page>>, name: string) =>
+    within(main.getByRole("region", { name }));
+  const headingOf = (region: ReturnType<typeof section>) =>
+    region.getByRole("heading", { level: 2 }).textContent;
+  const groupsIn = (region: ReturnType<typeof section>) =>
+    region.getAllByRole("heading", { level: 3 }).map((heading) => ({
+      project: heading.textContent,
+      href: heading.querySelector("a")?.getAttribute("href") ?? null,
+    }));
+  const entriesOf = (region: ReturnType<typeof section>, project: string) =>
+    within(region.getByRole("list", { name: project }))
+      .getAllByRole("listitem")
+      .map((item) => {
+        const entry = within(item);
+        return {
+          task: entry.getByRole("link").textContent,
+          href: entry.getByRole("link").getAttribute("href"),
+          status: entry.queryByRole("img")?.getAttribute("aria-label") ?? null,
+          time: item.querySelector("time")?.textContent?.replace(/\s/g, " ") ?? null,
+        };
+      });
+
+  it("asks Day for the URL's date in the browser's time zone", async () => {
+    inBerlin();
+    const asked: Array<{ on: string; timeZone: string }> = [];
+    open(
+      "/days/2026-12-27",
+      fakeReads({
+        Day: ({ on, timeZone }) => {
+          asked.push({ on, timeZone: DateTime.zoneToString(timeZone) });
+          return Effect.succeed(busyDay);
+        },
+      }),
+    );
+    await (await page()).findByRole("region", { name: "Created" });
+    expect(asked).toEqual([{ on: "2026-12-27", timeZone: "Europe/Berlin" }]);
+  });
+
+  it("shows Created, Completed and Notes, each grouped under project links, newest project first", async () => {
+    inBerlin();
+    open("/days/2026-12-27", fakeReads({ Day: () => Effect.succeed(busyDay) }));
+    const main = await page();
+    await main.findByRole("region", { name: "Created" });
+    expect(
+      main.getAllByRole("region").map((region) => region.getAttribute("aria-labelledby")),
+    ).toEqual(["created", "completed", "notes"]);
+    const created = section(main, "Created");
+    expect(headingOf(created)).toBe("Created · 3");
+    expect(groupsIn(created)).toEqual([
+      { project: "Errands", href: `/projects/${errands}/errands` },
+      { project: "Website", href: `/projects/${website}/website` },
+    ]);
+    expect(entriesOf(created, "Errands")).toEqual([
+      {
+        task: "Book the venue",
+        href: `/tasks/${venue}/book-the-venue`,
+        status: "Completed",
+        time: "5:05 PM",
+      },
+    ]);
+    expect(entriesOf(created, "Website")).toEqual([
+      {
+        task: "Pick colours",
+        href: `/tasks/${colours}/pick-colours`,
+        status: "In progress",
+        time: "3:42 PM",
+      },
+      {
+        task: "Triage the inbox",
+        href: `/tasks/${triage}/triage-the-inbox`,
+        status: "Open",
+        time: "9:15 AM",
+      },
+    ]);
+    const completed = section(main, "Completed");
+    expect(headingOf(completed)).toBe("Completed · 2");
+    expect(groupsIn(completed).map(({ project }) => project)).toEqual(["Website", "Errands"]);
+    const notes = section(main, "Notes");
+    expect(headingOf(notes)).toBe("Notes · 1");
+    expect(entriesOf(notes, "Website")).toEqual([
+      {
+        task: "Draw mockups",
+        href: `/tasks/${mockups}/draw-mockups`,
+        status: null,
+        time: "11:00 AM",
+      },
+    ]);
+  });
+
+  it("shows a completion's current status, so a reopened task has the open icon", async () => {
+    inBerlin();
+    open("/days/2026-12-27", fakeReads({ Day: () => Effect.succeed(busyDay) }));
+    const completed = within(await (await page()).findByRole("region", { name: "Completed" }));
+    expect(entriesOf(completed, "Website")[0]?.status).toBe("Open");
+    expect(entriesOf(completed, "Errands")[0]?.status).toBe("Completed");
+  });
+
+  it("renders note bodies as Markdown", async () => {
+    inBerlin();
+    open("/days/2026-12-27", fakeReads({ Day: () => Effect.succeed(busyDay) }));
+    const notes = await (await page()).findByRole("region", { name: "Notes" });
+    expect(within(notes).getByText("home").tagName).toBe("STRONG");
+  });
+
+  it("leaves out empty sections", async () => {
+    inBerlin();
+    open(
+      "/days/2026-12-27",
+      fakeReads({ Day: () => Effect.succeed({ ...busyDay, tasksCreated: [], notesAdded: [] }) }),
+    );
+    const main = await page();
+    await main.findByRole("region", { name: "Completed" });
+    expect(main.queryByRole("region", { name: "Created" })).toBeNull();
+    expect(main.queryByRole("region", { name: "Notes" })).toBeNull();
+    expect(main.queryByText("Nothing happened on this day")).toBeNull();
+  });
+
+  it("says nothing happened on a day with no entries", async () => {
+    open("/days/2026-12-27", fakeReads({ Day: () => Effect.succeed(emptyDay) }));
+    const main = await page();
+    expect(await main.findByText("Nothing happened on this day")).toBeTruthy();
+    expect(main.queryAllByRole("region")).toEqual([]);
+  });
+
+  it("shows a skeleton while Day loads", async () => {
+    open("/days/2026-12-27", fakeReads({ Day: () => Effect.never }));
+    expect(await (await page()).findByLabelText("Loading day")).toBeTruthy();
+  });
+
+  it("shows a future day as an empty day, asking Day for it", async () => {
+    const asked: Array<string> = [];
+    open(
+      "/days/2099-06-01",
+      fakeReads({
+        Day: ({ on }) => {
+          asked.push(on);
+          return Effect.succeed(emptyDay);
+        },
+      }),
+    );
+    expect(await (await page()).findByText("Nothing happened on this day")).toBeTruthy();
+    expect(asked).toEqual(["2099-06-01"]);
+  });
+
+  it("shows the read error when Day fails", async () => {
+    open("/days/2026-12-27", fakeReads({ Day: () => Effect.fail(new Unauthorized()) }));
+    expect(await (await page()).findByText("You're signed out.")).toBeTruthy();
   });
 });
 

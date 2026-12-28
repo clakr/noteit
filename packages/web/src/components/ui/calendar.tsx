@@ -5,6 +5,11 @@ import { cn } from "cn";
 import { buttonVariants, type Button } from "@/components/ui/button";
 import { IconChevronLeft, IconChevronRight, IconChevronDown } from "@tabler/icons-react";
 
+interface CalendarMarks {
+  readonly days: ReadonlySet<string>;
+  readonly description: string;
+}
+
 function Calendar({
   className,
   months = 1,
@@ -12,12 +17,15 @@ function Calendar({
   captionLayout = "label",
   buttonVariant = "ghost",
   weekdayFormat,
+  marked,
   children,
   ...props
 }: React.ComponentProps<typeof CalendarPrimitive.Calendar> & {
   captionLayout?: "label" | "dropdown";
   buttonVariant?: React.ComponentProps<typeof Button>["variant"];
+  marked?: CalendarMarks;
 }) {
+  const markId = React.useId();
   return (
     <CalendarPrimitive.Calendar
       months={months}
@@ -56,8 +64,15 @@ function Calendar({
               months={months}
               captionLayout={captionLayout}
               shortWeekdays={weekdayFormat === undefined}
+              marked={marked}
+              markId={markId}
             />
           ))}
+          {marked !== undefined && (
+            <span id={markId} hidden>
+              {marked.description}
+            </span>
+          )}
         </div>
       )}
     </CalendarPrimitive.Calendar>
@@ -69,11 +84,15 @@ function CalendarMonth({
   months,
   captionLayout,
   shortWeekdays,
+  marked,
+  markId,
 }: {
   offset: number;
   months: number;
   captionLayout: "label" | "dropdown";
   shortWeekdays: boolean;
+  marked: CalendarMarks | undefined;
+  markId: string;
 }) {
   return (
     <CalendarPrimitive.CalendarGrid offset={offset} className="w-full border-collapse">
@@ -109,7 +128,23 @@ function CalendarMonth({
             )}
           </CalendarPrimitive.CalendarWeekdays>
           <CalendarPrimitive.CalendarWeeks className="[&>tr]:mt-2 [&>tr]:flex [&>tr]:w-full [&>tr>td]:flex-1">
-            {(cell) => <CalendarDay value={cell.date} />}
+            {(cell) =>
+              marked !== undefined && !cell.outside && marked.days.has(cell.date) ? (
+                <CalendarDay value={cell.date} aria-describedby={markId}>
+                  {(state) => (
+                    <>
+                      {state.label}
+                      <span
+                        aria-hidden="true"
+                        className="absolute bottom-0.5 size-1 rounded-full bg-current opacity-70!"
+                      />
+                    </>
+                  )}
+                </CalendarDay>
+              ) : (
+                <CalendarDay value={cell.date} />
+              )
+            }
           </CalendarPrimitive.CalendarWeeks>
         </>
       )}
