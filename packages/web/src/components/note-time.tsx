@@ -32,6 +32,33 @@ export function useNow(): number {
   return now;
 }
 
+const clockFormats = new Map<string, Intl.DateTimeFormat>();
+
+const clockFormat = (timeZone: string): Intl.DateTimeFormat => {
+  const key = `${navigator.language} ${timeZone}`;
+  const cached = clockFormats.get(key);
+  if (cached !== undefined) return cached;
+  const format = new Intl.DateTimeFormat(navigator.language, { timeStyle: "short", timeZone });
+  clockFormats.set(key, format);
+  return format;
+};
+
+export function ClockTime({
+  at,
+  timeZone,
+  className,
+}: {
+  at: DateTime.Utc;
+  timeZone: DateTime.TimeZone;
+  className?: string;
+}) {
+  return (
+    <time dateTime={DateTime.formatIso(at)} className={className}>
+      {clockFormat(DateTime.zoneToString(timeZone)).format(DateTime.toEpochMillis(at))}
+    </time>
+  );
+}
+
 export function NoteTime({
   at,
   now,

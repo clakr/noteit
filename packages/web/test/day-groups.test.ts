@@ -1,10 +1,13 @@
+import type { ProjectId } from "@noteit/domain/project/project.id";
+import type { TaskId } from "@noteit/domain/task/task.id";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vitest";
 import { byProject } from "../src/day-groups.ts";
 import { errands, mockups, ship, triage, venue, website } from "./fixtures.ts";
 
-const entry = (taskId: string, projectId: string, projectName: string, at: string) => ({
+const entry = (taskId: TaskId, projectId: ProjectId, projectName: string, at: string) => ({
   taskId,
+  title: taskId,
   projectId,
   projectName,
   at: DateTime.makeUnsafe(at),

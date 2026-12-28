@@ -184,6 +184,8 @@ const mockupsContext = (
   activity: { entries: [], cursor: null },
 });
 
+const emptyDay = { tasksCreated: [], tasksCompleted: [], notesAdded: [] };
+
 const fakeReads = (overrides: Partial<NoteitReads> = {}): NoteitReads => ({
   WhoAmI: () =>
     Effect.succeed({ userId: ana, client: { id: "noteit-web", name: "noteit web app" } }),
@@ -238,8 +240,6 @@ const fakeReads = (overrides: Partial<NoteitReads> = {}): NoteitReads => ({
   ActiveDays: () => Effect.succeed({ days: [] }),
   ...overrides,
 });
-
-const emptyDay = { tasksCreated: [], tasksCompleted: [], notesAdded: [] };
 
 const open = (path: string, reads: NoteitReads) =>
   render(<App reads={reads} history={createMemoryHistory({ initialEntries: [path] })} />);
@@ -901,7 +901,9 @@ describe("calendar", () => {
     const grid = await calendar();
     await waitFor(() => expect(activeDay(grid, "Thursday, December 3, 2026")).not.toBeNull());
     expect(asked).toEqual([{ month: "2026-12", timeZone: "Pacific/Kiritimati" }]);
-    expect(activeDay(grid, "Sunday, December 27, 2026")?.getAttribute("aria-current")).toBe("date");
+    const today = activeDay(grid, "Sunday, December 27, 2026");
+    expect(today).not.toBeNull();
+    expect(today?.getAttribute("aria-current")).toBe("date");
     expect(activeDay(grid, "Friday, December 4, 2026")).toBeNull();
     expect(day(grid, "Monday, November 30, 2026")).toBeTruthy();
     expect(activeDay(grid, "Monday, November 30, 2026")).toBeNull();
@@ -1163,6 +1165,26 @@ describe("day page", () => {
     const main = await page();
     expect(await main.findByText("Nothing happened on this day")).toBeTruthy();
     expect(main.queryAllByRole("region")).toEqual([]);
+  });
+
+  it("shows a skeleton while Day loads", async () => {
+    open("/days/2026-12-27", fakeReads({ Day: () => Effect.never }));
+    expect(await (await page()).findByLabelText("Loading day")).toBeTruthy();
+  });
+
+  it("shows a future day as an empty day, asking Day for it", async () => {
+    const asked: Array<string> = [];
+    open(
+      "/days/2099-06-01",
+      fakeReads({
+        Day: ({ on }) => {
+          asked.push(on);
+          return Effect.succeed(emptyDay);
+        },
+      }),
+    );
+    expect(await (await page()).findByText("Nothing happened on this day")).toBeTruthy();
+    expect(asked).toEqual(["2099-06-01"]);
   });
 
   it("shows the read error when Day fails", async () => {

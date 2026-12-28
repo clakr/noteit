@@ -1,4 +1,4 @@
-import type { TaskStatus } from "@noteit/domain/task/task-status";
+import type { DayTaskWithStatus } from "@noteit/domain/day/day.query";
 import { IconCircleCheck, IconCirclePlus, IconNote, type Icon } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -7,11 +7,12 @@ import * as Option from "effect/Option";
 import type { ReactNode } from "react";
 import { dayPageTitle, parseCalendarDay } from "@/calendar-day.ts";
 import { Markdown } from "@/components/markdown.tsx";
+import { ClockTime } from "@/components/note-time.tsx";
 import { ReadError } from "@/components/read-error.tsx";
 import { StatusIcon } from "@/components/task-state.tsx";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { byProject } from "@/day-groups.ts";
+import { byProject, type DayEntry } from "@/day-groups.ts";
 import { projectLink, taskLink } from "@/links.ts";
 import { browserTimeZone } from "@/local-time.ts";
 import { day } from "@/queries.ts";
@@ -19,14 +20,6 @@ import { day } from "@/queries.ts";
 export const Route = createFileRoute("/_signed-in/days/$date")({
   component: Day,
 });
-
-interface Entry {
-  readonly taskId: string;
-  readonly title: string;
-  readonly projectId: string;
-  readonly projectName: string;
-  readonly at: DateTime.Utc;
-}
 
 function Day() {
   const { date } = Route.useParams();
@@ -43,14 +36,7 @@ function DayEntries({ on }: { on: string }) {
   const { reads } = Route.useRouteContext();
   const timeZone = browserTimeZone();
   const entries = useQuery(day(reads, on, timeZone));
-  if (entries.isPending)
-    return (
-      <div aria-label="Loading day" className="flex flex-col gap-2">
-        <Skeleton className="h-6" />
-        <Skeleton className="h-6" />
-        <Skeleton className="h-6" />
-      </div>
-    );
+  if (entries.isPending) return <Skeleton aria-label="Loading day" className="h-48" />;
   if (entries.isError)
     return <ReadError error={entries.error} onRetry={() => void entries.refetch()} />;
   const { tasksCreated, tasksCompleted, notesAdded } = entries.data;
@@ -62,19 +48,14 @@ function DayEntries({ on }: { on: string }) {
         </EmptyHeader>
       </Empty>
     );
-  const clock = new Intl.DateTimeFormat(navigator.language, {
-    timeStyle: "short",
-    timeZone: DateTime.zoneToString(timeZone),
-  });
-  const timeOf = (entry: Entry) => (
-    <time
-      dateTime={DateTime.formatIso(entry.at)}
+  const timeOf = (entry: DayEntry) => (
+    <ClockTime
+      at={entry.at}
+      timeZone={timeZone}
       className="ms-auto shrink-0 text-xs text-muted-foreground tabular-nums"
-    >
-      {clock.format(DateTime.toEpochMillis(entry.at))}
-    </time>
+    />
   );
-  const withStatus = (entry: Entry & { readonly status: TaskStatus }) => (
+  const renderStatusEntry = (entry: typeof DayTaskWithStatus.Type) => (
     <div className="flex items-center gap-2">
       <StatusIcon status={entry.status} />
       <TaskTitle entry={entry} />
@@ -84,10 +65,10 @@ function DayEntries({ on }: { on: string }) {
   return (
     <>
       <DaySection id="created" Icon={IconCirclePlus} name="Created" entries={tasksCreated}>
-        {withStatus}
+        {renderStatusEntry}
       </DaySection>
       <DaySection id="completed" Icon={IconCircleCheck} name="Completed" entries={tasksCompleted}>
-        {withStatus}
+        {renderStatusEntry}
       </DaySection>
       <DaySection id="notes" Icon={IconNote} name="Notes" entries={notesAdded}>
         {(entry) => (
@@ -104,7 +85,7 @@ function DayEntries({ on }: { on: string }) {
   );
 }
 
-function TaskTitle({ entry }: { entry: Entry }) {
+function TaskTitle({ entry }: { entry: DayEntry }) {
   return (
     <Link {...taskLink(entry)} className="truncate text-sm underline-offset-4 hover:underline">
       {entry.title}
@@ -112,7 +93,7 @@ function TaskTitle({ entry }: { entry: Entry }) {
   );
 }
 
-function DaySection<E extends Entry>({
+function DaySection<E extends DayEntry>({
   id,
   Icon,
   name,

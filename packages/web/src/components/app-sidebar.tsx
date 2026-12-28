@@ -17,7 +17,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useLinkProps, useNavigate, useParams } from "@tanstack/react-router";
 import * as Option from "effect/Option";
-import { type ComponentPropsWithRef, type ReactNode, useRef, useState } from "react";
+import { type ComponentPropsWithRef, type ReactNode, useMemo, useRef, useState } from "react";
 import { isTheme, useTheme } from "@/components/theme-provider.tsx";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Calendar } from "@/components/ui/calendar";
@@ -211,6 +211,10 @@ function MonthCalendar({
   const navigate = useNavigate();
   const [month, setMonth] = useState(() => monthOfCalendarDay(open ?? today));
   const active = useQuery(activeDays(reads, month, browserTimeZone()));
+  const marked = useMemo(
+    () => ({ days: new Set(active.data?.days ?? []), description: "Active day" }),
+    [active.data],
+  );
   return (
     <Calendar
       className="w-full bg-transparent px-0"
@@ -219,7 +223,7 @@ function MonthCalendar({
       value={open ?? null}
       defaultMonth={month}
       onMonthChange={setMonth}
-      marked={{ days: new Set(active.data?.days ?? []), description: "Active day" }}
+      marked={marked}
       onValueChange={(value) => {
         if (typeof value === "string")
           void navigate({ to: "/days/$date", params: { date: value } });

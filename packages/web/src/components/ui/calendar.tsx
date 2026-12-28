@@ -5,6 +5,11 @@ import { cn } from "cn";
 import { buttonVariants, type Button } from "@/components/ui/button";
 import { IconChevronLeft, IconChevronRight, IconChevronDown } from "@tabler/icons-react";
 
+interface CalendarMarks {
+  readonly days: ReadonlySet<string>;
+  readonly description: string;
+}
+
 function Calendar({
   className,
   months = 1,
@@ -59,7 +64,8 @@ function Calendar({
               months={months}
               captionLayout={captionLayout}
               shortWeekdays={weekdayFormat === undefined}
-              mark={marked === undefined ? undefined : { days: marked.days, id: markId }}
+              marked={marked}
+              markId={markId}
             />
           ))}
           {marked !== undefined && (
@@ -78,13 +84,15 @@ function CalendarMonth({
   months,
   captionLayout,
   shortWeekdays,
-  mark,
+  marked,
+  markId,
 }: {
   offset: number;
   months: number;
   captionLayout: "label" | "dropdown";
   shortWeekdays: boolean;
-  mark: { readonly days: ReadonlySet<string>; readonly id: string } | undefined;
+  marked: CalendarMarks | undefined;
+  markId: string;
 }) {
   return (
     <CalendarPrimitive.CalendarGrid offset={offset} className="w-full border-collapse">
@@ -121,8 +129,8 @@ function CalendarMonth({
           </CalendarPrimitive.CalendarWeekdays>
           <CalendarPrimitive.CalendarWeeks className="[&>tr]:mt-2 [&>tr]:flex [&>tr]:w-full [&>tr>td]:flex-1">
             {(cell) =>
-              mark !== undefined && !cell.outside && mark.days.has(cell.date) ? (
-                <CalendarDay value={cell.date} aria-describedby={mark.id}>
+              marked !== undefined && !cell.outside && marked.days.has(cell.date) ? (
+                <CalendarDay value={cell.date} aria-describedby={markId}>
                   {(state) => (
                     <>
                       {state.label}
@@ -142,11 +150,6 @@ function CalendarMonth({
       )}
     </CalendarPrimitive.CalendarGrid>
   );
-}
-
-interface CalendarMarks {
-  readonly days: ReadonlySet<string>;
-  readonly description: string;
 }
 
 function CalendarDropdown({ kind }: { kind: "month" | "year" }) {
@@ -216,4 +219,4 @@ function CalendarDay({
   );
 }
 
-export { Calendar, CalendarDay, type CalendarMarks };
+export { Calendar, CalendarDay };
