@@ -200,7 +200,7 @@ describe("Guide", () => {
 
   it("points each call to the topic whose page lists it, and Guide and WhoAmI to none", () => {
     const pointedTo = (description: string) =>
-      Array.from(description.matchAll(/Read topic `([^`]+)`\./g), ([, topic]) => topic);
+      Array.from(description.matchAll(/Read topic `([^`]+)`(?! for readable Markdown)/g), ([, topic]) => topic);
     expect(
       Object.fromEntries(
         agentCalls.map((entry) => [entry.rpc._tag, pointedTo(entry.annotations.description ?? "")]),
