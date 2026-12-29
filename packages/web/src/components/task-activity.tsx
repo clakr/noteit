@@ -27,7 +27,7 @@ import { flushSync } from "react-dom";
 import {
   type ActivityKind,
   type ActivityLine,
-  type BodyChange,
+  type TextChange,
   activityLines,
   shownToReach,
   type TextPart,
@@ -200,7 +200,7 @@ function RevealButton({
     <Button
       variant="link"
       size="sm"
-      className="h-auto self-start p-0 text-xs"
+      className="h-auto self-start border-0 p-0 text-xs"
       aria-expanded={open}
       aria-controls={controls}
       onClick={onClick}
@@ -210,7 +210,7 @@ function RevealButton({
   );
 }
 
-function BodyChangeToggle({ change }: { change: BodyChange }) {
+function TextChangeToggle({ change }: { change: TextChange }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
@@ -223,7 +223,7 @@ function BodyChangeToggle({ change }: { change: BodyChange }) {
           <>
             <div>
               <p className="text-xs text-muted-foreground">New</p>
-              <p className="whitespace-pre-wrap">{change.body}</p>
+              <p className="whitespace-pre-wrap">{change.text}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Previous</p>
@@ -342,12 +342,12 @@ function ActivityTimeline({
               <EntryTimes line={line} now={now} />
             </div>
             {line.entry.reason !== undefined && (
-              <TimelineDescription className="col-start-2 text-sm">
+              <TimelineDescription className="col-start-2 text-xs/relaxed">
                 {line.entry.reason}
               </TimelineDescription>
             )}
             {line.note !== undefined && noteAt(line.note)}
-            {line.change !== undefined && <BodyChangeToggle change={line.change} />}
+            {line.change !== undefined && <TextChangeToggle change={line.change} />}
           </TimelineItem>
         ))}
       </Timeline>
