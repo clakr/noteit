@@ -1,6 +1,6 @@
 # Short task ids (2026-12-29)
 
-[#173](https://github.com/clakr/noteit/issues/173), PR #177, merged as `clakr/noteit@6d87267`. People name a task by the first 8 characters of its id, so the task reads and the web app's task addresses take that. The decision is in [ADR 0012](../adr/0012-uuid-ids-and-a-task-index-per-space.md).
+[#173](https://github.com/clakr/noteit/issues/173), PR #177, merged as `clakr/noteit@6d87267`, deployed to prod on 2026-12-29 from `clakr/noteit@370a431`. People name a task by the first 8 characters of its id, so the task reads and the web app's task addresses take that. The decision is in [ADR 0012](../adr/0012-uuid-ids-and-a-task-index-per-space.md).
 
 ## Built
 - **Lookup:** `indexedTasksMatching` finds the exact id first, then any full or short id that matches in either letter case. `taskLocator` answers the stored id, and the three reads use only that afterwards.

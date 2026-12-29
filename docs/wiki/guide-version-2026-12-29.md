@@ -1,6 +1,6 @@
 # Guide version and the changes topic (2026-12-29)
 
-[#171](https://github.com/clakr/noteit/issues/171), PR #175, merged as `clakr/noteit@a187372`. Agents can now tell that the guide changed since they read it, and what to do differently.
+[#171](https://github.com/clakr/noteit/issues/171), PR #175, merged as `clakr/noteit@a187372`, deployed to prod on 2026-12-29 from `clakr/noteit@370a431`. Agents can now tell that the guide changed since they read it, and what to do differently.
 
 ## Built
 - **`guideVersion`:** the first 8 characters of a SHA-256 hash over every guide page except `changes`. `pnpm run guide:build` writes it to `guide-pages.generated.ts` and prints it. A deploy that doesn't change the guide keeps it.

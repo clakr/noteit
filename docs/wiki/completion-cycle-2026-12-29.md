@@ -1,6 +1,6 @@
 # Loops of blockers and subtasks (2026-12-29)
 
-[#174](https://github.com/clakr/noteit/issues/174), PR #178, merged as `clakr/noteit@43fe40c`. noteit now rejects a write that would make a loop of blockers and subtasks, in which no task could be completed without `force`. The rule is in [ADR 0011](../adr/0011-parent-status-follows-subtasks.md).
+[#174](https://github.com/clakr/noteit/issues/174), PR #178, merged as `clakr/noteit@43fe40c`, deployed to prod on 2026-12-29 from `clakr/noteit@370a431`. noteit now rejects a write that would make a loop of blockers and subtasks, in which no task could be completed without `force`. The rule is in [ADR 0011](../adr/0011-parent-status-follows-subtasks.md).
 
 ## Built
 - **`CompletionCycle`:** rejects `AddBlocker` and `MoveTask`. `cycle` starts at the task the write is about, and `needs` says what the next task is to this one: its `blocker` or its `subtask`.
