@@ -10,6 +10,7 @@ import { SectionId } from "../src/project/section.id.ts";
 import { TaskCompleted } from "../src/task/complete-task.command.ts";
 import { TaskCreated } from "../src/task/create-task.command.ts";
 import type { Resolution } from "../src/task/resolution.ts";
+import { BlockerAdded } from "../src/task/add-blocker.command.ts";
 import { MoveTask, TaskMoved } from "../src/task/move-task.command.ts";
 import { TaskPrioritySet } from "../src/task/set-task-priority.command.ts";
 import { StartTask, TaskStarted } from "../src/task/start-task.command.ts";
@@ -56,6 +57,7 @@ const row = (
     priority: "untriaged" | "p1" | "p2" | "p3";
     sectionId: SectionId | null;
     parentId: TaskId | null;
+    blockedBy: ReadonlyArray<TaskId>;
   }> = {},
 ) => ({
   id,
@@ -81,7 +83,8 @@ const outline = (
     { id: designSection, name: "Design" },
     { id: buildSection, name: "Build" },
   ],
-) => ({ project: { id: website, name: "Website" }, sections, tasks });
+  completedLeftOut = 0,
+) => ({ project: { id: website, name: "Website" }, sections, tasks, completedLeftOut });
 
 const given = Story.given(
   anasWebsite,
@@ -167,6 +170,57 @@ describe("ProjectOutline", () => {
       ),
     ),
   );
+
+  const withCompleted = Story.given(
+    anasWebsite,
+    new BlockerAdded({ ...cites, taskId: unsectioned, blockerId: heroCopy, actor }),
+    new TaskStarted({ ...cites, taskId: homepage, actor }),
+    new TaskCompleted({ resolution: "done", ...cites, taskId: heroCopy, actor }),
+    new TaskCompleted({ resolution: "notPlanned", ...cites, taskId: hero, actor }),
+  );
+
+  it.effect("leaves out completed tasks when asked, counting them and keeping their ids", () =>
+    story(
+      given,
+      withCompleted,
+      Story.provide(CurrentActor, actor),
+      citing,
+      Story.query(
+        ProjectOutline,
+        { projectId: website, leaveOutCompleted: true },
+        outline(
+          [
+            row(homepage, { sectionId: buildSection, status: "in progress" }),
+            row(unsectioned, { blockedBy: [heroCopy] }),
+          ],
+          undefined,
+          2,
+        ),
+      ),
+    ),
+  );
+
+  it.effect("answers every task when leaveOutCompleted is false or not sent", () => {
+    const everyTask = outline([
+      row(homepage, { sectionId: buildSection, status: "in progress" }),
+      row(hero, {
+        parentId: homepage,
+        sectionId: designSection,
+        status: "completed",
+        resolution: "notPlanned",
+      }),
+      row(heroCopy, { parentId: hero, status: "completed", resolution: "done" }),
+      row(unsectioned, { blockedBy: [heroCopy] }),
+    ]);
+    return story(
+      given,
+      withCompleted,
+      Story.provide(CurrentActor, actor),
+      citing,
+      Story.query(ProjectOutline, { projectId: website, leaveOutCompleted: false }, everyTask),
+      Story.query(ProjectOutline, { projectId: website }, everyTask),
+    );
+  });
 
   it.effect("rejects another user's project and a project that doesn't exist", () =>
     story(
