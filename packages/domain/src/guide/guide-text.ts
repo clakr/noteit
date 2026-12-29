@@ -16,4 +16,5 @@ export const GuidePages: { readonly [T in GuideTopic]: string } = {
   writing: guidePages.writing,
   conventions: guidePages.conventions,
   rejections: guidePages.rejections,
+  changes: guidePages.changes,
 };

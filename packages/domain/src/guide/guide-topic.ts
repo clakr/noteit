@@ -13,6 +13,7 @@ export const GuideTopics = [
   "writing",
   "conventions",
   "rejections",
+  "changes",
 ] as const;
 
 export const GuideTopic = Schema.Literals(GuideTopics);

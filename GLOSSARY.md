@@ -276,6 +276,10 @@ _Avoid_: Intake cursor, bookmark, agent state
 
 ## Agents
 
+**Guide version**:
+A short code for the current text of the guide agents read. It changes when any page but `changes` does, so an agent can tell that the guide it read is out of date.
+_Avoid_: Version, revision
+
 **Delegation**:
 Handing a task to an agent run, which moves through scoped, approved, in progress, needs you and done.
 _Avoid_: Assignment, job
