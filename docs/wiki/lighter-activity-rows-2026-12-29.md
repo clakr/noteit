@@ -31,3 +31,26 @@
   - the source chip under entries and note cards, and free text kept plain.
 
   The Connections pane and sheet tests now look for "Details".
+
+## Revision: the details card
+
+The owner found PR #162's actor icon and source chip still too much, so the issue was reopened with a revised details row.
+
+- **Research added:** GitHub and Jira show a relative time with the exact date on hover, and keep the origin out of the row. A plain hover tooltip fails touch and keyboard users.
+- **At rest:** the entry's icon and title, the reason line, the relative time, and one tiny muted icon of the source kind beside the time. Free text and no source get no icon. A note's "edited" marker stays beside the time.
+- **Details card:** the relative time is a button that opens a card with the actor's name, the source (kind icon, name and range) and the exact date and time, plus the exact edited time for an edited note. Free text shows plainly in the card. The actor icon, its toggletip, the visible source chip, `source-chip.tsx` and `ui/popover.tsx` are gone. `EntryDetails` moved to `packages/web/src/components/entry-details.tsx`.
+- **Why a tooltip:** no library component opens on hover, focus and tap without a workaround except Tooltip with `toggleable`:
+  - The hover card opens on hover and focus, but a tap follows its link (`node_modules/@ui-sdk/react/docs/components/hover-card.md`, "Touch screens have no hover").
+  - The popover with `openOnHover` opens on hover and press, but not on focus (`popover.md`, "Open on Hover").
+  - A `toggleable` tooltip opens on hover, keyboard focus and press, and its content is in the page from the start, describing the trigger (`tooltip.md`, "Touch", and its accessibility notes). So screen readers get the actor, the source and the exact time even while it's closed. The owner picked it.
+- **Judgement calls:**
+  - The card keeps the tooltip's dark colours and is styled as a card only by its stacked lines and padding, since the shared `ui/tooltip.tsx` draws its arrow in the tooltip colour.
+  - The "edited" marker is plain relative text; its exact time is in the card.
+  - Focus opens the card only when it comes from the keyboard (`@ui-sdk/core/dist/foundation/popups/popup-features.js`, `isFocusFromKeyboard`).
+- **Tests** in `packages/web/test/app.test.tsx`:
+  - the row at rest;
+  - the card opened by hover, by tabbing to the time and by click;
+  - the agent's name and free text in the card;
+  - the time's screen-reader description.
+
+  The toggletip and chip tests are gone.

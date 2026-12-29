@@ -2560,7 +2560,7 @@ describe("activity", () => {
     return found(item, `entry titled ${title}`);
   };
   const detailsOf = (item: HTMLElement) =>
-    item.querySelector("[data-slot=timeline-time]")?.parentElement?.textContent;
+    item.querySelector("[data-slot=entry-details]")?.textContent;
 
   it("shows each note as a card at its entry, with its badges, attachments and the entry's details", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now });
@@ -3027,43 +3027,6 @@ describe("activity", () => {
       ],
     ]);
 
-  it("shows each entry's actor as an icon that names them on click, and how long ago it was", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now });
-    const user = userEvent.setup();
-    open(`/tasks/${mockups}`, provenanceLog());
-    const started = within(await itemTitled("Started"));
-    const created = within(await itemTitled("Created"));
-    const agent = started.getByRole("button", { name: "Claude Code" });
-    const you = created.getByRole("button", { name: "You" });
-    expect(iconsIn(agent)).toEqual(["tabler-icon-robot"]);
-    expect(iconsIn(you)).toEqual(["tabler-icon-user"]);
-    expect(started.queryByText("Claude Code")).toBeNull();
-    expect(created.queryByText("You")).toBeNull();
-    expect(started.getByText("20 minutes ago").tagName).toBe("TIME");
-    expect(created.getByText("3 hours ago").tagName).toBe("TIME");
-
-    await user.click(agent);
-    expect((await screen.findByRole("dialog")).textContent).toBe("Claude Code");
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await user.click(you);
-    expect((await screen.findByRole("dialog")).textContent).toBe("You");
-  });
-
-  it.each([
-    ["Enter", "{Enter}"],
-    ["Space", " "],
-  ])("opens the actor's name from the keyboard with %s", async (_, key) => {
-    const user = userEvent.setup();
-    open(`/tasks/${mockups}`, provenanceLog());
-    const agent = within(await itemTitled("Started")).getByRole("button", {
-      name: "Claude Code",
-    });
-    agent.focus();
-    await user.keyboard(key);
-    expect((await screen.findByRole("dialog")).textContent).toBe("Claude Code");
-  });
-
   it("puts an entry's reason on its own line under the title, in full", async () => {
     open(`/tasks/${mockups}`, provenanceLog());
     const started = await itemTitled("Started");
@@ -3079,52 +3042,130 @@ describe("activity", () => {
     expect(created.querySelector("[data-slot=timeline-description]")).toBeNull();
   });
 
-  it("shows a cited source as a chip with its kind and range, and old free text plainly, under entries and note cards", async () => {
-    const from = Date.parse("2026-12-20T11:30:00.000Z");
-    const to = Date.parse("2026-12-20T11:36:00.000Z");
-    const chat: Extract<Entry["source"], { _tag: "Cited" }> = {
-      _tag: "Cited",
-      sourceId: clientChat,
-      name: "Client chat",
-      kind: { _tag: "whatsapp" },
-    };
-    open(
-      `/tasks/${mockups}`,
-      withLog(
+  const from = Date.parse("2026-12-20T11:30:00.000Z");
+  const to = Date.parse("2026-12-20T11:36:00.000Z");
+  const exactTime = (at: number) =>
+    new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(at);
+  const chat: Extract<Entry["source"], { _tag: "Cited" }> = {
+    _tag: "Cited",
+    sourceId: clientChat,
+    name: "Client chat",
+    kind: { _tag: "whatsapp" },
+  };
+  const cardLog = () =>
+    withLog(
+      [
         [
-          [
-            applied(created, { source: { _tag: "Relayed", text: "Phone call with Ana" } }),
-            applied(noteAdded(note1, "Shared the first sketch."), {
-              source: { ...chat, from: DateTime.makeUnsafe(from), to: DateTime.makeUnsafe(to) },
-            }),
-            applied({ _tag: "TaskStarted", taskId: mockups }, { source: chat }),
-          ],
+          applied(created, {
+            at: ago(3 * 60),
+            source: { _tag: "Relayed", text: "Phone call with Ana" },
+          }),
+          applied(noteAdded(note1, "Shared the first sketch."), {
+            at: ago(60),
+            source: { ...chat, from: DateTime.makeUnsafe(from), to: DateTime.makeUnsafe(to) },
+          }),
+          applied(
+            { _tag: "TaskStarted", taskId: mockups },
+            {
+              at: ago(20),
+              actor: { userId: ana, client: { id: "claude-code", name: "Claude Code" } },
+              reason: "The client confirmed the brief",
+              source: chat,
+            },
+          ),
         ],
-        { notes: [shownNote(note1, "Shared the first sketch.")] },
-      ),
+      ],
+      { notes: [shownNote(note1, "Shared the first sketch.", { editedAt: ago(5) })] },
     );
-    const chipIn = (item: HTMLElement) =>
-      found(item.querySelector<HTMLElement>("[data-slot=source-chip]"), "source chip");
+  const rowOf = (item: HTMLElement) =>
+    found(item.querySelector<HTMLElement>("[data-slot=entry-details]"), "details row");
 
-    const started = chipIn(await itemTitled("Started"));
-    expect(iconsIn(started)).toEqual(["tabler-icon-brand-whatsapp"]);
-    expect(started.textContent).toBe("WhatsApp: Client chat");
-    expect(within(started).getByText("WhatsApp:").className).toContain("sr-only");
+  it("keeps the actor and source out of the row at rest, marking the source's kind with an icon beside the time", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    open(`/tasks/${mockups}`, cardLog());
+    const started = await itemTitled("Started");
+    expect(rowOf(started).textContent).toBe("20 minutes ago");
+    expect(iconsIn(rowOf(started))).toEqual(["tabler-icon-brand-whatsapp"]);
+    expect(within(started).queryByText("Claude Code")).toBeNull();
+    expect(within(started).queryByText(/Client chat/)).toBeNull();
+    expect(within(started).getByText("The client confirmed the brief")).toBeTruthy();
 
-    const noteItem = await itemTitled("Note added");
-    const noted = chipIn(noteItem);
-    const range = new Intl.DateTimeFormat(undefined, citedRangeFormat).formatRange(from, to);
-    expect(noted.textContent).toBe(`WhatsApp: Client chat·${range}`);
-    expect(
-      found(noteItem.querySelector("[data-slot=card]"), "card").compareDocumentPosition(noted) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    const noted = await itemTitled("Note added");
+    expect(rowOf(noted).textContent).toBe("1 hour ago·edited 5 minutes ago");
+    expect(iconsIn(rowOf(noted))).toEqual(["tabler-icon-brand-whatsapp"]);
 
     const createdItem = await itemTitled("Created");
-    expect(createdItem.querySelector("[data-slot=source-chip]")).toBeNull();
-    const relayed = within(createdItem).getByText("Phone call with Ana");
-    expect(relayed.querySelector("svg")).toBeNull();
-    expect(detailsOf(createdItem)).toContain("Phone call with Ana");
+    expect(rowOf(createdItem).textContent).toBe("3 hours ago");
+    expect(iconsIn(rowOf(createdItem))).toEqual([]);
+    expect(within(createdItem).queryByText("Phone call with Ana")).toBeNull();
+  });
+
+  it.each<[string, (user: ReturnType<typeof userEvent.setup>, time: HTMLElement) => Promise<void>]>(
+    [
+      ["hovering", (user, time) => user.hover(time)],
+      [
+        "tabbing to",
+        async (user, time) => {
+          act(() => timelineItemOf(time).focus());
+          await user.tab();
+          expect(document.activeElement).toBe(time);
+        },
+      ],
+      ["clicking", (user, time) => user.click(time)],
+    ],
+  )(
+    "opens a details card by %s the time, with the actor, the source and its range, and the exact times",
+    async (_, openWith) => {
+      vi.useFakeTimers({ toFake: ["Date"], now });
+      const user = userEvent.setup();
+      open(`/tasks/${mockups}`, cardLog());
+      const time = within(await itemTitled("Note added")).getByRole("button", {
+        name: "1 hour ago",
+      });
+      await openWith(user, time);
+      const card = await screen.findByRole("tooltip");
+      const range = new Intl.DateTimeFormat(undefined, citedRangeFormat).formatRange(from, to);
+      for (const part of [
+        "You",
+        "Client chat",
+        range,
+        exactTime(now - 60 * 60 * 1000),
+        `Edited ${exactTime(now - 5 * 60 * 1000)}`,
+      ])
+        expect(card.textContent).toContain(part);
+      expect(iconsIn(card)).toEqual(["tabler-icon-brand-whatsapp"]);
+      expect(within(card).getByText("WhatsApp:").className).toContain("sr-only");
+    },
+  );
+
+  it("names the agent, and shows free text from before sources plainly, in the card", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    const user = userEvent.setup();
+    open(`/tasks/${mockups}`, cardLog());
+    const started = within(await itemTitled("Started"));
+    await user.click(started.getByRole("button", { name: /ago$/ }));
+    expect((await screen.findByRole("tooltip")).textContent).toContain("Claude Code");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+    const createdItem = within(await itemTitled("Created"));
+    await user.click(createdItem.getByRole("button", { name: /ago$/ }));
+    const card = await screen.findByRole("tooltip");
+    expect(card.textContent).toContain("Phone call with Ana");
+    expect(iconsIn(card)).toEqual([]);
+  });
+
+  it("gives screen readers the actor, the source and the exact time as the time's description", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    open(`/tasks/${mockups}`, cardLog());
+    const time = within(await itemTitled("Started")).getByRole("button", {
+      name: "20 minutes ago",
+    });
+    const description = (time.getAttribute("aria-describedby") ?? "")
+      .split(" ")
+      .map((id) => document.getElementById(id)?.textContent ?? "")
+      .join(" ");
+    for (const part of ["Claude Code", "WhatsApp: Client chat", exactTime(now - 20 * 60 * 1000)])
+      expect(description).toContain(part);
   });
 
   it("loads every page of the log", async () => {

@@ -13,13 +13,15 @@ const units = [
 
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "always" });
 
-const relativeTime = (at: number, now: number): string => {
+export const relativeTime = (at: number, now: number): string => {
   const ago = Math.max(0, now - at);
   const fit = units.find(({ ms }) => ago >= ms);
   return fit === undefined ? "just now" : relative.format(-Math.floor(ago / fit.ms), fit.unit);
 };
 
 const exact = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+export const exactTime = (at: DateTime.Utc): string => exact.format(DateTime.toEpochMillis(at));
 
 const refreshEveryMs = 30_000;
 
