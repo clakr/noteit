@@ -21,7 +21,6 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { RpcClientDefect, RpcClientError } from "effect/rpc/RpcClientError";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fullDateFormat } from "../src/components/entry-time.tsx";
 import type { NoteitReads } from "../src/noteit-reads.ts";
 import { THEME_STORAGE_KEY } from "../src/components/theme-provider.tsx";
 import { WIDE_SCREEN_QUERY } from "../src/hooks/use-wide-screen.ts";
@@ -3058,7 +3057,8 @@ describe("activity", () => {
 
   const from = Date.parse("2026-12-20T11:30:00.000Z");
   const to = Date.parse("2026-12-20T11:36:00.000Z");
-  const fullDate = (at: number) => new Intl.DateTimeFormat(undefined, fullDateFormat).format(at);
+  const fullDate = (at: number) =>
+    new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeStyle: "short" }).format(at);
   const chat: Extract<Entry["source"], { _tag: "Cited" }> = {
     _tag: "Cited",
     sourceId: clientChat,
@@ -3165,11 +3165,19 @@ describe("activity", () => {
     vi.useFakeTimers({ toFake: ["Date"], now });
     const user = userEvent.setup();
     open(`/tasks/${mockups}`, timesLog());
-    const started = await itemTitled("Started");
-    await user.hover(within(started).getByRole("button", { name: "20 minutes ago" }));
+    await user.hover(
+      within(await itemTitled("Note added")).getByRole("button", { name: "1 hour ago" }),
+    );
     await screen.findByRole("tooltip");
     const text = document.body.textContent ?? "";
-    for (const shown of ["Claude Code", "Client chat", "WhatsApp", "Phone call with Ana"])
+    for (const shown of [
+      "Claude Code",
+      "Client chat",
+      "WhatsApp",
+      "Phone call with Ana",
+      "Dec 20",
+      "December 20",
+    ])
       expect(text).not.toContain(shown);
     expect(document.querySelector("svg[viewBox='0 0 240 300']")).toBeNull();
   });

@@ -18,7 +18,7 @@ export const relativeTime = (at: DateTime.Utc, now: number): string => {
   return fit === undefined ? "just now" : relative.format(-Math.floor(ago / fit.ms), fit.unit);
 };
 
-export const fullDateFormat: Intl.DateTimeFormatOptions = {
+const fullDateFormat: Intl.DateTimeFormatOptions = {
   dateStyle: "full",
   timeStyle: "short",
 };
