@@ -11,6 +11,7 @@ import {
   IconExternalLink,
   IconMarkdown,
   IconRobot,
+  IconAlignLeft,
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
@@ -38,7 +39,7 @@ import {
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Sidebar, SidebarContent, SidebarHeader } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useReplaceStaleSlug } from "@/hooks/use-replace-stale-slug.ts";
 import { useIsWideScreen } from "@/hooks/use-wide-screen.ts";
@@ -348,9 +349,10 @@ function Task() {
           Description
         </h2>
         {task.description === "" ? (
-          <Empty>
-            <EmptyHeader>
-              <EmptyTitle>No description</EmptyTitle>
+          <Empty className="items-start border px-4 py-3 text-start">
+            <EmptyHeader className="flex-row gap-2 text-muted-foreground">
+              <IconAlignLeft aria-hidden className="size-4 shrink-0 -translate-y-px" />
+              <EmptyDescription>No description</EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (

@@ -58,7 +58,7 @@ const created: Event = {
 };
 
 const linesOf = (events: ReadonlyArray<Event>, notes: ReadonlyArray<ShownNote>) =>
-  activityLines(events.map(applied), { taskId, knownTitles: new Map(), notes });
+  activityLines(events.map(applied), { taskId, knownTitles: new Map(), notes, outcome: null });
 
 describe("activityLines", () => {
   it("shows a note at its Note added or FYI added entry, and leaves entries for unknown notes as lines", () => {

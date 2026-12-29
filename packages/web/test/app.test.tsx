@@ -2854,6 +2854,37 @@ describe("activity", () => {
     expect(list.getByText("Sketch every page.")).toBeTruthy();
   });
 
+  it("leaves the outcome to its section, keeping an earlier completion's outcome in the activity", async () => {
+    const context = mockupsContext("", []);
+    open(
+      `/tasks/${mockups}`,
+      withLog(
+        [
+          [
+            applied(created),
+            applied({ _tag: "TaskCompleted", taskId: mockups, outcome: "Sent a draft" }),
+            applied({ _tag: "TaskReopened", taskId: mockups }),
+            applied({ _tag: "TaskCompleted", taskId: mockups, outcome: "Sent to the client" }),
+          ],
+        ],
+        {
+          task: {
+            ...context.task,
+            status: "completed",
+            completion: {
+              at: null,
+              outcome: "Sent to the client",
+              revisitOn: null,
+              resolution: "done",
+            },
+          },
+        },
+      ),
+    );
+    expect(await titles()).toEqual(["Completed", "Reopened", "Completed: Sent a draft", "Created"]);
+    expect(screen.getAllByText("Sent to the client")).toHaveLength(1);
+  });
+
   it("gives each status change and relation change one line", async () => {
     const related = (taskId: TaskId, title: string) => ({ taskId, title, status: "open" as const });
     open(

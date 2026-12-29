@@ -158,6 +158,7 @@ interface TaskOnPage {
   readonly taskId: TaskId;
   readonly knownTitles: ReadonlyMap<TaskId, string>;
   readonly notes: ReadonlyArray<ShownNote>;
+  readonly outcome: string | null;
 }
 
 const people = (count: number): string =>
@@ -219,7 +220,11 @@ const textOf = (
     case "TaskStopped":
       return ["Stopped"];
     case "TaskCompleted":
-      return [event.outcome === undefined ? "Completed" : `Completed: ${event.outcome}`];
+      return [
+        event.outcome === undefined || event.outcome === onPage.outcome
+          ? "Completed"
+          : `Completed: ${event.outcome}`,
+      ];
     case "TaskReopened":
       return ["Reopened"];
     case "TaskRetitled":
