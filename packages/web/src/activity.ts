@@ -32,13 +32,14 @@ import { TaskStopped } from "@noteit/domain/task/stop-task.command";
 import type { TaskId } from "@noteit/domain/task/task.id";
 import type { WaitTarget } from "@noteit/domain/task/wait";
 import * as Arr from "effect/Array";
+import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 import { firstLineText } from "@/markdown.ts";
 
-type Entry = typeof ShownActivityEntry.Type;
+export type Entry = typeof ShownActivityEntry.Type;
 
 const logged = <F extends Schema.Struct.Fields & { readonly actor: Schema.Top }>(event: {
   readonly fields: F;
@@ -309,21 +310,15 @@ const cardOf = (event: LoggedEvent, notes: ReadonlyArray<ShownNote>) =>
 const actorName = ({ client }: Entry["actor"]): string =>
   client === null ? "You" : client.name === "" ? client.id : client.name;
 
-const sourceName = (source: Entry["source"]): string | undefined => {
-  switch (source?._tag) {
-    case "Cited":
-      return source.name;
-    case "Relayed":
-      return source.text;
-    default:
-      return undefined;
-  }
-};
+export interface ShownActor {
+  readonly name: string;
+  readonly agent: boolean;
+}
 
-export const aboutOf = (entry: Entry): string =>
-  [actorName(entry.actor), entry.reason, sourceName(entry.source)]
-    .filter((part) => part !== undefined)
-    .join(" · ");
+export const actorOf = (entry: Entry): ShownActor => ({
+  name: actorName(entry.actor),
+  agent: entry.actor.client !== null,
+});
 
 export const activityLines = (
   entries: ReadonlyArray<Entry>,
@@ -380,4 +375,19 @@ export const shownToReach = (
   Option.match(
     Arr.findFirstIndex(lines, (line) => line.note?.noteId === noteId),
     { onNone: () => shown, onSome: (index) => Math.max(shown, index + 1) },
+  );
+
+export const citedRangeFormat: Intl.DateTimeFormatOptions = {
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+};
+
+export const citedRangeOf = (
+  citation: { readonly from?: DateTime.Utc; readonly to?: DateTime.Utc },
+  dates: Intl.DateTimeFormat,
+): Option.Option<string> =>
+  Option.all([Option.fromUndefinedOr(citation.from), Option.fromUndefinedOr(citation.to)]).pipe(
+    Option.map(([from, to]) => dates.formatRange(DateTime.toDate(from), DateTime.toDate(to))),
   );

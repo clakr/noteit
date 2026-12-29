@@ -5,8 +5,15 @@ import { Project } from "@noteit/domain/project/project.aggregate";
 import { TaskId } from "@noteit/domain/task/task.id";
 import { UserId } from "@noteit/domain/user/user.id";
 import * as DateTime from "effect/DateTime";
+import * as Option from "effect/Option";
 import { describe, expect, it } from "vitest";
-import { activityLines, LoggedEvent, shownToReach } from "../src/activity.ts";
+import {
+  activityLines,
+  citedRangeFormat,
+  citedRangeOf,
+  LoggedEvent,
+  shownToReach,
+} from "../src/activity.ts";
 
 const notShownYet = ["ToAskAdded", "ToAskCleared"];
 
@@ -206,5 +213,20 @@ describe("activityLines empty excerpts", () => {
       { _tag: "NoteMention", noteId: bluePalette, excerpt: "Use blue" },
       "”",
     ]);
+  });
+});
+
+describe("citedRangeOf", () => {
+  const at = (iso: string) => DateTime.makeUnsafe(Date.parse(iso));
+  const dates = new Intl.DateTimeFormat("en-US", { ...citedRangeFormat, timeZone: "UTC" });
+
+  it("formats a citation's message range compactly", () => {
+    expect(
+      citedRangeOf({ from: at("2026-12-20T11:30:00Z"), to: at("2026-12-20T11:36:00Z") }, dates),
+    ).toEqual(Option.some("Dec 20, 11:30\u2009–\u200911:36\u202fAM"));
+  });
+
+  it("has no range for a citation without one", () => {
+    expect(citedRangeOf({}, dates)).toEqual(Option.none());
   });
 });

@@ -21,6 +21,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { RpcClientDefect, RpcClientError } from "effect/rpc/RpcClientError";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { citedRangeFormat } from "../src/activity.ts";
 import type { NoteitReads } from "../src/noteit-reads.ts";
 import { THEME_STORAGE_KEY } from "../src/components/theme-provider.tsx";
 import { WIDE_SCREEN_QUERY } from "../src/hooks/use-wide-screen.ts";
@@ -290,6 +291,12 @@ const found = <T,>(value: T | null | undefined, what: string): T => {
   if (value === null || value === undefined) throw new Error(`Found no ${what}`);
   return value;
 };
+
+const iconsIn = (element: HTMLElement | null) =>
+  Array.from(
+    element?.querySelectorAll("svg") ?? [],
+    (svg) => svg.getAttribute("class")?.match(/tabler-icon-[a-z-]+/)?.[0],
+  );
 
 const timelineItemOf = (element: Element) =>
   found(element.closest<HTMLElement>("[data-slot=timeline-item]"), "timeline item");
@@ -1784,8 +1791,7 @@ describe("task page", () => {
         });
       },
     });
-  const pane = async () =>
-    within(await screen.findByRole("complementary", { name: "Connections" }));
+  const pane = async () => within(await screen.findByRole("complementary", { name: "Details" }));
   const linksIn = (list: HTMLElement) =>
     within(list)
       .getAllByRole("link")
@@ -1905,7 +1911,7 @@ describe("task page", () => {
     expect(groupLabels(await pane())).toEqual(["Parent"]);
   });
 
-  it("shows the family in the Connections pane on a wide screen, keeping the main view to the task", async () => {
+  it("shows the family in the Details pane on a wide screen, keeping the main view to the task", async () => {
     open(
       `/tasks/${mockups}`,
       withFamily(
@@ -1924,10 +1930,10 @@ describe("task page", () => {
     ).toEqual(["Description", "Activity"]);
     expect(main.queryByRole("heading", { level: 3 })).toBeNull();
     expect(main.queryByRole("link", { name: /^Sibling task/ })).toBeNull();
-    expect(main.queryByRole("button", { name: "Connections" })).toBeNull();
+    expect(main.queryByRole("button", { name: "Details" })).toBeNull();
   });
 
-  it("opens the family in the Connections sheet from the task header on a narrow screen", async () => {
+  it("opens the family in the Details sheet from the task header on a narrow screen", async () => {
     screenSize.wide = false;
     const user = userEvent.setup();
     open(
@@ -1941,26 +1947,26 @@ describe("task page", () => {
         () => ({ parentId: bTask }),
       ),
     );
-    await user.click(await (await page()).findByRole("button", { name: "Connections" }));
-    const sheet = within(await screen.findByRole("dialog", { name: "Connections" }));
+    await user.click(await (await page()).findByRole("button", { name: "Details" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "Details" }));
     expect(linksIn(sheet.getByRole("list", { name: "Siblings" }))).toEqual([
       { name: "Sibling task: Pick colours, open", href: `/tasks/${colours}/pick-colours` },
     ]);
-    expect(screen.queryByRole("complementary", { name: "Connections" })).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Details" })).toBeNull();
   });
 
   it.each([
     ["wide", true],
     ["narrow", false],
   ])(
-    "shows neither the Connections pane nor its button for a task without family or relations, on a %s screen",
+    "shows neither the Details pane nor its button for a task without family or relations, on a %s screen",
     async (_, wide) => {
       screenSize.wide = wide;
       open(`/tasks/${mockups}`, withFamily({ ancestors: [], subtree: [], siblings: [] }));
       expect(await screen.findByRole("heading", { level: 1, name: "Draw mockups" })).toBeTruthy();
       expect(screen.getByRole("heading", { name: "Activity" })).toBeTruthy();
-      expect(screen.queryByRole("complementary", { name: "Connections" })).toBeNull();
-      expect(screen.queryByRole("button", { name: "Connections" })).toBeNull();
+      expect(screen.queryByRole("complementary", { name: "Details" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Details" })).toBeNull();
       expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
     },
   );
@@ -2554,7 +2560,7 @@ describe("activity", () => {
     return found(item, `entry titled ${title}`);
   };
   const detailsOf = (item: HTMLElement) =>
-    item.querySelector("[data-slot=timeline-description]")?.parentElement?.textContent;
+    item.querySelector("[data-slot=timeline-time]")?.parentElement?.textContent;
 
   it("shows each note as a card at its entry, with its badges, attachments and the entry's details", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now });
@@ -2601,12 +2607,12 @@ describe("activity", () => {
     expect(sketch.getByText("first").tagName).toBe("STRONG");
     expect(sketch.getByText("after completion")).toBeTruthy();
     expect(sketch.getByRole("link", { name: "View home.png" })).toBeTruthy();
-    expect(detailsOf(sketchItem)).toBe("You·1 hour ago·edited 20 minutes ago");
+    expect(detailsOf(sketchItem)).toBe("1 hour ago·edited 20 minutes ago");
     const fyiItem = await itemTitled("FYI added");
     const fyi = within(fyiItem);
     expect(fyi.getByText("#1d4ed8").tagName).toBe("CODE");
     expect(fyi.getByText("FYI open")).toBeTruthy();
-    expect(detailsOf(fyiItem)).toBe("You·1 hour ago");
+    expect(detailsOf(fyiItem)).toBe("1 hour ago");
     const main = await page();
     expect(main.queryByRole("region", { name: "Notes" })).toBeNull();
     expect(
@@ -2999,44 +3005,126 @@ describe("activity", () => {
     expect(await titles()).toEqual(["Started", "Created"]);
   });
 
-  it("shows each entry's actor, its reason and source when given, and how long ago it was", async () => {
+  const ago = (minutes: number) => DateTime.makeUnsafe(now - minutes * 60 * 1000);
+  const provenanceLog = () =>
+    withLog([
+      [
+        applied(created, { at: ago(3 * 60) }),
+        applied(
+          { _tag: "TaskStarted", taskId: mockups },
+          {
+            at: ago(20),
+            actor: { userId: ana, client: { id: "claude-code", name: "Claude Code" } },
+            reason: "The client confirmed the brief",
+            source: {
+              _tag: "Cited",
+              sourceId: clientChat,
+              name: "Client chat",
+              kind: { _tag: "whatsapp" },
+            },
+          },
+        ),
+      ],
+    ]);
+
+  it("shows each entry's actor as an icon that names them on click, and how long ago it was", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now });
-    const ago = (minutes: number) => DateTime.makeUnsafe(now - minutes * 60 * 1000);
+    const user = userEvent.setup();
+    open(`/tasks/${mockups}`, provenanceLog());
+    const started = within(await itemTitled("Started"));
+    const created = within(await itemTitled("Created"));
+    const agent = started.getByRole("button", { name: "Claude Code" });
+    const you = created.getByRole("button", { name: "You" });
+    expect(iconsIn(agent)).toEqual(["tabler-icon-robot"]);
+    expect(iconsIn(you)).toEqual(["tabler-icon-user"]);
+    expect(started.queryByText("Claude Code")).toBeNull();
+    expect(created.queryByText("You")).toBeNull();
+    expect(started.getByText("20 minutes ago").tagName).toBe("TIME");
+    expect(created.getByText("3 hours ago").tagName).toBe("TIME");
+
+    await user.click(agent);
+    expect((await screen.findByRole("dialog")).textContent).toBe("Claude Code");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(you);
+    expect((await screen.findByRole("dialog")).textContent).toBe("You");
+  });
+
+  it.each([
+    ["Enter", "{Enter}"],
+    ["Space", " "],
+  ])("opens the actor's name from the keyboard with %s", async (_, key) => {
+    const user = userEvent.setup();
+    open(`/tasks/${mockups}`, provenanceLog());
+    const agent = within(await itemTitled("Started")).getByRole("button", {
+      name: "Claude Code",
+    });
+    agent.focus();
+    await user.keyboard(key);
+    expect((await screen.findByRole("dialog")).textContent).toBe("Claude Code");
+  });
+
+  it("puts an entry's reason on its own line under the title, in full", async () => {
+    open(`/tasks/${mockups}`, provenanceLog());
+    const started = await itemTitled("Started");
+    const title = found(started.querySelector("[data-slot=timeline-title]"), "entry title");
+    const reason = found(
+      started.querySelector("[data-slot=timeline-description]"),
+      "entry description",
+    );
+    expect(reason.textContent).toBe("The client confirmed the brief");
+    expect(title.nextElementSibling).toBe(reason);
+    expect(detailsOf(started)).not.toContain("The client confirmed the brief");
+    const created = await itemTitled("Created");
+    expect(created.querySelector("[data-slot=timeline-description]")).toBeNull();
+  });
+
+  it("shows a cited source as a chip with its kind and range, and old free text plainly, under entries and note cards", async () => {
+    const from = Date.parse("2026-12-20T11:30:00.000Z");
+    const to = Date.parse("2026-12-20T11:36:00.000Z");
+    const chat: Extract<Entry["source"], { _tag: "Cited" }> = {
+      _tag: "Cited",
+      sourceId: clientChat,
+      name: "Client chat",
+      kind: { _tag: "whatsapp" },
+    };
     open(
       `/tasks/${mockups}`,
-      withLog([
+      withLog(
         [
-          applied(created, { at: ago(3 * 60) }),
-          applied(
-            { _tag: "TaskStarted", taskId: mockups },
-            {
-              at: ago(20),
-              actor: { userId: ana, client: { id: "claude-code", name: "Claude Code" } },
-              reason: "The client confirmed the brief",
-              source: {
-                _tag: "Cited",
-                sourceId: clientChat,
-                name: "Client chat",
-                kind: { _tag: "whatsapp" },
-              },
-            },
-          ),
+          [
+            applied(created, { source: { _tag: "Relayed", text: "Phone call with Ana" } }),
+            applied(noteAdded(note1, "Shared the first sketch."), {
+              source: { ...chat, from: DateTime.makeUnsafe(from), to: DateTime.makeUnsafe(to) },
+            }),
+            applied({ _tag: "TaskStarted", taskId: mockups }, { source: chat }),
+          ],
         ],
-      ]),
+        { notes: [shownNote(note1, "Shared the first sketch.")] },
+      ),
     );
-    const rows = (await activity()).getAllByRole("listitem").map((item) => ({
-      title: item.querySelector("[data-slot=timeline-title]")?.textContent,
-      about: item.querySelector("[data-slot=timeline-description]")?.textContent,
-      time: item.querySelector("[data-slot=timeline-time]")?.textContent,
-    }));
-    expect(rows).toEqual([
-      {
-        title: "Started",
-        about: "Claude Code · The client confirmed the brief · Client chat",
-        time: "20 minutes ago",
-      },
-      { title: "Created", about: "You", time: "3 hours ago" },
-    ]);
+    const chipIn = (item: HTMLElement) =>
+      found(item.querySelector<HTMLElement>("[data-slot=source-chip]"), "source chip");
+
+    const started = chipIn(await itemTitled("Started"));
+    expect(iconsIn(started)).toEqual(["tabler-icon-brand-whatsapp"]);
+    expect(started.textContent).toBe("WhatsApp: Client chat");
+    expect(within(started).getByText("WhatsApp:").className).toContain("sr-only");
+
+    const noteItem = await itemTitled("Note added");
+    const noted = chipIn(noteItem);
+    const range = new Intl.DateTimeFormat(undefined, citedRangeFormat).formatRange(from, to);
+    expect(noted.textContent).toBe(`WhatsApp: Client chat·${range}`);
+    expect(
+      found(noteItem.querySelector("[data-slot=card]"), "card").compareDocumentPosition(noted) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    const createdItem = await itemTitled("Created");
+    expect(createdItem.querySelector("[data-slot=source-chip]")).toBeNull();
+    const relayed = within(createdItem).getByText("Phone call with Ana");
+    expect(relayed.querySelector("svg")).toBeNull();
+    expect(detailsOf(createdItem)).toContain("Phone call with Ana");
   });
 
   it("loads every page of the log", async () => {
@@ -3186,7 +3274,7 @@ describe("relations", () => {
       },
     });
   const connections = async () =>
-    within(await screen.findByRole("complementary", { name: "Connections" }));
+    within(await screen.findByRole("complementary", { name: "Details" }));
   const group = async (name: string) => (await connections()).getByRole("group", { name });
   const linksIn = (scope: HTMLElement) =>
     within(scope)
@@ -3376,7 +3464,7 @@ describe("relations", () => {
     expect(screen.queryByText(/Requested by/)).toBeNull();
   });
 
-  it("opens the Connections pane for a task that only waits on people, while the people load", async () => {
+  it("opens the Details pane for a task that only waits on people, while the people load", async () => {
     open(
       `/tasks/${mockups}`,
       fakeReads({
@@ -3469,7 +3557,7 @@ describe("relations", () => {
     ["Relates to", { relatesTo: [{ projectId: website, ...related(aTask, "Write the copy") }] }],
     ["Waiting on", { waitingOn: [{ on: { _tag: "Text", text: "A quote" }, followUpOn: null }] }],
   ])(
-    "shows only the %s group, in the Connections pane, for a task with just that relation",
+    "shows only the %s group, in the Details pane, for a task with just that relation",
     async (label, relations) => {
       open(`/tasks/${mockups}`, withRelations(relations));
       expect(
@@ -3480,16 +3568,16 @@ describe("relations", () => {
     },
   );
 
-  it("opens the relations in the Connections sheet on a narrow screen", async () => {
+  it("opens the relations in the Details sheet on a narrow screen", async () => {
     screenSize.wide = false;
     const user = userEvent.setup();
     open(`/tasks/${mockups}`, withRelations({ blocks: [related(cTask, "Build the pages")] }));
-    await user.click(await (await page()).findByRole("button", { name: "Connections" }));
-    const sheet = within(await screen.findByRole("dialog", { name: "Connections" }));
+    await user.click(await (await page()).findByRole("button", { name: "Details" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "Details" }));
     expect(linksIn(sheet.getByRole("group", { name: "Blocking" }))).toEqual([
       { name: "Blocks: Build the pages, open", href: `/tasks/${cTask}/build-the-pages` },
     ]);
-    expect(screen.queryByRole("complementary", { name: "Connections" })).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Details" })).toBeNull();
   });
 
   it("marks a blocked task next to its title", async () => {
@@ -3510,13 +3598,31 @@ describe("relations", () => {
     await (await connections()).findByRole("group", { name: "Blocking" });
     expect(screen.queryByText("Blocked")).toBeNull();
   });
-  it("says who requested the task under its title", async () => {
+  it("lists who requested the task at the top of the Details pane, not under its title", async () => {
     open(`/tasks/${mockups}`, withRelations({}, { requestedBy: [customer, supplier, stranger] }));
-    const main = await page();
-    expect((await main.findByText(/^Requested by/)).textContent).toBe(
-      "Requested by Ana, Ben, Unknown person",
+    const details = within(await screen.findByRole("complementary", { name: "Details" }));
+    const requested = await details.findByRole("list", { name: "Requested by" });
+    expect(
+      within(requested)
+        .getAllByRole("listitem")
+        .map((chip) => chip.textContent),
+    ).toEqual(["Ana", "Ben", "Unknown person"]);
+    expect(within(requested).getByText("Ana").closest("[data-slot=badge]")).not.toBeNull();
+    expect(within(requested).getByText("Unknown person").className).toContain(
+      "text-muted-foreground",
     );
-    expect(main.getByText("Unknown person").className).toContain("text-muted-foreground");
+    expect(details.getAllByRole("list")[0]).toBe(requested);
+    expect((await page()).queryByText(/Requested by/)).toBeNull();
+  });
+  it("puts Requested by in the Details sheet on a narrow screen", async () => {
+    screenSize.wide = false;
+    const user = userEvent.setup();
+    open(`/tasks/${mockups}`, withRelations({}, { requestedBy: [customer] }));
+    await user.click(await (await page()).findByRole("button", { name: "Details" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "Details" }));
+    const requested = await sheet.findByRole("list", { name: "Requested by" });
+    expect(within(requested).getByText("Ana")).toBeTruthy();
+    expect(screen.queryByRole("complementary", { name: "Details" })).toBeNull();
   });
   it("leaves Requested by off when nobody requested the task", async () => {
     open(`/tasks/${mockups}`, withRelations({}));
@@ -3677,11 +3783,6 @@ describe("references", () => {
   const section = (main: ReturnType<typeof within>) =>
     main.getByRole("region", { name: "References" });
   const cardOf = (text: HTMLElement) => text.closest<HTMLElement>("[data-slot=card]");
-  const iconsIn = (element: HTMLElement | null) =>
-    Array.from(
-      element?.querySelectorAll("svg") ?? [],
-      (svg) => svg.getAttribute("class")?.match(/tabler-icon-[a-z-]+/)?.[0],
-    );
 
   it("opens a reference's image in the dialog, keeping its PDF a plain link", async () => {
     const user = userEvent.setup();
