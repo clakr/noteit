@@ -1524,6 +1524,31 @@ describe("project tree", () => {
     expect(screen.queryByRole("button", { name: "View options" })).toBeNull();
   });
 
+  it("says when every task is completed and hidden, with a button that shows them", async () => {
+    const user = userEvent.setup();
+    const history = createMemoryHistory({ initialEntries: [`/projects/${website}`] });
+    render(
+      <App
+        history={history}
+        reads={fakeReads({
+          ProjectOutline: () =>
+            Effect.succeed({
+              project: { id: website, name: "Website" },
+              sections: [],
+              tasks: [outlineTask(mockups, "Ship mockups", "completed", null, null)],
+            }),
+        })}
+      />,
+    );
+    const empty = (await screen.findByText("All tasks completed")).closest("[data-slot=empty]");
+    expect(empty).not.toBeNull();
+    expect(screen.queryByRole("treeitem", { name: /Ship mockups/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Show completed tasks" }));
+    await waitFor(() => expect(treeItem("Ship mockups")).toBeDefined());
+    expect(history.location.search).toBe("?completed=show");
+    expect(screen.queryByText("All tasks completed")).toBeNull();
+  });
+
   it("says when a project doesn't exist", async () => {
     open(
       `/projects/${website}`,
@@ -2399,12 +2424,13 @@ describe("task page", () => {
     );
   });
 
-  it("says when a task has no description", async () => {
+  it("shows an empty state when a task has no description", async () => {
     open(
       `/tasks/${mockups}`,
       fakeReads({ TaskContext: () => Effect.succeed(mockupsContext("", [])) }),
     );
-    expect(await screen.findByText("No description.")).toBeTruthy();
+    const empty = (await screen.findByText("No description")).closest("[data-slot=empty]");
+    expect(empty?.closest("section")?.getAttribute("aria-labelledby")).toBe("description");
     await screen.findByRole("list", { name: "Activity" });
     expect(screen.queryByText("No notes yet.")).toBeNull();
   });
