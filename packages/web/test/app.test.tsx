@@ -2795,7 +2795,8 @@ describe("activity", () => {
     expect(card.hasAttribute("data-highlighted")).toBe(false);
   });
 
-  it("shows title and priority changes from their previous value", async () => {
+  it("shows priority changes from their previous value, and keeps each rename's titles behind a toggle", async () => {
+    const user = userEvent.setup();
     open(
       `/tasks/${mockups}`,
       withLog([
@@ -2809,12 +2810,20 @@ describe("activity", () => {
       ]),
     );
     expect(await titles()).toEqual([
-      "Title: Sketch the pages → Draw mockups",
+      "Title renamed",
       "Priority: P3 → P1",
-      "Title: Sketch pages → Sketch the pages",
+      "Title renamed",
       "Priority: Untriaged → P3",
       "Created",
     ]);
+    const list = await activity();
+    expect(list.queryByText("Sketch pages")).toBeNull();
+    const [, earlier] = list.getAllByRole("button", { name: "Show changes" });
+    if (earlier === undefined) throw new Error("the earlier rename has no toggle");
+    await user.click(earlier);
+    expect(list.getByText("Sketch pages")).toBeTruthy();
+    expect(list.getByText("Sketch the pages")).toBeTruthy();
+    expect(list.queryByText("Draw mockups")).toBeNull();
   });
 
   it.each<[string, Event, string]>([

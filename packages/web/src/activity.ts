@@ -96,8 +96,8 @@ export interface NoteMention {
 
 export type TextPart = string | TaskMention | NoteMention;
 
-export interface BodyChange {
-  readonly body: string;
+export interface TextChange {
+  readonly text: string;
   readonly previous: string;
 }
 
@@ -106,7 +106,7 @@ export interface ActivityLine {
   readonly kind: ActivityKind;
   readonly entry: Entry;
   readonly text: ReadonlyArray<TextPart>;
-  readonly change?: BodyChange;
+  readonly change?: TextChange;
   readonly note?: ShownNote;
 }
 
@@ -228,7 +228,7 @@ const textOf = (
     case "TaskReopened":
       return ["Reopened"];
     case "TaskRetitled":
-      return [fieldChange("Title", before.title, event.title)];
+      return ["Title renamed"];
     case "TaskPrioritySet":
       return [fieldChange("Priority", priorityLabel(before.priority), priorityLabel(event.level))];
     case "TaskDescriptionEdited":
@@ -295,12 +295,14 @@ const textOf = (
   }
 };
 
-const changeOf = (event: LoggedEvent): Option.Option<BodyChange> => {
+const changeOf = (before: FieldValues, event: LoggedEvent): Option.Option<TextChange> => {
   switch (event._tag) {
+    case "TaskRetitled":
+      return Option.some({ text: event.title, previous: before.title });
     case "TaskDescriptionEdited":
-      return Option.some({ body: event.description, previous: event.previousDescription });
+      return Option.some({ text: event.description, previous: event.previousDescription });
     case "NoteEdited":
-      return Option.some({ body: event.body, previous: event.previousBody });
+      return Option.some({ text: event.body, previous: event.previousBody });
     default:
       return Option.none();
   }
@@ -344,7 +346,7 @@ export const activityLines = (
         kind: event._tag,
         entry,
         text: textOf(before, event, onPage, cards),
-        ...Option.match(changeOf(event), {
+        ...Option.match(changeOf(before, event), {
           onNone: () => ({}),
           onSome: (change) => ({ change }),
         }),

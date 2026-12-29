@@ -112,8 +112,8 @@ describe("activityLines changes", () => {
       [],
     );
     expect(lines.map((line) => line.change)).toEqual([
-      { body: "Use the blue palette", previous: "Use the red palette" },
-      { body: "Three pages", previous: "Two pages" },
+      { text: "Use the blue palette", previous: "Use the red palette" },
+      { text: "Three pages", previous: "Two pages" },
       undefined,
     ]);
   });
