@@ -2592,6 +2592,24 @@ describe("activity", () => {
   const timesOf = (item: HTMLElement) =>
     found(titleLineOf(item).querySelector<HTMLElement>("[data-slot=entry-times]"), "times");
 
+  it("draws a line through the Completed row only when something came after it", async () => {
+    const completed = applied({ _tag: "TaskCompleted", taskId: mockups });
+    const note = applied(noteAdded(note1, "Sent the files."));
+    for (const [entries, lined] of [
+      [[applied(created), completed, note], ["Completed"]],
+      [[applied(created), note, completed], []],
+    ] as const) {
+      open(`/tasks/${mockups}`, withLog([entries]));
+      const items = (await activity()).getAllByRole("listitem");
+      expect(
+        items
+          .filter((item) => within(item).queryByRole("separator") !== null)
+          .map((item) => item.querySelector("[data-slot=timeline-title]")?.textContent),
+      ).toEqual(lined);
+      cleanup();
+    }
+  });
+
   it("shows each note as a card at its entry, with its badges and attachments, after the title line", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now });
     open(
@@ -2635,7 +2653,7 @@ describe("activity", () => {
     const sketchItem = await itemTitled("Note added");
     const sketch = within(sketchItem);
     expect(sketch.getByText("first").tagName).toBe("STRONG");
-    expect(sketch.getByText("after completion")).toBeTruthy();
+    expect(sketch.queryByText("after completion")).toBeNull();
     expect(sketch.getByRole("link", { name: "View home.png" })).toBeTruthy();
     expect(timesOf(sketchItem).textContent).toBe("1 hour ago·edited 20 minutes ago");
     const sketchCard = found(sketchItem.querySelector("[data-slot=card]"), "note card");

@@ -29,6 +29,7 @@ import {
   type ActivityLine,
   type TextChange,
   activityLines,
+  completionWithLaterLines,
   shownToReach,
   type TextPart,
 } from "@/activity.ts";
@@ -39,6 +40,7 @@ import { ReadError } from "@/components/read-error.tsx";
 import { connectionIcons } from "@/components/connection-label.tsx";
 import { statusIcons } from "@/components/task-state.tsx";
 import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Timeline,
@@ -312,6 +314,7 @@ function ActivityTimeline({
     setHighlighted(Option.some(noteId));
   };
   const left = lines.length - shown;
+  const divider = completionWithLaterLines(lines);
   const noteAt = (note: ShownNote) => (
     <NoteAtEntry
       note={note}
@@ -339,6 +342,7 @@ function ActivityTimeline({
               <TimelineTitle className="min-w-0">
                 <LineText parts={line.text} onJump={jumpTo} />
               </TimelineTitle>
+              {Option.contains(divider, line.key) && <Separator className="flex-1 self-center" />}
               <EntryTimes line={line} now={now} />
             </div>
             {line.entry.reason !== undefined && (

@@ -5,8 +5,14 @@ import { Project } from "@noteit/domain/project/project.aggregate";
 import { TaskId } from "@noteit/domain/task/task.id";
 import { UserId } from "@noteit/domain/user/user.id";
 import * as DateTime from "effect/DateTime";
+import * as Option from "effect/Option";
 import { describe, expect, it } from "vitest";
-import { activityLines, LoggedEvent, shownToReach } from "../src/activity.ts";
+import {
+  activityLines,
+  completionWithLaterLines,
+  LoggedEvent,
+  shownToReach,
+} from "../src/activity.ts";
 
 const notShownYet = ["ToAskAdded", "ToAskCleared"];
 
@@ -87,6 +93,26 @@ describe("activityLines", () => {
       [["Note added"], red],
       [["Created"], undefined],
     ]);
+  });
+});
+
+describe("completionWithLaterLines", () => {
+  const completed: Event = { _tag: "TaskCompleted", taskId };
+  const reopened: Event = { _tag: "TaskReopened", taskId };
+  const added: Event = { _tag: "NoteAdded", taskId, noteId: palette, body: "Use red" };
+  const found = (events: ReadonlyArray<Event>) =>
+    Option.getOrNull(completionWithLaterLines(linesOf(events, [])));
+
+  it("finds the current completion when something came after it", () => {
+    expect(found([created, completed, added])).toBe("1");
+    expect(found([created, completed, reopened, completed, added, added])).toBe("3");
+  });
+
+  it("finds nothing when the completion is the latest line or the task isn't completed", () => {
+    expect(found([created, added])).toBeNull();
+    expect(found([created, added, completed])).toBeNull();
+    expect(found([created, completed, added, reopened])).toBeNull();
+    expect(found([created, completed, added, reopened, completed])).toBeNull();
   });
 });
 
