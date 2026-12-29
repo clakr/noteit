@@ -1,6 +1,5 @@
 import * as DateTime from "effect/DateTime";
-import { type ReactElement, useEffect, useState } from "react";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useEffect, useState } from "react";
 
 const units = [
   { unit: "year", ms: 365 * 24 * 60 * 60 * 1000 },
@@ -13,8 +12,8 @@ const units = [
 
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "always" });
 
-export const relativeTime = (at: number, now: number): string => {
-  const ago = Math.max(0, now - at);
+export const relativeTime = (at: DateTime.Utc, now: number): string => {
+  const ago = Math.max(0, now - DateTime.toEpochMillis(at));
   const fit = units.find(({ ms }) => ago >= ms);
   return fit === undefined ? "just now" : relative.format(-Math.floor(ago / fit.ms), fit.unit);
 };
@@ -58,25 +57,5 @@ export function ClockTime({
     <time dateTime={DateTime.formatIso(at)} className={className}>
       {clockFormat(DateTime.zoneToString(timeZone)).format(DateTime.toEpochMillis(at))}
     </time>
-  );
-}
-
-export function NoteTime({
-  at,
-  now,
-  render,
-}: {
-  at: DateTime.Utc;
-  now: number;
-  render?: ReactElement;
-}) {
-  const ms = DateTime.toEpochMillis(at);
-  return (
-    <Tooltip>
-      <TooltipTrigger render={render ?? <time dateTime={DateTime.formatIso(at)} />}>
-        {relativeTime(ms, now)}
-      </TooltipTrigger>
-      <TooltipContent>{exact.format(ms)}</TooltipContent>
-    </Tooltip>
   );
 }

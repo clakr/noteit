@@ -17,7 +17,7 @@ import {
   citedRangeOf,
   type Entry,
 } from "@/activity.ts";
-import { exactTime, relativeTime } from "@/components/note-time.tsx";
+import { exactTime, relativeTime } from "@/components/entry-time.tsx";
 import { TimelineTime } from "@/components/ui/timeline";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -63,26 +63,39 @@ function SourceLine({ source }: { source: Entry["source"] }): ReactElement | nul
   }
 }
 
-function DetailsCard({ line }: { line: ActivityLine }) {
-  const editedAt = line.note?.editedAt ?? null;
+function TimeAt({ at, text }: { at: DateTime.Utc; text: string }) {
+  return <time dateTime={DateTime.formatIso(at)}>{text}</time>;
+}
+
+function DetailsCard({
+  line,
+  editedAt,
+}: {
+  line: ActivityLine;
+  editedAt: Option.Option<DateTime.Utc>;
+}) {
   return (
     <TooltipContent className="max-w-sm flex-col items-start gap-1 px-3 py-2">
       <p>{actorName(line.entry.actor)}</p>
       <SourceLine source={line.entry.source} />
       <p>
-        <time dateTime={DateTime.formatIso(line.entry.at)}>{exactTime(line.entry.at)}</time>
+        <TimeAt at={line.entry.at} text={exactTime(line.entry.at)} />
       </p>
-      {editedAt !== null && (
-        <p>
-          Edited <time dateTime={DateTime.formatIso(editedAt)}>{exactTime(editedAt)}</time>
-        </p>
-      )}
+      {Option.match(editedAt, {
+        onNone: () => null,
+        onSome: (edited) => (
+          <p>
+            Edited <TimeAt at={edited} text={exactTime(edited)} />
+          </p>
+        ),
+      })}
     </TooltipContent>
   );
 }
 
 export function EntryDetails({ line, now }: { line: ActivityLine; now: number }) {
   const { at } = line.entry;
+  const editedAt = Option.fromNullishOr(line.note?.editedAt);
   return (
     <div
       data-slot="entry-details"
@@ -97,24 +110,22 @@ export function EntryDetails({ line, now }: { line: ActivityLine; now: number })
             />
           }
         >
-          <TimelineTime dateTime={DateTime.formatIso(at)}>
-            {relativeTime(DateTime.toEpochMillis(at), now)}
-          </TimelineTime>
+          <TimelineTime dateTime={DateTime.formatIso(at)}>{relativeTime(at, now)}</TimelineTime>
         </TooltipTrigger>
-        <DetailsCard line={line} />
+        <DetailsCard line={line} editedAt={editedAt} />
       </Tooltip>
       <KindIcon source={line.entry.source} />
-      {line.note?.editedAt != null && (
-        <>
-          <span aria-hidden>·</span>
-          <span>
-            edited{" "}
-            <time dateTime={DateTime.formatIso(line.note.editedAt)}>
-              {relativeTime(DateTime.toEpochMillis(line.note.editedAt), now)}
-            </time>
-          </span>
-        </>
-      )}
+      {Option.match(editedAt, {
+        onNone: () => null,
+        onSome: (edited) => (
+          <>
+            <span aria-hidden>·</span>
+            <span>
+              edited <TimeAt at={edited} text={relativeTime(edited, now)} />
+            </span>
+          </>
+        ),
+      })}
     </div>
   );
 }

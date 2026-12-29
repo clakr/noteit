@@ -7,7 +7,7 @@ import * as Option from "effect/Option";
 import type { ReactNode } from "react";
 import { dayPageTitle, parseCalendarDay } from "@/calendar-day.ts";
 import { Markdown } from "@/components/markdown.tsx";
-import { ClockTime } from "@/components/note-time.tsx";
+import { ClockTime } from "@/components/entry-time.tsx";
 import { ReadError } from "@/components/read-error.tsx";
 import { StatusIcon } from "@/components/task-state.tsx";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";

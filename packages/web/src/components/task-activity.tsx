@@ -34,7 +34,7 @@ import {
 } from "@/activity.ts";
 import { NoteCard } from "@/components/note-card.tsx";
 import { EntryDetails } from "@/components/entry-details.tsx";
-import { useNow } from "@/components/note-time.tsx";
+import { useNow } from "@/components/entry-time.tsx";
 import { ReadError } from "@/components/read-error.tsx";
 import { connectionIcons } from "@/components/connection-label.tsx";
 import { statusIcons } from "@/components/task-state.tsx";
