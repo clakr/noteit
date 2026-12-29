@@ -402,6 +402,7 @@ export function TaskActivity({
             taskId,
             knownTitles: knownTitles(context),
             notes: context.notes,
+            outcome: context.task.completion?.outcome ?? null,
           })}
           at={at}
         />
