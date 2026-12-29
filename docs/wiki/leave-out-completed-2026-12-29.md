@@ -1,6 +1,6 @@
 # ProjectOutline: leave out completed tasks (2026-12-29)
 
-[#172](https://github.com/clakr/noteit/issues/172). Agents can read a project's outline without its completed tasks, which were most of the reply in a long-running project.
+[#172](https://github.com/clakr/noteit/issues/172), PR #176, merged as `clakr/noteit@87e205f`. Agents can read a project's outline without its completed tasks, which were most of the reply in a long-running project.
 
 ## Built
 - **`leaveOutCompleted`:** optional on `ProjectOutline`. When true, `tasks` has only open and in-progress tasks. Without it, every task is answered, so the web app is unchanged.
