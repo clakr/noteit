@@ -32,28 +32,24 @@ const versionedResult = (result: McpSchema.CallToolResult) =>
 
 const decodeOutputSchema = Schema.decodeUnknownEffect(McpSchema.ToolJson);
 
-const versionedTool = (tool: McpSchema.Tool) =>
-  decodeOutputSchema(tool.outputSchema).pipe(
-    Effect.orDie,
-    Effect.map(
-      (outputSchema) =>
-        new McpSchema.Tool({
-          ...tool,
-          outputSchema: {
-            ...outputSchema,
-            properties: {
-              guideVersion: {
-                type: "string",
-                description:
-                  "The current version of noteit's guide. Topic changes says what each version changed.",
-              },
-              ...outputSchema.properties,
-            },
-            required: ["guideVersion", ...(outputSchema.required ?? [])],
-          },
-        }),
-    ),
-  );
+const versionedTool = Effect.fnUntraced(function* (tool: McpSchema.Tool) {
+  const outputSchema = yield* Effect.orDie(decodeOutputSchema(tool.outputSchema));
+  return new McpSchema.Tool({
+    ...tool,
+    outputSchema: {
+      ...outputSchema,
+      properties: {
+        guideVersion: {
+          type: "string",
+          description:
+            "The current version of noteit's guide. Topic changes says what each version changed.",
+        },
+        ...outputSchema.properties,
+      },
+      required: ["guideVersion", ...(outputSchema.required ?? [])],
+    },
+  });
+});
 
 export const GuideVersionedRegistry = Layer.effect(
   McpServer.McpServer,

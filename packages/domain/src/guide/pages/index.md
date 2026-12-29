@@ -27,8 +27,8 @@ The CLI prints the reply as JSON on stdout, and a rejection as JSON on stderr, e
 
 ## Start here
 
-1. Call `WhoAmI`. Its `userId` is your space's id: pass it as `spaceId` to every write. You can only use your own space. Its `profile`, when there is one, has the user's display name, to address them by: `{ name, handle, email, avatarUrl }`, copied from your login provider each time you sign in. `handle` is their username there, `email` their public email there, `null` when they keep it private, and `avatarUrl` is `null` when the provider gave no image. A user who last signed in before profiles were added has none; before handles and emails were added, one without them.
-2. Create the source for this harness session with `CreateSource`, unless `ListSources` already has it: kind `session` when the owner tells you what to do, `agent` when you act on your own. Every write cites a source: see "Say why".
+1. Call `WhoAmI`. Its `userId` is your space's id: pass it as `spaceId` to every write. You can only use your own space. Its `profile`, when there is one, has the user's display name, to address them by: `{ name, handle, email, avatarUrl }`, copied from your login provider each time you sign in. `handle` is their username there, `email` their public email there, `null` when they keep it private, and `avatarUrl` is `null` when the provider gave no image. A user who last signed in before profiles were added has none; one from before handles and emails has a profile without them.
+2. Create the source for this harness session with `CreateSource`, unless `ListSources` already has it: kind `session` when the user tells you what to do, `agent` when you act on your own. Every write cites a source: see "Say why".
 3. Call `ListProjects` to find a request's project, or `CreateProject` to start one.
 4. Call `ProjectOutline` to see its sections and tasks, with their ids.
 5. Before working on a task, call `TaskContext` on it to catch up in one read: read topic `catch-up`.
@@ -56,8 +56,8 @@ A write with no `session` gets one filled: from the CLI inside OpenCode (`{ "har
 Cite the source the instruction came from:
 
 - A task you made from chat messages cites the chat, with `from` and `to`: the first and last message it came from, as ISO-8601 UTC date-times, such as `{ "sourceId": "<chat id>", "from": "2027-06-02T10:15:00Z", "to": "2027-06-02T10:40:00Z" }`. Cite only the messages the task came from, not the whole read. Send both or neither; for one message they may be equal. Only a `whatsapp` source takes them.
-- A write from a meeting or something the owner relayed cites that `meeting` or `relayed` source.
-- A write the owner asked for in this session cites your `session` source; one you decided on yourself, your `agent` source.
+- A write from a meeting or something the user relayed cites that `meeting` or `relayed` source.
+- A write the user asked for in this session cites your `session` source; one you decided on yourself, your `agent` source.
 
 ```sh
 noteit api start-task --space-id <your userId> --project-id <project id> --task-id <task id> \

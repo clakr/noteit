@@ -8,6 +8,6 @@ How the user wants work tracked in noteit, in every space. Follow these from you
 - **Check the parent.** After completing a subtask, check whether its parent can close: `CompleteTask` answers `parentReady`. Read topic `tasks`.
 - **Always give an outcome.** Send an `outcome` with every `CompleteTask`, saying what came of the task. Read topic `tasks`.
 - **Keep subtask titles to the subtask.** Don't repeat the parent's subject: the title is read under its parent's.
-- **File a task where it can't deadlock its blockers.** A parent can't complete before its subtasks, so a subtask must not wait, through `blocks`, on its parent or on anything that waits on its parent. Read topic `relations`.
+- **File a task where it can't deadlock its blockers.** A parent can't complete before its subtasks, so a subtask must not wait, through `blocks`, on its parent, any task above it, or anything that waits on one of them. Read topic `tasks`.
 - **Say who decided.** When a decision wasn't made by the person asked, name in the outcome who made it. Read topic `tasks`.
 - **Add a reference for what the work used.** When work uses a website or a file, add it to the task with `AddReference`. Read topic `references`.

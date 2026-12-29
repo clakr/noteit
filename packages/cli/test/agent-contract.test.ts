@@ -16,6 +16,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 import { apiCommand } from "../src/api-command.ts";
 import { actor, world } from "./world.ts";
 import {
@@ -221,13 +222,13 @@ const scenario = [
   ["SetTaskPriority", { input: { source, ...at, taskId: task1, level: "high" } }],
 ] as const;
 
-const withoutTimes = (json: string): unknown =>
+const withoutTimes = (json: string) =>
   JSON.parse(json, (key, value) =>
     key === "at" || key === "expiresAt" || key === "addedAt" ? `<${key}>` : value,
   );
 
-const withoutGuideVersion = (json: string) =>
-  JSON.stringify(JSON.parse(json, (key, value) => (key === "guideVersion" ? undefined : value)));
+const withoutGuideVersion = (reply: Record<string, unknown>) =>
+  Struct.omit(reply, ["guideVersion"]);
 
 class FromEarlier {
   constructor(readonly argsOf: (earlier: ReadonlyArray<string>) => object) {}
@@ -257,7 +258,7 @@ const viaMcp = (calls: Calls) =>
       out.push(
         content.text.startsWith("Invalid")
           ? content.text
-          : withoutTimes(withoutGuideVersion(content.text)),
+          : withoutGuideVersion(withoutTimes(content.text)),
       );
     }
     return { names, tools, out, raw };

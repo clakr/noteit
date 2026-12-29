@@ -47,7 +47,7 @@ describe("Guide", () => {
           "tasks",
           "tasks",
           null,
-          "relations",
+          "tasks",
           "tasks",
           "references",
         ]);
