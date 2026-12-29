@@ -1,6 +1,6 @@
 # Lighter activity rows and the Details pane (2026-12-29)
 
-[#161](https://github.com/clakr/noteit/issues/161), PR #162, merged as `clakr/noteit@1b16e71`; the details card came in PR #163, merged as `clakr/noteit@24b2880`; client icons in PR #164, merged as `clakr/noteit@b0ba85e`; event and time on one line in PR #165, merged as `clakr/noteit@c83a26e`; the full-date tooltip in PR #166, merged as `clakr/noteit@b4077a3`. Web only: each activity entry's details row is easier to scan, and Requested by moves from under the title to the side pane.
+[#161](https://github.com/clakr/noteit/issues/161), PR #162, merged as `clakr/noteit@1b16e71`; the details card came in PR #163, merged as `clakr/noteit@24b2880`; client icons in PR #164, merged as `clakr/noteit@b0ba85e`; event and time on one line in PR #165, merged as `clakr/noteit@c83a26e`; the full-date tooltip in PR #166, merged as `clakr/noteit@b4077a3`; deployed to prod on 2026-12-29 from `clakr/noteit@fdd01a8`. Web only: each activity entry's details row is easier to scan, and Requested by moves from under the title to the side pane.
 
 ## Research
 - Jira, Shortcut and Plane keep the requester in a details panel on the right.
