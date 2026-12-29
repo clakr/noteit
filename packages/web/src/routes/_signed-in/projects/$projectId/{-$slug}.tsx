@@ -2,6 +2,7 @@ import { ProjectId } from "@noteit/domain/project/project.id";
 import { IconAdjustmentsHorizontal } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useLocation } from "@tanstack/react-router";
+import * as Arr from "effect/Array";
 import { ProjectTree } from "@/components/project-tree.tsx";
 import { ReadError } from "@/components/read-error.tsx";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useReplaceStaleSlug } from "@/hooks/use-replace-stale-slug.ts";
@@ -48,6 +49,11 @@ function Project() {
   const { project, sections, tasks } = outline.data;
   const showCompleted = completed === "show";
   const empty = sections.length === 0 && tasks.length === 0;
+  const allHidden =
+    !showCompleted &&
+    !empty &&
+    sections.length === 0 &&
+    Arr.every(tasks, (task) => task.status === "completed");
   return (
     <>
       <div className="flex items-center justify-between gap-2">
@@ -84,6 +90,20 @@ function Project() {
           <EmptyHeader>
             <EmptyTitle>No sections or tasks yet</EmptyTitle>
           </EmptyHeader>
+        </Empty>
+      ) : allHidden ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>All tasks completed</EmptyTitle>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button
+              variant="outline"
+              onClick={() => void navigate({ search: { completed: "show" }, state: true })}
+            >
+              Show completed tasks
+            </Button>
+          </EmptyContent>
         </Empty>
       ) : (
         <ProjectTree

@@ -38,6 +38,7 @@ import {
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Sidebar, SidebarContent, SidebarHeader } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useReplaceStaleSlug } from "@/hooks/use-replace-stale-slug.ts";
 import { useIsWideScreen } from "@/hooks/use-wide-screen.ts";
@@ -347,7 +348,11 @@ function Task() {
           Description
         </h2>
         {task.description === "" ? (
-          <p className="text-sm text-muted-foreground">No description.</p>
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>No description</EmptyTitle>
+            </EmptyHeader>
+          </Empty>
         ) : (
           <Markdown source={task.description} />
         )}
