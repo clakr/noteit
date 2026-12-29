@@ -15,7 +15,7 @@ import {
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useReplaceStaleSlug } from "@/hooks/use-replace-stale-slug.ts";
+import { useReplaceStaleAddress } from "@/hooks/use-replace-stale-address.ts";
 import { projectLink, taskLink } from "@/links.ts";
 import { projectOutline } from "@/queries.ts";
 
@@ -38,7 +38,7 @@ function Project() {
   const navigate = Route.useNavigate();
   const treeExpanded = useLocation({ select: (location) => location.state.projectTreeExpanded });
   const outline = useQuery(projectOutline(reads, ProjectId.make(projectId)));
-  useReplaceStaleSlug(
+  useReplaceStaleAddress(
     outline.isSuccess
       ? projectLink({ projectId: outline.data.project.id, name: outline.data.project.name })
       : undefined,

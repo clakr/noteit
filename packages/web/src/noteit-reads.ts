@@ -1,4 +1,5 @@
 import { AgentApi } from "@noteit/domain/agent-api.api";
+import { ManyTasksMatch } from "@noteit/domain/task/many-tasks-match.rejection";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -30,7 +31,9 @@ const refusedWithoutSignIn = (error: unknown) =>
   error.reason.cause.response.status === 401;
 
 const readFailed = (error: { readonly _tag: string }) =>
-  new ReadFailed({ reason: refusedWithoutSignIn(error) ? "Unauthorized" : error._tag });
+  error instanceof ManyTasksMatch
+    ? error
+    : new ReadFailed({ reason: refusedWithoutSignIn(error) ? "Unauthorized" : error._tag });
 
 export const runRead = <A, E extends { readonly _tag: string }>(read: Effect.Effect<A, E>) =>
   Effect.runPromise(

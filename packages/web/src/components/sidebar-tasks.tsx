@@ -4,6 +4,8 @@ import { TaskId } from "@noteit/domain/task/task.id";
 import { IconChevronRight, IconListDetails } from "@tabler/icons-react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { useId, useMemo, useState } from "react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
@@ -133,18 +135,20 @@ function TopTasks({
   );
 }
 
+const decodeTaskId = Schema.decodeUnknownOption(TaskId);
+
 function ProjectTasks({
   reads,
   projectIdParam,
-  openTaskId,
+  taskIdParam,
 }: {
   reads: NoteitReads;
   projectIdParam: ProjectId | undefined;
-  openTaskId: TaskId | undefined;
+  taskIdParam: string | undefined;
 }) {
   const label = useId();
   const openTask = useQuery({
-    ...taskContext(reads, projectIdParam === undefined ? openTaskId : undefined),
+    ...taskContext(reads, projectIdParam === undefined ? taskIdParam : undefined),
     placeholderData: keepPreviousData,
   });
   const projectId = projectIdParam ?? openTask.data?.project.projectId;
@@ -159,7 +163,10 @@ function ProjectTasks({
             <SidebarMenuSkeleton aria-label="Loading tasks" showIcon />
           </SidebarMenuItem>
         ) : (
-          <TopTasks outline={outline.data} openTaskId={openTaskId} />
+          <TopTasks
+            outline={outline.data}
+            openTaskId={Option.getOrUndefined(decodeTaskId(taskIdParam))}
+          />
         )}
       </SidebarMenu>
     </SidebarGroup>
@@ -173,7 +180,7 @@ export function SidebarTasks({ reads }: { reads: NoteitReads }) {
     <ProjectTasks
       reads={reads}
       projectIdParam={projectId === undefined ? undefined : ProjectId.make(projectId)}
-      openTaskId={taskId === undefined ? undefined : TaskId.make(taskId)}
+      taskIdParam={taskId}
     />
   );
 }

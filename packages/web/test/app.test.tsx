@@ -10,7 +10,9 @@ import type { ShownActivityEntry } from "@noteit/domain/activity/task-activity-l
 import type { TaskContextResult, TaskSummary } from "@noteit/domain/task/task-context.query";
 import type { TaskStatus } from "@noteit/domain/task/task-status";
 import { FollowUpDate } from "@noteit/domain/task/follow-up-date";
-import { TaskId } from "@noteit/domain/task/task.id";
+import { ManyTasksMatch } from "@noteit/domain/task/many-tasks-match.rejection";
+import { NoSuchTask } from "@noteit/domain/task/no-such-task.rejection";
+import { TaskId, TaskIdOrShort } from "@noteit/domain/task/task.id";
 import type { CopiedProfile } from "@noteit/domain/user/profile";
 import { UserId } from "@noteit/domain/user/user.id";
 import { createMemoryHistory } from "@tanstack/react-router";
@@ -18,6 +20,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { focusManager } from "@tanstack/react-query";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import { RpcClientDefect, RpcClientError } from "effect/rpc/RpcClientError";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -604,7 +607,7 @@ describe("sidebar tasks", () => {
         return Effect.succeed(
           opened === undefined
             ? context
-            : { ...context, task: { ...context.task, taskId, title: opened.title } },
+            : { ...context, task: { ...context.task, taskId: opened.id, title: opened.title } },
         );
       },
     });
@@ -1817,7 +1820,7 @@ describe("task page", () => {
   });
   const withFamily = (
     family: Pick<TaskContextResult, "ancestors" | "subtree" | "siblings">,
-    taskOf: (taskId: TaskId) => Partial<TaskContextResult["task"]> = () => ({}),
+    taskOf: (taskId: TaskIdOrShort) => Partial<TaskContextResult["task"]> = () => ({}),
   ) =>
     fakeReads({
       TaskContext: ({ taskId }) => {
@@ -1836,6 +1839,14 @@ describe("task page", () => {
       .map((link) => ({ name: link.getAttribute("aria-label"), href: link.getAttribute("href") }));
   const groupLabels = (scope: Awaited<ReturnType<typeof pane>>) =>
     scope.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
+
+  const mockupsShortId = TaskIdOrShort.make("179c66d7");
+  const expectNoTaskAround = async () => {
+    expect(trail(await breadcrumb())).toEqual([{ text: "Projects", href: "/", current: false }]);
+    const nav = await sidebar();
+    expect(await nav.findByRole("button", { name: "Project didn't load" })).toBeTruthy();
+    expect(nav.queryByRole("list", { name: "Tasks" })).toBeNull();
+  };
 
   it("lists the ancestors, top-level first, under Parent and the siblings under Siblings", async () => {
     open(
@@ -2459,6 +2470,103 @@ describe("task page", () => {
       expect(history.length).toBe(1);
       cleanup();
     }
+  });
+
+  it("opens a task from its short id, moving to its full address without a new history entry", async () => {
+    const history = createMemoryHistory({
+      initialEntries: [`/tasks/${mockupsShortId}?removed=show`],
+    });
+    render(
+      <App
+        history={history}
+        reads={fakeReads({
+          TaskContext: ({ taskId }) =>
+            taskId === mockupsShortId ? Effect.succeed(mockupsContext("", [])) : Effect.never,
+        })}
+      />,
+    );
+    expect(await screen.findByRole("heading", { name: "Draw mockups" })).toBeTruthy();
+    await waitFor(() => expect(history.location.pathname).toBe(`/tasks/${mockups}/draw-mockups`));
+    expect(history.location.search).toBe("?removed=show");
+    expect(history.length).toBe(1);
+
+    expect(screen.getByRole("heading", { name: "Draw mockups" })).toBeTruthy();
+    expect(screen.queryByLabelText("Loading task")).toBeNull();
+    expect(trail(await breadcrumb()).at(-1)).toMatchObject({ text: "Draw mockups", current: true });
+    const row = await (await sidebar()).findByRole("link", { name: /Draw mockups/ });
+    await waitFor(() => expect(row.hasAttribute("data-active")).toBe(true));
+  });
+
+  it("keeps the newer task on the page when a slower read by its short id answers", async () => {
+    const context = mockupsContext("", []);
+    const slow = Deferred.makeUnsafe<TaskContextResult>();
+    let shortReads = 0;
+    const history = createMemoryHistory({ initialEntries: [`/tasks/${mockupsShortId}`] });
+    render(
+      <App
+        history={history}
+        reads={fakeReads({
+          TaskContext: ({ taskId }) => {
+            if (taskId !== mockupsShortId)
+              return Effect.succeed({
+                ...context,
+                task: { ...context.task, title: "Draw final mockups" },
+              });
+            shortReads += 1;
+            return shortReads === 1 ? Effect.succeed(context) : Deferred.await(slow);
+          },
+        })}
+      />,
+    );
+    expect(await screen.findByRole("heading", { name: "Draw final mockups" })).toBeTruthy();
+    act(() => history.push(`/tasks/${mockupsShortId}`));
+    await waitFor(() => expect(shortReads).toBe(2));
+    expect(await screen.findByRole("heading", { name: "Draw final mockups" })).toBeTruthy();
+    await act(async () => {
+      await Effect.runPromise(Deferred.succeed(slow, context));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(screen.getByRole("heading", { name: "Draw final mockups" })).toBeTruthy();
+  });
+
+  it("lists the tasks a short id matches, each linking to its page", async () => {
+    const sent = TaskIdOrShort.make("1a2b3c4d");
+    open(
+      `/tasks/${sent}`,
+      fakeReads({
+        TaskContext: () =>
+          Effect.fail(
+            new ManyTasksMatch({
+              taskId: sent,
+              tasks: [
+                { taskId: colours, title: "Pick colours" },
+                { taskId: triage, title: "Triage the inbox" },
+              ],
+            }),
+          ),
+      }),
+    );
+    const list = within(await screen.findByRole("list", { name: "Several tasks match 1a2b3c4d." }));
+    expect(
+      list
+        .getAllByRole("listitem")
+        .map((item) => within(item).getByRole("link"))
+        .map((link) => ({ name: link.textContent, href: link.getAttribute("href") })),
+    ).toEqual([
+      { name: "Pick colours", href: `/tasks/${colours}/pick-colours` },
+      { name: "Triage the inbox", href: `/tasks/${triage}/triage-the-inbox` },
+    ]);
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    await expectNoTaskAround();
+  });
+
+  it.each([
+    ["an address that isn't a task id", "/tasks/homepage"],
+    ["a short id that matches nothing", "/tasks/1a2b3c4d"],
+  ])("says the task doesn't exist for %s", async (_, path) => {
+    open(path, fakeReads({ TaskContext: ({ taskId }) => Effect.fail(new NoSuchTask({ taskId })) }));
+    expect(await (await page()).findByText("This task doesn't exist.")).toBeTruthy();
+    await expectNoTaskAround();
   });
 
   it("moves to the new address when the task is renamed while it's open", async () => {

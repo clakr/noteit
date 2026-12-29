@@ -4,8 +4,9 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Session } from "../session.middleware.ts";
 import { taskReader } from "../task/locate-task.ts";
+import { ManyTasksMatch } from "../task/many-tasks-match.rejection.ts";
 import { NoSuchTask } from "../task/no-such-task.rejection.ts";
-import { TaskId } from "../task/task.id.ts";
+import { TaskIdOrShort } from "../task/task.id.ts";
 import { ShownCitation } from "../source/citation.ts";
 import { showProvenance } from "../source/shown-citation.ts";
 import { SourceList } from "../source/source-list.view.ts";
@@ -39,12 +40,12 @@ const Cursor = Schema.FiniteFromString.check(Schema.isInt(), Schema.isGreaterTha
 export class TaskActivityLog extends Domain.Query(
   "TaskActivityLog",
   {
-    input: { taskId: TaskId },
+    input: { taskId: TaskIdOrShort },
     success: ShownActivityEntry,
     paged: true,
     waitsFor: [TaskActivity, SourceList],
     middleware: [Session],
-    rejects: [NoSuchTask, NoSuchCursor],
+    rejects: [NoSuchTask, ManyTasksMatch, NoSuchCursor],
   },
   {
     description: toolDescription(
@@ -76,8 +77,8 @@ export const TaskActivityLogLive = TaskActivityLog.toLayer(
     const logs = yield* TaskActivity;
     const lists = yield* SourceList;
     const readTask = yield* taskReader;
-    return Effect.fn(function* ({ taskId }, { after, take }) {
-      const { spaceId, projectId } = yield* readTask(taskId);
+    return Effect.fn(function* ({ taskId: sent }, { after, take }) {
+      const { spaceId, projectId, taskId } = yield* readTask(sent);
       const log = yield* logs.get(taskActivityKey(spaceId, projectId, taskId)).pipe(Effect.orDie);
       const from =
         after === undefined

@@ -4,19 +4,20 @@ import * as Schema from "effect/Schema";
 import { TaskActivity, taskActivityKey } from "../activity/task-activity.view.ts";
 import { Session } from "../session.middleware.ts";
 import { taskReader } from "../task/locate-task.ts";
+import { ManyTasksMatch } from "../task/many-tasks-match.rejection.ts";
 import { NoSuchTask } from "../task/no-such-task.rejection.ts";
-import { TaskId } from "../task/task.id.ts";
+import { TaskIdOrShort } from "../task/task.id.ts";
 import { toolDescription } from "../tool-description.ts";
 import { ShownNote, showNotes } from "./shown-note.ts";
 
 export class TaskNotes extends Domain.Query(
   "TaskNotes",
   {
-    input: { taskId: TaskId },
+    input: { taskId: TaskIdOrShort },
     success: Schema.Struct({ notes: Schema.Array(ShownNote) }),
     waitsFor: [TaskActivity],
     middleware: [Session],
-    rejects: [NoSuchTask],
+    rejects: [NoSuchTask, ManyTasksMatch],
   },
   {
     description: toolDescription(
@@ -36,8 +37,8 @@ export const TaskNotesLive = TaskNotes.toLayer(
   Effect.gen(function* () {
     const logs = yield* TaskActivity;
     const readTask = yield* taskReader;
-    return Effect.fn(function* ({ taskId }) {
-      const { spaceId, projectId, task } = yield* readTask(taskId);
+    return Effect.fn(function* ({ taskId: sent }) {
+      const { spaceId, projectId, taskId, task } = yield* readTask(sent);
       const log = yield* logs.get(taskActivityKey(spaceId, projectId, taskId)).pipe(Effect.orDie);
       return { notes: showNotes(task.notes, log) };
     });

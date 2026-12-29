@@ -1,13 +1,14 @@
 # Rejections
 
-A rejected call changes nothing (it is only recorded in the activity log) and answers with a typed rejection: a `_tag` plus the fields you need to fix the call. Fix it and send it again. `CommandIdReused` and `ConsistencyTimeout` aren't recorded in the log, and after `ConsistencyTimeout` the write has gone through. An id that isn't a UUID fails before any of this, with "Send a UUID": that is not a rejection, and it isn't recorded in the log.
+A rejected call changes nothing (it is only recorded in the activity log) and answers with a typed rejection: a `_tag` plus the fields you need to fix the call. Fix it and send it again. `CommandIdReused` and `ConsistencyTimeout` aren't recorded in the log, and after `ConsistencyTimeout` the write has gone through. An id in the wrong form fails before any of this, with "Send a UUID", or on a task read with "Send a full task id or its first 8 characters": that is not a rejection, and it isn't recorded in the log.
 
 | Rejection | What to do |
 |---|---|
 | `NoAccess` | `spaceId` isn't yours. Use your `userId` from `WhoAmI`. |
 | `NoSuchProject` | Check `projectId` with `ListProjects`, or create the project. |
 | `NoSuchSection` | Use a section of the same project, or create it. |
-| `NoSuchTask` | Check `projectId` and `taskId`. |
+| `NoSuchTask` | Check `taskId`. On a write, check `projectId` too: the task must be in that project. |
+| `ManyTasksMatch` | Several of your tasks match the `taskId` you sent. `tasks` lists each one's full `taskId` and `title`: send the full id of the task you mean. |
 | `NoSuchParentTask` | The parent must be a task in the same project. Pick another, or leave `parentId` out. |
 | `ProjectAlreadyExists`, `SectionAlreadyExists`, `TaskAlreadyExists` | Pick another id, or resend the original `commandId` if this was a retry. |
 | `SectionOrderMismatch` | List every section exactly once. Its `sectionIds` holds the current order. |

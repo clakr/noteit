@@ -39,4 +39,4 @@ A parent's status follows its subtasks:
 
 ## Why writes take spaceId and projectId
 
-Reads such as `TaskContext` take a `taskId` alone, but writes take `spaceId` and `projectId` too. A write goes to its project, and noteit picks the project from the write's own fields before anything can look the task up. See [ADR 0012](https://github.com/clakr/noteit/blob/main/docs/adr/0012-uuid-ids-and-a-task-index-per-space.md).
+Reads such as `TaskContext` take a `taskId` alone, in full or as its first 8 characters. Writes take the full `taskId`, with `spaceId` and `projectId` too. A write goes to its project, and noteit picks the project from the write's own fields before anything can look the task up. See [ADR 0012](https://github.com/clakr/noteit/blob/main/docs/adr/0012-uuid-ids-and-a-task-index-per-space.md).

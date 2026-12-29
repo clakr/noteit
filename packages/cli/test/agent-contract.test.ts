@@ -741,6 +741,150 @@ it.effect("still answers an old read that sends spaceId and projectId, as it ans
   }),
 );
 
+const task1ShortId = "371232f6";
+const digitsTask = "12345678-1234-4123-8123-123456789012";
+const clashingTask = "371232f6-0000-4000-8000-000000000001";
+const readsByTask = (taskId: string): Calls =>
+  taskReads.map((call) => [call, { input: { taskId } }] as const);
+
+const Receipt = Schema.fromJsonString(
+  Schema.Struct({ stream: Schema.String, version: Schema.Int }),
+);
+
+it.effect("answers a task read by short id as by full id, alike over MCP and the CLI", () =>
+  Effect.gen(function* () {
+    const calls: Calls = [
+      ...setup,
+      ...readsByTask(task1),
+      ...readsByTask(task1ShortId),
+      ...readsByTask(task1ShortId.toUpperCase()),
+    ];
+    const mcp = (yield* viaMcp(calls)).out.slice(setup.length);
+    const cli = (yield* viaCli(calls)).out.slice(setup.length);
+    const byFullId = mcp.slice(0, taskReads.length);
+    expect(byFullId).toMatchObject([
+      { notes: [] },
+      { task: { taskId: task1 } },
+      { entries: [{ outcome: { event: { taskId: task1 } } }] },
+    ]);
+    expect(mcp).toEqual([...byFullId, ...byFullId, ...byFullId]);
+    expect(cli).toEqual(mcp);
+  }),
+);
+
+it.effect("answers NoSuchTask and ManyTasksMatch to a short id alike over MCP and the CLI", () =>
+  Effect.gen(function* () {
+    const calls: Calls = [
+      ...setup,
+      ["CreateTask", { input: { source, ...at, taskId: clashingTask, title: "Launch" } }],
+      ...readsByTask("00000000"),
+      ...readsByTask(task1ShortId),
+    ];
+    const mcp = (yield* viaMcp(calls)).out.slice(setup.length + 1);
+    const cli = (yield* viaCli(calls)).out.slice(setup.length + 1);
+    const noSuchTask = { _tag: "NoSuchTask", taskId: "00000000" };
+    const manyTasksMatch = {
+      _tag: "ManyTasksMatch",
+      taskId: task1ShortId,
+      tasks: [
+        { taskId: clashingTask, title: "Launch" },
+        { taskId: task1, title: "Homepage" },
+      ],
+    };
+    expect(mcp).toEqual([
+      ...taskReads.map(() => noSuchTask),
+      ...taskReads.map(() => manyTasksMatch),
+    ]);
+    expect(cli).toEqual(mcp);
+  }),
+);
+
+it.effect("reads a strong write back by short id, waiting for that write's receipt", () =>
+  Effect.gen(function* () {
+    const written = setup.findIndex(([call]) => call === "CreateTask");
+    const calls: Calls = [
+      ...setup,
+      ...taskReads.map(
+        (call) =>
+          [
+            call,
+            new FromEarlier((earlier) => ({
+              input: { taskId: task1ShortId },
+              atLeast: Schema.decodeUnknownSync(Receipt)(earlier[written]),
+            })),
+          ] as const,
+      ),
+    ];
+    const answers = [
+      { notes: [] },
+      { task: { taskId: task1 }, activity: { entries: [{ commandId: "c-create-task" }] } },
+      { entries: [{ commandId: "c-create-task" }] },
+    ];
+    expect((yield* viaMcp(calls)).out.slice(setup.length)).toMatchObject(answers);
+    expect((yield* viaCli(calls)).out.slice(setup.length)).toMatchObject(answers);
+  }),
+);
+
+const refusalsOf = (call: string, operation: "ask" | "send", input: object) =>
+  Effect.gen(function* () {
+    const mcp = yield* McpTest.makeClient(AgentMcp, { protocols: [McpProtocol.v2026_07_28] });
+    const result = yield* mcp.callTool({
+      name: DomainAi.toolName({ api: "AgentApi", name: call, operation }),
+      arguments: { input },
+    });
+    const cli = yield* Command.runWith(apiCommand, { version: "0.0.0" })([
+      kebab(call),
+      "--json",
+      JSON.stringify({ input }),
+    ]).pipe(
+      Effect.exit,
+      Effect.map(String),
+      Effect.provide(Domain.protocolInProcess(AgentApi)),
+      Effect.provide(NodeServices.layer),
+    );
+    return [JSON.stringify(result.content), cli];
+  }).pipe(Effect.scoped, Effect.provide(World));
+
+it.effect(
+  "refuses a task read by anything else, and a write by a short id, saying what to send",
+  () =>
+    Effect.gen(function* () {
+      for (const call of taskReads) {
+        for (const taskId of ["homepage", "371232f", `${task1ShortId}-85a3`]) {
+          for (const refusal of yield* refusalsOf(call, "ask", { taskId })) {
+            expect(refusal).toContain("Send a full task id or its first 8 characters");
+            expect(refusal).not.toContain("Send a UUID");
+          }
+        }
+      }
+      const write = { source, ...at, taskId: task1ShortId };
+      for (const refusal of yield* refusalsOf("StartTask", "send", write)) {
+        expect(refusal).toContain("Send a UUID");
+      }
+    }),
+);
+
+it.effect("takes a short id made only of digits as a CLI flag", () =>
+  Effect.gen(function* () {
+    const out: Array<string> = [];
+    const push = (text: string) => void out.push(text);
+    const capture = Effect.provideService(Console.Console, { ...console, log: push, error: push });
+    const run = Command.runWith(apiCommand, { version: "0.0.0" });
+    const writes: Calls = [
+      ...setup,
+      ["CreateTask", { input: { source, ...at, taskId: digitsTask, title: "Launch" } }],
+    ];
+    for (const [call, args] of writes)
+      yield* run([kebab(call), "--json", JSON.stringify(args)]).pipe(capture);
+    yield* run(["task-context", "--task-id", "12345678"]).pipe(capture);
+    expect(JSON.parse(out.at(-1) ?? "")).toMatchObject({ task: { taskId: digitsTask } });
+  }).pipe(
+    Effect.provide(Domain.protocolInProcess(AgentApi)),
+    Effect.provide(World),
+    Effect.provide(NodeServices.layer),
+  ),
+);
+
 const ActivityPage = Schema.fromJsonString(
   Schema.Struct({ entries: Schema.Array(Schema.Struct({ at: Schema.DateTimeUtcFromString })) }),
 );
