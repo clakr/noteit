@@ -31,7 +31,6 @@ import { TaskStarted } from "@noteit/domain/task/start-task.command";
 import { TaskStopped } from "@noteit/domain/task/stop-task.command";
 import type { TaskId } from "@noteit/domain/task/task.id";
 import type { WaitTarget } from "@noteit/domain/task/wait";
-import type { SourceKind } from "@noteit/domain/source/source-kind";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
@@ -40,7 +39,7 @@ import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 import { firstLineText } from "@/markdown.ts";
 
-type Entry = typeof ShownActivityEntry.Type;
+export type Entry = typeof ShownActivityEntry.Type;
 
 const logged = <F extends Schema.Struct.Fields & { readonly actor: Schema.Top }>(event: {
   readonly fields: F;
@@ -311,12 +310,12 @@ const cardOf = (event: LoggedEvent, notes: ReadonlyArray<ShownNote>) =>
 const actorName = ({ client }: Entry["actor"]): string =>
   client === null ? "You" : client.name === "" ? client.id : client.name;
 
-export interface Actor {
+export interface ShownActor {
   readonly name: string;
   readonly agent: boolean;
 }
 
-export const actorOf = (entry: Entry): Actor => ({
+export const actorOf = (entry: Entry): ShownActor => ({
   name: actorName(entry.actor),
   agent: entry.actor.client !== null,
 });
@@ -378,15 +377,6 @@ export const shownToReach = (
     { onNone: () => shown, onSome: (index) => Math.max(shown, index + 1) },
   );
 
-export type SourceChipData =
-  | {
-      readonly _tag: "Cited";
-      readonly kind: SourceKind["_tag"];
-      readonly name: string;
-      readonly range: Option.Option<string>;
-    }
-  | { readonly _tag: "Relayed"; readonly text: string };
-
 export const citedRangeFormat: Intl.DateTimeFormatOptions = {
   month: "short",
   day: "numeric",
@@ -394,30 +384,10 @@ export const citedRangeFormat: Intl.DateTimeFormatOptions = {
   minute: "2-digit",
 };
 
-const rangeText = (
-  from: DateTime.Utc | undefined,
-  to: DateTime.Utc | undefined,
+export const citedRangeOf = (
+  citation: { readonly from?: DateTime.Utc; readonly to?: DateTime.Utc },
   dates: Intl.DateTimeFormat,
 ): Option.Option<string> =>
-  from !== undefined && to !== undefined
-    ? Option.some(dates.formatRange(DateTime.toDate(from), DateTime.toDate(to)))
-    : Option.map(Option.fromUndefinedOr(from ?? to), (one) => dates.format(DateTime.toDate(one)));
-
-export const sourceChipOf = (
-  source: Entry["source"],
-  dates: Intl.DateTimeFormat,
-): Option.Option<SourceChipData> => {
-  switch (source?._tag) {
-    case "Cited":
-      return Option.some({
-        _tag: "Cited",
-        kind: source.kind._tag,
-        name: source.name,
-        range: rangeText(source.from, source.to, dates),
-      });
-    case "Relayed":
-      return Option.some({ _tag: "Relayed", text: source.text });
-    default:
-      return Option.none();
-  }
-};
+  Option.all([Option.fromUndefinedOr(citation.from), Option.fromUndefinedOr(citation.to)]).pipe(
+    Option.map(([from, to]) => dates.formatRange(DateTime.toDate(from), DateTime.toDate(to))),
+  );

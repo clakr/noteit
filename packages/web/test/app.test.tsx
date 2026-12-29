@@ -3050,18 +3050,33 @@ describe("activity", () => {
     expect((await screen.findByRole("dialog")).textContent).toBe("You");
   });
 
+  it.each([
+    ["Enter", "{Enter}"],
+    ["Space", " "],
+  ])("opens the actor's name from the keyboard with %s", async (_, key) => {
+    const user = userEvent.setup();
+    open(`/tasks/${mockups}`, provenanceLog());
+    const agent = within(await itemTitled("Started")).getByRole("button", {
+      name: "Claude Code",
+    });
+    agent.focus();
+    await user.keyboard(key);
+    expect((await screen.findByRole("dialog")).textContent).toBe("Claude Code");
+  });
+
   it("puts an entry's reason on its own line under the title, in full", async () => {
     open(`/tasks/${mockups}`, provenanceLog());
     const started = await itemTitled("Started");
-    const reason = started.querySelector("[data-slot=timeline-title]")?.nextElementSibling;
-    expect(reason?.textContent).toBe("The client confirmed the brief");
-    expect(reason?.classList).toContain("text-sm");
-    expect(reason?.classList).toContain("text-muted-foreground");
+    const title = found(started.querySelector("[data-slot=timeline-title]"), "entry title");
+    const reason = found(
+      started.querySelector("[data-slot=timeline-description]"),
+      "entry description",
+    );
+    expect(reason.textContent).toBe("The client confirmed the brief");
+    expect(title.nextElementSibling).toBe(reason);
     expect(detailsOf(started)).not.toContain("The client confirmed the brief");
     const created = await itemTitled("Created");
-    expect(
-      created.querySelector("[data-slot=timeline-title]")?.nextElementSibling?.textContent,
-    ).not.toContain("confirmed");
+    expect(created.querySelector("[data-slot=timeline-description]")).toBeNull();
   });
 
   it("shows a cited source as a chip with its kind and range, and old free text plainly, under entries and note cards", async () => {

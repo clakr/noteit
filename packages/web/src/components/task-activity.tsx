@@ -30,7 +30,7 @@ import {
   type ActivityKind,
   type ActivityLine,
   type BodyChange,
-  type Actor,
+  type ShownActor,
   actorOf,
   activityLines,
   shownToReach,
@@ -279,7 +279,7 @@ function NoteAtEntry({
   );
 }
 
-function ActorToggletip({ actor }: { actor: Actor }) {
+function ActorToggletip({ actor }: { actor: ShownActor }) {
   const Icon = actor.agent ? IconRobot : IconUser;
   return (
     <Popover>
