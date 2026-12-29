@@ -21,7 +21,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { RpcClientDefect, RpcClientError } from "effect/rpc/RpcClientError";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { citedRangeFormat } from "../src/activity.ts";
+import { cardDateFormat } from "../src/activity.ts";
 import type { NoteitReads } from "../src/noteit-reads.ts";
 import { THEME_STORAGE_KEY } from "../src/components/theme-provider.tsx";
 import { WIDE_SCREEN_QUERY } from "../src/hooks/use-wide-screen.ts";
@@ -3049,8 +3049,11 @@ describe("activity", () => {
 
   const from = Date.parse("2026-12-20T11:30:00.000Z");
   const to = Date.parse("2026-12-20T11:36:00.000Z");
-  const exactTime = (at: number) =>
-    new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(at);
+  const cardTime = (at: number) => new Intl.DateTimeFormat(undefined, cardDateFormat).format(at);
+  const lastYearsRange = new Intl.DateTimeFormat(undefined, {
+    ...cardDateFormat,
+    year: "numeric",
+  }).formatRange(from, to);
   const chat: Extract<Entry["source"], { _tag: "Cited" }> = {
     _tag: "Cited",
     sourceId: clientChat,
@@ -3088,18 +3091,24 @@ describe("activity", () => {
     open(`/tasks/${mockups}`, cardLog());
     const started = await itemTitled("Started");
     expect(detailsRowOf(started).textContent).toBe("20 minutes ago");
-    expect(iconsIn(detailsRowOf(started))).toEqual(["tabler-icon-brand-whatsapp"]);
+    expect(iconsIn(detailsRowOf(started))).toEqual([
+      "tabler-icon-robot",
+      "tabler-icon-brand-whatsapp",
+    ]);
     expect(within(started).queryByText("Claude Code")).toBeNull();
     expect(within(started).queryByText(/Client chat/)).toBeNull();
     expect(within(started).getByText("The client confirmed the brief")).toBeTruthy();
 
     const noted = await itemTitled("Note added");
     expect(detailsRowOf(noted).textContent).toBe("1 hour ago·edited 5 minutes ago");
-    expect(iconsIn(detailsRowOf(noted))).toEqual(["tabler-icon-brand-whatsapp"]);
+    expect(iconsIn(detailsRowOf(noted))).toEqual([
+      "tabler-icon-user",
+      "tabler-icon-brand-whatsapp",
+    ]);
 
     const createdItem = await itemTitled("Created");
     expect(detailsRowOf(createdItem).textContent).toBe("3 hours ago");
-    expect(iconsIn(detailsRowOf(createdItem))).toEqual([]);
+    expect(iconsIn(detailsRowOf(createdItem))).toEqual(["tabler-icon-user"]);
     expect(within(createdItem).queryByText("Phone call with Ana")).toBeNull();
   });
 
@@ -3127,16 +3136,21 @@ describe("activity", () => {
       });
       await openWith(user, time);
       const card = await screen.findByRole("tooltip");
-      const range = new Intl.DateTimeFormat(undefined, citedRangeFormat).formatRange(from, to);
       for (const part of [
         "You",
         "Client chat",
-        range,
-        exactTime(now - 60 * 60 * 1000),
-        `Edited ${exactTime(now - 5 * 60 * 1000)}`,
+        lastYearsRange,
+        cardTime(now - 60 * 60 * 1000),
+        cardTime(now - 5 * 60 * 1000),
       ])
         expect(card.textContent).toContain(part);
-      expect(iconsIn(card)).toEqual(["tabler-icon-brand-whatsapp"]);
+      expect(iconsIn(card)).toEqual([
+        "tabler-icon-user",
+        "tabler-icon-brand-whatsapp",
+        "tabler-icon-messages",
+        "tabler-icon-clock",
+        "tabler-icon-pencil",
+      ]);
       expect(within(card).getByText("WhatsApp:").className).toContain("sr-only");
     },
   );
@@ -3154,7 +3168,7 @@ describe("activity", () => {
     await user.click(createdItem.getByRole("button", { name: /ago$/ }));
     const card = await screen.findByRole("tooltip");
     expect(card.textContent).toContain("Phone call with Ana");
-    expect(iconsIn(card)).toEqual([]);
+    expect(iconsIn(card)).toEqual(["tabler-icon-user", "tabler-icon-clock"]);
   });
 
   it("names an agent client without a name by its id in the card", async () => {
@@ -3177,6 +3191,90 @@ describe("activity", () => {
     expect((await screen.findByRole("tooltip")).textContent).toContain("nameless-agent");
   });
 
+  it.each<[string, string | null, string, string, string]>([
+    ["the OpenCode client", "opencode", "OpenCode", "tabler-icon-robot", ""],
+    [
+      "the Claude Code client",
+      "claude code",
+      "Claude Code",
+      "tabler-icon-robot",
+      "tabler-icon-brand-claude",
+    ],
+    ["an unknown client", "my-agent", "my-agent", "tabler-icon-robot", "tabler-icon-robot"],
+    ["you", null, "You", "tabler-icon-user", "tabler-icon-user"],
+  ])(
+    "marks %s with a muted robot or person at rest and its own icon beside the name in the card",
+    async (_, registered, name, atRest, inCard) => {
+      vi.useFakeTimers({ toFake: ["Date"], now });
+      const user = userEvent.setup();
+      open(
+        `/tasks/${mockups}`,
+        withLog([
+          [
+            applied(created, {
+              at: ago(20),
+              actor: {
+                userId: ana,
+                client: registered === null ? null : { id: "some-client", name: registered },
+              },
+              source: chat,
+            }),
+          ],
+        ]),
+      );
+      const item = await itemTitled("Created");
+      const row = detailsRowOf(item);
+      const mark = within(row).getByRole("img", { name });
+      const kind = found(row.querySelector(".tabler-icon-brand-whatsapp"), "kind icon");
+      const looks = (icon: Element) =>
+        Array.from(icon.classList).filter((c) => !c.startsWith("tabler-icon"));
+      expect(row.textContent).toBe("20 minutes ago");
+      expect(iconsIn(row)).toEqual([atRest, "tabler-icon-brand-whatsapp"]);
+      expect(mark.classList).toContain(atRest);
+      expect(looks(mark)).toEqual(looks(kind));
+      expect(mark.compareDocumentPosition(kind) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      await user.click(within(item).getByRole("button", { name: "20 minutes ago" }));
+      const card = await screen.findByRole("tooltip");
+      const nameLine = found(within(card).getByText(name).closest("p"), "name line");
+      if (inCard === "") {
+        const logo = found(nameLine.querySelector("svg"), "logo");
+        expect(logo.getAttribute("viewBox")).toBe("0 0 240 300");
+        expect([logo.getAttribute("width"), logo.getAttribute("height")]).toEqual(["16", "20"]);
+        expect(nameLine.querySelectorAll("svg")).toHaveLength(1);
+      } else {
+        expect(iconsIn(nameLine)).toEqual([inCard]);
+      }
+    },
+  );
+
+  it("leads each date in the card with an icon, named for screen readers, and drops this year", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    const user = userEvent.setup();
+    open(`/tasks/${mockups}`, cardLog());
+    await user.click(
+      within(await itemTitled("Note added")).getByRole("button", { name: "1 hour ago" }),
+    );
+    const card = await screen.findByRole("tooltip");
+    const lineFor = (label: string) => {
+      const line = found(within(card).getByText(label).closest("p"), `${label} line`);
+      expect(within(line).getByText(label).className).toContain("sr-only");
+      return line;
+    };
+    const messages = lineFor("Messages");
+    const recorded = lineFor("Recorded");
+    const edited = lineFor("Edited");
+    expect(iconsIn(messages)).toEqual(["tabler-icon-messages"]);
+    expect(iconsIn(recorded)).toEqual(["tabler-icon-clock"]);
+    expect(iconsIn(edited)).toEqual(["tabler-icon-pencil"]);
+    expect(messages.textContent).toBe(`Messages ${lastYearsRange}`);
+    expect(recorded.textContent).toBe(`Recorded ${cardTime(now - 60 * 60 * 1000)}`);
+    expect(edited.textContent).toBe(`Edited ${cardTime(now - 5 * 60 * 1000)}`);
+    expect(recorded.textContent).not.toContain("2027");
+    expect(messages.textContent).toContain("2026");
+    const sourceLine = found(within(card).getByText("Client chat").closest("p"), "source line");
+    expect(sourceLine.nextElementSibling).toBe(messages);
+  });
+
   it("gives screen readers the actor, the source and the exact time as the time's description", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now });
     open(`/tasks/${mockups}`, cardLog());
@@ -3187,7 +3285,7 @@ describe("activity", () => {
       .split(" ")
       .map((id) => document.getElementById(id)?.textContent ?? "")
       .join(" ");
-    for (const part of ["Claude Code", "WhatsApp: Client chat", exactTime(now - 20 * 60 * 1000)])
+    for (const part of ["Claude Code", "WhatsApp: Client chat", cardTime(now - 20 * 60 * 1000)])
       expect(description).toContain(part);
   });
 

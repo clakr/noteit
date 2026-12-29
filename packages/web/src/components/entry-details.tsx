@@ -1,7 +1,15 @@
 import type { SourceKind } from "@noteit/domain/source/source-kind";
 import {
   IconArrowForwardUp,
+  IconBrandClaude,
+  IconBrandGithubCopilot,
   IconBrandWhatsapp,
+  IconClock,
+  IconMessages,
+  IconPencil,
+  IconRobot,
+  IconTerminal,
+  IconUser,
   IconSparkles,
   IconTerminal2,
   IconUsersGroup,
@@ -9,15 +17,20 @@ import {
 } from "@tabler/icons-react";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import {
   type ActivityLine,
-  actorName,
-  citedRangeFormat,
-  citedRangeOf,
+  cardRangeOf,
+  cardTimeOf,
+  type ActorIcon,
+  actorOf,
+  type DateZone,
   type Entry,
+  type ShownActor,
 } from "@/activity.ts";
-import { exactTime, relativeTime } from "@/components/entry-time.tsx";
+import { relativeTime } from "@/components/entry-time.tsx";
+import { type MarkLabel, markLabel } from "@/components/mark-label.ts";
+import { OpenCodeLogo } from "@/components/opencode-logo.tsx";
 import { TimelineTime } from "@/components/ui/timeline";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -29,7 +42,49 @@ const kinds = {
   relayed: { Icon: IconArrowForwardUp, label: "Relayed" },
 } satisfies Record<SourceKind["_tag"], { readonly Icon: TablerIcon; readonly label: string }>;
 
-const citedRanges = new Intl.DateTimeFormat(undefined, citedRangeFormat);
+const tabler = (Icon: TablerIcon) =>
+  function TablerMark(label: MarkLabel) {
+    return <Icon className="size-3 shrink-0" {...label} />;
+  };
+
+const actorMarks = {
+  opencode: OpenCodeLogo,
+  claude: tabler(IconBrandClaude),
+  copilot: tabler(IconBrandGithubCopilot),
+  cli: tabler(IconTerminal),
+  you: tabler(IconUser),
+  agent: tabler(IconRobot),
+} satisfies Record<ActorIcon, (label: MarkLabel) => ReactElement>;
+
+const browserZone: DateZone = { locale: undefined, timeZone: undefined };
+
+function ActorMark({ actor }: { actor: ShownActor }) {
+  const Mark = actorMarks[actor.icon];
+  return <Mark {...markLabel("")} />;
+}
+
+function ActorAtRest({ actor }: { actor: ShownActor }) {
+  const Icon = actor.icon === "you" ? IconUser : IconRobot;
+  return <Icon className="size-3 shrink-0" {...markLabel(actor.name)} />;
+}
+
+function DateLine({
+  Icon,
+  label,
+  children,
+}: {
+  Icon: TablerIcon;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <p className="flex items-center gap-1">
+      <Icon aria-hidden className="size-3 shrink-0" />
+      <span className="sr-only">{label} </span>
+      {children}
+    </p>
+  );
+}
 
 function KindIcon({ source }: { source: Entry["source"] }) {
   if (source?._tag !== "Cited") return null;
@@ -37,7 +92,13 @@ function KindIcon({ source }: { source: Entry["source"] }) {
   return <Icon aria-hidden className="size-3 shrink-0" />;
 }
 
-function SourceLine({ source }: { source: Entry["source"] }): ReactElement | null {
+function SourceLine({
+  source,
+  range,
+}: {
+  source: Entry["source"];
+  range: Option.Option<string>;
+}): ReactElement | null {
   switch (source?._tag) {
     case undefined:
     case "Missing":
@@ -53,9 +114,13 @@ function SourceLine({ source }: { source: Entry["source"] }): ReactElement | nul
             <span className="sr-only">{label}: </span>
             {source.name}
           </p>
-          {Option.match(citedRangeOf(source, citedRanges), {
+          {Option.match(range, {
             onNone: () => null,
-            onSome: (range) => <p>{range}</p>,
+            onSome: (range) => (
+              <DateLine Icon={IconMessages} label="Messages">
+                {range}
+              </DateLine>
+            ),
           })}
         </>
       );
@@ -69,24 +134,33 @@ function TimeAt({ at, text }: { at: DateTime.Utc; text: string }) {
 
 function DetailsCard({
   line,
+  actor,
   editedAt,
+  now,
 }: {
   line: ActivityLine;
+  actor: ShownActor;
   editedAt: Option.Option<DateTime.Utc>;
+  now: number;
 }) {
+  const { at, source } = line.entry;
+  const range = source?._tag === "Cited" ? cardRangeOf(source, now, browserZone) : Option.none();
   return (
-    <TooltipContent className="max-w-sm flex-col items-start gap-1 px-3 py-2">
-      <p>{actorName(line.entry.actor)}</p>
-      <SourceLine source={line.entry.source} />
-      <p>
-        <TimeAt at={line.entry.at} text={exactTime(line.entry.at)} />
+    <TooltipContent className="max-w-sm flex-col items-start gap-1 px-3 py-2 [--opencode-ink:#EEEEEE] [--opencode-shade:0.28] dark:[--opencode-ink:#1F1F1F] dark:[--opencode-shade:0.2]">
+      <p className="flex items-center gap-1">
+        <ActorMark actor={actor} />
+        {actor.name}
       </p>
+      <SourceLine source={source} range={range} />
+      <DateLine Icon={IconClock} label="Recorded">
+        <TimeAt at={at} text={cardTimeOf(at, now, browserZone)} />
+      </DateLine>
       {Option.match(editedAt, {
         onNone: () => null,
         onSome: (edited) => (
-          <p>
-            Edited <TimeAt at={edited} text={exactTime(edited)} />
-          </p>
+          <DateLine Icon={IconPencil} label="Edited">
+            <TimeAt at={edited} text={cardTimeOf(edited, now, browserZone)} />
+          </DateLine>
         ),
       })}
     </TooltipContent>
@@ -96,6 +170,7 @@ function DetailsCard({
 export function EntryDetails({ line, now }: { line: ActivityLine; now: number }) {
   const { at } = line.entry;
   const editedAt = Option.fromNullishOr(line.note?.editedAt);
+  const actor = actorOf(line.entry.actor);
   return (
     <div
       data-slot="entry-details"
@@ -112,8 +187,9 @@ export function EntryDetails({ line, now }: { line: ActivityLine; now: number })
         >
           <TimelineTime dateTime={DateTime.formatIso(at)}>{relativeTime(at, now)}</TimelineTime>
         </TooltipTrigger>
-        <DetailsCard line={line} editedAt={editedAt} />
+        <DetailsCard line={line} actor={actor} editedAt={editedAt} now={now} />
       </Tooltip>
+      <ActorAtRest actor={actor} />
       <KindIcon source={line.entry.source} />
       {Option.match(editedAt, {
         onNone: () => null,
