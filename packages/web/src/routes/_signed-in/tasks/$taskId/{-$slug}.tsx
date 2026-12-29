@@ -11,7 +11,6 @@ import {
   IconExternalLink,
   IconMarkdown,
   IconRobot,
-  IconAlignLeft,
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
@@ -39,7 +38,6 @@ import {
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Sidebar, SidebarContent, SidebarHeader } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useReplaceStaleSlug } from "@/hooks/use-replace-stale-slug.ts";
 import { useIsWideScreen } from "@/hooks/use-wide-screen.ts";
@@ -344,21 +342,14 @@ function Task() {
           )}
         </div>
       </header>
-      <section aria-labelledby="description" className="flex flex-col gap-2">
-        <h2 id="description" className="sr-only">
-          Description
-        </h2>
-        {task.description === "" ? (
-          <Empty className="items-start border px-4 py-3 text-start">
-            <EmptyHeader className="flex-row gap-2 text-muted-foreground">
-              <IconAlignLeft aria-hidden className="size-4 shrink-0 -translate-y-px" />
-              <EmptyDescription>No description</EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        ) : (
+      {task.description !== "" && (
+        <section aria-labelledby="description" className="flex flex-col gap-2">
+          <h2 id="description" className="sr-only">
+            Description
+          </h2>
           <Markdown source={task.description} />
-        )}
-      </section>
+        </section>
+      )}
       {task.completion?.outcome != null && (
         <section aria-labelledby="outcome" className="flex flex-col gap-2">
           <h2 id="outcome" className="text-sm font-medium text-muted-foreground">
