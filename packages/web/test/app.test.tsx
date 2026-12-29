@@ -2592,22 +2592,36 @@ describe("activity", () => {
   const timesOf = (item: HTMLElement) =>
     found(titleLineOf(item).querySelector<HTMLElement>("[data-slot=entry-times]"), "times");
 
-  it("draws a line through the Completed row only when something came after it", async () => {
+  it("marks off what came after completion, just above the Completed row", async () => {
+    const start = applied({ _tag: "TaskStarted", taskId: mockups });
     const completed = applied({ _tag: "TaskCompleted", taskId: mockups });
     const note = applied(noteAdded(note1, "Sent the files."));
-    for (const [entries, lined] of [
-      [[applied(created), completed, note], ["Completed"]],
-      [[applied(created), note, completed], []],
-    ] as const) {
-      open(`/tasks/${mockups}`, withLog([entries]));
-      const items = (await activity()).getAllByRole("listitem");
-      expect(
-        items
-          .filter((item) => within(item).queryByRole("separator") !== null)
-          .map((item) => item.querySelector("[data-slot=timeline-title]")?.textContent),
-      ).toEqual(lined);
-      cleanup();
-    }
+    open(`/tasks/${mockups}`, withLog([[applied(created), start, completed, note, note]]));
+    const items = (await activity()).getAllByRole("listitem");
+    expect(items.map((item) => within(item).queryByText("After completion") !== null)).toEqual([
+      false,
+      true,
+      false,
+      false,
+      false,
+    ]);
+    cleanup();
+    open(`/tasks/${mockups}`, withLog([[applied(created), note, completed]]));
+    await activity();
+    expect(screen.queryByText("After completion")).toBeNull();
+  });
+
+  it("holds back the completion mark until the Completed row is shown", async () => {
+    const completed = applied({ _tag: "TaskCompleted", taskId: mockups });
+    const note = applied(noteAdded(note1, "Sent the files."));
+    open(
+      `/tasks/${mockups}`,
+      withLog([[applied(created), completed, note, note, note, note, note]]),
+    );
+    await activity();
+    expect(screen.queryByText("After completion")).toBeNull();
+    await showAll();
+    expect(screen.getByText("After completion")).toBeTruthy();
   });
 
   it("shows each note as a card at its entry, with its badges and attachments, after the title line", async () => {

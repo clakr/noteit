@@ -6,6 +6,7 @@ import type { TaskId } from "@noteit/domain/task/task.id";
 import {
   IconAlignLeft,
   IconArrowsMove,
+  IconArrowUp,
   IconBookmark,
   IconCalendar,
   IconFlag,
@@ -40,7 +41,6 @@ import { ReadError } from "@/components/read-error.tsx";
 import { connectionIcons } from "@/components/connection-label.tsx";
 import { statusIcons } from "@/components/task-state.tsx";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Timeline,
@@ -276,6 +276,19 @@ function NoteAtEntry({
   );
 }
 
+function AfterCompletion() {
+  return (
+    <div className="relative z-10 col-span-full mt-2 -mb-4 flex items-center gap-3 bg-background pt-2 pb-4 text-xs text-muted-foreground">
+      <span aria-hidden className="h-px flex-1 bg-border" />
+      <span className="flex items-center gap-1">
+        <IconArrowUp aria-hidden className="size-3.5" />
+        After completion
+      </span>
+      <span aria-hidden className="h-px flex-1 bg-border" />
+    </div>
+  );
+}
+
 function ActivityTimeline({
   lines,
   at,
@@ -314,7 +327,7 @@ function ActivityTimeline({
     setHighlighted(Option.some(noteId));
   };
   const left = lines.length - shown;
-  const divider = completionWithLaterLines(lines);
+  const completion = completionWithLaterLines(lines);
   const noteAt = (note: ShownNote) => (
     <NoteAtEntry
       note={note}
@@ -327,7 +340,7 @@ function ActivityTimeline({
   return (
     <>
       <Timeline aria-labelledby="activity" controller={controller}>
-        {lines.slice(0, shown).map((line) => (
+        {lines.slice(0, shown).map((line, index, visible) => (
           <TimelineItem
             key={line.key}
             value={line.key}
@@ -342,7 +355,6 @@ function ActivityTimeline({
               <TimelineTitle className="min-w-0">
                 <LineText parts={line.text} onJump={jumpTo} />
               </TimelineTitle>
-              {Option.contains(divider, line.key) && <Separator className="flex-1 self-center" />}
               <EntryTimes line={line} now={now} />
             </div>
             {line.entry.reason !== undefined && (
@@ -352,6 +364,7 @@ function ActivityTimeline({
             )}
             {line.note !== undefined && noteAt(line.note)}
             {line.change !== undefined && <TextChangeToggle change={line.change} />}
+            {Option.contains(completion, visible[index + 1]?.key) && <AfterCompletion />}
           </TimelineItem>
         ))}
       </Timeline>
