@@ -18,10 +18,6 @@ export const relativeTime = (at: DateTime.Utc, now: number): string => {
   return fit === undefined ? "just now" : relative.format(-Math.floor(ago / fit.ms), fit.unit);
 };
 
-const exact = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-
-export const exactTime = (at: DateTime.Utc): string => exact.format(DateTime.toEpochMillis(at));
-
 const refreshEveryMs = 30_000;
 
 export function useNow(): number {

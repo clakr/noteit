@@ -307,8 +307,31 @@ const cardOf = (event: LoggedEvent, notes: ReadonlyArray<ShownNote>) =>
     ? Arr.findFirst(notes, (note) => note.noteId === event.noteId)
     : Option.none();
 
-export const actorName = ({ client }: Entry["actor"]): string =>
-  client === null ? "You" : client.name === "" ? client.id : client.name;
+export type ClientIcon = "opencode" | "claude" | "copilot" | "cli" | "you" | "agent";
+
+export interface ShownClient {
+  readonly icon: ClientIcon;
+  readonly name: string;
+}
+
+const knownClients: ReadonlyArray<{ readonly registered: string } & ShownClient> = [
+  { registered: "opencode", icon: "opencode", name: "OpenCode" },
+  { registered: "claude code", icon: "claude", name: "Claude Code" },
+  { registered: "copilot", icon: "copilot", name: "Copilot" },
+  { registered: "noteit cli", icon: "cli", name: "noteit CLI" },
+];
+
+export const clientOf = ({ client }: Entry["actor"]): ShownClient => {
+  if (client === null) return { icon: "you", name: "You" };
+  const registered = client.name.toLowerCase();
+  return Option.getOrElse(
+    Option.map(
+      Arr.findFirst(knownClients, (known) => known.registered === registered),
+      ({ icon, name }): ShownClient => ({ icon, name }),
+    ),
+    (): ShownClient => ({ icon: "agent", name: client.name === "" ? client.id : client.name }),
+  );
+};
 
 export const activityLines = (
   entries: ReadonlyArray<Entry>,
@@ -367,17 +390,46 @@ export const shownToReach = (
     { onNone: () => shown, onSome: (index) => Math.max(shown, index + 1) },
   );
 
-export const citedRangeFormat: Intl.DateTimeFormatOptions = {
+export interface DateZone {
+  readonly locale: string | undefined;
+  readonly timeZone: string | undefined;
+}
+
+const cardDate: Intl.DateTimeFormatOptions = {
   month: "short",
   day: "numeric",
   hour: "numeric",
   minute: "2-digit",
 };
 
-export const citedRangeOf = (
+const yearIn = (ms: number, zone: DateZone): string =>
+  new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone: zone.timeZone }).format(ms);
+
+const cardDates = (
+  ats: ReadonlyArray<DateTime.Utc>,
+  now: number,
+  zone: DateZone,
+): Intl.DateTimeFormat => {
+  const thisYear = yearIn(now, zone);
+  return new Intl.DateTimeFormat(zone.locale, {
+    ...cardDate,
+    timeZone: zone.timeZone,
+    ...(ats.every((at) => yearIn(DateTime.toEpochMillis(at), zone) === thisYear)
+      ? {}
+      : { year: "numeric" }),
+  });
+};
+
+export const cardTimeOf = (at: DateTime.Utc, now: number, zone: DateZone): string =>
+  cardDates([at], now, zone).format(DateTime.toDate(at));
+
+export const cardRangeOf = (
   citation: { readonly from?: DateTime.Utc; readonly to?: DateTime.Utc },
-  dates: Intl.DateTimeFormat,
+  now: number,
+  zone: DateZone,
 ): Option.Option<string> =>
   Option.all([Option.fromUndefinedOr(citation.from), Option.fromUndefinedOr(citation.to)]).pipe(
-    Option.map(([from, to]) => dates.formatRange(DateTime.toDate(from), DateTime.toDate(to))),
+    Option.map(([from, to]) =>
+      cardDates([from, to], now, zone).formatRange(DateTime.toDate(from), DateTime.toDate(to)),
+    ),
   );

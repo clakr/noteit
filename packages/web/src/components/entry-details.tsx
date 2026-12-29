@@ -1,7 +1,15 @@
 import type { SourceKind } from "@noteit/domain/source/source-kind";
 import {
   IconArrowForwardUp,
+  IconBrandClaude,
+  IconBrandGithubCopilot,
   IconBrandWhatsapp,
+  IconClock,
+  IconMessages,
+  IconPencil,
+  IconRobot,
+  IconTerminal,
+  IconUser,
   IconSparkles,
   IconTerminal2,
   IconUsersGroup,
@@ -9,15 +17,19 @@ import {
 } from "@tabler/icons-react";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import {
   type ActivityLine,
-  actorName,
-  citedRangeFormat,
-  citedRangeOf,
+  cardRangeOf,
+  cardTimeOf,
+  type ClientIcon,
+  clientOf,
+  type DateZone,
   type Entry,
+  type ShownClient,
 } from "@/activity.ts";
-import { exactTime, relativeTime } from "@/components/entry-time.tsx";
+import { relativeTime } from "@/components/entry-time.tsx";
+import { OpenCodeLogo } from "@/components/opencode-logo.tsx";
 import { TimelineTime } from "@/components/ui/timeline";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -29,7 +41,52 @@ const kinds = {
   relayed: { Icon: IconArrowForwardUp, label: "Relayed" },
 } satisfies Record<SourceKind["_tag"], { readonly Icon: TablerIcon; readonly label: string }>;
 
-const citedRanges = new Intl.DateTimeFormat(undefined, citedRangeFormat);
+const clientIcons = {
+  claude: IconBrandClaude,
+  copilot: IconBrandGithubCopilot,
+  cli: IconTerminal,
+  you: IconUser,
+  agent: IconRobot,
+} satisfies Record<Exclude<ClientIcon, "opencode">, TablerIcon>;
+
+const browserZone: DateZone = { locale: undefined, timeZone: undefined };
+
+function ClientMark({
+  client,
+  labelled,
+  inverse = false,
+}: {
+  client: ShownClient;
+  labelled: boolean;
+  inverse?: boolean;
+}) {
+  if (client.icon === "opencode")
+    return <OpenCodeLogo label={labelled ? client.name : ""} inverse={inverse} />;
+  const Icon = clientIcons[client.icon];
+  return labelled ? (
+    <Icon role="img" aria-label={client.name} className="size-3 shrink-0" />
+  ) : (
+    <Icon aria-hidden className="size-3 shrink-0" />
+  );
+}
+
+function DateLine({
+  Icon,
+  label,
+  children,
+}: {
+  Icon: TablerIcon;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <p className="flex items-center gap-1">
+      <Icon aria-hidden className="size-3 shrink-0" />
+      <span className="sr-only">{label} </span>
+      {children}
+    </p>
+  );
+}
 
 function KindIcon({ source }: { source: Entry["source"] }) {
   if (source?._tag !== "Cited") return null;
@@ -37,7 +94,13 @@ function KindIcon({ source }: { source: Entry["source"] }) {
   return <Icon aria-hidden className="size-3 shrink-0" />;
 }
 
-function SourceLine({ source }: { source: Entry["source"] }): ReactElement | null {
+function SourceLine({
+  source,
+  now,
+}: {
+  source: Entry["source"];
+  now: number;
+}): ReactElement | null {
   switch (source?._tag) {
     case undefined:
     case "Missing":
@@ -53,9 +116,13 @@ function SourceLine({ source }: { source: Entry["source"] }): ReactElement | nul
             <span className="sr-only">{label}: </span>
             {source.name}
           </p>
-          {Option.match(citedRangeOf(source, citedRanges), {
+          {Option.match(cardRangeOf(source, now, browserZone), {
             onNone: () => null,
-            onSome: (range) => <p>{range}</p>,
+            onSome: (range) => (
+              <DateLine Icon={IconMessages} label="Messages">
+                {range}
+              </DateLine>
+            ),
           })}
         </>
       );
@@ -69,24 +136,31 @@ function TimeAt({ at, text }: { at: DateTime.Utc; text: string }) {
 
 function DetailsCard({
   line,
+  client,
   editedAt,
+  now,
 }: {
   line: ActivityLine;
+  client: ShownClient;
   editedAt: Option.Option<DateTime.Utc>;
+  now: number;
 }) {
   return (
     <TooltipContent className="max-w-sm flex-col items-start gap-1 px-3 py-2">
-      <p>{actorName(line.entry.actor)}</p>
-      <SourceLine source={line.entry.source} />
-      <p>
-        <TimeAt at={line.entry.at} text={exactTime(line.entry.at)} />
+      <p className="flex items-center gap-1">
+        <ClientMark client={client} labelled={false} inverse />
+        {client.name}
       </p>
+      <SourceLine source={line.entry.source} now={now} />
+      <DateLine Icon={IconClock} label="Recorded">
+        <TimeAt at={line.entry.at} text={cardTimeOf(line.entry.at, now, browserZone)} />
+      </DateLine>
       {Option.match(editedAt, {
         onNone: () => null,
         onSome: (edited) => (
-          <p>
-            Edited <TimeAt at={edited} text={exactTime(edited)} />
-          </p>
+          <DateLine Icon={IconPencil} label="Edited">
+            <TimeAt at={edited} text={cardTimeOf(edited, now, browserZone)} />
+          </DateLine>
         ),
       })}
     </TooltipContent>
@@ -96,6 +170,7 @@ function DetailsCard({
 export function EntryDetails({ line, now }: { line: ActivityLine; now: number }) {
   const { at } = line.entry;
   const editedAt = Option.fromNullishOr(line.note?.editedAt);
+  const client = clientOf(line.entry.actor);
   return (
     <div
       data-slot="entry-details"
@@ -112,8 +187,9 @@ export function EntryDetails({ line, now }: { line: ActivityLine; now: number })
         >
           <TimelineTime dateTime={DateTime.formatIso(at)}>{relativeTime(at, now)}</TimelineTime>
         </TooltipTrigger>
-        <DetailsCard line={line} editedAt={editedAt} />
+        <DetailsCard line={line} client={client} editedAt={editedAt} now={now} />
       </Tooltip>
+      <ClientMark client={client} labelled />
       <KindIcon source={line.entry.source} />
       {Option.match(editedAt, {
         onNone: () => null,
