@@ -8,6 +8,7 @@ Now a parent's status follows its subtasks, within the project's aggregate ([ADR
 - Starting a subtask starts every open ancestor, up to the top. If an ancestor it would start has an open blocker, the start needs a forced override, as starting that ancestor would.
 - A write that leaves a task that isn't completed under a completed ancestor reopens every completed ancestor in the same write: reopening or starting a subtask, creating one, or moving a task under it.
 - A read logged for an open task starts it the same way ([#88](https://github.com/clakr/noteit/issues/88)). If the task, or an ancestor it would start, has an open blocker, only the read is logged.
+- A new blocker or a new parent that would make a loop of blockers and subtasks is rejected (`CompletionCycle`, [#174](https://github.com/clakr/noteit/issues/174)). A parent can't complete before its subtasks, nor a task before its blockers, so no task in the loop could complete without a forced override. Completed tasks count, so reopening one can't make a loop.
 
 Each automatic start or reopen is its own `TaskStarted` or `TaskReopened` on the ancestor, with `viaSubtaskId` naming the task the write was about, and the write's actor, reason, source and session. So the changes stay explicit and traceable to an actor, which is what [ADR 0002](0002-rules-only-reject.md) protects. ADR 0002 applies to declared rules only; this is how task status works.
 

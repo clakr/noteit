@@ -799,6 +799,27 @@ it.effect("answers NoSuchTask and ManyTasksMatch to a short id alike over MCP an
   }),
 );
 
+it.effect("rejects a loop of blockers and subtasks alike over MCP and the CLI", () =>
+  Effect.gen(function* () {
+    const calls: Calls = [
+      ...setup,
+      ["CreateTask", { input: { source, ...at, taskId: task2, title: "Hero", parentId: task1 } }],
+      ["AddBlocker", { input: { source, ...at, taskId: task2, blockerId: task1 } }],
+    ];
+    const mcp = (yield* viaMcp(calls)).out.at(-1);
+    const cli = (yield* viaCli(calls)).out.at(-1);
+    expect(mcp).toEqual({
+      _tag: "CompletionCycle",
+      taskId: task2,
+      cycle: [
+        { taskId: task2, needs: "blocker" },
+        { taskId: task1, needs: "subtask" },
+      ],
+    });
+    expect(cli).toEqual(mcp);
+  }),
+);
+
 it.effect("reads a strong write back by short id, waiting for that write's receipt", () =>
   Effect.gen(function* () {
     const written = setup.findIndex(([call]) => call === "CreateTask");

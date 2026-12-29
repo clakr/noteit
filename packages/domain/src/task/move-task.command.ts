@@ -9,6 +9,7 @@ import { NoSuchSection } from "../project/no-such-section.rejection.ts";
 import { InProject } from "../project/project.id.ts";
 import { SectionId } from "../project/section.id.ts";
 import { toolDescription } from "../tool-description.ts";
+import { CompletionCycle } from "./completion-cycle.rejection.ts";
 import { NoSuchParentTask } from "./no-such-parent-task.rejection.ts";
 import { NoSuchTask } from "./no-such-task.rejection.ts";
 import { TaskIsCompleted } from "./task-is-completed.rejection.ts";
@@ -52,6 +53,7 @@ export class MoveTask extends Domain.Command(
       NoSuchSection,
       NoSuchParentTask,
       TaskUnderItself,
+      CompletionCycle,
       ...CitationRejections,
     ],
   },
