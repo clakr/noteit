@@ -21,6 +21,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { RpcClientDefect, RpcClientError } from "effect/rpc/RpcClientError";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { cardDateFormat } from "../src/activity.ts";
 import type { NoteitReads } from "../src/noteit-reads.ts";
 import { THEME_STORAGE_KEY } from "../src/components/theme-provider.tsx";
 import { WIDE_SCREEN_QUERY } from "../src/hooks/use-wide-screen.ts";
@@ -3048,15 +3049,9 @@ describe("activity", () => {
 
   const from = Date.parse("2026-12-20T11:30:00.000Z");
   const to = Date.parse("2026-12-20T11:36:00.000Z");
-  const cardDate: Intl.DateTimeFormatOptions = {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  };
-  const cardTime = (at: number) => new Intl.DateTimeFormat(undefined, cardDate).format(at);
+  const cardTime = (at: number) => new Intl.DateTimeFormat(undefined, cardDateFormat).format(at);
   const lastYearsRange = new Intl.DateTimeFormat(undefined, {
-    ...cardDate,
+    ...cardDateFormat,
     year: "numeric",
   }).formatRange(from, to);
   const chat: Extract<Entry["source"], { _tag: "Cited" }> = {

@@ -11,7 +11,7 @@ import {
   activityLines,
   cardRangeOf,
   cardTimeOf,
-  clientOf,
+  actorOf,
   LoggedEvent,
   shownToReach,
 } from "../src/activity.ts";
@@ -217,22 +217,22 @@ describe("activityLines empty excerpts", () => {
   });
 });
 
-describe("clientOf", () => {
+describe("actorOf", () => {
   const userId = UserId.make("u-ana");
   const by = (name: string, id = "some-client") => ({ userId, client: { id, name } });
 
   it("maps known clients by their registered name, ignoring case, to an icon and their proper name", () => {
-    expect(clientOf(by("opencode"))).toEqual({ icon: "opencode", name: "OpenCode" });
-    expect(clientOf(by("OpenCode"))).toEqual({ icon: "opencode", name: "OpenCode" });
-    expect(clientOf(by("Claude Code"))).toEqual({ icon: "claude", name: "Claude Code" });
-    expect(clientOf(by("copilot"))).toEqual({ icon: "copilot", name: "Copilot" });
-    expect(clientOf(by("noteit CLI"))).toEqual({ icon: "cli", name: "noteit CLI" });
+    expect(actorOf(by("opencode"))).toEqual({ icon: "opencode", name: "OpenCode" });
+    expect(actorOf(by("OpenCode"))).toEqual({ icon: "opencode", name: "OpenCode" });
+    expect(actorOf(by("Claude Code"))).toEqual({ icon: "claude", name: "Claude Code" });
+    expect(actorOf(by("copilot"))).toEqual({ icon: "copilot", name: "Copilot" });
+    expect(actorOf(by("noteit CLI"))).toEqual({ icon: "cli", name: "noteit CLI" });
   });
 
   it("shows you without a client, and any other agent by its registered name or id", () => {
-    expect(clientOf({ userId, client: null })).toEqual({ icon: "you", name: "You" });
-    expect(clientOf(by("my-agent"))).toEqual({ icon: "agent", name: "my-agent" });
-    expect(clientOf(by("", "nameless-agent"))).toEqual({ icon: "agent", name: "nameless-agent" });
+    expect(actorOf({ userId, client: null })).toEqual({ icon: "you", name: "You" });
+    expect(actorOf(by("my-agent"))).toEqual({ icon: "agent", name: "my-agent" });
+    expect(actorOf(by("", "nameless-agent"))).toEqual({ icon: "agent", name: "nameless-agent" });
   });
 });
 

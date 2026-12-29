@@ -22,13 +22,14 @@ import {
   type ActivityLine,
   cardRangeOf,
   cardTimeOf,
-  type ClientIcon,
-  clientOf,
+  type ActorIcon,
+  actorOf,
   type DateZone,
   type Entry,
-  type ShownClient,
+  type ShownActor,
 } from "@/activity.ts";
 import { relativeTime } from "@/components/entry-time.tsx";
+import { type MarkLabel, markLabel } from "@/components/mark-label.ts";
 import { OpenCodeLogo } from "@/components/opencode-logo.tsx";
 import { TimelineTime } from "@/components/ui/timeline";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -41,33 +42,25 @@ const kinds = {
   relayed: { Icon: IconArrowForwardUp, label: "Relayed" },
 } satisfies Record<SourceKind["_tag"], { readonly Icon: TablerIcon; readonly label: string }>;
 
-const clientIcons = {
-  claude: IconBrandClaude,
-  copilot: IconBrandGithubCopilot,
-  cli: IconTerminal,
-  you: IconUser,
-  agent: IconRobot,
-} satisfies Record<Exclude<ClientIcon, "opencode">, TablerIcon>;
+const tabler = (Icon: TablerIcon) =>
+  function TablerMark(label: MarkLabel) {
+    return <Icon className="size-3 shrink-0" {...label} />;
+  };
+
+const actorMarks = {
+  opencode: OpenCodeLogo,
+  claude: tabler(IconBrandClaude),
+  copilot: tabler(IconBrandGithubCopilot),
+  cli: tabler(IconTerminal),
+  you: tabler(IconUser),
+  agent: tabler(IconRobot),
+} satisfies Record<ActorIcon, (label: MarkLabel) => ReactElement>;
 
 const browserZone: DateZone = { locale: undefined, timeZone: undefined };
 
-function ClientMark({
-  client,
-  labelled,
-  inverse = false,
-}: {
-  client: ShownClient;
-  labelled: boolean;
-  inverse?: boolean;
-}) {
-  if (client.icon === "opencode")
-    return <OpenCodeLogo label={labelled ? client.name : ""} inverse={inverse} />;
-  const Icon = clientIcons[client.icon];
-  return labelled ? (
-    <Icon role="img" aria-label={client.name} className="size-3 shrink-0" />
-  ) : (
-    <Icon aria-hidden className="size-3 shrink-0" />
-  );
+function ActorMark({ actor, labelled }: { actor: ShownActor; labelled: boolean }) {
+  const Mark = actorMarks[actor.icon];
+  return <Mark {...markLabel(labelled ? actor.name : "")} />;
 }
 
 function DateLine({
@@ -96,10 +89,10 @@ function KindIcon({ source }: { source: Entry["source"] }) {
 
 function SourceLine({
   source,
-  now,
+  range,
 }: {
   source: Entry["source"];
-  now: number;
+  range: Option.Option<string>;
 }): ReactElement | null {
   switch (source?._tag) {
     case undefined:
@@ -116,7 +109,7 @@ function SourceLine({
             <span className="sr-only">{label}: </span>
             {source.name}
           </p>
-          {Option.match(cardRangeOf(source, now, browserZone), {
+          {Option.match(range, {
             onNone: () => null,
             onSome: (range) => (
               <DateLine Icon={IconMessages} label="Messages">
@@ -136,24 +129,26 @@ function TimeAt({ at, text }: { at: DateTime.Utc; text: string }) {
 
 function DetailsCard({
   line,
-  client,
+  actor,
   editedAt,
   now,
 }: {
   line: ActivityLine;
-  client: ShownClient;
+  actor: ShownActor;
   editedAt: Option.Option<DateTime.Utc>;
   now: number;
 }) {
+  const { at, source } = line.entry;
+  const range = source?._tag === "Cited" ? cardRangeOf(source, now, browserZone) : Option.none();
   return (
-    <TooltipContent className="max-w-sm flex-col items-start gap-1 px-3 py-2">
+    <TooltipContent className="max-w-sm flex-col items-start gap-1 px-3 py-2 [--opencode-ink:#EEEEEE] [--opencode-shade:0.28] dark:[--opencode-ink:#1F1F1F] dark:[--opencode-shade:0.2]">
       <p className="flex items-center gap-1">
-        <ClientMark client={client} labelled={false} inverse />
-        {client.name}
+        <ActorMark actor={actor} labelled={false} />
+        {actor.name}
       </p>
-      <SourceLine source={line.entry.source} now={now} />
+      <SourceLine source={source} range={range} />
       <DateLine Icon={IconClock} label="Recorded">
-        <TimeAt at={line.entry.at} text={cardTimeOf(line.entry.at, now, browserZone)} />
+        <TimeAt at={at} text={cardTimeOf(at, now, browserZone)} />
       </DateLine>
       {Option.match(editedAt, {
         onNone: () => null,
@@ -170,7 +165,7 @@ function DetailsCard({
 export function EntryDetails({ line, now }: { line: ActivityLine; now: number }) {
   const { at } = line.entry;
   const editedAt = Option.fromNullishOr(line.note?.editedAt);
-  const client = clientOf(line.entry.actor);
+  const actor = actorOf(line.entry.actor);
   return (
     <div
       data-slot="entry-details"
@@ -187,9 +182,9 @@ export function EntryDetails({ line, now }: { line: ActivityLine; now: number })
         >
           <TimelineTime dateTime={DateTime.formatIso(at)}>{relativeTime(at, now)}</TimelineTime>
         </TooltipTrigger>
-        <DetailsCard line={line} client={client} editedAt={editedAt} now={now} />
+        <DetailsCard line={line} actor={actor} editedAt={editedAt} now={now} />
       </Tooltip>
-      <ClientMark client={client} labelled />
+      <ActorMark actor={actor} labelled />
       <KindIcon source={line.entry.source} />
       {Option.match(editedAt, {
         onNone: () => null,

@@ -59,7 +59,7 @@ The owner found PR #162's actor icon and source chip still too much, so the issu
 
 After PR #163, the issue gained a "Client icons and dates" section.
 
-- **Client icons:** a client only reports its registered name, so `clientOf` in `packages/web/src/activity.ts` matches it, ignoring case, against a typed table. Each match gives an icon and the client's proper name:
+- **Client icons:** a client only reports its registered name, so `actorOf` in `packages/web/src/activity.ts` matches it, ignoring case, against a typed table. Each match gives an icon and the client's proper name:
 
   | Registered name | Icon | Shown as |
   |---|---|---|
@@ -70,7 +70,7 @@ After PR #163, the issue gained a "Client icons and dates" section.
   | no client | Tabler's `user` | You |
 
   Any other agent gets Tabler's `robot`, with its registered name, or its client id when the name is empty.
-- **OpenCode logo:** `packages/web/src/components/opencode-logo.tsx`, built from the official transparent light and dark SVGs (viewBox 0 0 240 300), at the brand's 16 × 20 px minimum. Its ink is `#1F1F1F` in the light theme and `#EEEEEE` in the dark one. The inner shade is the same ink at 20% and 28%.
+- **OpenCode logo:** `packages/web/src/components/opencode-logo.tsx`, built from the official transparent light and dark SVGs (viewBox 0 0 240 300), at the brand's 16 × 20 px minimum. Its ink is `#1F1F1F` in the light theme and `#EEEEEE` in the dark one. The inner shade is the same ink at 20% and 28%. It keeps the brand's clear space of two strokes, 8px at 16px wide, from the name in the card and from neighbouring icons at rest. It sits in the same icon map as the Tabler icons, and every icon takes the same label: hidden, or an image with a name.
 - **At rest:** the client icon sits beside the time, before the source-kind icon: who, then where. It's named for screen readers (for example "OpenCode"), since the name isn't shown as text. The card, which describes the time, also gives the name.
 - **Card:** the client icon sits beside the name. Each date leads with an icon instead of a word, with screen-reader text:
 
@@ -82,11 +82,11 @@ After PR #163, the issue gained a "Client icons and dates" section.
 
   `cardTimeOf` and `cardRangeOf` drop the year when every date shown is in the current year, in the browser's time zone. They use short month, day, hour and minute, with `formatRange` for the range.
 - **Judgement calls:**
-  - The card keeps the tooltip's inverted colours, so the logo there uses the other theme's fills: `#EEEEEE` on the dark card in the light theme. Otherwise it would vanish.
+  - The card keeps the tooltip's inverted colours, so the logo there uses the other theme's fills: `#EEEEEE` on the dark card in the light theme. Otherwise it would vanish. The card sets them through the `--opencode-ink` and `--opencode-shade` CSS variables.
   - "copilot" is matched as the registered name and shown as "Copilot".
   - noteit CLI uses `terminal` and the session source kind keeps `terminal-2`, so the two don't look the same.
   - The client icon at rest is labelled for every client, not only OpenCode.
   - The card's recorded time now uses the short format without the year, instead of the medium date and short time.
 - **Tests:**
-  - `packages/web/test/activity.test.ts`: `clientOf`, and both date functions with and without the year, in en-US and UTC.
+  - `packages/web/test/activity.test.ts`: `actorOf`, and both date functions with and without the year, in en-US and UTC.
   - `packages/web/test/app.test.tsx`: OpenCode, Claude Code, an unknown client and you, at rest and in the card; the icon-led dates with their screen-reader text; and no year for this year's dates.
