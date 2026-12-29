@@ -293,19 +293,19 @@ const otherTaskIn = Effect.fnUntraced(function* (
 
 interface Needed {
   readonly taskId: TaskId;
-  readonly as: CompletionStep["needs"];
+  readonly needs: CompletionStep["needs"];
 }
 
 type NeededBy = (project: Active, taskId: TaskId) => ReadonlyArray<Needed>;
 
 const blockersOf: NeededBy = (project, taskId) =>
-  (findTask(project, taskId)?.blockedBy ?? []).map((id) => ({ taskId: id, as: "blocker" }));
+  (findTask(project, taskId)?.blockedBy ?? []).map((id) => ({ taskId: id, needs: "blocker" }));
 
 const blockersAndSubtasksOf: NeededBy = (project, taskId) => [
   ...blockersOf(project, taskId),
   ...project.tasks
     .filter((task) => task.parentId === taskId)
-    .map((task): Needed => ({ taskId: task.taskId, as: "subtask" })),
+    .map((task): Needed => ({ taskId: task.taskId, needs: "subtask" })),
 ];
 
 const completionPath = (
@@ -320,7 +320,7 @@ const completionPath = (
     if (seen.has(at)) return Option.none();
     seen.add(at);
     return Arr.findFirst(neededBy(project, at), (next) =>
-      Option.map(walk(next.taskId), (rest) => [{ taskId: at, needs: next.as }, ...rest]),
+      Option.map(walk(next.taskId), (rest) => [{ taskId: at, needs: next.needs }, ...rest]),
     );
   };
   return walk(from);
@@ -658,11 +658,11 @@ export class Project extends Domain.Aggregate("Project", {
         return yield* new TaskUnderItself({ taskId: cmd.taskId, parentId });
       if (sectionId === task.sectionId && parentId === task.parentId) return [];
       if (parentId !== null && parentId !== task.parentId) {
-        const path = completionPath(project, cmd.taskId, parentId, blockersAndSubtasksOf);
-        if (Option.isSome(path))
+        const mixedPath = completionPath(project, cmd.taskId, parentId, blockersAndSubtasksOf);
+        if (Option.isSome(mixedPath))
           return yield* new CompletionCycle({
             taskId: cmd.taskId,
-            cycle: [...path.value, { taskId: parentId, needs: "subtask" }],
+            cycle: [...mixedPath.value, { taskId: parentId, needs: "subtask" }],
           });
       }
       const attributed = yield* attribution(cmd);
@@ -829,18 +829,18 @@ export class Project extends Domain.Aggregate("Project", {
       const task = yield* changeableTask(project, cmd.taskId);
       const blocker = yield* otherTaskIn(project, cmd, cmd.blockerId);
       if (task.blockedBy.includes(cmd.blockerId)) return [];
-      const blocks = completionPath(project, cmd.blockerId, cmd.taskId, blockersOf);
-      if (Option.isSome(blocks))
+      const blockersPath = completionPath(project, cmd.blockerId, cmd.taskId, blockersOf);
+      if (Option.isSome(blockersPath))
         return yield* new BlocksCycle({
           taskId: cmd.taskId,
           blockerId: cmd.blockerId,
-          cycle: [cmd.taskId, ...blocks.value.map((step) => step.taskId).toReversed()],
+          cycle: [cmd.taskId, ...blockersPath.value.map((step) => step.taskId).toReversed()],
         });
-      const path = completionPath(project, cmd.blockerId, cmd.taskId, blockersAndSubtasksOf);
-      if (Option.isSome(path))
+      const mixedPath = completionPath(project, cmd.blockerId, cmd.taskId, blockersAndSubtasksOf);
+      if (Option.isSome(mixedPath))
         return yield* new CompletionCycle({
           taskId: cmd.taskId,
-          cycle: [{ taskId: cmd.taskId, needs: "blocker" }, ...path.value],
+          cycle: [{ taskId: cmd.taskId, needs: "blocker" }, ...mixedPath.value],
         });
       return [
         new BlockerAdded({

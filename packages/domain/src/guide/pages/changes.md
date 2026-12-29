@@ -6,9 +6,9 @@ What to do differently since you last read the guide, newest first. Each entry i
 - Do what each entry says, and read the topics it names, before your next write. An entry for a wording fix says there is nothing to do.
 - A new call may not show in your tool list until you reconnect to the MCP server.
 
-## `0b8a8304` (2026-12-29)
+## `0b111d23` (2026-12-29)
 
-- **Handle `CompletionCycle`.** `AddBlocker` and `MoveTask` now reject a loop of blockers and subtasks in which no task could complete without `force`, such as a subtask blocked by its own parent. Read its `cycle`, then leave the write out, remove one of the blocks, or move one of the tasks. Read topics `relations` and `rejections`.
+- **Handle `CompletionCycle`.** `AddBlocker` and `MoveTask` now reject a completion cycle: a loop of blockers and subtasks, such as a subtask blocked by its own parent. Read its `cycle`, then leave the write out, remove one of the blocks, or move a subtask out of the loop. Read topics `relations`, `tasks` and `rejections`.
 
 ## `d3613ef3` (2026-12-29)
 

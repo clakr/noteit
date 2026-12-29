@@ -8,8 +8,10 @@
 - **`AddBlocker`:** a blocker that is already there changes nothing, even inside a stored loop. Then it checks for `BlocksCycle`, then for `CompletionCycle`.
 - **`MoveTask`:** checks only when the task gets a new parent. A move to another section or to the top level is never rejected for a loop.
 - **Guide:** topics `conventions`, `relations`, `tasks` and `rejections`, with a `changes` entry.
+- **Glossary:** Completion cycle. The convention now uses that name instead of "deadlock".
 
 ## Judgement calls
 - `cycle` names the first loop found, following blockers before subtasks. It may not be the shortest one.
 - A subtask that also blocks its parent shows as `blocker` in `cycle`.
+- A parent blocked by its own subtask is accepted, because the subtask can be completed. Starting it needs `force` until the parent is in progress, and the guide says so.
 - The descriptions of `AddBlocker` and `MoveTask` don't mention the check, as they don't mention `BlocksCycle` or `TaskUnderItself`. The rejection's own description says how to fix it.

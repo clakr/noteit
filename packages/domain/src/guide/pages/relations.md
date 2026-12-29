@@ -3,7 +3,9 @@
 - `AddBlocker` records that `blockerId` blocks `taskId`, both in the same project. While a blocker is open (not completed), `StartTask` and `CompleteTask` on the blocked task are rejected with `TaskIsBlocked`, which lists its `openBlockers`. Completing the blocker unblocks it; nothing else needs doing.
 - To go past open blockers anyway, send the start or completion with `"force": true` and a `reason`. Without a reason it is rejected (`ForceNeedsReason`). The logged event lists the blockers it overrode in `overrodeBlockers`. Only force when the user says the blocker doesn't matter.
 - A `blocks` that would make a cycle is rejected (`BlocksCycle`, with the `cycle`).
-- A `blocks` that would make a loop with subtasks is rejected too (`CompletionCycle`), because a parent can't complete before its subtasks. So a subtask can't be blocked by its parent, by any task above it, or by a task that one of them blocks. A parent can be blocked by its own subtask.
+- A `blocks` that would make a completion cycle, a loop of blockers and subtasks, is rejected too (`CompletionCycle`), because a parent can't complete before its subtasks. So a subtask can't be blocked by its parent, by any task above it, or by a task that one of them blocks, directly or through other tasks.
+- Completed tasks count in both checks, because they can be reopened.
+- A parent can be blocked by its own subtask. You can complete that subtask as usual, but until its parent is in progress, starting it needs `force` and a `reason`, because that starts the parent too.
 - `AddFollowUpOf` records that `taskId` exists because of another task in the same project (`of`), with a `kind`: `split`, `side effect` or `replaces`.
 - `AddRelatesTo` links two tasks for context only, even across projects. Name the other task as `related: { "projectId": ..., "taskId": ... }`. Both tasks list the link, and either side can remove it.
 - `blocks` and `followUpOf` can't cross projects (`TaskNotInProject`): use `relatesTo` for a task in another project.

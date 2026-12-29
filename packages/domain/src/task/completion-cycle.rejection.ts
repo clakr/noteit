@@ -13,9 +13,9 @@ export class CompletionCycle extends Domain.Rejection(
   { taskId: TaskId, cycle: Schema.Array(CompletionStep) },
   {
     description:
-      "This would make a loop of blockers and subtasks in which no task could be completed without force. " +
+      "This would make a loop of blockers and subtasks, where each task has to be completed before another. Completed tasks count. " +
       "cycle lists the tasks from taskId on: each can't be completed before the next one, and the last can't before the first. " +
       "needs says what the next task is to this one: its blocker or its subtask. " +
-      "Leave this write out, remove one of the blocks in the loop with RemoveBlocker, or move one of its tasks to another parent with MoveTask.",
+      "Leave this write out, remove one of the blocks in the loop with RemoveBlocker, or use MoveTask to move a subtask in it to a parent outside the loop or to the top level.",
   },
 ) {}
