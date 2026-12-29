@@ -7,10 +7,10 @@ import {
   IconBookmark,
   IconCheck,
   IconCopy,
+  IconLayoutSidebarRight,
   IconExternalLink,
   IconMarkdown,
   IconRobot,
-  IconSitemap,
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
@@ -74,7 +74,7 @@ const searchOf = (view: View): ViewSearch =>
 export const Route = createFileRoute("/_signed-in/tasks/$taskId/{-$slug}")({
   validateSearch: (search: ViewParams): ViewSearch => searchOf(viewOf(search)),
   component: Task,
-  staticData: { sidePane: ConnectionsPane },
+  staticData: { sidePane: DetailsPane },
 });
 
 const taskForAgent = (
@@ -123,7 +123,27 @@ function CopyTask({ forAgent, inMarkdown }: { forAgent: string; inMarkdown: stri
   );
 }
 
-function ConnectionsSheet({
+const hasDetails = (context: TaskContextResult): boolean =>
+  context.task.requestedBy.length > 0 || hasConnections(context);
+
+function TaskDetails({
+  context,
+  reads,
+  now,
+}: {
+  context: TaskContextResult;
+  reads: NoteitReads;
+  now: number;
+}) {
+  return (
+    <div className="flex flex-col gap-6">
+      <RequestedBy reads={reads} requestedBy={context.task.requestedBy} />
+      <TaskConnections context={context} reads={reads} now={now} />
+    </div>
+  );
+}
+
+function DetailsSheet({
   context,
   reads,
   now,
@@ -138,21 +158,19 @@ function ConnectionsSheet({
       <Tooltip>
         <TooltipTrigger
           render={
-            <SheetTrigger
-              render={<Button variant="ghost" size="icon-sm" aria-label="Connections" />}
-            />
+            <SheetTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Details" />} />
           }
         >
-          <IconSitemap aria-hidden />
+          <IconLayoutSidebarRight aria-hidden />
         </TooltipTrigger>
-        <TooltipContent>Connections</TooltipContent>
+        <TooltipContent>Details</TooltipContent>
       </Tooltip>
       <SheetContent side="right">
         <SheetHeader>
-          <SheetTitle id={titleId}>Connections</SheetTitle>
+          <SheetTitle id={titleId}>Details</SheetTitle>
         </SheetHeader>
         <div className="px-4">
-          <TaskConnections context={context} reads={reads} now={now} />
+          <TaskDetails context={context} reads={reads} now={now} />
         </div>
       </SheetContent>
     </Sheet>
@@ -254,14 +272,14 @@ function References({
   );
 }
 
-function ConnectionsPane() {
+function DetailsPane() {
   const { reads } = Route.useRouteContext();
   const { taskId } = Route.useParams();
   const context = useQuery(taskContext(reads, TaskId.make(taskId)));
   const wide = useIsWideScreen();
   const now = useNow();
   const headingId = useId();
-  if (!wide || !context.isSuccess || !hasConnections(context.data)) return null;
+  if (!wide || !context.isSuccess || !hasDetails(context.data)) return null;
   return (
     <Sidebar
       side="right"
@@ -272,11 +290,11 @@ function ConnectionsPane() {
     >
       <SidebarHeader className="h-12 justify-center border-b px-4">
         <h2 id={headingId} className="font-medium">
-          Connections
+          Details
         </h2>
       </SidebarHeader>
       <SidebarContent className="p-2">
-        <TaskConnections context={context.data} reads={reads} now={now} />
+        <TaskDetails context={context.data} reads={reads} now={now} />
       </SidebarContent>
     </Sidebar>
   );
@@ -309,12 +327,11 @@ function Task() {
             <h1 className="font-heading text-lg font-medium">{task.title}</h1>
             {task.blocked && <Badge variant="destructive">Blocked</Badge>}
           </div>
-          <RequestedBy reads={reads} requestedBy={task.requestedBy} />
         </div>
         <div className="flex items-center gap-1">
           <CopyTask forAgent={taskForAgent(project, task)} inMarkdown={taskAsMarkdown(task)} />
-          {!wide && hasConnections(context.data) && (
-            <ConnectionsSheet context={context.data} reads={reads} now={now} />
+          {!wide && hasDetails(context.data) && (
+            <DetailsSheet context={context.data} reads={reads} now={now} />
           )}
           {applicableViews.length > 0 && (
             <ViewOptions

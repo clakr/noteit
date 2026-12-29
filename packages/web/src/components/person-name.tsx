@@ -1,7 +1,8 @@
 import type { Person } from "@noteit/domain/people/person";
 import type { PersonId } from "@noteit/domain/people/person.id";
 import { useQuery } from "@tanstack/react-query";
-import { Fragment } from "react";
+import { useId } from "react";
+import { Badge } from "@/components/ui/badge";
 import type { NoteitReads } from "@/noteit-reads.ts";
 import { listPeople } from "@/queries.ts";
 
@@ -25,16 +26,22 @@ export function RequestedBy({
   requestedBy: ReadonlyArray<PersonId>;
 }) {
   const people = usePeople(reads, requestedBy.length > 0);
+  const id = useId();
   if (requestedBy.length === 0 || !people.isSuccess) return null;
   return (
-    <p className="text-xs text-muted-foreground">
-      Requested by{" "}
-      {requestedBy.map((personId, index) => (
-        <Fragment key={personId}>
-          {index > 0 && ", "}
-          <NameIn people={people.data.people} personId={personId} />
-        </Fragment>
-      ))}
-    </p>
+    <div className="flex flex-col gap-2">
+      <p id={id} className="px-2 text-xs font-medium text-muted-foreground">
+        Requested by
+      </p>
+      <ul aria-labelledby={id} className="flex flex-wrap gap-1 px-2">
+        {requestedBy.map((personId) => (
+          <li key={personId}>
+            <Badge variant="secondary">
+              <NameIn people={people.data.people} personId={personId} />
+            </Badge>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

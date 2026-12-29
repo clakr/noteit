@@ -2,11 +2,19 @@ import type { ShownActivityEntry } from "@noteit/domain/activity/task-activity-l
 import { NoteId } from "@noteit/domain/note/note.id";
 import type { ShownNote } from "@noteit/domain/note/shown-note";
 import { Project } from "@noteit/domain/project/project.aggregate";
+import { SourceId } from "@noteit/domain/source/source.id";
 import { TaskId } from "@noteit/domain/task/task.id";
 import { UserId } from "@noteit/domain/user/user.id";
 import * as DateTime from "effect/DateTime";
+import * as Option from "effect/Option";
 import { describe, expect, it } from "vitest";
-import { activityLines, LoggedEvent, shownToReach } from "../src/activity.ts";
+import {
+  activityLines,
+  citedRangeFormat,
+  LoggedEvent,
+  shownToReach,
+  sourceChipOf,
+} from "../src/activity.ts";
 
 const notShownYet = ["ToAskAdded", "ToAskCleared"];
 
@@ -206,5 +214,47 @@ describe("activityLines empty excerpts", () => {
       { _tag: "NoteMention", noteId: bluePalette, excerpt: "Use blue" },
       "”",
     ]);
+  });
+});
+
+describe("sourceChipOf", () => {
+  const chat = SourceId.make("5d1f0a2c-3b4e-4c6d-8e9f-0a1b2c3d4e5f");
+  const at = (iso: string) => DateTime.makeUnsafe(Date.parse(iso));
+  const dates = new Intl.DateTimeFormat("en-US", { ...citedRangeFormat, timeZone: "UTC" });
+  const cited = (range: { from?: DateTime.Utc; to?: DateTime.Utc }) =>
+    sourceChipOf(
+      { _tag: "Cited", sourceId: chat, name: "Client chat", kind: { _tag: "whatsapp" }, ...range },
+      dates,
+    );
+
+  it("shows a cited source's kind and name, with its message range", () => {
+    expect(cited({ from: at("2026-12-20T11:30:00Z"), to: at("2026-12-20T11:36:00Z") })).toEqual(
+      Option.some({
+        _tag: "Cited",
+        kind: "whatsapp",
+        name: "Client chat",
+        range: Option.some("Dec 20, 11:30\u2009–\u200911:36\u202fAM"),
+      }),
+    );
+  });
+
+  it("shows the one time of a citation with only a start or only an end, and none without either", () => {
+    const range = (chip: ReturnType<typeof cited>) =>
+      Option.flatMap(chip, (shown) => (shown._tag === "Cited" ? shown.range : Option.none()));
+    expect(range(cited({ from: at("2026-12-20T11:30:00Z") }))).toEqual(
+      Option.some("Dec 20, 11:30 AM"),
+    );
+    expect(range(cited({ to: at("2026-12-21T09:05:00Z") }))).toEqual(
+      Option.some("Dec 21, 9:05 AM"),
+    );
+    expect(range(cited({}))).toEqual(Option.none());
+  });
+
+  it("keeps free text from before sources plain, and shows nothing for a missing source or none", () => {
+    expect(sourceChipOf({ _tag: "Relayed", text: "Phone call" }, dates)).toEqual(
+      Option.some({ _tag: "Relayed", text: "Phone call" }),
+    );
+    expect(sourceChipOf({ _tag: "Missing", sourceId: chat }, dates)).toEqual(Option.none());
+    expect(sourceChipOf(undefined, dates)).toEqual(Option.none());
   });
 });

@@ -31,7 +31,9 @@ import { TaskStarted } from "@noteit/domain/task/start-task.command";
 import { TaskStopped } from "@noteit/domain/task/stop-task.command";
 import type { TaskId } from "@noteit/domain/task/task.id";
 import type { WaitTarget } from "@noteit/domain/task/wait";
+import type { SourceKind } from "@noteit/domain/source/source-kind";
 import * as Arr from "effect/Array";
+import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -309,21 +311,15 @@ const cardOf = (event: LoggedEvent, notes: ReadonlyArray<ShownNote>) =>
 const actorName = ({ client }: Entry["actor"]): string =>
   client === null ? "You" : client.name === "" ? client.id : client.name;
 
-const sourceName = (source: Entry["source"]): string | undefined => {
-  switch (source?._tag) {
-    case "Cited":
-      return source.name;
-    case "Relayed":
-      return source.text;
-    default:
-      return undefined;
-  }
-};
+export interface Actor {
+  readonly name: string;
+  readonly agent: boolean;
+}
 
-export const aboutOf = (entry: Entry): string =>
-  [actorName(entry.actor), entry.reason, sourceName(entry.source)]
-    .filter((part) => part !== undefined)
-    .join(" · ");
+export const actorOf = (entry: Entry): Actor => ({
+  name: actorName(entry.actor),
+  agent: entry.actor.client !== null,
+});
 
 export const activityLines = (
   entries: ReadonlyArray<Entry>,
@@ -381,3 +377,47 @@ export const shownToReach = (
     Arr.findFirstIndex(lines, (line) => line.note?.noteId === noteId),
     { onNone: () => shown, onSome: (index) => Math.max(shown, index + 1) },
   );
+
+export type SourceChipData =
+  | {
+      readonly _tag: "Cited";
+      readonly kind: SourceKind["_tag"];
+      readonly name: string;
+      readonly range: Option.Option<string>;
+    }
+  | { readonly _tag: "Relayed"; readonly text: string };
+
+export const citedRangeFormat: Intl.DateTimeFormatOptions = {
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+};
+
+const rangeText = (
+  from: DateTime.Utc | undefined,
+  to: DateTime.Utc | undefined,
+  dates: Intl.DateTimeFormat,
+): Option.Option<string> =>
+  from !== undefined && to !== undefined
+    ? Option.some(dates.formatRange(DateTime.toDate(from), DateTime.toDate(to)))
+    : Option.map(Option.fromUndefinedOr(from ?? to), (one) => dates.format(DateTime.toDate(one)));
+
+export const sourceChipOf = (
+  source: Entry["source"],
+  dates: Intl.DateTimeFormat,
+): Option.Option<SourceChipData> => {
+  switch (source?._tag) {
+    case "Cited":
+      return Option.some({
+        _tag: "Cited",
+        kind: source.kind._tag,
+        name: source.name,
+        range: rangeText(source.from, source.to, dates),
+      });
+    case "Relayed":
+      return Option.some({ _tag: "Relayed", text: source.text });
+    default:
+      return Option.none();
+  }
+};

@@ -14,6 +14,7 @@ import {
   IconPaperclip,
   IconPencil,
   IconPlus,
+  IconRobot,
   IconUser,
   type TablerIcon,
 } from "@tabler/icons-react";
@@ -29,17 +30,20 @@ import {
   type ActivityKind,
   type ActivityLine,
   type BodyChange,
-  aboutOf,
+  type Actor,
+  actorOf,
   activityLines,
   shownToReach,
   type TextPart,
 } from "@/activity.ts";
 import { NoteCard } from "@/components/note-card.tsx";
+import { SourceChip } from "@/components/source-chip.tsx";
 import { NoteTime, useNow } from "@/components/note-time.tsx";
 import { ReadError } from "@/components/read-error.tsx";
 import { connectionIcons } from "@/components/connection-label.tsx";
 import { statusIcons } from "@/components/task-state.tsx";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Timeline,
@@ -275,11 +279,25 @@ function NoteAtEntry({
   );
 }
 
+function ActorToggletip({ actor }: { actor: Actor }) {
+  const Icon = actor.agent ? IconRobot : IconUser;
+  return (
+    <Popover>
+      <PopoverTrigger render={<Button variant="ghost" size="icon-xs" aria-label={actor.name} />}>
+        <Icon aria-hidden />
+      </PopoverTrigger>
+      <PopoverContent side="top" className="w-auto">
+        {actor.name}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function EntryDetails({ line, now }: { line: ActivityLine; now: number }) {
   return (
-    <div className="col-start-2 flex flex-wrap items-baseline gap-1 text-xs text-muted-foreground">
-      <TimelineDescription render={<span />}>{aboutOf(line.entry)}</TimelineDescription>
-      <span aria-hidden>·</span>
+    <div className="col-start-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+      <ActorToggletip actor={actorOf(line.entry)} />
+      <SourceChip source={line.entry.source} />
       <NoteTime
         at={line.entry.at}
         now={now}
@@ -357,6 +375,11 @@ function ActivityTimeline({
             <TimelineTitle>
               <LineText parts={line.text} onJump={jumpTo} />
             </TimelineTitle>
+            {line.entry.reason !== undefined && (
+              <TimelineDescription className="col-start-2 text-sm">
+                {line.entry.reason}
+              </TimelineDescription>
+            )}
             {line.note !== undefined && noteAt(line.note)}
             <EntryDetails line={line} now={now} />
             {line.change !== undefined && <BodyChangeToggle change={line.change} />}
