@@ -200,7 +200,7 @@ function RevealButton({
     <Button
       variant="link"
       size="sm"
-      className="h-auto self-start p-0 text-xs"
+      className="h-auto self-start border-0 p-0 text-xs"
       aria-expanded={open}
       aria-controls={controls}
       onClick={onClick}
