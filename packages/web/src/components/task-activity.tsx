@@ -14,7 +14,6 @@ import {
   IconPaperclip,
   IconPencil,
   IconPlus,
-  IconRobot,
   IconUser,
   type TablerIcon,
 } from "@tabler/icons-react";
@@ -22,7 +21,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { createTimelineController } from "@ui-sdk/react/timeline";
 import * as Arr from "effect/Array";
-import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { type ReactElement, type ReactNode, useEffect, useId, useState } from "react";
 import { flushSync } from "react-dom";
@@ -30,20 +28,17 @@ import {
   type ActivityKind,
   type ActivityLine,
   type BodyChange,
-  type ShownActor,
-  actorOf,
   activityLines,
   shownToReach,
   type TextPart,
 } from "@/activity.ts";
 import { NoteCard } from "@/components/note-card.tsx";
-import { SourceChip } from "@/components/source-chip.tsx";
-import { NoteTime, useNow } from "@/components/note-time.tsx";
+import { EntryDetails } from "@/components/entry-details.tsx";
+import { useNow } from "@/components/entry-time.tsx";
 import { ReadError } from "@/components/read-error.tsx";
 import { connectionIcons } from "@/components/connection-label.tsx";
 import { statusIcons } from "@/components/task-state.tsx";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Timeline,
@@ -51,7 +46,6 @@ import {
   TimelineDescription,
   TimelineItem,
   TimelineMarker,
-  TimelineTime,
   TimelineTitle,
 } from "@/components/ui/timeline";
 import { taskIdLink, taskLink } from "@/links.ts";
@@ -275,42 +269,6 @@ function NoteAtEntry({
           />
         )}
       </div>
-    </div>
-  );
-}
-
-function ActorToggletip({ actor }: { actor: ShownActor }) {
-  const Icon = actor.agent ? IconRobot : IconUser;
-  return (
-    <Popover>
-      <PopoverTrigger render={<Button variant="ghost" size="icon-xs" aria-label={actor.name} />}>
-        <Icon aria-hidden />
-      </PopoverTrigger>
-      <PopoverContent side="top" className="w-auto">
-        {actor.name}
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-function EntryDetails({ line, now }: { line: ActivityLine; now: number }) {
-  return (
-    <div className="col-start-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-      <ActorToggletip actor={actorOf(line.entry)} />
-      <SourceChip source={line.entry.source} />
-      <NoteTime
-        at={line.entry.at}
-        now={now}
-        render={<TimelineTime dateTime={DateTime.formatIso(line.entry.at)} />}
-      />
-      {line.note?.editedAt != null && (
-        <>
-          <span aria-hidden>·</span>
-          <span>
-            edited <NoteTime at={line.note.editedAt} now={now} />
-          </span>
-        </>
-      )}
     </div>
   );
 }

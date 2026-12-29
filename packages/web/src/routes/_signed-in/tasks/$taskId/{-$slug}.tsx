@@ -19,7 +19,7 @@ import * as Result from "effect/Result";
 import { useEffect, useId, useState } from "react";
 import { Markdown } from "@/components/markdown.tsx";
 import { Attachments } from "@/components/attachments.tsx";
-import { useNow } from "@/components/note-time.tsx";
+import { useNow } from "@/components/entry-time.tsx";
 import { ReadError } from "@/components/read-error.tsx";
 import { TaskActivity } from "@/components/task-activity.tsx";
 import { hasConnections, TaskConnections } from "@/components/task-connections.tsx";

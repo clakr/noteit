@@ -307,18 +307,8 @@ const cardOf = (event: LoggedEvent, notes: ReadonlyArray<ShownNote>) =>
     ? Arr.findFirst(notes, (note) => note.noteId === event.noteId)
     : Option.none();
 
-const actorName = ({ client }: Entry["actor"]): string =>
+export const actorName = ({ client }: Entry["actor"]): string =>
   client === null ? "You" : client.name === "" ? client.id : client.name;
-
-export interface ShownActor {
-  readonly name: string;
-  readonly agent: boolean;
-}
-
-export const actorOf = (entry: Entry): ShownActor => ({
-  name: actorName(entry.actor),
-  agent: entry.actor.client !== null,
-});
 
 export const activityLines = (
   entries: ReadonlyArray<Entry>,
