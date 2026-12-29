@@ -18,6 +18,15 @@ export const relativeTime = (at: DateTime.Utc, now: number): string => {
   return fit === undefined ? "just now" : relative.format(-Math.floor(ago / fit.ms), fit.unit);
 };
 
+const fullDateFormat: Intl.DateTimeFormatOptions = {
+  dateStyle: "full",
+  timeStyle: "short",
+};
+
+const fullDates = new Intl.DateTimeFormat(undefined, fullDateFormat);
+
+export const fullDateOf = (at: DateTime.Utc): string => fullDates.format(DateTime.toDate(at));
+
 const refreshEveryMs = 30_000;
 
 export function useNow(): number {

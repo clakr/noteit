@@ -106,3 +106,24 @@ After PR #164, the issue gained an "Event and time on one line" section.
   - the reason is right after the title line;
   - a note or FYI card is the last thing in its entry;
   - the card tests keep the card's icons, with the at-rest checks dropped.
+
+## Fourth revision: full date on hover
+
+After PR #165, the issue gained a "Full date on hover" section.
+
+- **Tooltip:** the details card is gone. The entry's relative time is still a `toggleable` tooltip trigger, opening on hover, keyboard focus and tap, but the tooltip holds only the full date and time. An edited note's "edited <relative time>" has its own tooltip with its own full date. Both are in `packages/web/src/components/entry-times.tsx`.
+- **Format:** `fullDateOf` in `packages/web/src/components/entry-time.tsx` uses `dateStyle: "full"` and `timeStyle: "short"` in the browser's language and time zone. In en-US that reads "Tuesday, December 29, 2026 at 7:50 AM": the locale's own joiner is "at", where the issue's example has a comma.
+- **Not reused:** `ClockTime` formats only a short time, in a time zone it's given for the day page, so it doesn't fit.
+- **Removed:**
+  - the card, the actor marks and the source line;
+  - `actorOf`, `ShownActor` and `ActorIcon`;
+  - `opencode-logo.tsx`;
+  - `cardTimeOf`, `cardRangeOf`, `cardDateFormat` and `DateZone`;
+  - their tests.
+  
+  The actor, the source, the message range and the client icons are no longer shown on the task page.
+- **Layout:** unchanged. The event is on the left, the time on the far right, and the reason below.
+- **Tests** in `packages/web/test/app.test.tsx`:
+  - hovering, tabbing to and clicking the time each show only the full date;
+  - the edited time shows its own full date;
+  - no actor, source or logo appears anywhere on the page, even with a tooltip open.

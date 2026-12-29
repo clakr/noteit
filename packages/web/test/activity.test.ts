@@ -5,16 +5,8 @@ import { Project } from "@noteit/domain/project/project.aggregate";
 import { TaskId } from "@noteit/domain/task/task.id";
 import { UserId } from "@noteit/domain/user/user.id";
 import * as DateTime from "effect/DateTime";
-import * as Option from "effect/Option";
 import { describe, expect, it } from "vitest";
-import {
-  activityLines,
-  cardRangeOf,
-  cardTimeOf,
-  actorOf,
-  LoggedEvent,
-  shownToReach,
-} from "../src/activity.ts";
+import { activityLines, LoggedEvent, shownToReach } from "../src/activity.ts";
 
 const notShownYet = ["ToAskAdded", "ToAskCleared"];
 
@@ -214,49 +206,5 @@ describe("activityLines empty excerpts", () => {
       { _tag: "NoteMention", noteId: bluePalette, excerpt: "Use blue" },
       "”",
     ]);
-  });
-});
-
-describe("actorOf", () => {
-  const userId = UserId.make("u-ana");
-  const by = (name: string, id = "some-client") => ({ userId, client: { id, name } });
-
-  it("maps known clients by their registered name, ignoring case, to an icon and their proper name", () => {
-    expect(actorOf(by("opencode"))).toEqual({ icon: "opencode", name: "OpenCode" });
-    expect(actorOf(by("OpenCode"))).toEqual({ icon: "opencode", name: "OpenCode" });
-    expect(actorOf(by("Claude Code"))).toEqual({ icon: "claude", name: "Claude Code" });
-    expect(actorOf(by("copilot"))).toEqual({ icon: "copilot", name: "Copilot" });
-    expect(actorOf(by("noteit CLI"))).toEqual({ icon: "cli", name: "noteit CLI" });
-  });
-
-  it("shows you without a client, and any other agent by its registered name or id", () => {
-    expect(actorOf({ userId, client: null })).toEqual({ icon: "you", name: "You" });
-    expect(actorOf(by("my-agent"))).toEqual({ icon: "agent", name: "my-agent" });
-    expect(actorOf(by("", "nameless-agent"))).toEqual({ icon: "agent", name: "nameless-agent" });
-  });
-});
-
-describe("card dates", () => {
-  const at = (iso: string) => DateTime.makeUnsafe(Date.parse(iso));
-  const zone = { locale: "en-US", timeZone: "UTC" };
-  const now = Date.parse("2027-03-10T12:00:00Z");
-
-  it("drops the year from a time in the current year, and keeps it otherwise", () => {
-    expect(cardTimeOf(at("2027-03-01T09:05:00Z"), now, zone)).toBe("Mar 1, 9:05 AM");
-    expect(cardTimeOf(at("2026-12-20T11:30:00Z"), now, zone)).toBe("Dec 20, 2026, 11:30 AM");
-  });
-
-  it("formats a citation's message range compactly, with the year only when it isn't the current one", () => {
-    const range = { from: at("2026-12-20T11:30:00Z"), to: at("2026-12-20T11:36:00Z") };
-    expect(cardRangeOf(range, now, zone)).toEqual(
-      Option.some("Dec 20, 2026, 11:30\u2009–\u200911:36\u202fAM"),
-    );
-    expect(cardRangeOf(range, Date.parse("2026-12-29T12:00:00Z"), zone)).toEqual(
-      Option.some("Dec 20, 11:30\u2009–\u200911:36\u202fAM"),
-    );
-  });
-
-  it("has no range for a citation without one", () => {
-    expect(cardRangeOf({}, now, zone)).toEqual(Option.none());
   });
 });
