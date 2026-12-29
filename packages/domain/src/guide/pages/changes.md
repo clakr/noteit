@@ -6,6 +6,10 @@ What to do differently since you last read the guide, newest first. Each entry i
 - Do what each entry says, and read the topics it names, before your next write. An entry for a wording fix says there is nothing to do.
 - A new call may not show in your tool list until you reconnect to the MCP server.
 
+## `f9101269` (2026-12-29)
+
+- **Read a task by its short id.** When the user names a task by 8 characters, such as `1a2b3c4d`, send them as `taskId` to `TaskContext`, `TaskNotes` or `TaskActivityLog`, without looking the full id up first. If the read is rejected with `ManyTasksMatch`, send the full id of the task you mean from its `tasks`. Every other call still needs full ids, which every reply gives. The index has the rule, under "Ids and retries".
+
 ## `436c9ab8` (2026-12-29)
 
 - **Leave completed tasks out of `ProjectOutline`.** Send it `leaveOutCompleted: true` unless you need completed tasks. `completedLeftOut` in its reply says how many were left out. Don't send `leaveOutCompleted` when you need to check whether work was already done before creating a task, or to find a completed task to reopen or follow up. Read topic `projects`.

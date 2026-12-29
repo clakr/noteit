@@ -77,6 +77,7 @@ describe("task lookup", () => {
       expect(yield* locateAs(anaInClaudeCode, homepage)).toEqual({
         spaceId: ana,
         projectId: website,
+        taskId: homepage,
       });
     }).pipe(Effect.provide(World)),
   );
@@ -132,6 +133,7 @@ describe("task lookup", () => {
       expect(yield* locateAs(anaInClaudeCode, homepage)).toEqual({
         spaceId: ana,
         projectId: website,
+        taskId: homepage,
       });
     }).pipe(Effect.provide(World)),
   );

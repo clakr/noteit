@@ -10,15 +10,14 @@ noteit holds a user's projects, people and sources. A project has sections (for 
 
 Every call takes its arguments in an `input` object, never at the top level.
 
-- **MCP:** call the tool with `{ "input": { ... } }`. Tools are named `AgentApi_<Call>_send` for commands and `AgentApi_<Call>_ask` for queries, such as `AgentApi_CreateTask_send` and `AgentApi_ListProjects_ask`.
-- **CLI:** each call is a kebab-case subcommand of `noteit api`. Give arguments as flags (`--space-id`, `--task-id`) or as one JSON object, also nested under `input`: `--json '{"input":{ ... }}'`. `noteit attach`, which uploads local files and attaches them in one step, takes flags only: read topic `notes`.
+- **MCP:** call the tool with `{ "input": { ... } }`. Tools are named `AgentApi_<Call>_send` for commands and `AgentApi_<Call>_ask` for queries, such as `AgentApi_CreateTask_send`.
+- **CLI:** each call is a kebab-case subcommand of `noteit api`. Give arguments as flags (`--space-id`, `--task-id`) or one JSON object, also under `input`: `--json '{"input":{ ... }}'`. `noteit attach`, which uploads and attaches local files in one step, takes flags only: read topic `notes`.
 - A call with no arguments still needs the empty `input`. With the CLI, `who-am-i` only works as `noteit api who-am-i --json '{"input":{}}'`.
 
 ```sh
 noteit login --url <server url>  # once per machine; opens the browser
 noteit api guide --json '{"input":{}}' | jq -r .guide
 noteit api guide --topic sources | jq -r .guide
-noteit api who-am-i --json '{"input":{}}'
 noteit api create-task --json '{"input":{"spaceId":"<your userId>","projectId":"<project id>","taskId":"<new id>","title":"Write the homepage copy","source":{"sourceId":"<source id>"}}}'
 noteit api create-task --space-id <your userId> --project-id <project id> --task-id <new id> --title "Write the homepage copy" --source '{"sourceId":"<source id>"}'
 ```
@@ -27,19 +26,19 @@ The CLI prints the reply as JSON on stdout, or a rejection as JSON on stderr wit
 
 ## Start here
 
-1. Call `WhoAmI`. Its `userId` is your space's id: pass it as `spaceId` to every write. You can only use your own space. Its `profile`, when there is one, has the user's display name, to address them by: `{ name, handle, email, avatarUrl }`, copied from your login provider at each sign-in. `handle` is their username there, `email` their public email there, `null` when they keep it private, and `avatarUrl` is `null` when the provider gave no image. A user who last signed in before profiles were added has none; one from before handles and emails has a profile without them.
-2. Create the source for this harness session with `CreateSource`, unless `ListSources` already has it: kind `session` when the user tells you what to do, `agent` when you act on your own. Every write cites a source: see "Say why".
+1. Call `WhoAmI`. Its `userId` is your space's id: pass it as `spaceId` to every write. You can only use your own space. Its `profile`, when there is one, has the user's display name, to address them by: `{ name, handle, email, avatarUrl }`, copied from your login provider at each sign-in. `handle` is their username there, `email` their public email there, `null` when private, and `avatarUrl` is `null` when there is no image. A user who last signed in before profiles existed has none; one from before handles and emails has a profile without them.
+2. Create this harness session's source with `CreateSource`, unless `ListSources` has it: kind `session` when the user tells you what to do, `agent` when you act on your own. Every write cites a source: see "Say why".
 3. Call `ListProjects` to find a request's project, or `CreateProject` to start one.
 4. Call `ProjectOutline` to see its sections and tasks, with their ids. Send `leaveOutCompleted: true` unless you need completed tasks.
 5. Before working on a task, call `TaskContext` on it to catch up in one read: read topic `catch-up`.
 
 ## Ids and retries
 
-You choose the id of everything you create: `projectId`, `sectionId`, `taskId`, `personId`, `sourceId`, `noteId`, `attachmentId`. Each must be a UUID, such as a fresh UUID v4, in upper or lower case. A call with any other id fails with "Send a UUID" and changes nothing. To find ids later, call `ProjectOutline`, `ListPeople`, `FindPeople` or `ListSources`.
+You choose the id of everything you create: `projectId`, `sectionId`, `taskId`, `personId`, `sourceId`, `noteId`, `attachmentId`. Each must be a UUID, such as a fresh UUID v4, in upper or lower case. Any other id fails with "Send a UUID" and changes nothing, except a short task id on a read. To find ids later, call `ProjectOutline`, `ListPeople`, `FindPeople` or `ListSources`.
 
-A read uses your own space, and a task read (`TaskContext`, `TaskNotes`, `TaskActivityLog`) takes `taskId` alone. Sending `spaceId` to a read with no input, such as `ListProjects`, fails.
+A read uses your own space. A task read (`TaskContext`, `TaskNotes`, `TaskActivityLog`) takes `taskId` alone, in full or as a short task id: its first 8 characters, such as `1a2b3c4d`. If several tasks match, `ManyTasksMatch` lists their full ids: send one. Sending `spaceId` to a read with no input, such as `ListProjects`, fails.
 
-To retry a create safely, resend the same `commandId` (the `--command-id` flag, or `commandId` next to `input` over MCP) and the same id. That is the same write, never a duplicate. A new `commandId` with an id that already exists is rejected (`ProjectAlreadyExists`, `SectionAlreadyExists`, `TaskAlreadyExists`, `PersonAlreadyExists`, `SourceAlreadyExists`, `NoteAlreadyExists`).
+To retry a create safely, resend the same id and `commandId` (`--command-id`, or `commandId` next to `input` over MCP). That is the same write, never a duplicate. A new `commandId` with an id that already exists is rejected (`ProjectAlreadyExists`, `SectionAlreadyExists`, `TaskAlreadyExists`, `PersonAlreadyExists`, `SourceAlreadyExists`, `NoteAlreadyExists`).
 
 ## Say why: reason, source and session
 
@@ -49,9 +48,9 @@ Every write (every call but a query) takes these fields in `input`, which land i
 - `reason`: optional. Why you're making the write, when it isn't obvious from the change.
 - `session`: optional. Your session reference, `{ "harness": "<harness name>", "sessionId": "<session id>", "parentSessionId": "<parent session id>" }`. It says who made the write; `source` says where it came from. `parentSessionId` is optional: as a subagent, send the id of the session that started you.
 
-A write with no `session` gets one filled: from the CLI inside OpenCode (`{ "harness": "opencode", "sessionId": "<OpenCode session id>" }`), else from the `harness` and `sessionId` of a cited `session` or `agent` source. Other kinds fill nothing; `parentSessionId` is never filled. A `session` you send, with `--session`, in `--json` or over MCP, replaces it whole, so a subagent sends its own whole session, with `parentSessionId`.
+A write with no `session` gets one filled: from the CLI inside OpenCode (`{ "harness": "opencode", "sessionId": "<OpenCode session id>" }`), else from the `harness` and `sessionId` of a cited `session` or `agent` source. Other kinds fill nothing; `parentSessionId` is never filled. A `session` you send, with `--session`, in `--json` or over MCP, replaces it whole, so a subagent sends its whole session, with `parentSessionId`.
 
-`source` is optional only on the six source calls under "Topics", so you can create your first source. A write with no source, or citing one that isn't in your space (`NoSuchSource`), is refused, even when it would change nothing. You can cite a source as soon as `CreateSource` answers.
+`source` is optional only on the six source calls under "Topics", so you can create your first source. A write with no source, or with one not in your space (`NoSuchSource`), is refused, even when it would change nothing. You can cite a source as soon as `CreateSource` answers.
 
 Cite the source the instruction came from:
 
@@ -68,8 +67,8 @@ noteit api start-task --space-id <your userId> --project-id <project id> --task-
 The activity log, `GetSource` and `GetProjectReads` show each `source` with its name and kind now:
 
 - `{ "_tag": "Cited", sourceId, name, kind, from?, to? }` for a cited source. After `ChangeSourceKind`, older writes show the new kind too.
-- `{ "_tag": "Missing", sourceId, from?, to? }` for a rejected write that cited a source not in your space.
-- `{ "_tag": "Relayed", text }` for a write from before sources, which gave its origin as free text.
+- `{ "_tag": "Missing", sourceId, from?, to? }` for a rejected write citing a source not in your space.
+- `{ "_tag": "Relayed", text }` for a write from before sources, with its origin as free text.
 
 ## Topics
 

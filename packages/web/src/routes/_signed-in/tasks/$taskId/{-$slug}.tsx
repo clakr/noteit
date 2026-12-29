@@ -1,7 +1,6 @@
 import type { AttachmentScope } from "@noteit/domain/note/attachment-path";
 import type { Reference } from "@noteit/domain/reference/reference";
 import type { TaskContextResult } from "@noteit/domain/task/task-context.query";
-import { TaskId } from "@noteit/domain/task/task.id";
 import {
   IconAdjustmentsHorizontal,
   IconBookmark,
@@ -39,7 +38,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { Sidebar, SidebarContent, SidebarHeader } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useReplaceStaleSlug } from "@/hooks/use-replace-stale-slug.ts";
+import { useReplaceStaleAddress } from "@/hooks/use-replace-stale-address.ts";
 import { useIsWideScreen } from "@/hooks/use-wide-screen.ts";
 import { taskLink } from "@/links.ts";
 import type { NoteitReads } from "@/noteit-reads.ts";
@@ -275,7 +274,7 @@ function References({
 function DetailsPane() {
   const { reads } = Route.useRouteContext();
   const { taskId } = Route.useParams();
-  const context = useQuery(taskContext(reads, TaskId.make(taskId)));
+  const context = useQuery(taskContext(reads, taskId));
   const wide = useIsWideScreen();
   const now = useNow();
   const headingId = useId();
@@ -307,8 +306,8 @@ function Task() {
   const navigate = Route.useNavigate();
   const now = useNow();
   const wide = useIsWideScreen();
-  const context = useQuery(taskContext(reads, TaskId.make(taskId)));
-  useReplaceStaleSlug(context.isSuccess ? taskLink(context.data.task) : undefined);
+  const context = useQuery(taskContext(reads, taskId));
+  useReplaceStaleAddress(context.isSuccess ? taskLink(context.data.task) : undefined);
   if (context.isPending) return <Skeleton aria-label="Loading task" className="h-48" />;
   if (context.isError)
     return <ReadError error={context.error} onRetry={() => void context.refetch()} />;

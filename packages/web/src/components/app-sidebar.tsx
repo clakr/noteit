@@ -1,6 +1,5 @@
 import { ProjectId } from "@noteit/domain/project/project.id";
 import type { ProjectSummary } from "@noteit/domain/project/project-list.view";
-import { TaskId } from "@noteit/domain/task/task.id";
 import type { CopiedProfile } from "@noteit/domain/user/profile";
 import {
   IconCheck,
@@ -173,7 +172,7 @@ function SwitcherOnProject({ reads, projectId }: { reads: NoteitReads; projectId
   );
 }
 
-function SwitcherOnTask({ reads, taskId }: { reads: NoteitReads; taskId: TaskId }) {
+function SwitcherOnTask({ reads, taskId }: { reads: NoteitReads; taskId: string }) {
   const context = useQuery(taskContext(reads, taskId));
   return (
     <ProjectSwitcher
@@ -186,7 +185,7 @@ function SwitcherOnTask({ reads, taskId }: { reads: NoteitReads; taskId: TaskId 
 
 function Switcher({ reads }: { reads: NoteitReads }) {
   const { projectId, taskId } = useParams({ strict: false });
-  if (taskId !== undefined) return <SwitcherOnTask reads={reads} taskId={TaskId.make(taskId)} />;
+  if (taskId !== undefined) return <SwitcherOnTask reads={reads} taskId={taskId} />;
   if (projectId !== undefined)
     return <SwitcherOnProject reads={reads} projectId={ProjectId.make(projectId)} />;
   return <ProjectSwitcher reads={reads} name="All projects" open="all projects" />;

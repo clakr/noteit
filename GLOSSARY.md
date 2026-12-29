@@ -17,8 +17,12 @@ A unit of work in one project. It may have a parent task and sits in at most one
 _Avoid_: Todo, item, issue, ticket
 
 **Task index**:
-One user's record of which project each of their tasks is in, so a task can be found from its id alone.
+One user's record of which project each of their tasks is in, so a task can be found from its full or short id alone.
 _Avoid_: Task registry, task directory
+
+**Short task id**:
+The first 8 characters of a task's id, such as `1a2b3c4d`, which people use to refer to it. Reads of one task and the web app's task addresses take it in place of the full id. Several tasks can share one; the read then lists them.
+_Avoid_: Task number, id prefix, short code
 
 **Subtask**:
 A task that has a parent task. Subtasks nest to any depth, and a subtask's section is independent of its parent's.

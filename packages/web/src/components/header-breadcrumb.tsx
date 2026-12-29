@@ -1,6 +1,5 @@
 import { ProjectId } from "@noteit/domain/project/project.id";
 import type { TaskSummary } from "@noteit/domain/task/task-context.query";
-import { TaskId } from "@noteit/domain/task/task.id";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { cn } from "cn";
@@ -34,7 +33,7 @@ interface Crumb {
 
 export function HeaderBreadcrumb({ reads }: { reads: NoteitReads }) {
   const { projectId, taskId, date } = useParams({ strict: false });
-  if (taskId !== undefined) return <TaskTrail reads={reads} taskId={TaskId.make(taskId)} />;
+  if (taskId !== undefined) return <TaskTrail reads={reads} taskId={taskId} />;
   if (projectId !== undefined)
     return <ProjectTrail reads={reads} projectId={ProjectId.make(projectId)} />;
   if (date !== undefined)
@@ -66,7 +65,7 @@ function ProjectTrail({ reads, projectId }: { reads: NoteitReads; projectId: Pro
   );
 }
 
-function TaskTrail({ reads, taskId }: { reads: NoteitReads; taskId: TaskId }) {
+function TaskTrail({ reads, taskId }: { reads: NoteitReads; taskId: string }) {
   const context = useQuery(taskContext(reads, taskId));
   if (!context.isSuccess) return <Trail crumbs={[projectsLink]} />;
   const { project, ancestors, task } = context.data;
@@ -120,7 +119,7 @@ function TaskTrail({ reads, taskId }: { reads: NoteitReads; taskId: TaskId }) {
           ),
         },
         ...ancestorCrumbs,
-        { key: taskId, content: <BreadcrumbPage>{task.title}</BreadcrumbPage> },
+        { key: task.taskId, content: <BreadcrumbPage>{task.title}</BreadcrumbPage> },
       ]}
     />
   );

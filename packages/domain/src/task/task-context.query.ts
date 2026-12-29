@@ -32,7 +32,8 @@ import { FollowUpDate } from "./follow-up-date.ts";
 import { Resolution } from "./resolution.ts";
 import { PriorityLevel } from "./priority-level.ts";
 import { TaskStatus } from "./task-status.ts";
-import { TaskId } from "./task.id.ts";
+import { TaskId, TaskIdOrShort } from "./task.id.ts";
+import { ManyTasksMatch } from "./many-tasks-match.rejection.ts";
 import { NoSuchTask } from "./no-such-task.rejection.ts";
 import { Wait } from "./wait.ts";
 
@@ -102,11 +103,11 @@ export type TaskContextResult = typeof TaskContextResult.Type;
 export class TaskContext extends Domain.Query(
   "TaskContext",
   {
-    input: { taskId: TaskId },
+    input: { taskId: TaskIdOrShort },
     success: TaskContextResult,
     waitsFor: [TaskActivity, SourceList, ProjectReads],
     middleware: [Session],
-    rejects: [NoSuchTask],
+    rejects: [NoSuchTask, ManyTasksMatch],
   },
   {
     description: toolDescription(
@@ -177,8 +178,8 @@ export const TaskContextLive = TaskContext.toLayer(
     const lists = yield* SourceList;
     const projectReads = yield* ProjectReads;
     const readTask = yield* taskReader;
-    return Effect.fn(function* ({ taskId }) {
-      const { spaceId, projectId, project, task } = yield* readTask(taskId);
+    return Effect.fn(function* ({ taskId: sent }) {
+      const { spaceId, projectId, taskId, project, task } = yield* readTask(sent);
 
       const relatesTo: Array<typeof RelatedElsewhere.Type> = [];
       for (const ref of task.relatesTo) {

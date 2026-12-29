@@ -1,11 +1,11 @@
 import * as Domain from "@alchemy.run/domain";
-import { TaskId } from "./task.id.ts";
+import { TaskIdOrShort } from "./task.id.ts";
 
 export class NoSuchTask extends Domain.Rejection(
   "NoSuchTask",
-  { taskId: TaskId },
+  { taskId: TaskIdOrShort },
   {
     description:
-      "This project has no task with this taskId. Check the projectId and the taskId, or create the task with CreateTask.",
+      "No task has this taskId. Check it, and on a write the projectId too: the task must be in that project. Create the task with CreateTask if it doesn't exist yet.",
   },
 ) {}

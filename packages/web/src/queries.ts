@@ -1,11 +1,12 @@
 import type { ProjectId } from "@noteit/domain/project/project.id";
-import type { TaskId } from "@noteit/domain/task/task.id";
-import { queryOptions, skipToken } from "@tanstack/react-query";
+import { type TaskId, TaskIdOrShort } from "@noteit/domain/task/task.id";
+import { type QueryClient, queryOptions, skipToken } from "@tanstack/react-query";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { type NoteitReads, runRead } from "./noteit-reads.ts";
+import { type NoteitReads, ReadFailed, runRead } from "./noteit-reads.ts";
 
 export const whoAmI = (reads: NoteitReads) =>
   queryOptions({ queryKey: ["WhoAmI"], queryFn: () => runRead(reads.WhoAmI({})) });
@@ -26,10 +27,24 @@ export const projectOutline = (reads: NoteitReads, projectId: ProjectId | undefi
       projectId === undefined ? skipToken : () => runRead(reads.ProjectOutline({ projectId })),
   });
 
-export const taskContext = (reads: NoteitReads, taskId: TaskId | undefined) =>
+const decodeTaskIdOrShort = Schema.decodeUnknownOption(TaskIdOrShort);
+
+const taskContextKey = (address: string | undefined) => ["TaskContext", address];
+
+const readTaskContext = async (reads: NoteitReads, address: string, client: QueryClient) => {
+  const taskId = Option.getOrUndefined(decodeTaskIdOrShort(address));
+  if (taskId === undefined) throw new ReadFailed({ reason: "NoSuchTask" });
+  const context = await runRead(reads.TaskContext({ taskId }));
+  if (context.task.taskId !== taskId)
+    client.setQueryData(taskContextKey(context.task.taskId), context);
+  return context;
+};
+
+export const taskContext = (reads: NoteitReads, address: string | undefined) =>
   queryOptions({
-    queryKey: ["TaskContext", taskId],
-    queryFn: taskId === undefined ? skipToken : () => runRead(reads.TaskContext({ taskId })),
+    queryKey: taskContextKey(address),
+    queryFn:
+      address === undefined ? skipToken : ({ client }) => readTaskContext(reads, address, client),
   });
 
 export const day = (

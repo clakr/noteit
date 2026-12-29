@@ -67,6 +67,7 @@ export const serveAttachment = Effect.fn("serveAttachment")(function* (
     ),
     Effect.catchTags({
       NoSuchTask: () => Effect.succeed([]),
+      ManyTasksMatch: () => Effect.succeed([]),
       Unauthorized: () => Effect.succeed([]),
     }),
     Effect.orDie,
