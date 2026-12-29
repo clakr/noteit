@@ -2559,10 +2559,12 @@ describe("activity", () => {
       .find((each) => each.querySelector("[data-slot=timeline-title]")?.textContent === title);
     return found(item, `entry titled ${title}`);
   };
-  const detailsRowOf = (item: HTMLElement) =>
-    found(item.querySelector<HTMLElement>("[data-slot=entry-details]"), "details row");
+  const titleLineOf = (item: HTMLElement) =>
+    found(item.querySelector<HTMLElement>("[data-slot=entry-heading]"), "title line");
+  const timesOf = (item: HTMLElement) =>
+    found(titleLineOf(item).querySelector<HTMLElement>("[data-slot=entry-times]"), "times");
 
-  it("shows each note as a card at its entry, with its badges, attachments and the entry's details", async () => {
+  it("shows each note as a card at its entry, with its badges and attachments, after the title line", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now });
     open(
       `/tasks/${mockups}`,
@@ -2607,17 +2609,23 @@ describe("activity", () => {
     expect(sketch.getByText("first").tagName).toBe("STRONG");
     expect(sketch.getByText("after completion")).toBeTruthy();
     expect(sketch.getByRole("link", { name: "View home.png" })).toBeTruthy();
-    expect(detailsRowOf(sketchItem).textContent).toBe("1 hour ago·edited 20 minutes ago");
+    expect(timesOf(sketchItem).textContent).toBe("1 hour ago·edited 20 minutes ago");
+    const sketchCard = found(sketchItem.querySelector("[data-slot=card]"), "note card");
     expect(
-      found(sketchItem.querySelector("[data-slot=card]"), "note card").compareDocumentPosition(
-        detailsRowOf(sketchItem),
-      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+      titleLineOf(sketchItem).compareDocumentPosition(sketchCard) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    expect(sketchItem.lastElementChild?.contains(sketchCard)).toBe(true);
     const fyiItem = await itemTitled("FYI added");
     const fyi = within(fyiItem);
     expect(fyi.getByText("#1d4ed8").tagName).toBe("CODE");
     expect(fyi.getByText("FYI open")).toBeTruthy();
-    expect(detailsRowOf(fyiItem).textContent).toBe("1 hour ago");
+    expect(timesOf(fyiItem).textContent).toBe("1 hour ago");
+    expect(
+      fyiItem.lastElementChild?.contains(
+        found(fyiItem.querySelector("[data-slot=card]"), "FYI card"),
+      ),
+    ).toBe(true);
     const main = await page();
     expect(main.queryByRole("region", { name: "Notes" })).toBeNull();
     expect(
@@ -3041,8 +3049,9 @@ describe("activity", () => {
       "entry description",
     );
     expect(reason.textContent).toBe("The client confirmed the brief");
-    expect(title.nextElementSibling).toBe(reason);
-    expect(detailsRowOf(started).textContent).not.toContain("The client confirmed the brief");
+    expect(title.parentElement).toBe(titleLineOf(started));
+    expect(titleLineOf(started).nextElementSibling).toBe(reason);
+    expect(titleLineOf(started).textContent).not.toContain("The client confirmed the brief");
     const created = await itemTitled("Created");
     expect(created.querySelector("[data-slot=timeline-description]")).toBeNull();
   });
@@ -3086,30 +3095,37 @@ describe("activity", () => {
       { notes: [shownNote(note1, "Shared the first sketch.", { editedAt: ago(5) })] },
     );
 
-  it("keeps the actor and source out of the row at rest, marking the source's kind with an icon beside the time", async () => {
+  it("lays out the title line as the title, then the times, in one row", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    open(`/tasks/${mockups}`, cardLog());
+    for (const title of ["Started", "Note added", "Created"]) {
+      const item = await itemTitled(title);
+      expect(Array.from(titleLineOf(item).children)).toEqual([
+        item.querySelector("[data-slot=timeline-title]"),
+        timesOf(item),
+      ]);
+    }
+  });
+
+  it("puts the time at the end of the title line, with no icons and without the actor or source", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now });
     open(`/tasks/${mockups}`, cardLog());
     const started = await itemTitled("Started");
-    expect(detailsRowOf(started).textContent).toBe("20 minutes ago");
-    expect(iconsIn(detailsRowOf(started))).toEqual([
-      "tabler-icon-robot",
-      "tabler-icon-brand-whatsapp",
-    ]);
+    expect(timesOf(started).textContent).toBe("20 minutes ago");
+    expect(iconsIn(titleLineOf(started))).toEqual([]);
     expect(within(started).queryByText("Claude Code")).toBeNull();
     expect(within(started).queryByText(/Client chat/)).toBeNull();
     expect(within(started).getByText("The client confirmed the brief")).toBeTruthy();
 
     const noted = await itemTitled("Note added");
-    expect(detailsRowOf(noted).textContent).toBe("1 hour ago·edited 5 minutes ago");
-    expect(iconsIn(detailsRowOf(noted))).toEqual([
-      "tabler-icon-user",
-      "tabler-icon-brand-whatsapp",
-    ]);
+    expect(timesOf(noted).textContent).toBe("1 hour ago·edited 5 minutes ago");
+    expect(iconsIn(titleLineOf(noted))).toEqual([]);
 
     const createdItem = await itemTitled("Created");
-    expect(detailsRowOf(createdItem).textContent).toBe("3 hours ago");
-    expect(iconsIn(detailsRowOf(createdItem))).toEqual(["tabler-icon-user"]);
+    expect(timesOf(createdItem).textContent).toBe("3 hours ago");
     expect(within(createdItem).queryByText("Phone call with Ana")).toBeNull();
+    for (const item of [started, noted, createdItem])
+      expect(within(item).queryAllByRole("img")).toEqual([]);
   });
 
   it.each<[string, (user: ReturnType<typeof userEvent.setup>, time: HTMLElement) => Promise<void>]>(
@@ -3191,20 +3207,14 @@ describe("activity", () => {
     expect((await screen.findByRole("tooltip")).textContent).toContain("nameless-agent");
   });
 
-  it.each<[string, string | null, string, string, string]>([
-    ["the OpenCode client", "opencode", "OpenCode", "tabler-icon-robot", ""],
-    [
-      "the Claude Code client",
-      "claude code",
-      "Claude Code",
-      "tabler-icon-robot",
-      "tabler-icon-brand-claude",
-    ],
-    ["an unknown client", "my-agent", "my-agent", "tabler-icon-robot", "tabler-icon-robot"],
-    ["you", null, "You", "tabler-icon-user", "tabler-icon-user"],
+  it.each<[string, string | null, string, string]>([
+    ["the OpenCode client", "opencode", "OpenCode", ""],
+    ["the Claude Code client", "claude code", "Claude Code", "tabler-icon-brand-claude"],
+    ["an unknown client", "my-agent", "my-agent", "tabler-icon-robot"],
+    ["you", null, "You", "tabler-icon-user"],
   ])(
-    "marks %s with a muted robot or person at rest and its own icon beside the name in the card",
-    async (_, registered, name, atRest, inCard) => {
+    "shows %s by its own icon beside the name in the card",
+    async (_, registered, name, inCard) => {
       vi.useFakeTimers({ toFake: ["Date"], now });
       const user = userEvent.setup();
       open(
@@ -3223,16 +3233,6 @@ describe("activity", () => {
         ]),
       );
       const item = await itemTitled("Created");
-      const row = detailsRowOf(item);
-      const mark = within(row).getByRole("img", { name });
-      const kind = found(row.querySelector(".tabler-icon-brand-whatsapp"), "kind icon");
-      const looks = (icon: Element) =>
-        Array.from(icon.classList).filter((c) => !c.startsWith("tabler-icon"));
-      expect(row.textContent).toBe("20 minutes ago");
-      expect(iconsIn(row)).toEqual([atRest, "tabler-icon-brand-whatsapp"]);
-      expect(mark.classList).toContain(atRest);
-      expect(looks(mark)).toEqual(looks(kind));
-      expect(mark.compareDocumentPosition(kind) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       await user.click(within(item).getByRole("button", { name: "20 minutes ago" }));
       const card = await screen.findByRole("tooltip");
       const nameLine = found(within(card).getByText(name).closest("p"), "name line");

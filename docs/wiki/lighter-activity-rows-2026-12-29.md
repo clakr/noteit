@@ -90,3 +90,19 @@ After PR #163, the issue gained a "Client icons and dates" section.
 - **Tests:**
   - `packages/web/test/activity.test.ts`: `actorOf`, and both date functions with and without the year, in en-US and UTC.
   - `packages/web/test/app.test.tsx`: OpenCode, Claude Code, an unknown client and you: the robot or person at rest, and each one's own icon in the card; the icon-led dates with their screen-reader text; and no year for this year's dates.
+
+## Third revision: event and time on one line
+
+After PR #164, the issue gained an "Event and time on one line" section.
+
+- **Title line:** each entry's first line has the event on the left and its time on the far right (`justify-between`), muted and smaller. An edited note adds "· edited <relative time>" after the time, such as "16 minutes ago · edited 5 minutes ago". The time is still the trigger for the details card. The title wraps when it's long, and the times don't shrink, so they stay together on the right. The reason stays on its own line below.
+- **Removed:** the separate details row under entries and note cards, so nothing follows a note card. The at-rest robot or person and the source-kind icon are gone too. `EntryDetails` became `EntryTimes`, and its file `packages/web/src/components/entry-times.tsx`. With no labelled icons left, `mark-label.ts` is gone and every actor mark in the card is hidden from screen readers, next to the name in text.
+- **Card:** unchanged, icons included.
+- **Screen readers:** the item's name is still only its title. The timeline names an item by its title (`node_modules/@ui-sdk/react/docs/components/timeline.md`), which is why the time sits beside `TimelineTitle`, not inside it. The time's description is the card, so the actor and the source are still read. The existing description test covers this.
+- **Layout:** the title and the times share one baseline-aligned row in the grid's second column. The line keeps the title's height, so it still lines up with the entry icon.
+- **Tests** in `packages/web/test/app.test.tsx`:
+  - the title line is the title and then the times;
+  - the times read "time" or "time·edited …", with no icons and no actor or source;
+  - the reason is right after the title line;
+  - a note or FYI card is the last thing in its entry;
+  - the card tests keep the card's icons, with the at-rest checks dropped.

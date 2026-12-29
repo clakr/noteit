@@ -33,7 +33,7 @@ import {
   type TextPart,
 } from "@/activity.ts";
 import { NoteCard } from "@/components/note-card.tsx";
-import { EntryDetails } from "@/components/entry-details.tsx";
+import { EntryTimes } from "@/components/entry-times.tsx";
 import { useNow } from "@/components/entry-time.tsx";
 import { ReadError } from "@/components/read-error.tsx";
 import { connectionIcons } from "@/components/connection-label.tsx";
@@ -330,16 +330,21 @@ function ActivityTimeline({
           >
             <Marker kind={line.kind} />
             <TimelineConnector />
-            <TimelineTitle>
-              <LineText parts={line.text} onJump={jumpTo} />
-            </TimelineTitle>
+            <div
+              data-slot="entry-heading"
+              className="col-start-2 flex items-baseline justify-between gap-x-3"
+            >
+              <TimelineTitle className="min-w-0">
+                <LineText parts={line.text} onJump={jumpTo} />
+              </TimelineTitle>
+              <EntryTimes line={line} now={now} />
+            </div>
             {line.entry.reason !== undefined && (
               <TimelineDescription className="col-start-2 text-sm">
                 {line.entry.reason}
               </TimelineDescription>
             )}
             {line.note !== undefined && noteAt(line.note)}
-            <EntryDetails line={line} now={now} />
             {line.change !== undefined && <BodyChangeToggle change={line.change} />}
           </TimelineItem>
         ))}

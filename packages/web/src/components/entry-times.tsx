@@ -17,7 +17,7 @@ import {
 } from "@tabler/icons-react";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import type { ReactElement, ReactNode } from "react";
+import type { ComponentType, ReactElement, ReactNode } from "react";
 import {
   type ActivityLine,
   cardRangeOf,
@@ -29,7 +29,6 @@ import {
   type ShownActor,
 } from "@/activity.ts";
 import { relativeTime } from "@/components/entry-time.tsx";
-import { type MarkLabel, markLabel } from "@/components/mark-label.ts";
 import { OpenCodeLogo } from "@/components/opencode-logo.tsx";
 import { TimelineTime } from "@/components/ui/timeline";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -42,30 +41,28 @@ const kinds = {
   relayed: { Icon: IconArrowForwardUp, label: "Relayed" },
 } satisfies Record<SourceKind["_tag"], { readonly Icon: TablerIcon; readonly label: string }>;
 
-const tabler = (Icon: TablerIcon) =>
-  function TablerMark(label: MarkLabel) {
-    return <Icon className="size-3 shrink-0" {...label} />;
-  };
+const icon = "size-3 shrink-0";
 
 const actorMarks = {
-  opencode: OpenCodeLogo,
-  claude: tabler(IconBrandClaude),
-  copilot: tabler(IconBrandGithubCopilot),
-  cli: tabler(IconTerminal),
-  you: tabler(IconUser),
-  agent: tabler(IconRobot),
-} satisfies Record<ActorIcon, (label: MarkLabel) => ReactElement>;
+  opencode: { Mark: OpenCodeLogo, className: "mx-1 h-5 w-4 shrink-0" },
+  claude: { Mark: IconBrandClaude, className: icon },
+  copilot: { Mark: IconBrandGithubCopilot, className: icon },
+  cli: { Mark: IconTerminal, className: icon },
+  you: { Mark: IconUser, className: icon },
+  agent: { Mark: IconRobot, className: icon },
+} satisfies Record<
+  ActorIcon,
+  {
+    readonly Mark: ComponentType<{ className: string; "aria-hidden": true }>;
+    readonly className: string;
+  }
+>;
 
 const browserZone: DateZone = { locale: undefined, timeZone: undefined };
 
 function ActorMark({ actor }: { actor: ShownActor }) {
-  const Mark = actorMarks[actor.icon];
-  return <Mark {...markLabel("")} />;
-}
-
-function ActorAtRest({ actor }: { actor: ShownActor }) {
-  const Icon = actor.icon === "you" ? IconUser : IconRobot;
-  return <Icon className="size-3 shrink-0" {...markLabel(actor.name)} />;
+  const { Mark, className } = actorMarks[actor.icon];
+  return <Mark aria-hidden className={className} />;
 }
 
 function DateLine({
@@ -84,12 +81,6 @@ function DateLine({
       {children}
     </p>
   );
-}
-
-function KindIcon({ source }: { source: Entry["source"] }) {
-  if (source?._tag !== "Cited") return null;
-  const { Icon } = kinds[source.kind._tag];
-  return <Icon aria-hidden className="size-3 shrink-0" />;
 }
 
 function SourceLine({
@@ -167,14 +158,14 @@ function DetailsCard({
   );
 }
 
-export function EntryDetails({ line, now }: { line: ActivityLine; now: number }) {
+export function EntryTimes({ line, now }: { line: ActivityLine; now: number }) {
   const { at } = line.entry;
   const editedAt = Option.fromNullishOr(line.note?.editedAt);
   const actor = actorOf(line.entry.actor);
   return (
-    <div
-      data-slot="entry-details"
-      className="col-start-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
+    <span
+      data-slot="entry-times"
+      className="flex shrink-0 items-baseline gap-x-1.5 text-xs text-muted-foreground"
     >
       <Tooltip toggleable>
         <TooltipTrigger
@@ -189,8 +180,6 @@ export function EntryDetails({ line, now }: { line: ActivityLine; now: number })
         </TooltipTrigger>
         <DetailsCard line={line} actor={actor} editedAt={editedAt} now={now} />
       </Tooltip>
-      <ActorAtRest actor={actor} />
-      <KindIcon source={line.entry.source} />
       {Option.match(editedAt, {
         onNone: () => null,
         onSome: (edited) => (
@@ -202,6 +191,6 @@ export function EntryDetails({ line, now }: { line: ActivityLine; now: number })
           </>
         ),
       })}
-    </div>
+    </span>
   );
 }
