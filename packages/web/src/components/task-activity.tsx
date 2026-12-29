@@ -119,6 +119,7 @@ const knownTitles = (context: TaskContextResult): ReadonlyMap<TaskId, string> =>
 
 const firstPage = 5;
 const pageSize = 10;
+const fewLeft = 5;
 const highlightFor = 2000;
 
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -310,6 +311,7 @@ function ActivityTimeline({
     entry.focus({ preventScroll: true });
     setHighlighted(Option.some(noteId));
   };
+  const left = lines.length - shown;
   const noteAt = (note: ShownNote) => (
     <NoteAtEntry
       note={note}
@@ -349,14 +351,22 @@ function ActivityTimeline({
           </TimelineItem>
         ))}
       </Timeline>
-      {shown < lines.length && (
+      {left > 0 && (
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => showMore(pageSize)}>
-            Show {pageSize} more
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => showMore(lines.length)}>
-            Show all ({lines.length})
-          </Button>
+          {left < fewLeft ? (
+            <Button variant="outline" size="sm" onClick={() => showMore(left)}>
+              Show all
+            </Button>
+          ) : (
+            <>
+              <Button variant="outline" size="sm" onClick={() => showMore(pageSize)}>
+                Show {Math.min(pageSize, left)} more
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => showMore(left)}>
+                Show all ({left})
+              </Button>
+            </>
+          )}
         </div>
       )}
       <p role="status" className="sr-only">

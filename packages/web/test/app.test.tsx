@@ -2658,6 +2658,17 @@ describe("activity", () => {
     ).toEqual(["Description", "Activity"]);
   });
 
+  it("offers only as many more as are left", async () => {
+    const flips = Array.from({ length: 6 }, () => [
+      applied({ _tag: "TaskStarted", taskId: mockups }),
+      applied({ _tag: "TaskStopped", taskId: mockups }),
+    ]).flat();
+    open(`/tasks/${mockups}`, withLog([[applied(created), ...flips]]));
+    await activity();
+    expect(screen.getByRole("button", { name: "Show 8 more" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show all (8)" })).toBeTruthy();
+  });
+
   it("shows the 5 latest entries, then 10 more or all of them, moving focus to the first new one and saying how many", async () => {
     const user = userEvent.setup();
     const flips = Array.from({ length: 7 }, () => [
@@ -2681,6 +2692,7 @@ describe("activity", () => {
     const status = screen.getByRole("status");
     expect(status.textContent).toBe("");
 
+    expect(screen.getByRole("button", { name: "Show all (11)" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Show 10 more" }));
     expect(items()).toHaveLength(15);
     await waitFor(() => expect(document.activeElement).toBe(items()[5]));
@@ -2688,7 +2700,8 @@ describe("activity", () => {
     expect(history.location.search).toBe("?removed=show");
     expect(items()[14]?.textContent).toContain("First sketch");
 
-    await user.click(screen.getByRole("button", { name: "Show all (16)" }));
+    expect(screen.queryByRole("button", { name: "Show 10 more" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Show all" }));
     expect(items()).toHaveLength(16);
     await waitFor(() => expect(document.activeElement).toBe(items()[15]));
     expect(status.textContent).toBe("1 more entry shown");
