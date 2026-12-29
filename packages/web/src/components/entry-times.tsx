@@ -17,7 +17,7 @@ import {
 } from "@tabler/icons-react";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import type { ReactElement, ReactNode } from "react";
+import type { ComponentType, ReactElement, ReactNode } from "react";
 import {
   type ActivityLine,
   cardRangeOf,
@@ -41,25 +41,28 @@ const kinds = {
   relayed: { Icon: IconArrowForwardUp, label: "Relayed" },
 } satisfies Record<SourceKind["_tag"], { readonly Icon: TablerIcon; readonly label: string }>;
 
-const tabler = (Icon: TablerIcon) =>
-  function TablerMark() {
-    return <Icon aria-hidden className="size-3 shrink-0" />;
-  };
+const icon = "size-3 shrink-0";
 
 const actorMarks = {
-  opencode: OpenCodeLogo,
-  claude: tabler(IconBrandClaude),
-  copilot: tabler(IconBrandGithubCopilot),
-  cli: tabler(IconTerminal),
-  you: tabler(IconUser),
-  agent: tabler(IconRobot),
-} satisfies Record<ActorIcon, () => ReactElement>;
+  opencode: { Mark: OpenCodeLogo, className: "mx-1 h-5 w-4 shrink-0" },
+  claude: { Mark: IconBrandClaude, className: icon },
+  copilot: { Mark: IconBrandGithubCopilot, className: icon },
+  cli: { Mark: IconTerminal, className: icon },
+  you: { Mark: IconUser, className: icon },
+  agent: { Mark: IconRobot, className: icon },
+} satisfies Record<
+  ActorIcon,
+  {
+    readonly Mark: ComponentType<{ className: string; "aria-hidden": true }>;
+    readonly className: string;
+  }
+>;
 
 const browserZone: DateZone = { locale: undefined, timeZone: undefined };
 
 function ActorMark({ actor }: { actor: ShownActor }) {
-  const Mark = actorMarks[actor.icon];
-  return <Mark />;
+  const { Mark, className } = actorMarks[actor.icon];
+  return <Mark aria-hidden className={className} />;
 }
 
 function DateLine({

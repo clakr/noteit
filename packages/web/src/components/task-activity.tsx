@@ -33,7 +33,7 @@ import {
   type TextPart,
 } from "@/activity.ts";
 import { NoteCard } from "@/components/note-card.tsx";
-import { EntryTimes } from "@/components/entry-details.tsx";
+import { EntryTimes } from "@/components/entry-times.tsx";
 import { useNow } from "@/components/entry-time.tsx";
 import { ReadError } from "@/components/read-error.tsx";
 import { connectionIcons } from "@/components/connection-label.tsx";

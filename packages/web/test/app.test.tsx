@@ -2561,17 +2561,10 @@ describe("activity", () => {
   };
   const titleLineOf = (item: HTMLElement) =>
     found(item.querySelector<HTMLElement>("[data-slot=entry-heading]"), "title line");
-  const timesOf = (item: HTMLElement) => {
-    const line = titleLineOf(item);
-    const times = found(line.querySelector<HTMLElement>("[data-slot=entry-times]"), "times");
-    expect(Array.from(line.children)).toEqual([
-      item.querySelector("[data-slot=timeline-title]"),
-      times,
-    ]);
-    return times;
-  };
+  const timesOf = (item: HTMLElement) =>
+    found(titleLineOf(item).querySelector<HTMLElement>("[data-slot=entry-times]"), "times");
 
-  it("shows each note as a card at its entry, with its badges, attachments and the entry's details", async () => {
+  it("shows each note as a card at its entry, with its badges and attachments, after the title line", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now });
     open(
       `/tasks/${mockups}`,
@@ -3102,6 +3095,18 @@ describe("activity", () => {
       { notes: [shownNote(note1, "Shared the first sketch.", { editedAt: ago(5) })] },
     );
 
+  it("lays out the title line as the title, then the times, in one row", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    open(`/tasks/${mockups}`, cardLog());
+    for (const title of ["Started", "Note added", "Created"]) {
+      const item = await itemTitled(title);
+      expect(Array.from(titleLineOf(item).children)).toEqual([
+        item.querySelector("[data-slot=timeline-title]"),
+        timesOf(item),
+      ]);
+    }
+  });
+
   it("puts the time at the end of the title line, with no icons and without the actor or source", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now });
     open(`/tasks/${mockups}`, cardLog());
@@ -3119,7 +3124,6 @@ describe("activity", () => {
     const createdItem = await itemTitled("Created");
     expect(timesOf(createdItem).textContent).toBe("3 hours ago");
     expect(within(createdItem).queryByText("Phone call with Ana")).toBeNull();
-    expect(document.querySelector("[data-slot=entry-details]")).toBeNull();
     for (const item of [started, noted, createdItem])
       expect(within(item).queryAllByRole("img")).toEqual([]);
   });
