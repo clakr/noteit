@@ -21,7 +21,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { RpcClientDefect, RpcClientError } from "effect/rpc/RpcClientError";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cardDateFormat } from "../src/activity.ts";
+import { fullDateFormat } from "../src/components/entry-time.tsx";
 import type { NoteitReads } from "../src/noteit-reads.ts";
 import { THEME_STORAGE_KEY } from "../src/components/theme-provider.tsx";
 import { WIDE_SCREEN_QUERY } from "../src/hooks/use-wide-screen.ts";
@@ -3058,18 +3058,14 @@ describe("activity", () => {
 
   const from = Date.parse("2026-12-20T11:30:00.000Z");
   const to = Date.parse("2026-12-20T11:36:00.000Z");
-  const cardTime = (at: number) => new Intl.DateTimeFormat(undefined, cardDateFormat).format(at);
-  const lastYearsRange = new Intl.DateTimeFormat(undefined, {
-    ...cardDateFormat,
-    year: "numeric",
-  }).formatRange(from, to);
+  const fullDate = (at: number) => new Intl.DateTimeFormat(undefined, fullDateFormat).format(at);
   const chat: Extract<Entry["source"], { _tag: "Cited" }> = {
     _tag: "Cited",
     sourceId: clientChat,
     name: "Client chat",
     kind: { _tag: "whatsapp" },
   };
-  const cardLog = () =>
+  const timesLog = () =>
     withLog(
       [
         [
@@ -3097,7 +3093,7 @@ describe("activity", () => {
 
   it("lays out the title line as the title, then the times, in one row", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now });
-    open(`/tasks/${mockups}`, cardLog());
+    open(`/tasks/${mockups}`, timesLog());
     for (const title of ["Started", "Note added", "Created"]) {
       const item = await itemTitled(title);
       expect(Array.from(titleLineOf(item).children)).toEqual([
@@ -3109,7 +3105,7 @@ describe("activity", () => {
 
   it("puts the time at the end of the title line, with no icons and without the actor or source", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now });
-    open(`/tasks/${mockups}`, cardLog());
+    open(`/tasks/${mockups}`, timesLog());
     const started = await itemTitled("Started");
     expect(timesOf(started).textContent).toBe("20 minutes ago");
     expect(iconsIn(titleLineOf(started))).toEqual([]);
@@ -3141,152 +3137,41 @@ describe("activity", () => {
       ],
       ["clicking", (user, time) => user.click(time)],
     ],
-  )(
-    "opens a details card by %s the time, with the actor, the source and its range, and the exact times",
-    async (_, openWith) => {
-      vi.useFakeTimers({ toFake: ["Date"], now });
-      const user = userEvent.setup();
-      open(`/tasks/${mockups}`, cardLog());
-      const time = within(await itemTitled("Note added")).getByRole("button", {
-        name: "1 hour ago",
-      });
-      await openWith(user, time);
-      const card = await screen.findByRole("tooltip");
-      for (const part of [
-        "You",
-        "Client chat",
-        lastYearsRange,
-        cardTime(now - 60 * 60 * 1000),
-        cardTime(now - 5 * 60 * 1000),
-      ])
-        expect(card.textContent).toContain(part);
-      expect(iconsIn(card)).toEqual([
-        "tabler-icon-user",
-        "tabler-icon-brand-whatsapp",
-        "tabler-icon-messages",
-        "tabler-icon-clock",
-        "tabler-icon-pencil",
-      ]);
-      expect(within(card).getByText("WhatsApp:").className).toContain("sr-only");
-    },
-  );
-
-  it("names the agent, and shows free text from before sources plainly, in the card", async () => {
+  )("shows only the full date and time by %s the time", async (_, openWith) => {
     vi.useFakeTimers({ toFake: ["Date"], now });
     const user = userEvent.setup();
-    open(`/tasks/${mockups}`, cardLog());
-    const started = within(await itemTitled("Started"));
-    await user.click(started.getByRole("button", { name: /ago$/ }));
-    expect((await screen.findByRole("tooltip")).textContent).toContain("Claude Code");
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
-    const createdItem = within(await itemTitled("Created"));
-    await user.click(createdItem.getByRole("button", { name: /ago$/ }));
-    const card = await screen.findByRole("tooltip");
-    expect(card.textContent).toContain("Phone call with Ana");
-    expect(iconsIn(card)).toEqual(["tabler-icon-user", "tabler-icon-clock"]);
-  });
-
-  it("names an agent client without a name by its id in the card", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now });
-    const user = userEvent.setup();
-    open(
-      `/tasks/${mockups}`,
-      withLog([
-        [
-          applied(created, {
-            at: ago(20),
-            actor: { userId: ana, client: { id: "nameless-agent", name: "" } },
-          }),
-        ],
-      ]),
-    );
-    await user.click(
-      within(await itemTitled("Created")).getByRole("button", { name: "20 minutes ago" }),
-    );
-    expect((await screen.findByRole("tooltip")).textContent).toContain("nameless-agent");
-  });
-
-  it.each<[string, string | null, string, string]>([
-    ["the OpenCode client", "opencode", "OpenCode", ""],
-    ["the Claude Code client", "claude code", "Claude Code", "tabler-icon-brand-claude"],
-    ["an unknown client", "my-agent", "my-agent", "tabler-icon-robot"],
-    ["you", null, "You", "tabler-icon-user"],
-  ])(
-    "shows %s by its own icon beside the name in the card",
-    async (_, registered, name, inCard) => {
-      vi.useFakeTimers({ toFake: ["Date"], now });
-      const user = userEvent.setup();
-      open(
-        `/tasks/${mockups}`,
-        withLog([
-          [
-            applied(created, {
-              at: ago(20),
-              actor: {
-                userId: ana,
-                client: registered === null ? null : { id: "some-client", name: registered },
-              },
-              source: chat,
-            }),
-          ],
-        ]),
-      );
-      const item = await itemTitled("Created");
-      await user.click(within(item).getByRole("button", { name: "20 minutes ago" }));
-      const card = await screen.findByRole("tooltip");
-      const nameLine = found(within(card).getByText(name).closest("p"), "name line");
-      if (inCard === "") {
-        const logo = found(nameLine.querySelector("svg"), "logo");
-        expect(logo.getAttribute("viewBox")).toBe("0 0 240 300");
-        expect([logo.getAttribute("width"), logo.getAttribute("height")]).toEqual(["16", "20"]);
-        expect(nameLine.querySelectorAll("svg")).toHaveLength(1);
-      } else {
-        expect(iconsIn(nameLine)).toEqual([inCard]);
-      }
-    },
-  );
-
-  it("leads each date in the card with an icon, named for screen readers, and drops this year", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now });
-    const user = userEvent.setup();
-    open(`/tasks/${mockups}`, cardLog());
-    await user.click(
-      within(await itemTitled("Note added")).getByRole("button", { name: "1 hour ago" }),
-    );
-    const card = await screen.findByRole("tooltip");
-    const lineFor = (label: string) => {
-      const line = found(within(card).getByText(label).closest("p"), `${label} line`);
-      expect(within(line).getByText(label).className).toContain("sr-only");
-      return line;
-    };
-    const messages = lineFor("Messages");
-    const recorded = lineFor("Recorded");
-    const edited = lineFor("Edited");
-    expect(iconsIn(messages)).toEqual(["tabler-icon-messages"]);
-    expect(iconsIn(recorded)).toEqual(["tabler-icon-clock"]);
-    expect(iconsIn(edited)).toEqual(["tabler-icon-pencil"]);
-    expect(messages.textContent).toBe(`Messages ${lastYearsRange}`);
-    expect(recorded.textContent).toBe(`Recorded ${cardTime(now - 60 * 60 * 1000)}`);
-    expect(edited.textContent).toBe(`Edited ${cardTime(now - 5 * 60 * 1000)}`);
-    expect(recorded.textContent).not.toContain("2027");
-    expect(messages.textContent).toContain("2026");
-    const sourceLine = found(within(card).getByText("Client chat").closest("p"), "source line");
-    expect(sourceLine.nextElementSibling).toBe(messages);
-  });
-
-  it("gives screen readers the actor, the source and the exact time as the time's description", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now });
-    open(`/tasks/${mockups}`, cardLog());
-    const time = within(await itemTitled("Started")).getByRole("button", {
-      name: "20 minutes ago",
+    open(`/tasks/${mockups}`, timesLog());
+    const time = within(await itemTitled("Note added")).getByRole("button", {
+      name: "1 hour ago",
     });
-    const description = (time.getAttribute("aria-describedby") ?? "")
-      .split(" ")
-      .map((id) => document.getElementById(id)?.textContent ?? "")
-      .join(" ");
-    for (const part of ["Claude Code", "WhatsApp: Client chat", cardTime(now - 20 * 60 * 1000)])
-      expect(description).toContain(part);
+    await openWith(user, time);
+    const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip.textContent).toBe(fullDate(now - 60 * 60 * 1000));
+    expect(iconsIn(tooltip)).toEqual([]);
+  });
+
+  it("gives an edited note's edited time its own full-date tooltip", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    const user = userEvent.setup();
+    open(`/tasks/${mockups}`, timesLog());
+    const edited = within(await itemTitled("Note added")).getByRole("button", {
+      name: "edited 5 minutes ago",
+    });
+    await user.click(edited);
+    expect((await screen.findByRole("tooltip")).textContent).toBe(fullDate(now - 5 * 60 * 1000));
+  });
+
+  it("shows no actor or source on the page, not even in a time's tooltip", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    const user = userEvent.setup();
+    open(`/tasks/${mockups}`, timesLog());
+    const started = await itemTitled("Started");
+    await user.hover(within(started).getByRole("button", { name: "20 minutes ago" }));
+    await screen.findByRole("tooltip");
+    const text = document.body.textContent ?? "";
+    for (const shown of ["Claude Code", "Client chat", "WhatsApp", "Phone call with Ana"])
+      expect(text).not.toContain(shown);
+    expect(document.querySelector("svg[viewBox='0 0 240 300']")).toBeNull();
   });
 
   it("loads every page of the log", async () => {

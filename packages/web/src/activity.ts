@@ -32,7 +32,6 @@ import { TaskStopped } from "@noteit/domain/task/stop-task.command";
 import type { TaskId } from "@noteit/domain/task/task.id";
 import type { WaitTarget } from "@noteit/domain/task/wait";
 import * as Arr from "effect/Array";
-import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -307,32 +306,6 @@ const cardOf = (event: LoggedEvent, notes: ReadonlyArray<ShownNote>) =>
     ? Arr.findFirst(notes, (note) => note.noteId === event.noteId)
     : Option.none();
 
-export type ActorIcon = "opencode" | "claude" | "copilot" | "cli" | "you" | "agent";
-
-export interface ShownActor {
-  readonly icon: ActorIcon;
-  readonly name: string;
-}
-
-const knownClients: ReadonlyArray<{ readonly registered: string } & ShownActor> = [
-  { registered: "opencode", icon: "opencode", name: "OpenCode" },
-  { registered: "claude code", icon: "claude", name: "Claude Code" },
-  { registered: "copilot", icon: "copilot", name: "Copilot" },
-  { registered: "noteit cli", icon: "cli", name: "noteit CLI" },
-];
-
-export const actorOf = ({ client }: Entry["actor"]): ShownActor => {
-  if (client === null) return { icon: "you", name: "You" };
-  const registered = client.name.toLowerCase();
-  return Arr.findFirst(knownClients, (known) => known.registered === registered).pipe(
-    Option.map(({ icon, name }): ShownActor => ({ icon, name })),
-    Option.getOrElse((): ShownActor => ({
-      icon: "agent",
-      name: client.name === "" ? client.id : client.name,
-    })),
-  );
-};
-
 export const activityLines = (
   entries: ReadonlyArray<Entry>,
   onPage: TaskOnPage,
@@ -388,51 +361,4 @@ export const shownToReach = (
   Option.match(
     Arr.findFirstIndex(lines, (line) => line.note?.noteId === noteId),
     { onNone: () => shown, onSome: (index) => Math.max(shown, index + 1) },
-  );
-
-export interface DateZone {
-  readonly locale: string | undefined;
-  readonly timeZone: string | undefined;
-}
-
-export const cardDateFormat: Intl.DateTimeFormatOptions = {
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-};
-
-const formatterForCard = (
-  shown: ReadonlyArray<DateTime.Utc>,
-  now: number,
-  zone: DateZone,
-): Intl.DateTimeFormat => {
-  const years = new Intl.DateTimeFormat(zone.locale, { year: "numeric", timeZone: zone.timeZone });
-  const thisYear = years.format(now);
-  const allThisYear = Arr.every(
-    shown,
-    (at) => years.format(DateTime.toEpochMillis(at)) === thisYear,
-  );
-  return new Intl.DateTimeFormat(zone.locale, {
-    ...cardDateFormat,
-    timeZone: zone.timeZone,
-    ...(allThisYear ? {} : { year: "numeric" }),
-  });
-};
-
-export const cardTimeOf = (at: DateTime.Utc, now: number, zone: DateZone): string =>
-  formatterForCard([at], now, zone).format(DateTime.toDate(at));
-
-export const cardRangeOf = (
-  citation: { readonly from?: DateTime.Utc; readonly to?: DateTime.Utc },
-  now: number,
-  zone: DateZone,
-): Option.Option<string> =>
-  Option.all([Option.fromUndefinedOr(citation.from), Option.fromUndefinedOr(citation.to)]).pipe(
-    Option.map(([from, to]) =>
-      formatterForCard([from, to], now, zone).formatRange(
-        DateTime.toDate(from),
-        DateTime.toDate(to),
-      ),
-    ),
   );
