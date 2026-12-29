@@ -29,7 +29,6 @@ import {
   type ShownActor,
 } from "@/activity.ts";
 import { relativeTime } from "@/components/entry-time.tsx";
-import { type MarkLabel, markLabel } from "@/components/mark-label.ts";
 import { OpenCodeLogo } from "@/components/opencode-logo.tsx";
 import { TimelineTime } from "@/components/ui/timeline";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -43,8 +42,8 @@ const kinds = {
 } satisfies Record<SourceKind["_tag"], { readonly Icon: TablerIcon; readonly label: string }>;
 
 const tabler = (Icon: TablerIcon) =>
-  function TablerMark(label: MarkLabel) {
-    return <Icon className="size-3 shrink-0" {...label} />;
+  function TablerMark() {
+    return <Icon aria-hidden className="size-3 shrink-0" />;
   };
 
 const actorMarks = {
@@ -54,18 +53,13 @@ const actorMarks = {
   cli: tabler(IconTerminal),
   you: tabler(IconUser),
   agent: tabler(IconRobot),
-} satisfies Record<ActorIcon, (label: MarkLabel) => ReactElement>;
+} satisfies Record<ActorIcon, () => ReactElement>;
 
 const browserZone: DateZone = { locale: undefined, timeZone: undefined };
 
 function ActorMark({ actor }: { actor: ShownActor }) {
   const Mark = actorMarks[actor.icon];
-  return <Mark {...markLabel("")} />;
-}
-
-function ActorAtRest({ actor }: { actor: ShownActor }) {
-  const Icon = actor.icon === "you" ? IconUser : IconRobot;
-  return <Icon className="size-3 shrink-0" {...markLabel(actor.name)} />;
+  return <Mark />;
 }
 
 function DateLine({
@@ -84,12 +78,6 @@ function DateLine({
       {children}
     </p>
   );
-}
-
-function KindIcon({ source }: { source: Entry["source"] }) {
-  if (source?._tag !== "Cited") return null;
-  const { Icon } = kinds[source.kind._tag];
-  return <Icon aria-hidden className="size-3 shrink-0" />;
 }
 
 function SourceLine({
@@ -167,14 +155,14 @@ function DetailsCard({
   );
 }
 
-export function EntryDetails({ line, now }: { line: ActivityLine; now: number }) {
+export function EntryTimes({ line, now }: { line: ActivityLine; now: number }) {
   const { at } = line.entry;
   const editedAt = Option.fromNullishOr(line.note?.editedAt);
   const actor = actorOf(line.entry.actor);
   return (
-    <div
-      data-slot="entry-details"
-      className="col-start-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
+    <span
+      data-slot="entry-times"
+      className="flex shrink-0 items-baseline gap-x-1.5 text-xs text-muted-foreground"
     >
       <Tooltip toggleable>
         <TooltipTrigger
@@ -189,8 +177,6 @@ export function EntryDetails({ line, now }: { line: ActivityLine; now: number })
         </TooltipTrigger>
         <DetailsCard line={line} actor={actor} editedAt={editedAt} now={now} />
       </Tooltip>
-      <ActorAtRest actor={actor} />
-      <KindIcon source={line.entry.source} />
       {Option.match(editedAt, {
         onNone: () => null,
         onSome: (edited) => (
@@ -202,6 +188,6 @@ export function EntryDetails({ line, now }: { line: ActivityLine; now: number })
           </>
         ),
       })}
-    </div>
+    </span>
   );
 }
