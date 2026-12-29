@@ -15,11 +15,12 @@ import type { Provenance } from "@noteit/domain/activity/provenance";
 import { SessionReference } from "@noteit/domain/activity/session-reference";
 import type { SourceKindInput } from "@noteit/domain/source/source-kind";
 import type { Actor } from "@noteit/domain/current-actor.context";
+import { guideVersion } from "@noteit/domain/guide/guide-pages.generated";
 import { GuideIndex, GuidePages } from "@noteit/domain/guide/guide-text";
 import { GuideTopics } from "@noteit/domain/guide/guide-topic";
 import { Noteit, NoteitHandlers } from "@noteit/domain/noteit.model";
 import { noAttachmentFiles } from "@noteit/domain/note/attachment-files.external";
-import { memoryUploadStorage } from "@noteit/domain/note/upload-storage";
+import { memoryUploadStorage, UploadStorage } from "@noteit/domain/note/upload-storage";
 import { PeopleLookupLive } from "@noteit/domain/people-lookup.middleware";
 import { RejectionRecorderLive } from "@noteit/domain/rejection-recorder";
 import {
@@ -42,18 +43,20 @@ import { LegacyProtocolVersion } from "../src/legacy-mcp.ts";
 import { SessionLive } from "../src/session.ts";
 import { planted, sessionSource, task1, website } from "./fixtures.ts";
 
-const World = Layer.mergeAll(
-  SessionLive,
-  PeopleLookupLive,
-  RejectionRecorderLive,
-  SourceLookupLive,
-  HarnessSessionLookupLive,
-  UploadCheckLive,
-).pipe(
-  Layer.provideMerge(Noteit.layer(NoteitHandlers)),
-  Layer.provideMerge(Layer.mergeAll(memoryUploadStorage(), noAttachmentFiles)),
-  Layer.provide(Domain.InMemory),
-);
+const worldWith = (uploads: Layer.Layer<UploadStorage>) =>
+  Layer.mergeAll(
+    SessionLive,
+    PeopleLookupLive,
+    RejectionRecorderLive,
+    SourceLookupLive,
+    HarnessSessionLookupLive,
+    UploadCheckLive,
+  ).pipe(
+    Layer.provideMerge(Noteit.layer(NoteitHandlers)),
+    Layer.provideMerge(Layer.mergeAll(uploads, noAttachmentFiles)),
+    Layer.provide(Domain.InMemory),
+  );
+const World = worldWith(memoryUploadStorage());
 
 const ModernProtocolVersion = "2026-07-28";
 const Endpoint = new URL(McpPath, "http://localhost");
@@ -153,6 +156,17 @@ const callAll = (client: Client, calls: ReadonlyArray<Call>) =>
       }),
     ).pipe(Effect.map(comparable)),
   );
+
+const Reply = Schema.Struct({
+  isError: Schema.Boolean,
+  content: Schema.Tuple([Schema.Struct({ text: Schema.Record(Schema.String, Schema.Unknown) })]),
+  structuredContent: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
+});
+const OutputSchema = Schema.Struct({
+  properties: Schema.Record(Schema.String, Schema.Unknown),
+  required: Schema.Array(Schema.String),
+});
+const firstField = (record: Readonly<Record<string, unknown>>) => Object.entries(record)[0];
 
 const descriptionsIn = (
   schema: unknown,
@@ -269,11 +283,95 @@ describe("the MCP endpoint", () => {
         expect(McpInstructions).toContain(
           DomainAi.toolName({ api: "AgentApi", name: "Guide", operation: "ask" }),
         );
+        expect(McpInstructions).toContain(`guideVersion is ${guideVersion}`);
+        expect(McpInstructions).toContain(
+          "If a reply shows a different one, read topic changes before your next write",
+        );
+        expect(McpInstructions).toContain("If you don't have one, read the guide");
+        expect(McpInstructions).toContain("In scripts, always return guideVersion");
         expect(legacy.guide).toMatchObject({
           isError: false,
           content: [{ type: "text", text: { guide: GuideIndex } }],
         });
       }),
+  );
+
+  it.live(
+    "puts the guide version first in every reply, reads, writes, rejections and Guide alike",
+    () =>
+      Effect.gen(function* () {
+        const calls: ReadonlyArray<Call> = [...scenario, ["Guide", "ask", { input: {} }]];
+        const versioned = ["guideVersion", guideVersion];
+        for (const protocol of [protocols.legacy, protocols.modern]) {
+          const results = yield* inFreshWorld(
+            Effect.flatMap(connect(protocol, anaInAgent), (client) => callAll(client, calls)),
+          );
+          const replies = results.map((result) => {
+            const { isError, content, structuredContent } = Schema.decodeUnknownSync(Reply)(result);
+            return {
+              isError,
+              text: firstField(content[0].text),
+              structured: structuredContent && firstField(structuredContent),
+            };
+          });
+          expect(replies).toEqual(
+            calls.map(([call]) =>
+              call === "SetTaskPriority"
+                ? { isError: true, text: versioned, structured: undefined }
+                : { isError: false, text: versioned, structured: versioned },
+            ),
+          );
+        }
+      }),
+  );
+
+  it.live("declares the guide version first in every tool's reply, as a required string", () =>
+    Effect.gen(function* () {
+      const tools = yield* inFreshWorld(
+        connect(protocols.modern, anaInAgent).pipe(
+          Effect.flatMap((client) => Effect.promise(() => client.listTools())),
+          Effect.map(({ tools }) => tools),
+        ),
+      );
+      const declared = tools.map(({ name, outputSchema }) => {
+        const { properties, required } = Schema.decodeUnknownSync(OutputSchema)(outputSchema);
+        return { name, field: firstField(properties), required: required[0] };
+      });
+      expect(declared).toEqual(
+        tools.map(({ name }) => ({
+          name,
+          field: [
+            "guideVersion",
+            { type: "string", description: expect.stringMatching(/^.{1,100}$/) },
+          ],
+          required: "guideVersion",
+        })),
+      );
+    }),
+  );
+
+  it.live("answers an unexpected server error in plain text, without the guide version", () =>
+    Effect.gen(function* () {
+      const failingUploads = Layer.succeed(UploadStorage, {
+        presignUpload: () => Effect.die("storage is down"),
+        head: () => Effect.succeed(null),
+        discard: () => Effect.void,
+      });
+      const upload = { attachmentId: task1, contentType: "image/png", size: 1024 };
+      const calls: ReadonlyArray<Call> = [
+        ...scenario.slice(0, 3),
+        ["UploadUrl", "ask", { input: { projectId: website, ...upload } }],
+      ];
+      for (const protocol of [protocols.legacy, protocols.modern]) {
+        const results = yield* Effect.flatMap(connect(protocol, anaInAgent), (client) =>
+          callAll(client, calls),
+        ).pipe(Effect.scoped, Effect.provide(worldWith(failingUploads)));
+        expect(results.at(-1)).toMatchObject({
+          isError: true,
+          content: [{ type: "text", text: expect.stringMatching(/internal server error/) }],
+        });
+      }
+    }),
   );
 
   it.live(

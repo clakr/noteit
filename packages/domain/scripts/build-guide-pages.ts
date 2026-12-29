@@ -1,4 +1,6 @@
 import { writeFileSync } from "node:fs";
-import { generatedFile, renderGuidePages } from "./guide-pages.ts";
+import { generatedFile, guideVersionOf, readGuidePages, renderGuidePages } from "./guide-pages.ts";
 
-writeFileSync(generatedFile, renderGuidePages());
+const pages = readGuidePages();
+writeFileSync(generatedFile, renderGuidePages(pages));
+console.log(`guideVersion: ${guideVersionOf(pages)}`);

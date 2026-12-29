@@ -226,6 +226,9 @@ const withoutTimes = (json: string): unknown =>
     key === "at" || key === "expiresAt" || key === "addedAt" ? `<${key}>` : value,
   );
 
+const withoutGuideVersion = (json: string) =>
+  JSON.stringify(JSON.parse(json, (key, value) => (key === "guideVersion" ? undefined : value)));
+
 class FromEarlier {
   constructor(readonly argsOf: (earlier: ReadonlyArray<string>) => object) {}
 }
@@ -251,7 +254,11 @@ const viaMcp = (calls: Calls) =>
       const [content] = result.content;
       if (content?.type !== "text") return yield* Effect.die("Expected a text result.");
       raw.push(content.text);
-      out.push(content.text.startsWith("Invalid") ? content.text : withoutTimes(content.text));
+      out.push(
+        content.text.startsWith("Invalid")
+          ? content.text
+          : withoutTimes(withoutGuideVersion(content.text)),
+      );
     }
     return { names, tools, out, raw };
   }).pipe(Effect.scoped, Effect.provide(World));
@@ -280,7 +287,7 @@ const viaCli = (calls: Calls) =>
     Effect.provide(NodeServices.layer),
   );
 
-it.effect("MCP and the CLI expose the same calls and answer with the same wire JSON", () =>
+it.effect("MCP and the CLI expose the same calls and answer alike but for guideVersion", () =>
   Effect.gen(function* () {
     const mcp = yield* viaMcp(scenario);
     const cli = yield* viaCli(scenario);

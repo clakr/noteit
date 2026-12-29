@@ -9,6 +9,7 @@ import { storyOptions } from "./fixtures.ts";
 
 const story = Story.make(Noteit, storyOptions);
 import { Guide, GuideInput } from "../src/guide/guide.query.ts";
+import { guideVersion } from "../src/guide/guide-pages.generated.ts";
 import { GuideIndex, GuidePages } from "../src/guide/guide-text.ts";
 import { GuideTopics } from "../src/guide/guide-topic.ts";
 
@@ -27,15 +28,46 @@ describe("Guide", () => {
     story(
       Story.query(Guide, { topic: "conventions" }, ({ guide }) => {
         expect(
-          ["`AddToAsk`", "`resolution: notPlanned`", "`parentReady`", "`outcome`"].filter(
-            (name) => !guide.includes(name),
-          ),
+          [
+            "`AddToAsk`",
+            "`resolution: notPlanned`",
+            "`parentReady`",
+            "`outcome`",
+            "`AddReference`",
+          ].filter((name) => !guide.includes(name)),
         ).toEqual([]);
         const pointers = guide
           .split("\n- ")
           .slice(1)
           .map((convention) => convention.match(/Read topic `([^`]+)`/)?.[1] ?? null);
-        expect(pointers).toEqual([null, "people", "tasks", "tasks", "tasks"]);
+        expect(pointers).toEqual([
+          null,
+          "people",
+          "tasks",
+          "tasks",
+          "tasks",
+          null,
+          "relations",
+          "tasks",
+          "references",
+        ]);
+      }),
+    ),
+  );
+
+  it.effect("answers the changes, with the newest entry at the current guide version", () =>
+    story(
+      Story.query(Guide, { topic: "changes" }, ({ guide }) => {
+        const versions = Array.from(
+          guide.matchAll(/^## (.*)$/gm),
+          ([, heading = ""]) => heading.match(/^`([0-9a-f]{8})` \(\d{4}-\d{2}-\d{2}\)$/)?.[1],
+        );
+        expect(versions).not.toContain(undefined);
+        expect(
+          versions[0],
+          "The guide changed. Add an entry at the top of packages/domain/src/guide/pages/changes.md " +
+            "with the guideVersion `pnpm run guide:build` prints, then run it again.",
+        ).toBe(guideVersion);
       }),
     ),
   );
@@ -46,6 +78,15 @@ describe("Guide", () => {
     expect(refused._tag).toBe("Failure");
     const message = String(refused);
     expect(GuideTopics.filter((topic) => !message.includes(`"${topic}"`))).toEqual([]);
+  });
+
+  it("states on the index what to do when a reply shows another guide version", () => {
+    const rule =
+      GuideIndex.split("\n").find((line) => line.startsWith("Every reply over MCP")) ?? "";
+    expect(rule).toContain("starts with `guideVersion`");
+    expect(rule).toContain("a different one, read topic `changes` before your next write");
+    expect(rule).toContain("If you don't have one, read the guide");
+    expect(rule).toContain("In scripts, always return `guideVersion`");
   });
 
   it("keeps the index within 10,000 characters, and each topic page within 12,000", () => {
