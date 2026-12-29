@@ -9,6 +9,7 @@ import { AddBlocker, BlockerAdded, BlocksCycle } from "../src/task/add-blocker.c
 import { TaskActivityLog } from "../src/activity/task-activity-log.query.ts";
 import { CompleteTask, TaskCompleted } from "../src/task/complete-task.command.ts";
 import { TaskCreated } from "../src/task/create-task.command.ts";
+import { CompletionCycle } from "../src/task/completion-cycle.rejection.ts";
 import { ForceNeedsReason } from "../src/task/force-needs-reason.rejection.ts";
 import { NoSuchTask } from "../src/task/no-such-task.rejection.ts";
 import { TaskReopened } from "../src/task/reopen-task.command.ts";
@@ -46,14 +47,14 @@ const at = { spaceId: ana, projectId: website };
 const onBuild = { ...at, taskId: buildTask };
 const actor = anaInClaudeCode;
 
-const created = (taskId: TaskId) =>
+const created = (taskId: TaskId, parentId: TaskId | null = null) =>
   new TaskCreated({
     ...cites,
     taskId,
     title: taskId,
     description: "",
     sectionId: null,
-    parentId: null,
+    parentId,
     actor,
   });
 
@@ -213,6 +214,138 @@ describe("AddBlocker", () => {
       citing,
       Story.when(new AddBlocker({ ...cites, ...at, taskId: buildTask, blockerId: designTask })),
       Story.rejected(new NoAccess({ spaceId: ana, yourUserId: ben })),
+    ),
+  );
+});
+
+describe("AddBlocker in a loop of blockers and subtasks", () => {
+  const given = (...events: ReadonlyArray<TaskCreated | BlockerAdded | TaskCompleted>) =>
+    [
+      Story.given(anasWebsite, websiteCreated, ...events),
+      Story.provide(CurrentActor, actor),
+      citing,
+    ] as const;
+
+  it.effect("rejects a subtask blocked by its parent, naming the loop", () =>
+    story(
+      ...given(created(launchTask), created(buildTask, launchTask)),
+      Story.when(new AddBlocker({ ...cites, ...at, taskId: buildTask, blockerId: launchTask })),
+      Story.rejected(
+        new CompletionCycle({
+          taskId: buildTask,
+          cycle: [
+            { taskId: buildTask, needs: "blocker" },
+            { taskId: launchTask, needs: "subtask" },
+          ],
+        }),
+      ),
+      Story.then(anasWebsite),
+    ),
+  );
+
+  it.effect("records nothing for a blocker the task already has inside a stored loop", () =>
+    story(
+      ...given(
+        created(launchTask),
+        created(buildTask, launchTask),
+        new BlockerAdded({ ...cites, taskId: buildTask, blockerId: launchTask, actor }),
+      ),
+      Story.when(new AddBlocker({ ...cites, ...at, taskId: buildTask, blockerId: launchTask })),
+      Story.then(anasWebsite),
+    ),
+  );
+
+  it.effect("rejects a subtask blocked by a task further up its parent chain", () =>
+    story(
+      ...given(created(launchTask), created(buildTask, launchTask), created(designTask, buildTask)),
+      Story.when(new AddBlocker({ ...cites, ...at, taskId: designTask, blockerId: launchTask })),
+      Story.rejected(
+        new CompletionCycle({
+          taskId: designTask,
+          cycle: [
+            { taskId: designTask, needs: "blocker" },
+            { taskId: launchTask, needs: "subtask" },
+            { taskId: buildTask, needs: "subtask" },
+          ],
+        }),
+      ),
+      Story.then(anasWebsite),
+    ),
+  );
+
+  it.effect("rejects a subtask blocked by a task its parent blocks", () =>
+    story(
+      ...given(
+        created(launchTask),
+        created(buildTask),
+        created(designTask, buildTask),
+        new BlockerAdded({ ...cites, taskId: launchTask, blockerId: buildTask, actor }),
+      ),
+      Story.when(new AddBlocker({ ...cites, ...at, taskId: designTask, blockerId: launchTask })),
+      Story.rejected(
+        new CompletionCycle({
+          taskId: designTask,
+          cycle: [
+            { taskId: designTask, needs: "blocker" },
+            { taskId: launchTask, needs: "blocker" },
+            { taskId: buildTask, needs: "subtask" },
+          ],
+        }),
+      ),
+      Story.then(anasWebsite),
+    ),
+  );
+
+  it.effect("counts completed tasks in the loop", () =>
+    story(
+      ...given(
+        created(launchTask),
+        created(buildTask),
+        created(designTask, buildTask),
+        new BlockerAdded({ ...cites, taskId: launchTask, blockerId: buildTask, actor }),
+        new TaskCompleted({ resolution: "done", ...cites, taskId: launchTask, actor }),
+      ),
+      Story.when(new AddBlocker({ ...cites, ...at, taskId: designTask, blockerId: launchTask })),
+      Story.rejected(
+        new CompletionCycle({
+          taskId: designTask,
+          cycle: [
+            { taskId: designTask, needs: "blocker" },
+            { taskId: launchTask, needs: "blocker" },
+            { taskId: buildTask, needs: "subtask" },
+          ],
+        }),
+      ),
+    ),
+  );
+
+  it.effect("still rejects a loop made only of blockers with BlocksCycle", () =>
+    story(
+      ...given(
+        created(launchTask),
+        created(buildTask, launchTask),
+        new BlockerAdded({ ...cites, taskId: launchTask, blockerId: buildTask, actor }),
+      ),
+      Story.when(new AddBlocker({ ...cites, ...at, taskId: buildTask, blockerId: launchTask })),
+      Story.rejected(
+        new BlocksCycle({
+          taskId: buildTask,
+          blockerId: launchTask,
+          cycle: [buildTask, launchTask],
+        }),
+      ),
+      Story.then(anasWebsite),
+    ),
+  );
+
+  it.effect("accepts a parent blocked by its own subtask", () =>
+    story(
+      ...given(created(launchTask), created(buildTask, launchTask)),
+      Story.when(new AddBlocker({ ...cites, ...at, taskId: launchTask, blockerId: buildTask })),
+      Story.then(
+        anasWebsite,
+        new BlockerAdded({ ...cites, taskId: launchTask, blockerId: buildTask, actor }),
+      ),
     ),
   );
 });

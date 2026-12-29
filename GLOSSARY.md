@@ -176,6 +176,10 @@ _Avoid_: Split from, raised after, replaces, parent effort
 A context-only relation between two tasks with no ordering, which may cross projects.
 _Avoid_: See also, linked task
 
+**Completion cycle**:
+A loop of blockers and subtasks in which each task has to complete before another, so none can complete without a forced override: a parent can't complete before its subtasks, nor a task before its blockers. A write that would make one is rejected, and completed tasks count.
+_Avoid_: Deadlock, circular dependency
+
 **Connections**:
 Everything that ties a task to other tasks and people: its parent chain, sibling tasks, subtasks and relations. Requested by is not a connection.
 _Avoid_: Family, links, graph

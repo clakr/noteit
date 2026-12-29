@@ -5,6 +5,7 @@ import { Actor } from "../current-actor.context.ts";
 import { NoAccess } from "../project/no-access.rejection.ts";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
 import { InProject } from "../project/project.id.ts";
+import { CompletionCycle } from "./completion-cycle.rejection.ts";
 import { LateNote } from "./late-note.ts";
 import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import { toolDescription } from "../tool-description.ts";
@@ -47,6 +48,7 @@ export class AddBlocker extends Domain.Command(
       TaskNotInProject,
       RelatedToItself,
       BlocksCycle,
+      CompletionCycle,
       ...CitationRejections,
     ],
   },

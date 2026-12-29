@@ -64,6 +64,7 @@ import {
   WaitingOnCleared,
 } from "../task/clear-waiting-on.command.ts";
 import { CompleteTask, TaskCompleted } from "../task/complete-task.command.ts";
+import { CompletionCycle, type CompletionStep } from "../task/completion-cycle.rejection.ts";
 import { CreateTask, TaskAlreadyExists, TaskCreated } from "../task/create-task.command.ts";
 import { EditTask, TaskDescriptionEdited, TaskRetitled } from "../task/edit-task.command.ts";
 import { FollowUp } from "../task/follow-up.ts";
@@ -290,21 +291,37 @@ const otherTaskIn = Effect.fnUntraced(function* (
   return other;
 });
 
-const blockingPath = (
+interface Needed {
+  readonly taskId: TaskId;
+  readonly needs: CompletionStep["needs"];
+}
+
+type NeededBy = (project: Active, taskId: TaskId) => ReadonlyArray<Needed>;
+
+const blockersOf: NeededBy = (project, taskId) =>
+  (findTask(project, taskId)?.blockedBy ?? []).map((id) => ({ taskId: id, needs: "blocker" }));
+
+const blockersAndSubtasksOf: NeededBy = (project, taskId) => [
+  ...blockersOf(project, taskId),
+  ...project.tasks
+    .filter((task) => task.parentId === taskId)
+    .map((task): Needed => ({ taskId: task.taskId, needs: "subtask" })),
+];
+
+const completionPath = (
   project: Active,
   from: TaskId,
   to: TaskId,
-): ReadonlyArray<TaskId> | undefined => {
+  neededBy: NeededBy,
+): Option.Option<ReadonlyArray<CompletionStep>> => {
   const seen = new Set<TaskId>();
-  const walk = (at: TaskId): ReadonlyArray<TaskId> | undefined => {
-    if (at === to) return [at];
-    if (seen.has(at)) return undefined;
+  const walk = (at: TaskId): Option.Option<ReadonlyArray<CompletionStep>> => {
+    if (at === to) return Option.some([]);
+    if (seen.has(at)) return Option.none();
     seen.add(at);
-    for (const blocker of findTask(project, at)?.blockedBy ?? []) {
-      const rest = walk(blocker);
-      if (rest !== undefined) return [at, ...rest];
-    }
-    return undefined;
+    return Arr.findFirst(neededBy(project, at), (next) =>
+      Option.map(walk(next.taskId), (rest) => [{ taskId: at, needs: next.needs }, ...rest]),
+    );
   };
   return walk(from);
 };
@@ -640,6 +657,14 @@ export class Project extends Domain.Aggregate("Project", {
       if (parentId !== null && isSelfOrAncestor(project, cmd.taskId, parentId))
         return yield* new TaskUnderItself({ taskId: cmd.taskId, parentId });
       if (sectionId === task.sectionId && parentId === task.parentId) return [];
+      if (parentId !== null && parentId !== task.parentId) {
+        const mixedPath = completionPath(project, cmd.taskId, parentId, blockersAndSubtasksOf);
+        if (Option.isSome(mixedPath))
+          return yield* new CompletionCycle({
+            taskId: cmd.taskId,
+            cycle: [...mixedPath.value, { taskId: parentId, needs: "subtask" }],
+          });
+      }
       const attributed = yield* attribution(cmd);
       return [
         new TaskMoved({ taskId: cmd.taskId, sectionId, parentId, ...attributed }),
@@ -803,14 +828,20 @@ export class Project extends Domain.Aggregate("Project", {
       const project = yield* activeProject(state, cmd);
       const task = yield* changeableTask(project, cmd.taskId);
       const blocker = yield* otherTaskIn(project, cmd, cmd.blockerId);
-      const cycle = blockingPath(project, cmd.blockerId, cmd.taskId);
-      if (cycle !== undefined)
+      if (task.blockedBy.includes(cmd.blockerId)) return [];
+      const blockersPath = completionPath(project, cmd.blockerId, cmd.taskId, blockersOf);
+      if (Option.isSome(blockersPath))
         return yield* new BlocksCycle({
           taskId: cmd.taskId,
           blockerId: cmd.blockerId,
-          cycle: cycle.toReversed(),
+          cycle: [cmd.taskId, ...blockersPath.value.map((step) => step.taskId).toReversed()],
         });
-      if (task.blockedBy.includes(cmd.blockerId)) return [];
+      const mixedPath = completionPath(project, cmd.blockerId, cmd.taskId, blockersAndSubtasksOf);
+      if (Option.isSome(mixedPath))
+        return yield* new CompletionCycle({
+          taskId: cmd.taskId,
+          cycle: [{ taskId: cmd.taskId, needs: "blocker" }, ...mixedPath.value],
+        });
       return [
         new BlockerAdded({
           taskId: cmd.taskId,

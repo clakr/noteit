@@ -8,7 +8,9 @@ import { NoAccess } from "../src/project/no-access.rejection.ts";
 import { NoSuchProject } from "../src/project/no-such-project.rejection.ts";
 import { NoSuchSection } from "../src/project/no-such-section.rejection.ts";
 import { SectionId } from "../src/project/section.id.ts";
+import { BlockerAdded } from "../src/task/add-blocker.command.ts";
 import { CompleteTask, TaskCompleted } from "../src/task/complete-task.command.ts";
+import { CompletionCycle } from "../src/task/completion-cycle.rejection.ts";
 import { CreateTask, TaskAlreadyExists, TaskCreated } from "../src/task/create-task.command.ts";
 import { EditTask, TaskDescriptionEdited, TaskRetitled } from "../src/task/edit-task.command.ts";
 import { MoveTask, TaskMoved, TaskUnderItself } from "../src/task/move-task.command.ts";
@@ -338,6 +340,96 @@ describe("MoveTask", () => {
       Story.when(new MoveTask({ ...cites, ...at, taskId: homepage, parentId: heroCopy })),
       Story.rejected(new TaskUnderItself({ taskId: homepage, parentId: heroCopy })),
       Story.then(anasWebsite),
+    ),
+  );
+
+  it.effect("rejects a move that closes a loop of blockers and subtasks, naming the loop", () =>
+    story(
+      Story.given(
+        anasWebsite,
+        ...website_,
+        created(hero),
+        new BlockerAdded({ ...cites, taskId: hero, blockerId: homepage, actor }),
+      ),
+      Story.provide(CurrentActor, actor),
+      citing,
+      Story.when(new MoveTask({ ...cites, ...at, taskId: hero, parentId: homepage })),
+      Story.rejected(
+        new CompletionCycle({
+          taskId: hero,
+          cycle: [
+            { taskId: hero, needs: "blocker" },
+            { taskId: homepage, needs: "subtask" },
+          ],
+        }),
+      ),
+      Story.then(anasWebsite),
+    ),
+  );
+
+  it.effect("moves a task inside a stored loop to another section, or to the top level", () =>
+    story(
+      Story.given(
+        anasWebsite,
+        ...website_,
+        created(hero, { parentId: homepage }),
+        new BlockerAdded({ ...cites, taskId: hero, blockerId: homepage, actor }),
+      ),
+      Story.provide(CurrentActor, actor),
+      citing,
+      Story.when(new MoveTask({ ...cites, ...at, taskId: hero, sectionId: buildSection })),
+      Story.then(
+        anasWebsite,
+        new TaskMoved({
+          ...cites,
+          taskId: hero,
+          sectionId: buildSection,
+          parentId: homepage,
+          actor,
+        }),
+      ),
+      Story.when(new MoveTask({ ...cites, ...at, taskId: hero, parentId: null })),
+      Story.then(
+        anasWebsite,
+        new TaskMoved({ ...cites, taskId: hero, sectionId: buildSection, parentId: null, actor }),
+      ),
+    ),
+  );
+
+  it.effect("moves a task inside a stored loop under a parent outside the loop", () =>
+    story(
+      Story.given(
+        anasWebsite,
+        ...website_,
+        created(hero, { parentId: homepage }),
+        created(footer),
+        new BlockerAdded({ ...cites, taskId: hero, blockerId: homepage, actor }),
+      ),
+      Story.provide(CurrentActor, actor),
+      citing,
+      Story.when(new MoveTask({ ...cites, ...at, taskId: homepage, parentId: footer })),
+      Story.then(
+        anasWebsite,
+        new TaskMoved({ ...cites, taskId: homepage, sectionId: null, parentId: footer, actor }),
+      ),
+    ),
+  );
+
+  it.effect("moves a task under a task it blocks", () =>
+    story(
+      Story.given(
+        anasWebsite,
+        ...website_,
+        created(hero),
+        new BlockerAdded({ ...cites, taskId: homepage, blockerId: hero, actor }),
+      ),
+      Story.provide(CurrentActor, actor),
+      citing,
+      Story.when(new MoveTask({ ...cites, ...at, taskId: hero, parentId: homepage })),
+      Story.then(
+        anasWebsite,
+        new TaskMoved({ ...cites, taskId: hero, sectionId: null, parentId: homepage, actor }),
+      ),
     ),
   );
 

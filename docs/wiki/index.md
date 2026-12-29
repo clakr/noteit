@@ -37,6 +37,7 @@ The chief of staff's memory. These pages are a historical record: every claim is
 - [Guide version and the changes topic (2026-12-29)](guide-version-2026-12-29.md): #171; a `guideVersion` in every MCP reply, a `changes` topic with an entry per version, four more conventions, and how to change the guide.
 - [ProjectOutline: leave out completed tasks (2026-12-29)](leave-out-completed-2026-12-29.md): #172; `leaveOutCompleted` and `completedLeftOut`, why a missing task id means completed, and when agents need completed tasks.
 - [Short task ids (2026-12-29)](short-task-ids-2026-12-29.md): #173; how the lookup, `ManyTasksMatch` and `/tasks/<short id>` work, and why the input isn't a union.
+- [Loops of blockers and subtasks (2026-12-29)](completion-cycle-2026-12-29.md): #174; what `CompletionCycle` rejects, how `AddBlocker` and `MoveTask` check for it, and how it shares a walk with `BlocksCycle`.
 - [Copy task (2026-12-26)](copy-task-2026-12-26.md): the task page copies the title, project name and both ids instead of a bare task id.
 - [Refetch on focus (2026-12-26)](refetch-on-focus-2026-12-26.md): the web app reads again when its window gets focus back, not only when its tab becomes visible.
 
