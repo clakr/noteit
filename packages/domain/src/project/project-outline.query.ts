@@ -1,4 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { PersonId } from "../people/person.id.ts";
@@ -39,28 +40,39 @@ export const Outline = Schema.Struct({
       resolution: Schema.NullOr(Resolution),
     }),
   ),
+  completedLeftOut: Schema.Int,
 });
 
 export class ProjectOutline extends Domain.Query(
   "ProjectOutline",
   {
-    input: { projectId: ProjectId },
+    input: {
+      projectId: ProjectId,
+      leaveOutCompleted: Schema.optionalKey(
+        Schema.Boolean.annotate({
+          description:
+            "true to leave completed tasks out of tasks. completedLeftOut then counts them.",
+        }),
+      ),
+    },
     success: Outline,
     middleware: [Session],
     rejects: [NoSuchProject],
   },
   {
     description: toolDescription(
-      "A project's structure: its name, its sections in order, and every task, completed ones too, in the order they were created. " +
+      "A project's structure: its name, its sections in order, and its tasks in the order they were created, completed ones too unless you send leaveOutCompleted: true. " +
+        "Send it unless you need completed tasks. completedLeftOut says how many were left out, 0 when none were. " +
+        "When some were, a task id from the same project that isn't in tasks, such as in blockedBy or parentId, is a completed task. " +
         "Tasks are flat: a subtask names its parent in parentId. Each task lists its requestedBy people, the people it has a question still toAsk, what it is waitingOn, the tasks it is blockedBy (completed ones too), " +
         "the tasks it is a followUpOf, the tasks it relatesTo (with their projectId), revisitOn, the day to check a completed task again, and resolution, how a completed task ended (both null unless completed). " +
         "Use it to find the ids of sections and tasks. " +
-        "It answers { project, sections, tasks }: project is { id, name }; sections are { id, name }; each task is " +
+        "It answers { project, sections, tasks, completedLeftOut }: project is { id, name }; sections are { id, name }; each task is " +
         "{ id, title, status, priority, sectionId, parentId, requestedBy, toAsk, waitingOn, blockedBy, followUpOf, relatesTo, revisitOn, resolution }. " +
         "requestedBy and toAsk list person ids; waitingOn lists { on, followUpOn }; followUpOf lists { taskId, kind }; relatesTo lists { projectId, taskId }. " +
         "Descriptions aren't included.",
       "projects",
-      { projectId: "<project id>" },
+      { projectId: "<project id>", leaveOutCompleted: true },
     ),
   },
 ) {}
@@ -68,15 +80,18 @@ export class ProjectOutline extends Domain.Query(
 export const ProjectOutlineLive = ProjectOutline.toLayer(
   Effect.gen(function* () {
     const readProject = yield* projectReader;
-    return Effect.fn(function* ({ projectId }) {
+    return Effect.fn(function* ({ projectId, leaveOutCompleted = false }) {
       const { project } = yield* readProject(projectId);
+      const tasks = leaveOutCompleted
+        ? Arr.filter(project.tasks, (task) => task.status !== "completed")
+        : project.tasks;
       return {
         project: { id: projectId, name: project.name },
         sections: project.sections.map((section) => ({
           id: section.sectionId,
           name: section.name,
         })),
-        tasks: project.tasks.map((task) => {
+        tasks: tasks.map((task) => {
           const completion = completionOf(task);
           return {
             id: task.taskId,
@@ -95,6 +110,7 @@ export const ProjectOutlineLive = ProjectOutline.toLayer(
             resolution: completion?.resolution ?? null,
           };
         }),
+        completedLeftOut: project.tasks.length - tasks.length,
       };
     });
   }),

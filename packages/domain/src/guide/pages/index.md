@@ -8,14 +8,14 @@ noteit holds a user's projects, people and sources. A project has sections (for 
 
 ## Arguments nest under `input`
 
-Every call takes its arguments inside an `input` object, never at the top level.
+Every call takes its arguments in an `input` object, never at the top level.
 
 - **MCP:** call the tool with `{ "input": { ... } }`. Tools are named `AgentApi_<Call>_send` for commands and `AgentApi_<Call>_ask` for queries, such as `AgentApi_CreateTask_send` and `AgentApi_ListProjects_ask`.
-- **CLI:** each call is a kebab-case subcommand of `noteit api`. Give the arguments as flags (`--space-id`, `--task-id`) or as one JSON object, also nested under `input`: `--json '{"input":{ ... }}'`. `noteit attach`, which uploads local files and attaches them in one step, takes flags only: read topic `notes`.
+- **CLI:** each call is a kebab-case subcommand of `noteit api`. Give arguments as flags (`--space-id`, `--task-id`) or as one JSON object, also nested under `input`: `--json '{"input":{ ... }}'`. `noteit attach`, which uploads local files and attaches them in one step, takes flags only: read topic `notes`.
 - A call with no arguments still needs the empty `input`. With the CLI, `who-am-i` only works as `noteit api who-am-i --json '{"input":{}}'`.
 
 ```sh
-noteit login --url <server url>                 # once per machine; opens the browser
+noteit login --url <server url>  # once per machine; opens the browser
 noteit api guide --json '{"input":{}}' | jq -r .guide
 noteit api guide --topic sources | jq -r .guide
 noteit api who-am-i --json '{"input":{}}'
@@ -23,14 +23,14 @@ noteit api create-task --json '{"input":{"spaceId":"<your userId>","projectId":"
 noteit api create-task --space-id <your userId> --project-id <project id> --task-id <new id> --title "Write the homepage copy" --source '{"sourceId":"<source id>"}'
 ```
 
-The CLI prints the reply as JSON on stdout, and a rejection as JSON on stderr, exiting with code 1.
+The CLI prints the reply as JSON on stdout, or a rejection as JSON on stderr with exit code 1.
 
 ## Start here
 
-1. Call `WhoAmI`. Its `userId` is your space's id: pass it as `spaceId` to every write. You can only use your own space. Its `profile`, when there is one, has the user's display name, to address them by: `{ name, handle, email, avatarUrl }`, copied from your login provider each time you sign in. `handle` is their username there, `email` their public email there, `null` when they keep it private, and `avatarUrl` is `null` when the provider gave no image. A user who last signed in before profiles were added has none; one from before handles and emails has a profile without them.
+1. Call `WhoAmI`. Its `userId` is your space's id: pass it as `spaceId` to every write. You can only use your own space. Its `profile`, when there is one, has the user's display name, to address them by: `{ name, handle, email, avatarUrl }`, copied from your login provider at each sign-in. `handle` is their username there, `email` their public email there, `null` when they keep it private, and `avatarUrl` is `null` when the provider gave no image. A user who last signed in before profiles were added has none; one from before handles and emails has a profile without them.
 2. Create the source for this harness session with `CreateSource`, unless `ListSources` already has it: kind `session` when the user tells you what to do, `agent` when you act on your own. Every write cites a source: see "Say why".
 3. Call `ListProjects` to find a request's project, or `CreateProject` to start one.
-4. Call `ProjectOutline` to see its sections and tasks, with their ids.
+4. Call `ProjectOutline` to see its sections and tasks, with their ids. Send `leaveOutCompleted: true` unless you need completed tasks.
 5. Before working on a task, call `TaskContext` on it to catch up in one read: read topic `catch-up`.
 
 ## Ids and retries
@@ -45,8 +45,8 @@ To retry a create safely, resend the same `commandId` (the `--command-id` flag, 
 
 Every write (every call but a query) takes these fields in `input`, which land in the activity log:
 
-- `source`: required. The source the write came from, as `{ "sourceId": "<source id>" }`. Read topic `sources` for which one to cite.
-- `reason`: optional. Why you're making the write, when it isn't obvious from the change itself.
+- `source`: required. Where the write came from, as `{ "sourceId": "<source id>" }`. Read topic `sources` for which one to cite.
+- `reason`: optional. Why you're making the write, when it isn't obvious from the change.
 - `session`: optional. Your session reference, `{ "harness": "<harness name>", "sessionId": "<session id>", "parentSessionId": "<parent session id>" }`. It says who made the write; `source` says where it came from. `parentSessionId` is optional: as a subagent, send the id of the session that started you.
 
 A write with no `session` gets one filled: from the CLI inside OpenCode (`{ "harness": "opencode", "sessionId": "<OpenCode session id>" }`), else from the `harness` and `sessionId` of a cited `session` or `agent` source. Other kinds fill nothing; `parentSessionId` is never filled. A `session` you send, with `--session`, in `--json` or over MCP, replaces it whole, so a subagent sends its own whole session, with `parentSessionId`.
@@ -55,7 +55,7 @@ A write with no `session` gets one filled: from the CLI inside OpenCode (`{ "har
 
 Cite the source the instruction came from:
 
-- A task you made from chat messages cites the chat, with `from` and `to`: the first and last message it came from, as ISO-8601 UTC date-times, such as `{ "sourceId": "<chat id>", "from": "2027-06-02T10:15:00Z", "to": "2027-06-02T10:40:00Z" }`. Cite only the messages the task came from, not the whole read. Send both or neither; for one message they may be equal. Only a `whatsapp` source takes them.
+- A task you made from chat messages cites the chat, with `from` and `to`: the first and last message it came from, as ISO-8601 UTC date-times, such as `{ "sourceId": "<chat id>", "from": "2027-06-02T10:15:00Z", "to": "2027-06-02T10:40:00Z" }`. Cite only the messages it came from, not the whole read. Send both or neither; for one message they may be equal. Only a `whatsapp` source takes them.
 - A write from a meeting or something the user relayed cites that `meeting` or `relayed` source.
 - A write the user asked for in this session cites your `session` source; one you decided on yourself, your `agent` source.
 
@@ -65,7 +65,7 @@ noteit api start-task --space-id <your userId> --project-id <project id> --task-
   --reason "Unblocked by the design review" --session '{"harness":"<harness name>","sessionId":"<session id>"}'
 ```
 
-The activity log, `GetSource` and `GetProjectReads` show each `source` with the source's name and kind now:
+The activity log, `GetSource` and `GetProjectReads` show each `source` with its name and kind now:
 
 - `{ "_tag": "Cited", sourceId, name, kind, from?, to? }` for a cited source. After `ChangeSourceKind`, older writes show the new kind too.
 - `{ "_tag": "Missing", sourceId, from?, to? }` for a rejected write that cited a source not in your space.
@@ -75,7 +75,7 @@ The activity log, `GetSource` and `GetProjectReads` show each `source` with the 
 
 Call `Guide` with a `topic` to read its page: `{ "input": { "topic": "sources" } }`.
 
-Every write takes `spaceId` and no read does, project reads and writes about a project take `projectId`, and writes take `source` (see "Say why"), optional only on `CreateSource`, `LinkSourceToProject`, `UnlinkSourceFromProject`, `LinkSourceToPerson`, `UnlinkSourceFromPerson` and `ChangeSourceKind`. Each topic's page lists its calls, each with its other required fields.
+Every write takes `spaceId` and no read does, project reads and writes about a project take `projectId`, and writes take `source` (see "Say why"), optional only on `CreateSource`, `LinkSourceToProject`, `UnlinkSourceFromProject`, `LinkSourceToPerson`, `UnlinkSourceFromPerson` and `ChangeSourceKind`. Each topic's page lists its calls with their other required fields.
 
 - `projects`: before creating or renaming a project or a section, or finding a project and its tasks. Calls: `CreateProject`, `RenameProject`, `CreateSection`, `RenameSection`, `ReorderSections`, `ListProjects`, `ProjectOutline`.
 - `tasks`: before creating, changing, starting, stopping, completing or reopening a task, setting its priority or revisit date, working with subtasks. Calls: `CreateTask`, `EditTask`, `MoveTask`, `StartTask`, `StopTask`, `CompleteTask`, `ReopenTask`, `SetRevisit`, `SetTaskPriority`, `RevisitsDue`, `UntriagedTasks`.

@@ -35,6 +35,7 @@ The chief of staff's memory. These pages are a historical record: every claim is
 - [Notes in the activity timeline (2026-12-28)](notes-in-activity-2026-12-28.md): #156; notes show as cards in Activity, newest first and paged, with replaced notes collapsed and "Note replaced" links that jump to a card.
 - [Lighter activity rows and the Details pane (2026-12-29)](lighter-activity-rows-2026-12-29.md): #161; the actor as an icon with a toggletip, the reason on its own line, cited sources as chips with their kind and range, and Requested by at the top of the side pane, renamed Details.
 - [Guide version and the changes topic (2026-12-29)](guide-version-2026-12-29.md): #171; a `guideVersion` in every MCP reply, a `changes` topic with an entry per version, four more conventions, and how to change the guide.
+- [ProjectOutline: leave out completed tasks (2026-12-29)](leave-out-completed-2026-12-29.md): #172; `leaveOutCompleted` and `completedLeftOut`, why a missing task id means completed, and when agents need completed tasks.
 - [Copy task (2026-12-26)](copy-task-2026-12-26.md): the task page copies the title, project name and both ids instead of a bare task id.
 - [Refetch on focus (2026-12-26)](refetch-on-focus-2026-12-26.md): the web app reads again when its window gets focus back, not only when its tab becomes visible.
 

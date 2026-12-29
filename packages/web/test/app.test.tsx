@@ -248,6 +248,7 @@ const fakeReads = (overrides: Partial<NoteitReads> = {}): NoteitReads => {
           outlineTask(releaseNotes, "Write release notes", "open", null, ship),
           outlineTask(venue, "Book the venue", "completed", launch, null),
         ],
+        completedLeftOut: 0,
       }),
     TaskContext: () =>
       Effect.succeed(
@@ -591,7 +592,12 @@ describe("sidebar tasks", () => {
   const withTasks = (tasks: ReadonlyArray<(typeof Outline.Type)["tasks"][number]>) =>
     fakeReads({
       ProjectOutline: () =>
-        Effect.succeed({ project: { id: website, name: "Website" }, sections: [], tasks }),
+        Effect.succeed({
+          project: { id: website, name: "Website" },
+          sections: [],
+          tasks,
+          completedLeftOut: 0,
+        }),
       TaskContext: ({ taskId }) => {
         const context = mockupsContext("", []);
         const opened = tasks.find((task) => task.id === taskId);
@@ -1517,7 +1523,12 @@ describe("project tree", () => {
       `/projects/${website}`,
       fakeReads({
         ProjectOutline: () =>
-          Effect.succeed({ project: { id: website, name: "Website" }, sections: [], tasks: [] }),
+          Effect.succeed({
+            project: { id: website, name: "Website" },
+            sections: [],
+            tasks: [],
+            completedLeftOut: 0,
+          }),
       }),
     );
     expect(await screen.findByText("No sections or tasks yet")).toBeTruthy();
@@ -1536,6 +1547,7 @@ describe("project tree", () => {
               project: { id: website, name: "Website" },
               sections: [],
               tasks: [outlineTask(mockups, "Ship mockups", "completed", null, null)],
+              completedLeftOut: 0,
             }),
         })}
       />,
@@ -1584,6 +1596,7 @@ describe("project tree order", () => {
       numberedTask(12, "Font C", { parentId: fonts, status: "in progress" }),
       numberedTask(13, "Font D", { parentId: fonts, status: "completed" }),
     ],
+    completedLeftOut: 0,
   };
   const reads = fakeReads({ ProjectOutline: () => Effect.succeed(outline) });
   const rows = () =>
@@ -1656,6 +1669,7 @@ describe("project tree markers", () => {
             waitingOn: waitingOnReply,
           }),
         ],
+        completedLeftOut: 0,
       }),
   });
   const icons = (title: string) =>
@@ -1878,6 +1892,7 @@ describe("task page", () => {
           project: { id: website, name: "Website" },
           sections: [],
           tasks: outlineTasks,
+          completedLeftOut: 0,
         }),
     });
     const subtasks = within((await pane()).getByRole("list", { name: "Subtasks" }));

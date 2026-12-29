@@ -803,6 +803,34 @@ it.effect(
     }),
 );
 
+it.effect("leaves completed tasks out of ProjectOutline alike over MCP and the CLI", () =>
+  Effect.gen(function* () {
+    const calls: Calls = [
+      ...setup,
+      ["CreateTask", { input: { source, ...at, taskId: task2, title: "Launch" } }],
+      ["AddBlocker", { input: { source, ...at, taskId: task2, blockerId: task1 } }],
+      ["CompleteTask", { input: { source, ...at, taskId: task1 } }],
+      ["ProjectOutline", { input: { ...ofWebsite, leaveOutCompleted: true } }],
+      ["ProjectOutline", { input: ofWebsite }],
+    ];
+    const mcp = yield* viaMcp(calls);
+    const cli = yield* viaCli(calls);
+    const [leftOut, everyTask] = mcp.out.slice(-2);
+    expect(leftOut).toMatchObject({
+      tasks: [{ id: task2, title: "Launch", status: "open", blockedBy: [task1] }],
+      completedLeftOut: 1,
+    });
+    expect(everyTask).toMatchObject({
+      tasks: [
+        { id: task1, status: "completed" },
+        { id: task2, status: "open" },
+      ],
+      completedLeftOut: 0,
+    });
+    expect(cli.out).toEqual(mcp.out);
+  }),
+);
+
 it.effect("answers a strong write once Day has it, and lists the write in Day and ActiveDays", () =>
   Effect.gen(function* () {
     const calls: Calls = [
