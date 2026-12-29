@@ -61,9 +61,9 @@ export class ProjectOutline extends Domain.Query(
   },
   {
     description: toolDescription(
-      "A project's structure: its name, its sections in order, and every task, completed ones too, in the order they were created. " +
-        "Send leaveOutCompleted: true to leave completed tasks out, unless you need them. completedLeftOut says how many were left out, 0 when none were. " +
-        "When some were, an id from the same project that isn't in tasks, such as in blockedBy or parentId, is a completed task. " +
+      "A project's structure: its name, its sections in order, and its tasks in the order they were created, completed ones too unless you send leaveOutCompleted: true. " +
+        "Send it unless you need completed tasks. completedLeftOut says how many were left out, 0 when none were. " +
+        "When some were, a task id from the same project that isn't in tasks, such as in blockedBy or parentId, is a completed task. " +
         "Tasks are flat: a subtask names its parent in parentId. Each task lists its requestedBy people, the people it has a question still toAsk, what it is waitingOn, the tasks it is blockedBy (completed ones too), " +
         "the tasks it is a followUpOf, the tasks it relatesTo (with their projectId), revisitOn, the day to check a completed task again, and resolution, how a completed task ended (both null unless completed). " +
         "Use it to find the ids of sections and tasks. " +

@@ -79,11 +79,13 @@ const row = (
 
 const outline = (
   tasks: ReadonlyArray<ReturnType<typeof row>>,
-  sections = [
-    { id: designSection, name: "Design" },
-    { id: buildSection, name: "Build" },
-  ],
-  completedLeftOut = 0,
+  {
+    sections = [
+      { id: designSection, name: "Design" },
+      { id: buildSection, name: "Build" },
+    ],
+    completedLeftOut = 0,
+  } = {},
 ) => ({ project: { id: website, name: "Website" }, sections, tasks, completedLeftOut });
 
 const given = Story.given(
@@ -162,10 +164,12 @@ describe("ProjectOutline", () => {
             row(heroCopy, { parentId: homepage, sectionId: buildSection }),
             row(unsectioned, { status: "completed", resolution: "done" }),
           ],
-          [
-            { id: buildSection, name: "Build" },
-            { id: designSection, name: "Design" },
-          ],
+          {
+            sections: [
+              { id: buildSection, name: "Build" },
+              { id: designSection, name: "Design" },
+            ],
+          },
         ),
       ),
     ),
@@ -193,8 +197,7 @@ describe("ProjectOutline", () => {
             row(homepage, { sectionId: buildSection, status: "in progress" }),
             row(unsectioned, { blockedBy: [heroCopy] }),
           ],
-          undefined,
-          2,
+          { completedLeftOut: 2 },
         ),
       ),
     ),
