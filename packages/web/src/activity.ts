@@ -360,6 +360,17 @@ export const activityLines = (
   return lines.toReversed();
 };
 
+export const completionWithLaterLines = (
+  lines: ReadonlyArray<ActivityLine>,
+): Option.Option<string> =>
+  Arr.findFirst(
+    lines,
+    (line) => line.kind === "TaskCompleted" || line.kind === "TaskReopened",
+  ).pipe(
+    Option.filter((line) => line.kind === "TaskCompleted" && line !== lines[0]),
+    Option.map((line) => line.key),
+  );
+
 export const shownToReach = (
   lines: ReadonlyArray<ActivityLine>,
   shown: number,

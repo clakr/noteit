@@ -1951,7 +1951,7 @@ describe("task page", () => {
     const main = await page();
     expect(
       main.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
-    ).toEqual(["Description", "Activity"]);
+    ).toEqual(["Activity"]);
     expect(main.queryByRole("heading", { level: 3 })).toBeNull();
     expect(main.queryByRole("link", { name: /^Sibling task/ })).toBeNull();
     expect(main.queryByRole("button", { name: "Details" })).toBeNull();
@@ -2424,14 +2424,14 @@ describe("task page", () => {
     );
   });
 
-  it("shows an empty state when a task has no description", async () => {
+  it("leaves out the description when a task has none", async () => {
     open(
       `/tasks/${mockups}`,
       fakeReads({ TaskContext: () => Effect.succeed(mockupsContext("", [])) }),
     );
-    const empty = (await screen.findByText("No description")).closest("[data-slot=empty]");
-    expect(empty?.closest("section")?.getAttribute("aria-labelledby")).toBe("description");
     await screen.findByRole("list", { name: "Activity" });
+    expect(screen.queryByRole("heading", { name: "Description" })).toBeNull();
+    expect(screen.queryByText("No description")).toBeNull();
     expect(screen.queryByText("No notes yet.")).toBeNull();
   });
 
@@ -2543,13 +2543,16 @@ describe("activity", () => {
   it("lists the task's activity below its description, newest first, with Created last", async () => {
     open(
       `/tasks/${mockups}`,
-      withLog([
+      withLog(
         [
-          applied(created),
-          applied({ _tag: "TaskStarted", taskId: mockups }),
-          applied({ _tag: "TaskStopped", taskId: mockups }),
+          [
+            applied(created),
+            applied({ _tag: "TaskStarted", taskId: mockups }),
+            applied({ _tag: "TaskStopped", taskId: mockups }),
+          ],
         ],
-      ]),
+        mockupsContext("Sketch the home page first.", []),
+      ),
     );
     expect(await titles()).toEqual(["Stopped", "Started", "Created"]);
     expect(
@@ -2588,6 +2591,38 @@ describe("activity", () => {
     found(item.querySelector<HTMLElement>("[data-slot=entry-heading]"), "title line");
   const timesOf = (item: HTMLElement) =>
     found(titleLineOf(item).querySelector<HTMLElement>("[data-slot=entry-times]"), "times");
+
+  it("marks off what came after completion, just above the Completed row", async () => {
+    const start = applied({ _tag: "TaskStarted", taskId: mockups });
+    const completed = applied({ _tag: "TaskCompleted", taskId: mockups });
+    const note = applied(noteAdded(note1, "Sent the files."));
+    open(`/tasks/${mockups}`, withLog([[applied(created), start, completed, note, note]]));
+    const items = (await activity()).getAllByRole("listitem");
+    expect(items.map((item) => within(item).queryByText("After completion") !== null)).toEqual([
+      false,
+      true,
+      false,
+      false,
+      false,
+    ]);
+    cleanup();
+    open(`/tasks/${mockups}`, withLog([[applied(created), note, completed]]));
+    await activity();
+    expect(screen.queryByText("After completion")).toBeNull();
+  });
+
+  it("holds back the completion mark until the Completed row is shown", async () => {
+    const completed = applied({ _tag: "TaskCompleted", taskId: mockups });
+    const note = applied(noteAdded(note1, "Sent the files."));
+    open(
+      `/tasks/${mockups}`,
+      withLog([[applied(created), completed, note, note, note, note, note]]),
+    );
+    await activity();
+    expect(screen.queryByText("After completion")).toBeNull();
+    await showAll();
+    expect(screen.getByText("After completion")).toBeTruthy();
+  });
 
   it("shows each note as a card at its entry, with its badges and attachments, after the title line", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now });
@@ -2632,7 +2667,7 @@ describe("activity", () => {
     const sketchItem = await itemTitled("Note added");
     const sketch = within(sketchItem);
     expect(sketch.getByText("first").tagName).toBe("STRONG");
-    expect(sketch.getByText("after completion")).toBeTruthy();
+    expect(sketch.queryByText("after completion")).toBeNull();
     expect(sketch.getByRole("link", { name: "View home.png" })).toBeTruthy();
     expect(timesOf(sketchItem).textContent).toBe("1 hour ago·edited 20 minutes ago");
     const sketchCard = found(sketchItem.querySelector("[data-slot=card]"), "note card");
@@ -2655,7 +2690,7 @@ describe("activity", () => {
     expect(main.queryByRole("region", { name: "Notes" })).toBeNull();
     expect(
       main.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
-    ).toEqual(["Description", "Activity"]);
+    ).toEqual(["Activity"]);
   });
 
   it("offers only as many more as are left", async () => {
@@ -3447,7 +3482,7 @@ describe("relations", () => {
     const main = await page();
     expect(
       main.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
-    ).toEqual(["Description", "Activity"]);
+    ).toEqual(["Activity"]);
     expect(main.queryByRole("group", { name: "Blocking" })).toBeNull();
     expect(main.queryByRole("link", { name: /^Blocked by/ })).toBeNull();
   });
@@ -3912,7 +3947,8 @@ describe("references", () => {
     notes: TaskContextResult["notes"] = [],
   ) =>
     fakeReads({
-      TaskContext: () => Effect.succeed({ ...mockupsContext("", notes), references }),
+      TaskContext: () =>
+        Effect.succeed({ ...mockupsContext("Sketch the home page first.", notes), references }),
     });
   const section = (main: ReturnType<typeof within>) =>
     main.getByRole("region", { name: "References" });

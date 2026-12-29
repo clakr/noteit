@@ -26,10 +26,9 @@ export function NoteCard({
       {...(highlighted ? { "data-highlighted": "" } : {})}
     >
       <CardContent className="flex flex-col gap-2">
-        {(note.fyi !== null || note.late) && (
+        {note.fyi !== null && (
           <div className="flex gap-1">
-            {note.fyi !== null && <Badge variant="secondary">FYI {note.fyi.status}</Badge>}
-            {note.late && <Badge variant="secondary">after completion</Badge>}
+            <Badge variant="secondary">FYI {note.fyi.status}</Badge>
           </div>
         )}
         <Markdown source={note.body} />
