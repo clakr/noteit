@@ -24,7 +24,7 @@ export class TaskIndex extends Domain.Aggregate("TaskIndex", {
 
 type TaskIndexState = Domain.Aggregate.StateOf<typeof TaskIndex>;
 
-export const indexedProject = (index: TaskIndexState, taskId: TaskId): Option.Option<ProjectId> =>
+const indexedProject = (index: TaskIndexState, taskId: TaskId): Option.Option<ProjectId> =>
   Record.get(index.projectOf, taskId);
 
 export interface IndexedTask {

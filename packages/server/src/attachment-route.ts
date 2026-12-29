@@ -65,11 +65,7 @@ export const serveAttachment = Effect.fn("serveAttachment")(function* (
           ]
         : [],
     ),
-    Effect.catchTags({
-      NoSuchTask: () => Effect.succeed([]),
-      ManyTasksMatch: () => Effect.succeed([]),
-      Unauthorized: () => Effect.succeed([]),
-    }),
+    Effect.catchTag(["NoSuchTask", "ManyTasksMatch", "Unauthorized"], () => Effect.succeed([])),
     Effect.orDie,
   );
   const attachment = files.find(

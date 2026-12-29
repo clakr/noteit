@@ -34,9 +34,9 @@ The CLI prints the reply as JSON on stdout, or a rejection as JSON on stderr wit
 
 ## Ids and retries
 
-You choose the id of everything you create: `projectId`, `sectionId`, `taskId`, `personId`, `sourceId`, `noteId`, `attachmentId`. Each must be a UUID, such as a fresh UUID v4, in upper or lower case. Any other id fails with "Send a UUID" and changes nothing, except a short task id on a read. To find ids later, call `ProjectOutline`, `ListPeople`, `FindPeople` or `ListSources`.
+You choose the id of everything you create: `projectId`, `sectionId`, `taskId`, `personId`, `sourceId`, `noteId`, `attachmentId`. Each must be a UUID, such as a fresh UUID v4, in upper or lower case. Except on a task read, any other id fails with "Send a UUID" and changes nothing. To find ids later, call `ProjectOutline`, `ListPeople`, `FindPeople` or `ListSources`.
 
-A read uses your own space. A task read (`TaskContext`, `TaskNotes`, `TaskActivityLog`) takes `taskId` alone, in full or as a short task id: its first 8 characters, such as `1a2b3c4d`. If several tasks match, `ManyTasksMatch` lists their full ids: send one. Sending `spaceId` to a read with no input, such as `ListProjects`, fails.
+A read uses your own space. A task read (`TaskContext`, `TaskNotes`, `TaskActivityLog`) takes `taskId` alone, in full or as a short task id: its first 8 characters, such as `1a2b3c4d`, in either case. If several tasks match, `ManyTasksMatch` lists their full ids: send one. Sending `spaceId` to a read with no input, such as `ListProjects`, fails.
 
 To retry a create safely, resend the same id and `commandId` (`--command-id`, or `commandId` next to `input` over MCP). That is the same write, never a duplicate. A new `commandId` with an id that already exists is rejected (`ProjectAlreadyExists`, `SectionAlreadyExists`, `TaskAlreadyExists`, `PersonAlreadyExists`, `SourceAlreadyExists`, `NoteAlreadyExists`).
 

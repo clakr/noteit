@@ -20,6 +20,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { focusManager } from "@tanstack/react-query";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import { RpcClientDefect, RpcClientError } from "effect/rpc/RpcClientError";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -2494,6 +2495,38 @@ describe("task page", () => {
     expect(trail(await breadcrumb()).at(-1)).toMatchObject({ text: "Draw mockups", current: true });
     const row = await (await sidebar()).findByRole("link", { name: /Draw mockups/ });
     await waitFor(() => expect(row.hasAttribute("data-active")).toBe(true));
+  });
+
+  it("keeps the newer task on the page when a slower read by its short id answers", async () => {
+    const context = mockupsContext("", []);
+    const slow = Deferred.makeUnsafe<TaskContextResult>();
+    let shortReads = 0;
+    const history = createMemoryHistory({ initialEntries: [`/tasks/${mockupsShortId}`] });
+    render(
+      <App
+        history={history}
+        reads={fakeReads({
+          TaskContext: ({ taskId }) => {
+            if (taskId !== mockupsShortId)
+              return Effect.succeed({
+                ...context,
+                task: { ...context.task, title: "Draw final mockups" },
+              });
+            shortReads += 1;
+            return shortReads === 1 ? Effect.succeed(context) : Deferred.await(slow);
+          },
+        })}
+      />,
+    );
+    expect(await screen.findByRole("heading", { name: "Draw final mockups" })).toBeTruthy();
+    act(() => history.push(`/tasks/${mockupsShortId}`));
+    await waitFor(() => expect(shortReads).toBe(2));
+    expect(await screen.findByRole("heading", { name: "Draw final mockups" })).toBeTruthy();
+    await act(async () => {
+      await Effect.runPromise(Deferred.succeed(slow, context));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(screen.getByRole("heading", { name: "Draw final mockups" })).toBeTruthy();
   });
 
   it("lists the tasks a short id matches, each linking to its page", async () => {

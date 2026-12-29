@@ -1,4 +1,5 @@
 import type { ProjectId } from "@noteit/domain/project/project.id";
+import type { TaskContextResult } from "@noteit/domain/task/task-context.query";
 import { type TaskId, TaskIdOrShort } from "@noteit/domain/task/task.id";
 import { type QueryClient, queryOptions, skipToken } from "@tanstack/react-query";
 import * as DateTime from "effect/DateTime";
@@ -29,22 +30,27 @@ export const projectOutline = (reads: NoteitReads, projectId: ProjectId | undefi
 
 const decodeTaskIdOrShort = Schema.decodeUnknownOption(TaskIdOrShort);
 
-const taskContextKey = (address: string | undefined) => ["TaskContext", address];
+const taskContextKey = (taskIdParam: string | undefined) => ["TaskContext", taskIdParam];
 
-const readTaskContext = async (reads: NoteitReads, address: string, client: QueryClient) => {
-  const taskId = Option.getOrUndefined(decodeTaskIdOrShort(address));
+const readTaskContext = async (reads: NoteitReads, taskIdParam: string, client: QueryClient) => {
+  const taskId = Option.getOrUndefined(decodeTaskIdOrShort(taskIdParam));
   if (taskId === undefined) throw new ReadFailed({ reason: "NoSuchTask" });
   const context = await runRead(reads.TaskContext({ taskId }));
   if (context.task.taskId !== taskId)
-    client.setQueryData(taskContextKey(context.task.taskId), context);
+    client.setQueryData<TaskContextResult>(
+      taskContextKey(context.task.taskId),
+      (loaded) => loaded ?? context,
+    );
   return context;
 };
 
-export const taskContext = (reads: NoteitReads, address: string | undefined) =>
+export const taskContext = (reads: NoteitReads, taskIdParam: string | undefined) =>
   queryOptions({
-    queryKey: taskContextKey(address),
+    queryKey: taskContextKey(taskIdParam),
     queryFn:
-      address === undefined ? skipToken : ({ client }) => readTaskContext(reads, address, client),
+      taskIdParam === undefined
+        ? skipToken
+        : ({ client }) => readTaskContext(reads, taskIdParam, client),
   });
 
 export const day = (
