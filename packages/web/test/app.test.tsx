@@ -3092,7 +3092,7 @@ describe("activity", () => {
     const started = await itemTitled("Started");
     expect(detailsRowOf(started).textContent).toBe("20 minutes ago");
     expect(iconsIn(detailsRowOf(started))).toEqual([
-      "tabler-icon-brand-claude",
+      "tabler-icon-robot",
       "tabler-icon-brand-whatsapp",
     ]);
     expect(within(started).queryByText("Claude Code")).toBeNull();
@@ -3191,14 +3191,20 @@ describe("activity", () => {
     expect((await screen.findByRole("tooltip")).textContent).toContain("nameless-agent");
   });
 
-  it.each<[string, string | null, string, string]>([
-    ["the OpenCode client", "opencode", "OpenCode", ""],
-    ["the Claude Code client", "claude code", "Claude Code", "tabler-icon-brand-claude"],
-    ["an unknown client", "my-agent", "my-agent", "tabler-icon-robot"],
-    ["you", null, "You", "tabler-icon-user"],
+  it.each<[string, string | null, string, string, string]>([
+    ["the OpenCode client", "opencode", "OpenCode", "tabler-icon-robot", ""],
+    [
+      "the Claude Code client",
+      "claude code",
+      "Claude Code",
+      "tabler-icon-robot",
+      "tabler-icon-brand-claude",
+    ],
+    ["an unknown client", "my-agent", "my-agent", "tabler-icon-robot", "tabler-icon-robot"],
+    ["you", null, "You", "tabler-icon-user", "tabler-icon-user"],
   ])(
-    "marks %s with an icon at rest and beside the name in the card",
-    async (_, registered, name, icon) => {
+    "marks %s with a muted robot or person at rest and its own icon beside the name in the card",
+    async (_, registered, name, atRest, inCard) => {
       vi.useFakeTimers({ toFake: ["Date"], now });
       const user = userEvent.setup();
       open(
@@ -3219,23 +3225,24 @@ describe("activity", () => {
       const item = await itemTitled("Created");
       const row = detailsRowOf(item);
       const mark = within(row).getByRole("img", { name });
+      const kind = found(row.querySelector(".tabler-icon-brand-whatsapp"), "kind icon");
+      const looks = (icon: Element) =>
+        Array.from(icon.classList).filter((c) => !c.startsWith("tabler-icon"));
       expect(row.textContent).toBe("20 minutes ago");
-      expect(
-        mark.compareDocumentPosition(
-          found(row.querySelector(".tabler-icon-brand-whatsapp"), "kind icon"),
-        ) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
+      expect(iconsIn(row)).toEqual([atRest, "tabler-icon-brand-whatsapp"]);
+      expect(mark.classList).toContain(atRest);
+      expect(looks(mark)).toEqual(looks(kind));
+      expect(mark.compareDocumentPosition(kind) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       await user.click(within(item).getByRole("button", { name: "20 minutes ago" }));
       const card = await screen.findByRole("tooltip");
       const nameLine = found(within(card).getByText(name).closest("p"), "name line");
-      if (icon === "") {
+      if (inCard === "") {
         const logo = found(nameLine.querySelector("svg"), "logo");
         expect(logo.getAttribute("viewBox")).toBe("0 0 240 300");
         expect([logo.getAttribute("width"), logo.getAttribute("height")]).toEqual(["16", "20"]);
-        expect([mark.getAttribute("width"), mark.getAttribute("height")]).toEqual(["16", "20"]);
+        expect(nameLine.querySelectorAll("svg")).toHaveLength(1);
       } else {
-        expect(iconsIn(nameLine)).toEqual([icon]);
-        expect(iconsIn(mark.parentElement)).toContain(icon);
+        expect(iconsIn(nameLine)).toEqual([inCard]);
       }
     },
   );

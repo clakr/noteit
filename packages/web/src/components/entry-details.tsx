@@ -58,9 +58,14 @@ const actorMarks = {
 
 const browserZone: DateZone = { locale: undefined, timeZone: undefined };
 
-function ActorMark({ actor, labelled }: { actor: ShownActor; labelled: boolean }) {
+function ActorMark({ actor }: { actor: ShownActor }) {
   const Mark = actorMarks[actor.icon];
-  return <Mark {...markLabel(labelled ? actor.name : "")} />;
+  return <Mark {...markLabel("")} />;
+}
+
+function ActorAtRest({ actor }: { actor: ShownActor }) {
+  const Icon = actor.icon === "you" ? IconUser : IconRobot;
+  return <Icon className="size-3 shrink-0" {...markLabel(actor.name)} />;
 }
 
 function DateLine({
@@ -143,7 +148,7 @@ function DetailsCard({
   return (
     <TooltipContent className="max-w-sm flex-col items-start gap-1 px-3 py-2 [--opencode-ink:#EEEEEE] [--opencode-shade:0.28] dark:[--opencode-ink:#1F1F1F] dark:[--opencode-shade:0.2]">
       <p className="flex items-center gap-1">
-        <ActorMark actor={actor} labelled={false} />
+        <ActorMark actor={actor} />
         {actor.name}
       </p>
       <SourceLine source={source} range={range} />
@@ -184,7 +189,7 @@ export function EntryDetails({ line, now }: { line: ActivityLine; now: number })
         </TooltipTrigger>
         <DetailsCard line={line} actor={actor} editedAt={editedAt} now={now} />
       </Tooltip>
-      <ActorMark actor={actor} labelled />
+      <ActorAtRest actor={actor} />
       <KindIcon source={line.entry.source} />
       {Option.match(editedAt, {
         onNone: () => null,
