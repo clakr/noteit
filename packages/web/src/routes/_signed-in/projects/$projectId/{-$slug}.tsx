@@ -1,7 +1,7 @@
 import { ProjectId } from "@noteit/domain/project/project.id";
 import { IconAdjustmentsHorizontal } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, useLocation } from "@tanstack/react-router";
+import { createFileRoute, type HistoryState, useLocation } from "@tanstack/react-router";
 import * as Record from "effect/Record";
 import { useId } from "react";
 import { ProjectTree, withMatchesVisible } from "@/components/project-tree.tsx";
@@ -27,7 +27,7 @@ import {
   defaultView,
   emptyReason,
   type EmptyReason,
-  isFlat,
+  isByDay,
   type ProjectSearch,
   type ProjectView,
   type RawProjectSearch,
@@ -42,6 +42,7 @@ import { projectOutline } from "@/queries.ts";
 declare module "@tanstack/react-router" {
   interface HistoryState {
     projectTreeExpanded?: string[];
+    projectDaysCollapsed?: string[];
   }
 }
 
@@ -85,7 +86,7 @@ function ViewOptions({
             </DropdownMenuRadioItem>
           ))}
           <p id={sortHint} className="px-2 py-1.5 text-xs text-muted-foreground">
-            The created sorts show one flat list.
+            The created sorts group tasks by day.
           </p>
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
@@ -166,6 +167,7 @@ function Project() {
   const view = viewOf(Route.useSearch());
   const navigate = Route.useNavigate();
   const treeExpanded = useLocation({ select: (location) => location.state.projectTreeExpanded });
+  const daysCollapsed = useLocation({ select: (location) => location.state.projectDaysCollapsed });
   const outline = useQuery(projectOutline(reads, ProjectId.make(projectId)));
   useReplaceStaleAddress(
     outline.isSuccess
@@ -187,6 +189,15 @@ function Project() {
               projectTreeExpanded: withMatchesVisible(treeExpanded, outline.data, next.show),
             }),
     });
+  const rememberInPage = (
+    remembered: Pick<HistoryState, "projectTreeExpanded" | "projectDaysCollapsed">,
+  ) =>
+    void navigate({
+      search: true,
+      state: (state) => ({ ...state, ...remembered }),
+      replace: true,
+      resetScroll: false,
+    });
   const reason = emptyReason(outline.data, view);
   return (
     <>
@@ -201,21 +212,19 @@ function Project() {
       </div>
       {reason !== undefined ? (
         <NothingShown reason={reason} onShow={(show) => changeView({ ...view, show })} />
-      ) : isFlat(view) ? (
-        <TaskList outline={outline.data} view={view} />
+      ) : isByDay(view) ? (
+        <TaskList
+          outline={outline.data}
+          view={view}
+          collapsedDays={daysCollapsed ?? []}
+          onCollapsedDaysChange={(collapsed) => rememberInPage({ projectDaysCollapsed: collapsed })}
+        />
       ) : (
         <ProjectTree
           outline={outline.data}
           show={view.show}
           expanded={treeExpanded}
-          onExpandedChange={(expanded) =>
-            void navigate({
-              search: true,
-              state: (state) => ({ ...state, projectTreeExpanded: expanded }),
-              replace: true,
-              resetScroll: false,
-            })
-          }
+          onExpandedChange={(expanded) => rememberInPage({ projectTreeExpanded: expanded })}
           onOpenTask={(task) => void navigate(taskLink({ taskId: task.id, title: task.title }))}
         />
       )}

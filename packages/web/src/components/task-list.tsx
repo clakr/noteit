@@ -1,13 +1,14 @@
 import type { Outline } from "@noteit/domain/project/project-outline.query";
+import { IconChevronRight } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
-import * as DateTime from "effect/DateTime";
-import { useMemo } from "react";
-import { createdDateOf, relativeTime, useNow } from "@/components/entry-time.tsx";
+import { type ReactNode, useId, useMemo } from "react";
+import { ageOfCalendarDay, calendarDayToday, formatCalendarDay } from "@/calendar-day.ts";
+import { useNow } from "@/components/entry-time.tsx";
 import { StatusIcon } from "@/components/task-state.tsx";
 import { TaskMarker, TaskTitle } from "@/components/task-title.tsx";
-import { TimeTooltip } from "@/components/time-tooltip.tsx";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { taskLink } from "@/links.ts";
-import { byCreation, type ProjectView } from "@/project-view.ts";
+import { createdDays, type ProjectView } from "@/project-view.ts";
 import { type BlockedOrWaiting, blockedOrWaiting, type OutlineTask } from "@/task-order.ts";
 
 function TaskRow({
@@ -15,13 +16,11 @@ function TaskRow({
   section,
   parent,
   marker,
-  now,
 }: {
   task: OutlineTask;
   section: string | undefined;
   parent: string | undefined;
   marker: BlockedOrWaiting | undefined;
-  now: number;
 }) {
   return (
     <li className="relative flex items-start gap-2 rounded-md px-2 py-1.5 text-sm focus-within:bg-muted hover:bg-muted">
@@ -51,21 +50,68 @@ function TaskRow({
           </p>
         )}
       </div>
-      {task.createdAt !== null && (
-        <span className="relative z-10 flex h-5 shrink-0 items-center text-xs text-muted-foreground">
-          <TimeTooltip tip={relativeTime(task.createdAt, now)}>
-            <time dateTime={DateTime.formatIso(task.createdAt)}>
-              {`Created ${createdDateOf(task.createdAt)}`}
-            </time>
-          </TimeTooltip>
-        </span>
-      )}
     </li>
   );
 }
 
-export function TaskList({ outline, view }: { outline: typeof Outline.Type; view: ProjectView }) {
-  const now = useNow();
+function DaySection({
+  heading,
+  age,
+  expanded,
+  onExpandedChange,
+  children,
+}: {
+  heading: string;
+  age: string | undefined;
+  expanded: boolean;
+  onExpandedChange: (expanded: boolean) => void;
+  children: ReactNode;
+}) {
+  const headingId = useId();
+  return (
+    <Collapsible open={expanded} onOpenChange={onExpandedChange}>
+      <h2 id={headingId} className="text-sm">
+        <CollapsibleTrigger className="flex w-full items-start gap-2 rounded-md px-2 py-1 text-start outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 [&[data-open]>svg]:rotate-90">
+          <IconChevronRight aria-hidden className="mt-0.5 size-4 shrink-0 transition-transform" />
+          <span className="min-w-0 flex-1 overflow-hidden">
+            <span className="-ms-4 flex flex-wrap">
+              <span className="ps-4 font-medium">{heading}</span>
+              {age !== undefined && (
+                <>
+                  {" "}
+                  <span className="relative ps-4 text-muted-foreground">
+                    <span aria-hidden className="absolute start-1.5">
+                      ·{" "}
+                    </span>
+                    {age}
+                  </span>
+                </>
+              )}
+            </span>
+          </span>
+        </CollapsibleTrigger>
+      </h2>
+      <CollapsibleContent>
+        <ol aria-labelledby={headingId} className="flex flex-col ps-4">
+          {children}
+        </ol>
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+export function TaskList({
+  outline,
+  view,
+  collapsedDays,
+  onCollapsedDaysChange,
+}: {
+  outline: typeof Outline.Type;
+  view: ProjectView;
+  collapsedDays: ReadonlyArray<string>;
+  onCollapsedDaysChange: (collapsedDays: string[]) => void;
+}) {
+  const today = calendarDayToday(useNow());
   const { sections, tasks } = outline;
   const markerOf = useMemo(() => blockedOrWaiting(tasks), [tasks]);
   const sectionNames = useMemo(
@@ -74,17 +120,32 @@ export function TaskList({ outline, view }: { outline: typeof Outline.Type; view
   );
   const titles = useMemo(() => new Map(tasks.map(({ id, title }) => [id, title])), [tasks]);
   return (
-    <ol aria-label={`${outline.project.name} tasks`} className="flex flex-col">
-      {byCreation(tasks, view).map((task) => (
-        <TaskRow
-          key={task.id}
-          task={task}
-          section={task.sectionId === null ? undefined : sectionNames.get(task.sectionId)}
-          parent={task.parentId === null ? undefined : titles.get(task.parentId)}
-          marker={markerOf(task)}
-          now={now}
-        />
+    <div className="flex flex-col">
+      {createdDays(tasks, view).map(({ key, day, tasks: created }) => (
+        <DaySection
+          key={key}
+          heading={day === undefined ? "Date not known yet" : formatCalendarDay(day)}
+          age={day === undefined ? undefined : ageOfCalendarDay(day, today)}
+          expanded={!collapsedDays.includes(key)}
+          onExpandedChange={(expanded) =>
+            onCollapsedDaysChange(
+              expanded
+                ? collapsedDays.filter((collapsed) => collapsed !== key)
+                : [...collapsedDays, key],
+            )
+          }
+        >
+          {created.map((task) => (
+            <TaskRow
+              key={task.id}
+              task={task}
+              section={task.sectionId === null ? undefined : sectionNames.get(task.sectionId)}
+              parent={task.parentId === null ? undefined : titles.get(task.parentId)}
+              marker={markerOf(task)}
+            />
+          ))}
+        </DaySection>
       ))}
-    </ol>
+    </div>
   );
 }

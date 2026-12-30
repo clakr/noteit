@@ -2,6 +2,7 @@ import type { Outline } from "@noteit/domain/project/project-outline.query";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { calendarDayOf } from "./calendar-day.ts";
 import type { OutlineTask } from "./task-order.ts";
 
 const Sort = Schema.Literals(["can-move-now", "oldest", "newest"]);
@@ -59,7 +60,7 @@ export const activeChoices = (view: ProjectView): ReadonlyArray<string> => {
   ];
 };
 
-export const isFlat = ({ sort }: ProjectView): boolean => sort !== defaultView.sort;
+export const isByDay = ({ sort }: ProjectView): boolean => sort !== defaultView.sort;
 
 const shownStatuses: Readonly<Record<Show, ReadonlyArray<OutlineTask["status"]>>> = {
   open: ["open", "in progress"],
@@ -72,12 +73,38 @@ export const isShown =
   (task: OutlineTask): boolean =>
     shownStatuses[show].includes(task.status);
 
-export const byCreation = (
+export interface CreatedDay {
+  readonly key: string;
+  readonly day: string | undefined;
+  readonly tasks: ReadonlyArray<OutlineTask>;
+}
+
+const withTask = (
+  days: ReadonlyArray<CreatedDay>,
+  task: OutlineTask,
+): ReadonlyArray<CreatedDay> => {
+  const day = task.createdAt === null ? undefined : calendarDayOf(task.createdAt);
+  const previous = days.at(-1);
+  const unknownKey =
+    previous?.day === undefined ? (previous?.key ?? "unknown") : `after ${previous.day}`;
+  const key = day ?? unknownKey;
+  return days.some((each) => each.key === key)
+    ? days.map((each) => (each.key === key ? { ...each, tasks: [...each.tasks, task] } : each))
+    : [...days, { key, day, tasks: [task] }];
+};
+
+export const createdDays = (
   tasksInCreationOrder: ReadonlyArray<OutlineTask>,
   { sort, show }: ProjectView,
-): ReadonlyArray<OutlineTask> => {
-  const shown = Arr.filter(tasksInCreationOrder, isShown(show));
-  return sort === "newest" ? Arr.reverse(shown) : shown;
+): ReadonlyArray<CreatedDay> => {
+  const days = Arr.reduce(
+    Arr.filter(tasksInCreationOrder, isShown(show)),
+    Arr.empty<CreatedDay>(),
+    withTask,
+  );
+  return sort === "newest"
+    ? Arr.reverse(days).map((each) => ({ ...each, tasks: Arr.reverse(each.tasks) }))
+    : days;
 };
 
 export type EmptyReason = "nothing yet" | "none left to start" | "all completed" | "no tasks";
@@ -89,6 +116,6 @@ export const emptyReason = (
   if (sections.length === 0 && tasks.length === 0) return "nothing yet";
   if (Arr.some(tasks, isShown(view.show))) return undefined;
   if (view.show === "not-started") return "none left to start";
-  if (!isFlat(view) && sections.length > 0) return undefined;
+  if (!isByDay(view) && sections.length > 0) return undefined;
   return tasks.length === 0 ? "no tasks" : "all completed";
 };

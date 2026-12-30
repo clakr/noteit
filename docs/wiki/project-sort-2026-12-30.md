@@ -2,6 +2,8 @@
 
 [#179](https://github.com/clakr/noteit/issues/179), PR #180, merged as `clakr/noteit@2ff7087`, not deployed yet. A project page can now show its oldest task that hasn't been started. Before, creation order only broke ties, and sections and nesting spread the candidates across the page.
 
+The first version showed the created sorts as one flat list. "Date headings" below replaced that part; the sections before it describe the first version.
+
 ## Decided
 - **Sort:** View options offers "What can move now" (the default, [as before](tree-order-2026-12-27.md)), "Created: oldest first" and "Created: newest first". The created sorts show one flat list across all sections, with a row for each subtask.
 - **Rows in the flat list:** status, title, blocked or waiting icon, section, parent task, and a date such as "Created 12 Mar 2026", with the age in a tooltip. The tree shows no dates.
@@ -37,3 +39,23 @@
 - **Applied:** parents shown only for a subtask start expanded; "No tasks shown" told apart from "No tasks"; no dot between a row's section and parent, which could be left hanging at a line end; the URL types and active choices derived from one default; a test for a `null` `createdAt`.
 - **Glossary:** "Open tasks" and "Not started" added.
 - **Left out:** a test of the muted style, since tests don't check styling; an active-choices line on an empty project; some minor repetition.
+
+## Date headings
+After the merge, the owner wanted the created sorts organised by date, the way the default sort is organised by section. This replaced the flat list, the date on each row and its age tooltip. The default sort, the Show choice, the URL and `ProjectOutline` stayed the same.
+
+### Decided
+- **Headings:** both created sorts group tasks under a heading for each day a task was created, in the browser's time zone, with the full date and its age: "Saturday, December 19, 2026 · 11 days ago". A day whose tasks are all hidden by the Show choice has no heading.
+- **Rows:** as before, without the date. A subtask is listed under the day it was created.
+- **Collapsing:** a heading expands and collapses like a section, and starts expanded.
+- **Unknown dates:** tasks whose `createdAt` is `null` go under "Date not known yet", in their place in the order.
+
+### How it works
+- `createdDays` in `packages/web/src/project-view.ts` groups the tasks in the order `ProjectOutline` answers in. Newest first reverses the days and the tasks in each.
+- The collapsed days are in the history entry (`projectDaysCollapsed`), beside the tree's expanded tasks. Storing the collapsed ones means a new day starts expanded. Changing Show or the sort keeps them.
+- The age counts calendar days, not 24-hour spans, so a task created late last night was created "yesterday".
+
+### Judgement calls
+- **A day is never split:** when a task with an unknown date falls between tasks of one day, that day stays whole and the unknown ones go next to it, on the later side.
+- **Age units:** days up to 29, then months of 30 days and years of 365, rounded down. No weeks, since "11 days ago" was the agreed example.
+- **Dates are in English**, like the day page's. The first version's row dates followed the browser's language.
+- When a heading wraps, the dot between the date and the age isn't shown.
