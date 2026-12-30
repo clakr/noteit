@@ -46,16 +46,22 @@ After the merge, the owner wanted the created sorts organised by date, the way t
 ### Decided
 - **Headings:** both created sorts group tasks under a heading for each day a task was created, in the browser's time zone, with the full date and its age: "Saturday, December 19, 2026 · 11 days ago". A day whose tasks are all hidden by the Show choice has no heading.
 - **Rows:** as before, without the date. A subtask is listed under the day it was created.
+- **Spacing:** the owner asked for more space between the date groups; rows within a day and the default tree keep theirs.
 - **Collapsing:** a heading expands and collapses like a section, and starts expanded.
 - **Unknown dates:** tasks whose `createdAt` is `null` go under "Date not known yet", in their place in the order.
 
 ### How it works
-- `createdDays` in `packages/web/src/project-view.ts` groups the tasks in the order `ProjectOutline` answers in. Newest first reverses the days and the tasks in each.
+- `createdGroups` in `packages/web/src/project-view.ts` groups all the project's tasks in the order `ProjectOutline` answers in, then applies the Show choice and drops the empty groups, so Show can't move a group. Newest first reverses the days and the tasks in each.
 - The collapsed days are in the history entry (`projectDaysCollapsed`), beside the tree's expanded tasks. Storing the collapsed ones means a new day starts expanded. Changing Show or the sort keeps them.
 - The age counts calendar days, not 24-hour spans, so a task created late last night was created "yesterday".
 
 ### Judgement calls
 - **A day is never split:** when a task with an unknown date falls between tasks of one day, that day stays whole and the unknown ones go next to it, on the later side.
+- **Unknown dates share one collapsed state:** there can be several "Date not known yet" headings, with days between them. Collapsing one collapses all of them, so Show can't change it. When Show hides the day between two, they become one.
 - **Age units:** days up to 29, then months of 30 days and years of 365, rounded down. No weeks, since "11 days ago" was the agreed example.
 - **Dates are in English**, like the day page's. The first version's row dates followed the browser's language.
 - When a heading wraps, the dot between the date and the age isn't shown.
+
+### Review
+- **Applied:** a collapsed "Date not known yet" stays collapsed when Show changes; known and unknown dates are separate kinds of group in the code; a test that a page left open past midnight turns "today" into "yesterday".
+- **Left out:** a daylight saving test. The reviewer checked it by hand.

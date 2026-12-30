@@ -1944,6 +1944,7 @@ describe("tasks by creation date", () => {
       };
     });
   };
+  const datesAndTasks = async () => (await daysShown()).map(({ date, tasks }) => [date, tasks]);
   const titlesShown = async () => (await daysShown()).flatMap(({ tasks }) => tasks);
   const rowOf = async (title: string) =>
     within(
@@ -1984,8 +1985,6 @@ describe("tasks by creation date", () => {
       numberedTask(3, "Invite", { parentId: plan, createdAt: createdOn("2026-05-01") }),
     ];
     at("?sort=oldest", readsOf({ tasks }));
-    const datesAndTasks = async () =>
-      (await daysShown()).map(({ date, tasks: titles }) => [date, titles]);
     expect(await datesAndTasks()).toEqual([
       ["Thursday, March 12, 2026", ["Plan", "Sketch"]],
       ["Friday, May 1, 2026", ["Invite"]],
@@ -2008,8 +2007,6 @@ describe("tasks by creation date", () => {
       numberedTask(4, "Last", { createdAt: createdOn("2026-05-01") }),
     ];
     at("?sort=oldest", readsOf({ tasks }));
-    const datesAndTasks = async () =>
-      (await daysShown()).map(({ date, tasks: titles }) => [date, titles]);
     const oldestFirst = [
       ["Thursday, March 12, 2026", ["First"]],
       ["Date not known yet", ["Unknown one", "Unknown two"]],
@@ -2035,7 +2032,7 @@ describe("tasks by creation date", () => {
       numberedTask(5, "Next day", { createdAt: createdOn("2026-03-13") }),
     ];
     at("?sort=oldest", readsOf({ tasks }));
-    expect((await daysShown()).map(({ date, tasks: titles }) => [date, titles])).toEqual([
+    expect(await datesAndTasks()).toEqual([
       ["Thursday, March 12, 2026", ["Morning", "Evening"]],
       ["Date not known yet", ["Unknown one", "Unknown two"]],
       ["Friday, March 13, 2026", ["Next day"]],
@@ -2059,7 +2056,7 @@ describe("tasks by creation date", () => {
       numberedTask(2, "After", { createdAt: DateTime.makeUnsafe("2026-03-11T23:01:00.000Z") }),
     ];
     at("?sort=oldest", readsOf({ tasks }));
-    expect((await daysShown()).map(({ date, tasks: titles }) => [date, titles])).toEqual(expected);
+    expect(await datesAndTasks()).toEqual(expected);
   });
 
   it("says how many calendar days ago each day was, in larger units for older days", async () => {
@@ -2114,6 +2111,14 @@ describe("tasks by creation date", () => {
     await waitFor(async () => expect(await dates()).toEqual(shownWhenOpen.slice(1)));
   });
 
+  const expandedDays = async () => {
+    const headings = await (await page()).findAllByRole("heading", { level: 2 });
+    return headings.map((heading) => [
+      (heading.textContent ?? "").split(" · ")[0],
+      within(heading).getByRole("button").getAttribute("aria-expanded") === "true",
+    ]);
+  };
+
   const dayToggle = async (name: RegExp) =>
     within(await (await page()).findByRole("heading", { level: 2, name })).getByRole("button");
 
@@ -2137,35 +2142,80 @@ describe("tasks by creation date", () => {
   it("remembers a collapsed day when going back from a task, and across Show and the sorts", async () => {
     const user = userEvent.setup();
     const history = at("?sort=oldest");
-    const expandedDays = async () => {
-      const headings = await (await page()).findAllByRole("heading", { level: 2 });
-      return headings.map((heading) =>
-        within(heading).getByRole("button").getAttribute("aria-expanded"),
-      );
-    };
+    const flags = async () => (await expandedDays()).map(([, expanded]) => expanded);
     await user.click(await dayToggle(/April 10, 2026/));
-    await waitFor(async () =>
-      expect(await expandedDays()).toEqual(["true", "false", "true", "true"]),
-    );
+    await waitFor(async () => expect(await flags()).toEqual([true, false, true, true]));
     expect(history.length).toBe(1);
 
     await user.click((await rowOf("Invite guests")).getByRole("link"));
     await waitFor(() => expect(history.location.pathname).toContain("/tasks/"));
     act(() => history.back());
-    await waitFor(async () =>
-      expect(await expandedDays()).toEqual(["true", "false", "true", "true"]),
-    );
+    await waitFor(async () => expect(await flags()).toEqual([true, false, true, true]));
 
     await pick(user, "All tasks");
-    await waitFor(async () =>
-      expect(await expandedDays()).toEqual(["true", "true", "false", "true", "true"]),
-    );
+    await waitFor(async () => expect(await flags()).toEqual([true, true, false, true, true]));
     await pick(user, "What can move now");
     await screen.findByRole("tree");
     await pick(user, "Created: newest first");
+    await waitFor(async () => expect(await flags()).toEqual([true, true, false, true, true]));
+  });
+
+  it("keeps unknown dates collapsed when Show reveals or hides the day before them", async () => {
+    const user = userEvent.setup();
+    const tasks = [
+      numberedTask(1, "Finished", { status: "completed", createdAt: createdOn("2026-03-12") }),
+      numberedTask(2, "Unknown", { createdAt: null }),
+      numberedTask(3, "Last", { createdAt: createdOn("2026-05-01") }),
+    ];
+    at("?sort=oldest", readsOf({ tasks }));
+    await user.click(await dayToggle(/Date not known yet/));
+    const whenHidden = [
+      ["Date not known yet", false],
+      ["Friday, May 1, 2026", true],
+    ];
+    await waitFor(async () => expect(await expandedDays()).toEqual(whenHidden));
+    await pick(user, "All tasks");
     await waitFor(async () =>
-      expect(await expandedDays()).toEqual(["true", "true", "false", "true", "true"]),
+      expect(await expandedDays()).toEqual([["Thursday, March 12, 2026", true], ...whenHidden]),
     );
+    await pick(user, "Open tasks");
+    await waitFor(async () => expect(await expandedDays()).toEqual(whenHidden));
+  });
+
+  it("shows unknown dates under one heading when Show hides the day between them", async () => {
+    const user = userEvent.setup();
+    const tasks = [
+      numberedTask(1, "Unknown one", { createdAt: null }),
+      numberedTask(2, "Finished", { status: "completed", createdAt: createdOn("2026-03-12") }),
+      numberedTask(3, "Unknown two", { createdAt: null }),
+    ];
+    at("?sort=oldest", readsOf({ tasks }));
+    expect(await datesAndTasks()).toEqual([["Date not known yet", ["Unknown one", "Unknown two"]]]);
+    await user.click(await dayToggle(/Date not known yet/));
+    await waitFor(async () =>
+      expect(await expandedDays()).toEqual([["Date not known yet", false]]),
+    );
+    await pick(user, "All tasks");
+    await waitFor(async () =>
+      expect(await expandedDays()).toEqual([
+        ["Date not known yet", false],
+        ["Thursday, March 12, 2026", true],
+        ["Date not known yet", false],
+      ]),
+    );
+  });
+
+  it("turns today into yesterday on a page left open past midnight", async () => {
+    vi.useFakeTimers({
+      toFake: ["Date", "setInterval", "clearInterval"],
+      now: new Date(2026, 5, 10, 23, 59, 50),
+    });
+    const createdAt = DateTime.makeUnsafe(new Date(2026, 5, 10, 12));
+    at("?sort=oldest", readsOf({ tasks: [numberedTask(1, "Fresh", { createdAt })] }));
+    const ages = async () => (await daysShown()).map(({ age }) => age);
+    expect(await ages()).toEqual(["today"]);
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(await ages()).toEqual(["yesterday"]);
   });
 
   it("lists tasks and subtasks across sections, oldest or newest first, remembering it in the URL", async () => {

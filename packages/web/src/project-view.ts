@@ -2,7 +2,7 @@ import type { Outline } from "@noteit/domain/project/project-outline.query";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { calendarDayOf } from "./calendar-day.ts";
+import { type CalendarDay, calendarDayOf } from "./calendar-day.ts";
 import type { OutlineTask } from "./task-order.ts";
 
 const Sort = Schema.Literals(["can-move-now", "oldest", "newest"]);
@@ -73,39 +73,68 @@ export const isShown =
   (task: OutlineTask): boolean =>
     shownStatuses[show].includes(task.status);
 
-export interface CreatedDay {
-  readonly key: string;
-  readonly day: string | undefined;
-  readonly tasks: ReadonlyArray<OutlineTask>;
-}
+export type CreatedGroup =
+  | {
+      readonly _tag: "Known";
+      readonly day: CalendarDay;
+      readonly tasks: Arr.NonEmptyReadonlyArray<OutlineTask>;
+    }
+  | { readonly _tag: "Unknown"; readonly tasks: Arr.NonEmptyReadonlyArray<OutlineTask> };
 
-const withTask = (
-  days: ReadonlyArray<CreatedDay>,
-  task: OutlineTask,
-): ReadonlyArray<CreatedDay> => {
-  const day = task.createdAt === null ? undefined : calendarDayOf(task.createdAt);
-  const previous = days.at(-1);
-  const unknownKey =
-    previous?.day === undefined ? (previous?.key ?? "unknown") : `after ${previous.day}`;
-  const key = day ?? unknownKey;
-  return days.some((each) => each.key === key)
-    ? days.map((each) => (each.key === key ? { ...each, tasks: [...each.tasks, task] } : each))
-    : [...days, { key, day, tasks: [task] }];
+type CreatedGroups = ReadonlyArray<CreatedGroup>;
+
+const addToDay = (groups: CreatedGroups, day: CalendarDay, task: OutlineTask): CreatedGroups => {
+  const isSameDay = (group: CreatedGroup) => group._tag === "Known" && group.day === day;
+  return Arr.some(groups, isSameDay)
+    ? groups.map((group) =>
+        isSameDay(group) ? { ...group, tasks: Arr.append(group.tasks, task) } : group,
+      )
+    : [...groups, { _tag: "Known", day, tasks: [task] }];
 };
 
-export const createdDays = (
+const addToUnknownAtEnd = (
+  groups: CreatedGroups,
+  tasks: Arr.NonEmptyReadonlyArray<OutlineTask>,
+): CreatedGroups => {
+  const last = groups.at(-1);
+  return last?._tag === "Unknown"
+    ? [...groups.slice(0, -1), { ...last, tasks: Arr.appendAll(last.tasks, tasks) }]
+    : [...groups, { _tag: "Unknown", tasks }];
+};
+
+const addToItsGroup = (groups: CreatedGroups, task: OutlineTask): CreatedGroups =>
+  task.createdAt === null
+    ? addToUnknownAtEnd(groups, [task])
+    : addToDay(groups, calendarDayOf(task.createdAt), task);
+
+const withShownTasks =
+  (show: Show) =>
+  (kept: CreatedGroups, group: CreatedGroup): CreatedGroups => {
+    const tasks = Arr.filter(group.tasks, isShown(show));
+    if (!Arr.isArrayNonEmpty(tasks)) return kept;
+    return group._tag === "Unknown"
+      ? addToUnknownAtEnd(kept, tasks)
+      : [...kept, { ...group, tasks }];
+  };
+
+const noGroups: CreatedGroups = [];
+
+export const createdGroups = (
   tasksInCreationOrder: ReadonlyArray<OutlineTask>,
   { sort, show }: ProjectView,
-): ReadonlyArray<CreatedDay> => {
-  const days = Arr.reduce(
-    Arr.filter(tasksInCreationOrder, isShown(show)),
-    Arr.empty<CreatedDay>(),
-    withTask,
+): CreatedGroups => {
+  const groups = Arr.reduce(
+    Arr.reduce(tasksInCreationOrder, noGroups, addToItsGroup),
+    noGroups,
+    withShownTasks(show),
   );
   return sort === "newest"
-    ? Arr.reverse(days).map((each) => ({ ...each, tasks: Arr.reverse(each.tasks) }))
-    : days;
+    ? Arr.reverse(groups).map((group) => ({ ...group, tasks: Arr.reverse(group.tasks) }))
+    : groups;
 };
+
+export const collapseKeyOf = (group: CreatedGroup): string =>
+  group._tag === "Known" ? group.day : "unknown";
 
 export type EmptyReason = "nothing yet" | "none left to start" | "all completed" | "no tasks";
 

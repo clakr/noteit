@@ -5,7 +5,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { browserTimeZone, localNow } from "./local-time.ts";
 
-type CalendarDay = typeof CalendarDay.Type;
+export type CalendarDay = typeof CalendarDay.Type;
 
 export const parseCalendarDay: (param: string) => Option.Option<CalendarDay> =
   Schema.decodeUnknownOption(CalendarDay);

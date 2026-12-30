@@ -1,6 +1,7 @@
 import type { Outline } from "@noteit/domain/project/project-outline.query";
 import { IconChevronRight } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
+import * as Arr from "effect/Array";
 import { type ReactNode, useId, useMemo } from "react";
 import { ageOfCalendarDay, calendarDayToday, formatCalendarDay } from "@/calendar-day.ts";
 import { useNow } from "@/components/entry-time.tsx";
@@ -8,7 +9,7 @@ import { StatusIcon } from "@/components/task-state.tsx";
 import { TaskMarker, TaskTitle } from "@/components/task-title.tsx";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { taskLink } from "@/links.ts";
-import { createdDays, type ProjectView } from "@/project-view.ts";
+import { collapseKeyOf, createdGroups, type ProjectView } from "@/project-view.ts";
 import { type BlockedOrWaiting, blockedOrWaiting, type OutlineTask } from "@/task-order.ts";
 
 function TaskRow({
@@ -54,7 +55,7 @@ function TaskRow({
   );
 }
 
-function DaySection({
+function DayGroup({
   heading,
   age,
   expanded,
@@ -120,32 +121,35 @@ export function TaskList({
   );
   const titles = useMemo(() => new Map(tasks.map(({ id, title }) => [id, title])), [tasks]);
   return (
-    <div className="flex flex-col">
-      {createdDays(tasks, view).map(({ key, day, tasks: created }) => (
-        <DaySection
-          key={key}
-          heading={day === undefined ? "Date not known yet" : formatCalendarDay(day)}
-          age={day === undefined ? undefined : ageOfCalendarDay(day, today)}
-          expanded={!collapsedDays.includes(key)}
-          onExpandedChange={(expanded) =>
-            onCollapsedDaysChange(
-              expanded
-                ? collapsedDays.filter((collapsed) => collapsed !== key)
-                : [...collapsedDays, key],
-            )
-          }
-        >
-          {created.map((task) => (
-            <TaskRow
-              key={task.id}
-              task={task}
-              section={task.sectionId === null ? undefined : sectionNames.get(task.sectionId)}
-              parent={task.parentId === null ? undefined : titles.get(task.parentId)}
-              marker={markerOf(task)}
-            />
-          ))}
-        </DaySection>
-      ))}
+    <div className="flex flex-col gap-4">
+      {createdGroups(tasks, view).map((group) => {
+        const collapseKey = collapseKeyOf(group);
+        return (
+          <DayGroup
+            key={group._tag === "Known" ? group.day : Arr.headNonEmpty(group.tasks).id}
+            heading={group._tag === "Known" ? formatCalendarDay(group.day) : "Date not known yet"}
+            age={group._tag === "Known" ? ageOfCalendarDay(group.day, today) : undefined}
+            expanded={!collapsedDays.includes(collapseKey)}
+            onExpandedChange={(expanded) =>
+              onCollapsedDaysChange(
+                expanded
+                  ? collapsedDays.filter((collapsed) => collapsed !== collapseKey)
+                  : [...collapsedDays, collapseKey],
+              )
+            }
+          >
+            {group.tasks.map((task) => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                section={task.sectionId === null ? undefined : sectionNames.get(task.sectionId)}
+                parent={task.parentId === null ? undefined : titles.get(task.parentId)}
+                marker={markerOf(task)}
+              />
+            ))}
+          </DayGroup>
+        );
+      })}
     </div>
   );
 }
