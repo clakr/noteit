@@ -47,6 +47,7 @@ const newOutline = () => {
     relatesTo: [],
     revisitOn: null,
     resolution: details.status === "completed" ? "done" : null,
+    createdAt: null,
   });
   return { idOf, task };
 };

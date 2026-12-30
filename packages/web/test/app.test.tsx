@@ -141,6 +141,7 @@ const outlineTask = (
   relatesTo: [],
   revisitOn: null,
   resolution: null,
+  createdAt: null,
 });
 
 const numbered = (n: number) =>
@@ -287,6 +288,11 @@ const treeItem = (name: string) =>
   screen
     .getAllByRole("treeitem")
     .find((item) => item.querySelector("[data-slot=tree-label]")?.textContent?.includes(name));
+
+const choicesIn = async (group: string) =>
+  within(await screen.findByRole("group", { name: group }))
+    .getAllByRole("menuitemradio")
+    .map((item) => [item.textContent, item.getAttribute("aria-checked") === "true"]);
 
 const page = async () => within(await screen.findByRole("main"));
 
@@ -1348,7 +1354,7 @@ describe("project tree", () => {
   });
 
   it("shows no status badges", async () => {
-    open(`/projects/${website}?completed=show`, fakeReads());
+    open(`/projects/${website}?show=all`, fakeReads());
     await screen.findByRole("tree");
     expect(document.querySelector("[data-slot=badge]")).toBeNull();
     for (const status of ["open", "in progress", "completed"])
@@ -1377,43 +1383,42 @@ describe("project tree", () => {
     const history = createMemoryHistory({ initialEntries: [`/projects/${website}`] });
     render(<App reads={fakeReads()} history={history} />);
     await screen.findByRole("tree");
-    expect(screen.queryByRole("button", { name: /Show completed/ })).toBeNull();
 
     await user.hover(screen.getByRole("button", { name: "View options" }));
     expect((await screen.findByRole("tooltip")).textContent).toBe("View options");
     await user.click(screen.getByRole("button", { name: "View options" }));
-    const showCompleted = await screen.findByRole("menuitemcheckbox", {
-      name: "Show completed tasks",
-    });
-    expect(showCompleted.getAttribute("aria-checked")).toBe("false");
-    await user.click(showCompleted);
+    expect(await choicesIn("Show")).toEqual([
+      ["Open tasks", true],
+      ["Not started", false],
+      ["All tasks", false],
+    ]);
+    await user.click(screen.getByRole("menuitemradio", { name: "All tasks" }));
     await waitFor(() => expect(treeItem("Book the venue")).toBeDefined());
-    expect(history.location.search).toBe("?completed=show");
-    const venueTitle = within(treeItem("Book the venue")!).getByText("Book the venue");
-    expect(venueTitle.classList).toContain("line-through");
-    expect(venueTitle.classList).toContain("text-muted-foreground");
+    expect(history.location.search).toBe("?show=all");
 
-    await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "View options" }));
-    const checked = await screen.findByRole("menuitemcheckbox", { name: "Show completed tasks" });
-    expect(checked.getAttribute("aria-checked")).toBe("true");
-    await user.click(checked);
+    await user.click(screen.getByRole("menuitemradio", { name: "Open tasks" }));
     await waitFor(() => expect(treeItem("Book the venue")).toBeUndefined());
     expect(history.location.search).toBe("");
   });
 
-  it("shows completed tasks, checked in the view menu, when the URL asks for them", async () => {
+  it("shows every task, checked in the view menu, when the URL asks for them", async () => {
     const user = userEvent.setup();
-    open(`/projects/${website}?completed=show`, fakeReads());
+    open(`/projects/${website}?show=all`, fakeReads());
     await screen.findByRole("tree");
     expect(treeItem("Book the venue")).toBeDefined();
     await user.click(screen.getByRole("button", { name: "View options" }));
-    expect(
-      (await screen.findByRole("menuitemcheckbox", { name: "Show completed tasks" })).getAttribute(
-        "aria-checked",
-      ),
-    ).toBe("true");
+    expect(await choicesIn("Show")).toContainEqual(["All tasks", true]);
   });
+
+  it.each(["completed=show", "show=everything"])(
+    "opens the default view for a link with ?%s",
+    async (search) => {
+      open(`/projects/${website}?${search}`, fakeReads());
+      await screen.findByRole("tree");
+      expect(treeItem("Draw mockups")).toBeDefined();
+      expect(treeItem("Book the venue")).toBeUndefined();
+    },
+  );
 
   it("opens a task from the tree", async () => {
     const user = userEvent.setup();
@@ -1490,7 +1495,7 @@ describe("project tree", () => {
     expect(treeItem("Pick colours")).toBeUndefined();
   });
 
-  it("keeps expanded tasks when showing completed tasks, and going back", async () => {
+  it("keeps expanded tasks when showing all tasks, and going back", async () => {
     const user = userEvent.setup();
     const history = projectAt(`/projects/${website}`);
     await screen.findByRole("tree");
@@ -1498,7 +1503,7 @@ describe("project tree", () => {
     await waitFor(() => expect(treeItem("Pick colours")).toBeDefined());
 
     await user.click(screen.getByRole("button", { name: "View options" }));
-    await user.click(await screen.findByRole("menuitemcheckbox", { name: "Show completed tasks" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "All tasks" }));
     await waitFor(() => expect(treeItem("Book the venue")).toBeDefined());
     expect(treeItem("Pick colours")).toBeDefined();
 
@@ -1558,9 +1563,9 @@ describe("project tree", () => {
     const empty = (await screen.findByText("All tasks completed")).closest("[data-slot=empty]");
     expect(empty).not.toBeNull();
     expect(screen.queryByRole("treeitem", { name: /Ship mockups/ })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Show completed tasks" }));
+    await user.click(screen.getByRole("button", { name: "Show all tasks" }));
     await waitFor(() => expect(treeItem("Ship mockups")).toBeDefined());
-    expect(history.location.search).toBe("?completed=show");
+    expect(history.location.search).toBe("?show=all");
     expect(screen.queryByText("All tasks completed")).toBeNull();
   });
 
@@ -1626,7 +1631,7 @@ describe("project tree order", () => {
 
   it("sorts subtasks under their parent, and puts shown completed tasks last", async () => {
     const user = userEvent.setup();
-    open(`/projects/${website}?completed=show`, reads);
+    open(`/projects/${website}?show=all`, reads);
     await screen.findByRole("tree");
     await user.click(treeItem("Pick fonts")!.querySelector("[data-slot=tree-indicator]")!);
     await waitFor(() => expect(treeItem("Font A")).toBeDefined());
@@ -1681,7 +1686,7 @@ describe("project tree markers", () => {
       .map((icon) => icon.getAttribute("aria-label"));
 
   it("marks blocked and waiting tasks, showing only the lock for a task that is both", async () => {
-    open(`/projects/${website}?completed=show`, reads);
+    open(`/projects/${website}?show=all`, reads);
     await screen.findByRole("tree");
     expect(icons("Blocker")).toEqual(["Open"]);
     expect(icons("Blocked")).toEqual(["Open", "Blocked"]);
@@ -1702,6 +1707,322 @@ describe("project tree markers", () => {
     expect(
       title.compareDocumentPosition(hourglass) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+});
+
+describe("tasks not started", () => {
+  const readsOf = (
+    tasks: ReadonlyArray<(typeof Outline.Type)["tasks"][number]>,
+    sections: (typeof Outline.Type)["sections"] = [],
+  ) =>
+    fakeReads({
+      ProjectOutline: () =>
+        Effect.succeed({
+          project: { id: website, name: "Website" },
+          sections,
+          tasks,
+          completedLeftOut: 0,
+        }),
+    });
+  const rows = () =>
+    screen
+      .getAllByRole("treeitem")
+      .map((item) => item.querySelector("[data-slot=tree-label]")?.textContent);
+
+  it("shows open tasks, blocked and waiting ones too, and the parents they sit under", async () => {
+    const user = userEvent.setup();
+    const [blocker, parent, donePart] = [numbered(1), numbered(4), numbered(7)];
+    open(
+      `/projects/${website}`,
+      readsOf([
+        numberedTask(1, "Ready"),
+        numberedTask(2, "Blocked", { blockedBy: [blocker] }),
+        numberedTask(3, "Waiting", { waitingOn: waitingOnReply }),
+        numberedTask(4, "Started parent", { status: "in progress" }),
+        numberedTask(5, "Open part", { parentId: parent }),
+        numberedTask(6, "Started part", { parentId: parent, status: "in progress" }),
+        numberedTask(7, "Finished parent", { status: "completed" }),
+        numberedTask(8, "Left over", { parentId: donePart }),
+        numberedTask(9, "Started alone", { status: "in progress" }),
+        numberedTask(10, "Finished alone", { status: "completed" }),
+      ]),
+    );
+    await screen.findByRole("tree");
+    await user.click(screen.getByRole("button", { name: "View options" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Not started" }));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(treeItem("Started alone")).toBeUndefined());
+    expect(rows()).toEqual(["Started parent", "Ready", "Waiting", "Blocked", "Finished parent"]);
+    await user.click(treeItem("Started parent")!.querySelector("[data-slot=tree-indicator]")!);
+    await waitFor(() => expect(treeItem("Open part")).toBeDefined());
+    expect(treeItem("Started part")).toBeUndefined();
+  });
+
+  it("says when no task is left to start, with a button that shows open tasks", async () => {
+    const user = userEvent.setup();
+    const history = createMemoryHistory({
+      initialEntries: [`/projects/${website}?show=not-started`],
+    });
+    render(
+      <App
+        history={history}
+        reads={readsOf(
+          [
+            numberedTask(1, "Started", { status: "in progress", sectionId: design }),
+            numberedTask(2, "Finished", { status: "completed" }),
+          ],
+          [{ id: design, name: "Design" }],
+        )}
+      />,
+    );
+    expect(await screen.findByText("No tasks left to start")).toBeTruthy();
+    expect(screen.queryByRole("tree")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Show open tasks" }));
+    await waitFor(() => expect(treeItem("Started")).toBeDefined());
+    expect(history.location.search).toBe("");
+    expect(screen.queryByText("No tasks left to start")).toBeNull();
+  });
+});
+
+describe("tasks by creation date", () => {
+  const now = Date.parse("2026-06-10T12:00:00.000Z");
+  const createdOn = (day: string) => DateTime.makeUnsafe(`${day}T12:00:00.000Z`);
+  const shortDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+  const createdText = (day: string) =>
+    `Created ${shortDate.format(new Date(`${day}T12:00:00.000Z`))}`;
+  const [plan, logo] = [numbered(1), numbered(3)];
+  const outline: typeof Outline.Type = {
+    project: { id: website, name: "Website" },
+    sections: [
+      { id: design, name: "Design" },
+      { id: launch, name: "Launch" },
+    ],
+    tasks: [
+      numberedTask(1, "Plan the launch", {
+        sectionId: launch,
+        status: "in progress",
+        createdAt: createdOn("2026-03-12"),
+      }),
+      numberedTask(2, "Old venue", {
+        sectionId: launch,
+        status: "completed",
+        createdAt: createdOn("2026-03-13"),
+      }),
+      numberedTask(3, "Sketch a logo", {
+        sectionId: design,
+        priority: "p3",
+        createdAt: createdOn("2026-04-10"),
+      }),
+      numberedTask(4, "Invite guests", {
+        parentId: plan,
+        sectionId: launch,
+        blockedBy: [logo],
+        createdAt: createdOn("2026-05-01"),
+      }),
+      numberedTask(5, "Loose end", {
+        priority: "p1",
+        waitingOn: waitingOnReply,
+        createdAt: null,
+      }),
+    ],
+    completedLeftOut: 0,
+  };
+  const readsOf = (changes: Partial<typeof Outline.Type> = {}) =>
+    fakeReads({ ProjectOutline: () => Effect.succeed({ ...outline, ...changes }) });
+  const at = (search: string, reads = readsOf()) => {
+    const history = createMemoryHistory({ initialEntries: [`/projects/${website}${search}`] });
+    render(<App reads={reads} history={history} />);
+    return history;
+  };
+  const taskList = async () => within(await screen.findByRole("list", { name: "Website tasks" }));
+  const titlesIn = (list: Awaited<ReturnType<typeof taskList>>) =>
+    list.getAllByRole("link").map((link) => link.textContent);
+  const rowOf = async (title: string) =>
+    within(
+      found(
+        (await taskList()).getByRole("link", { name: title }).closest("li"),
+        `list item for ${title}`,
+      ),
+    );
+  const pick = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+    await user.click(screen.getByRole("button", { name: "View options" }));
+    await user.click(await screen.findByRole("menuitemradio", { name }));
+    await user.keyboard("{Escape}");
+  };
+
+  it("offers the sorts in the view menu, saying that the created ones show one flat list", async () => {
+    const user = userEvent.setup();
+    at("");
+    await screen.findByRole("tree");
+    await user.click(screen.getByRole("button", { name: "View options" }));
+    expect(await choicesIn("Sort")).toEqual([
+      ["What can move now", true],
+      ["Created: oldest first", false],
+      ["Created: newest first", false],
+    ]);
+    expect(
+      screen.getByRole("group", {
+        name: "Sort",
+        description: "The created sorts show one flat list.",
+      }),
+    ).toBeTruthy();
+  });
+
+  it("lists tasks and subtasks across sections, oldest or newest first, remembering it in the URL", async () => {
+    const user = userEvent.setup();
+    const history = at("");
+    await screen.findByRole("tree");
+    await pick(user, "Created: oldest first");
+    const oldestFirst = ["Plan the launch", "Sketch a logo", "Invite guests", "Loose end"];
+    expect(titlesIn(await taskList())).toEqual(oldestFirst);
+    expect(screen.queryByRole("tree")).toBeNull();
+    expect(history.location.search).toBe("?sort=oldest");
+
+    await pick(user, "Created: newest first");
+    await waitFor(() => expect(history.location.search).toBe("?sort=newest"));
+    expect(titlesIn(await taskList())).toEqual(oldestFirst.toReversed());
+
+    await pick(user, "What can move now");
+    expect(await screen.findByRole("tree")).toBeTruthy();
+    expect(history.location.search).toBe("");
+  });
+
+  it("keeps the sort when Show changes, and Show when the sort changes", async () => {
+    const user = userEvent.setup();
+    const history = at("?sort=newest");
+    await taskList();
+    await pick(user, "All tasks");
+    await waitFor(() => expect(history.location.search).toBe("?sort=newest&show=all"));
+    expect(titlesIn(await taskList())).toContain("Old venue");
+    await pick(user, "Not started");
+    await waitFor(() => expect(history.location.search).toBe("?sort=newest&show=not-started"));
+    expect(titlesIn(await taskList())).toEqual(["Loose end", "Invite guests", "Sketch a logo"]);
+    await pick(user, "What can move now");
+    await screen.findByRole("tree");
+    expect(history.location.search).toBe("?show=not-started");
+  });
+
+  it("shows each task's status, section, parent, marker and creation date", async () => {
+    at("?sort=oldest");
+    const guests = await rowOf("Invite guests");
+    expect(guests.getAllByRole("img").map((icon) => icon.getAttribute("aria-label"))).toEqual([
+      "Open",
+      "Blocked",
+    ]);
+    expect(guests.getByText("Launch")).toBeTruthy();
+    expect(guests.getByText("Subtask of Plan the launch")).toBeTruthy();
+    expect(guests.getByRole("button", { name: createdText("2026-05-01") })).toBeTruthy();
+    expect(guests.getByRole("link").getAttribute("href")).toBe(
+      `/tasks/${numbered(4)}/invite-guests`,
+    );
+
+    const sketch = await rowOf("Sketch a logo");
+    expect(sketch.getByText("Design")).toBeTruthy();
+    expect(sketch.queryByText(/Subtask of/)).toBeNull();
+  });
+
+  it("leaves out what a task doesn't have, and a date that isn't known yet", async () => {
+    at("?sort=oldest");
+    const loose = await rowOf("Loose end");
+    expect(loose.getByRole("img", { name: "Waiting on" })).toBeTruthy();
+    expect(loose.queryByText(/Design|Launch|Subtask of|Created/)).toBeNull();
+  });
+
+  it("shows a task's age in a tooltip, on a tap and from the keyboard", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    const user = userEvent.setup();
+    at("?sort=oldest");
+    const date = (await rowOf("Sketch a logo")).getByRole("button", {
+      name: createdText("2026-04-10"),
+    });
+    await user.pointer({ keys: "[TouchA]", target: date });
+    expect((await screen.findByRole("tooltip")).textContent).toBe("2 months ago");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+
+    (await rowOf("Sketch a logo")).getByRole("link").focus();
+    await user.tab();
+    expect(document.activeElement).toBe(date);
+    expect((await screen.findByRole("tooltip")).textContent).toBe("2 months ago");
+  });
+
+  it("shows no dates in the default sort", async () => {
+    at("?show=all");
+    await screen.findByRole("tree");
+    expect((await page()).queryByText(/Created/)).toBeNull();
+  });
+
+  it("names the choices that aren't the default, and resets them", async () => {
+    const user = userEvent.setup();
+    const history = at("");
+    await screen.findByRole("tree");
+    expect(screen.queryByRole("list", { name: "Active view options" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reset" })).toBeNull();
+
+    const active = () =>
+      within(screen.getByRole("list", { name: "Active view options" }))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent);
+    await pick(user, "Not started");
+    await waitFor(() => expect(active()).toEqual(["Not started"]));
+    await pick(user, "Created: oldest first");
+    await waitFor(() => expect(active()).toEqual(["Created: oldest first", "Not started"]));
+
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+    expect(await screen.findByRole("tree")).toBeTruthy();
+    expect(history.location.search).toBe("");
+    expect(screen.queryByRole("button", { name: "Reset" })).toBeNull();
+  });
+
+  it("keeps expanded tasks across a created sort and a reset", async () => {
+    const user = userEvent.setup();
+    at("");
+    await screen.findByRole("tree");
+    await user.click(treeItem("Plan the launch")!.querySelector("[data-slot=tree-indicator]")!);
+    await waitFor(() => expect(treeItem("Invite guests")).toBeDefined());
+    await pick(user, "Created: oldest first");
+    await taskList();
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+    await screen.findByRole("tree");
+    expect(treeItem("Invite guests")).toBeDefined();
+  });
+
+  it("returns to the same list when going back from a task", async () => {
+    const user = userEvent.setup();
+    const history = at("?sort=newest&show=not-started");
+    await user.click((await rowOf("Sketch a logo")).getByRole("link"));
+    await waitFor(() => expect(history.location.pathname).toContain("/tasks/"));
+    act(() => history.back());
+    expect(titlesIn(await taskList())).toEqual(["Loose end", "Invite guests", "Sketch a logo"]);
+  });
+
+  it("keeps the sidebar's order", async () => {
+    at("?sort=newest&show=not-started");
+    await taskList();
+    const list = within(await (await sidebar()).findByRole("list", { name: "Tasks" }));
+    expect(list.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Plan the launch",
+      "Sketch a logo",
+      "Loose end",
+    ]);
+  });
+
+  it("says when every task is completed, even in a project with sections", async () => {
+    const user = userEvent.setup();
+    const history = at(
+      "?sort=oldest",
+      readsOf({ tasks: [numberedTask(1, "Old venue", { status: "completed" })] }),
+    );
+    expect(await screen.findByText("All tasks completed")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Show all tasks" }));
+    expect(titlesIn(await taskList())).toEqual(["Old venue"]);
+    expect(history.location.search).toBe("?sort=oldest&show=all");
+  });
+
+  it("says when a project with sections has no tasks", async () => {
+    at("?sort=oldest", readsOf({ tasks: [] }));
+    expect(await (await page()).findByText("No tasks")).toBeTruthy();
+    expect(screen.queryByText("All tasks completed")).toBeNull();
   });
 });
 
@@ -2847,7 +3168,7 @@ describe("activity", () => {
     const list = await activity();
     const items = () => list.getAllByRole("listitem");
     expect(await titles()).toEqual(["Stopped", "Started", "Stopped", "Started", "Stopped"]);
-    const status = screen.getByRole("status");
+    const status = (await page()).getByRole("status");
     expect(status.textContent).toBe("");
 
     expect(screen.getByRole("button", { name: "Show all (11)" })).toBeTruthy();

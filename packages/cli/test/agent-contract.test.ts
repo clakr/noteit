@@ -224,7 +224,7 @@ const scenario = [
 
 const withoutTimes = (json: string) =>
   JSON.parse(json, (key, value) =>
-    key === "at" || key === "expiresAt" || key === "addedAt" ? `<${key}>` : value,
+    ["at", "expiresAt", "addedAt", "createdAt"].includes(key) ? `<${key}>` : value,
   );
 
 const withoutGuideVersion = (reply: Record<string, unknown>) =>
@@ -968,6 +968,16 @@ it.effect(
     }),
 );
 
+const IsoUtcDateTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+const OutlineTimes = Schema.fromJsonString(
+  Schema.Struct({
+    tasks: Schema.Array(Schema.Struct({ id: Schema.String, createdAt: Schema.String })),
+  }),
+);
+const LogTimes = Schema.fromJsonString(
+  Schema.Struct({ entries: Schema.Array(Schema.Struct({ at: Schema.String })) }),
+);
+
 it.effect("leaves completed tasks out of ProjectOutline alike over MCP and the CLI", () =>
   Effect.gen(function* () {
     const calls: Calls = [
@@ -1035,6 +1045,32 @@ it.effect("answers a strong write once Day has it, and lists the write in Day an
     ]);
     expect(answers(cli.out)).toEqual(answers(mcp.out).with(1, { days: [writtenOn(cli.raw)] }));
   }),
+);
+
+it.effect(
+  "says when a task was created in ProjectOutline, waiting for a strong write's receipt",
+  () =>
+    Effect.gen(function* () {
+      const written = setup.findIndex(([call]) => call === "CreateTask");
+      const calls: Calls = [
+        ...setup,
+        [
+          "ProjectOutline",
+          new FromEarlier((earlier) => ({
+            input: ofWebsite,
+            atLeast: Schema.decodeUnknownSync(Receipt)(earlier[written]),
+          })),
+        ],
+        ["TaskActivityLog", { input: { taskId: task1 }, take: 1 }],
+      ];
+      for (const { raw } of [yield* viaMcp(calls), yield* viaCli(calls)]) {
+        const [outline, log] = raw.slice(setup.length);
+        const { tasks } = Schema.decodeUnknownSync(OutlineTimes)(outline);
+        const { entries } = Schema.decodeUnknownSync(LogTimes)(log);
+        expect(tasks).toEqual([{ id: task1, createdAt: expect.stringMatching(IsoUtcDateTime) }]);
+        expect(tasks.map(({ createdAt }) => createdAt)).toEqual(entries.map(({ at }) => at));
+      }
+    }),
 );
 
 it.effect("refuses spaceId on a read that takes no input", () =>

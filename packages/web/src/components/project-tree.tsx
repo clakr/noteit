@@ -1,5 +1,5 @@
 import type { Outline } from "@noteit/domain/project/project-outline.query";
-import { IconChevronRight, type TablerIcon } from "@tabler/icons-react";
+import { IconChevronRight } from "@tabler/icons-react";
 import {
   Tree,
   TreeGroup,
@@ -11,7 +11,8 @@ import {
 import { cn } from "cn";
 import { useMemo } from "react";
 import { StatusIcon } from "@/components/task-state.tsx";
-import { connectionIcons } from "@/components/connection-label.tsx";
+import { TaskMarker, TaskTitle } from "@/components/task-title.tsx";
+import { isShown, type Show } from "@/project-view.ts";
 import {
   type BlockedOrWaiting,
   blockedOrWaiting,
@@ -31,6 +32,7 @@ type Node =
       readonly value: string;
       readonly task: OutlineTask;
       readonly marker: BlockedOrWaiting | undefined;
+      readonly matches: boolean;
       readonly children: ReadonlyArray<Node>;
     };
 
@@ -38,9 +40,10 @@ const sectionValue = (id: string) => `section:${id}`;
 const taskValue = (id: string) => `task:${id}`;
 const TaskPrefix = "task:";
 
-const buildNodes = (outline: typeof Outline.Type, showCompleted: boolean): ReadonlyArray<Node> => {
+const buildNodes = (outline: typeof Outline.Type, show: Show): ReadonlyArray<Node> => {
   const tree = outlineTree(outline.tasks);
   const markerOf = blockedOrWaiting(outline.tasks);
+  const matches = isShown(show);
   const taskNodes = (tasks: ReadonlyArray<OutlineTask>): ReadonlyArray<Node> =>
     tasks
       .map((task): Node => ({
@@ -48,15 +51,10 @@ const buildNodes = (outline: typeof Outline.Type, showCompleted: boolean): Reado
         value: taskValue(task.id),
         task,
         marker: markerOf(task),
+        matches: matches(task),
         children: taskNodes(tree.subtasksOf(task.id)),
       }))
-      .filter(
-        (node) =>
-          showCompleted ||
-          node.kind !== "task" ||
-          node.task.status !== "completed" ||
-          node.children.length > 0,
-      );
+      .filter((node) => node.kind !== "task" || node.matches || node.children.length > 0);
   return [
     ...taskNodes(tree.topLevelIn(null)),
     ...outline.sections.map((section): Node => ({
@@ -74,16 +72,6 @@ const toData = (nodes: ReadonlyArray<Node>): TreeItemData[] =>
     label: node.kind === "section" ? node.name : node.task.title,
     ...(node.children.length > 0 ? { children: toData(node.children) } : {}),
   }));
-
-const markers = {
-  blocked: { Icon: connectionIcons.blocking, label: "Blocked" },
-  "waiting on": { Icon: connectionIcons.waitingOn, label: "Waiting on" },
-} satisfies Record<BlockedOrWaiting, { Icon: TablerIcon; label: string }>;
-
-function TaskMarker({ marker }: { marker: BlockedOrWaiting }) {
-  const { Icon, label } = markers[marker];
-  return <Icon role="img" aria-label={label} className="size-3.5 shrink-0 text-muted-foreground" />;
-}
 
 function Indicator({ show }: { show: boolean }) {
   return show ? (
@@ -112,19 +100,17 @@ function Items({ nodes }: { nodes: ReadonlyArray<Node> }) {
         <Indicator show={node.children.length > 0} />
         {node.kind === "section" ? (
           <>
-            <span className="font-medium">{node.name}</span>
-            {node.children.length === 0 && <span className="text-muted-foreground">No tasks</span>}
+            <span className="min-w-0 font-medium wrap-anywhere">{node.name}</span>
+            {node.children.length === 0 && (
+              <span className="shrink-0 text-muted-foreground">No tasks</span>
+            )}
           </>
         ) : (
           <>
             <StatusIcon status={node.task.status} />
-            <span
-              className={cn(
-                node.task.status === "completed" && "text-muted-foreground line-through",
-              )}
-            >
+            <TaskTitle status={node.task.status} muted={!node.matches}>
               {node.task.title}
-            </span>
+            </TaskTitle>
             {node.marker !== undefined && <TaskMarker marker={node.marker} />}
           </>
         )}
@@ -140,18 +126,18 @@ function Items({ nodes }: { nodes: ReadonlyArray<Node> }) {
 
 export function ProjectTree({
   outline,
-  showCompleted,
+  show,
   expanded,
   onExpandedChange,
   onOpenTask,
 }: {
   outline: typeof Outline.Type;
-  showCompleted: boolean;
+  show: Show;
   expanded: string[] | undefined;
   onExpandedChange: (expanded: string[]) => void;
   onOpenTask: (task: (typeof Outline.Type)["tasks"][number]) => void;
 }) {
-  const nodes = useMemo(() => buildNodes(outline, showCompleted), [outline, showCompleted]);
+  const nodes = useMemo(() => buildNodes(outline, show), [outline, show]);
   return (
     <Tree
       aria-label={`${outline.project.name} sections and tasks`}

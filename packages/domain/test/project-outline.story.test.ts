@@ -1,5 +1,6 @@
-import { describe, it } from "@effect/vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { Story } from "@alchemy.run/domain/Story";
+import * as DateTime from "effect/DateTime";
 import { Noteit } from "../src/noteit.model.ts";
 import { CurrentActor } from "../src/current-actor.context.ts";
 import { SectionCreated } from "../src/project/create-section.command.ts";
@@ -29,6 +30,7 @@ import {
   homepage,
   shop,
   storyOptions,
+  storyStart,
   unsectioned,
   website,
   websiteCreated,
@@ -74,6 +76,7 @@ const row = (
   relatesTo: [],
   revisitOn: null,
   resolution: null,
+  createdAt: storyStart,
   ...fields,
 });
 
@@ -224,6 +227,33 @@ describe("ProjectOutline", () => {
       Story.query(ProjectOutline, { projectId: website }, everyTask),
     );
   });
+
+  it.effect("says when each task was created, whatever happened to it since", () =>
+    story(
+      Story.provide(CurrentActor, actor),
+      citing,
+      Story.clock("2026-03-12T08:30:00.000Z"),
+      Story.given(anasWebsite, websiteCreated, created(homepage)),
+      Story.clock("2026-04-02T17:00:00.000Z"),
+      Story.given(anasWebsite, created(hero, { parentId: homepage })),
+      Story.clock("2026-05-20T10:00:00.000Z"),
+      Story.given(
+        anasWebsite,
+        new TaskCompleted({ resolution: "done", ...cites, taskId: hero, actor }),
+      ),
+      Story.query(ProjectOutline, { projectId: website }, (answer) => {
+        expect(
+          answer.tasks.map(({ id, createdAt }) => ({
+            id,
+            createdAt: createdAt === null ? null : DateTime.formatIso(createdAt),
+          })),
+        ).toEqual([
+          { id: homepage, createdAt: "2026-03-12T08:30:00.000Z" },
+          { id: hero, createdAt: "2026-04-02T17:00:00.000Z" },
+        ]);
+      }),
+    ),
+  );
 
   it.effect("rejects another user's project and a project that doesn't exist", () =>
     story(
