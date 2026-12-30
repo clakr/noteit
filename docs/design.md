@@ -114,8 +114,11 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 - Example: "`requestedBy` includes the client → priority `high`".
 
 ### Labels
-- Labels belong to a project by default, with labels shared by all of a user's projects as an option.
-- They exist in the model only, with no UI until there's a need.
+- Each project defines its own labels, with a name, a description that says when to use it, a colour from a fixed set and optionally a group. Sharing labels between projects waits until there's a need.
+- A task has at most one label from a group, and adding a second replaces the first.
+- Agents name labels by their name. An unknown name is rejected, never created.
+- Labels are retired, not deleted: tasks that have a retired label keep it.
+- The web app shows labels and filters by them. Agents make every change.
 
 ### Sources and reads
 See [ADR 0008](adr/0008-typed-sources-with-reads-and-cursors.md).

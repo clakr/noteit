@@ -301,5 +301,13 @@ Handing a task to an agent run, which moves through scoped, approved, in progres
 _Avoid_: Assignment, job
 
 **Label**:
-A project-scoped tag, optionally shared by all of a user's projects, for grouping tasks that don't fit sections, people or relations.
+A named mark that a project defines and puts on its tasks, for what sections, people, priority and relations don't cover, such as who can pick a task up. It has a description that says when to use it. A task can have several.
 _Avoid_: Tag, prefixed label
+
+**Label group**:
+A set of a project's labels of which a task can have only one at a time, such as its triage roles. Adding a second replaces the first.
+_Avoid_: Scoped label, label category, exclusive label
+
+**Retired label**:
+A label that can't be added to more tasks. Tasks that have it keep it, and it can be brought back.
+_Avoid_: Deleted label, archived label

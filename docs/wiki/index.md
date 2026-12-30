@@ -39,6 +39,7 @@ The chief of staff's memory. These pages are a historical record: every claim is
 - [Short task ids (2026-12-29)](short-task-ids-2026-12-29.md): #173; how the lookup, `ManyTasksMatch` and `/tasks/<short id>` work, and why the input isn't a union.
 - [Loops of blockers and subtasks (2026-12-29)](completion-cycle-2026-12-29.md): #174; what `CompletionCycle` rejects, how `AddBlocker` and `MoveTask` check for it, and how it shares a walk with `BlocksCycle`.
 - [Sorting a project by creation date (2026-12-30)](project-sort-2026-12-30.md): #179; the created sorts, first as one flat list and then grouped under a heading per day, the Show choice that replaced "Show completed tasks", `createdAt` in `ProjectOutline`, and what other trackers do.
+- [Labels (2026-12-30)](labels-2026-12-30.md): #183 and #184, not built yet; why labels are needed, how other trackers handle them, and where else they could help.
 - [Copy task (2026-12-26)](copy-task-2026-12-26.md): the task page copies the title, project name and both ids instead of a bare task id.
 - [Refetch on focus (2026-12-26)](refetch-on-focus-2026-12-26.md): the web app reads again when its window gets focus back, not only when its tab becomes visible.
 
