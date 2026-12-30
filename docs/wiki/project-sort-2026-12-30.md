@@ -1,6 +1,6 @@
 # Sorting a project by creation date (2026-12-30)
 
-[#179](https://github.com/clakr/noteit/issues/179), PR #180, merged as `clakr/noteit@2ff7087`, not deployed yet. A project page can now show its oldest task that hasn't been started. Before, creation order only broke ties, and sections and nesting spread the candidates across the page.
+[#179](https://github.com/clakr/noteit/issues/179), PR #180, merged as `clakr/noteit@2ff7087`; date headings in PR #181 (`clakr/noteit@de9d346`) and a wider gap in PR #182 (`clakr/noteit@16e9651`). All deployed to prod on 2026-12-30 from `clakr/noteit@16e9651`; every prod task had a `createdAt` afterwards. A project page can now show its oldest task that hasn't been started. Before, creation order only broke ties, and sections and nesting spread the candidates across the page.
 
 The first version showed the created sorts as one flat list. "Date headings" below replaced that part; the sections before it describe the first version.
 
@@ -46,7 +46,7 @@ After the merge, the owner wanted the created sorts organised by date, the way t
 ### Decided
 - **Headings:** both created sorts group tasks under a heading for each day a task was created, in the browser's time zone, with the full date and its age: "Saturday, December 19, 2026 · 11 days ago". A day whose tasks are all hidden by the Show choice has no heading.
 - **Rows:** as before, without the date. A subtask is listed under the day it was created.
-- **Spacing:** the owner asked for more space between the date groups; rows within a day and the default tree keep theirs.
+- **Spacing:** the owner asked for more space between the date groups, then for double that (32px); rows within a day and the default tree keep theirs.
 - **Collapsing:** a heading expands and collapses like a section, and starts expanded.
 - **Unknown dates:** tasks whose `createdAt` is `null` go under "Date not known yet", in their place in the order.
 
