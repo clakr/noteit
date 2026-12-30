@@ -121,7 +121,7 @@ export function TaskList({
   );
   const titles = useMemo(() => new Map(tasks.map(({ id, title }) => [id, title])), [tasks]);
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-8">
       {createdGroups(tasks, view).map((group) => {
         const collapseKey = collapseKeyOf(group);
         return (
