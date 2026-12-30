@@ -1,6 +1,6 @@
 # Sorting a project by creation date (2026-12-30)
 
-[#179](https://github.com/clakr/noteit/issues/179). A project page can now show its oldest task that hasn't been started. Before, creation order only broke ties, and sections and nesting spread the candidates across the page.
+[#179](https://github.com/clakr/noteit/issues/179), PR #180, merged as `clakr/noteit@2ff7087`, not deployed yet. A project page can now show its oldest task that hasn't been started. Before, creation order only broke ties, and sections and nesting spread the candidates across the page.
 
 ## Decided
 - **Sort:** View options offers "What can move now" (the default, [as before](tree-order-2026-12-27.md)), "Created: oldest first" and "Created: newest first". The created sorts show one flat list across all sections, with a row for each subtask.
