@@ -23,7 +23,7 @@ import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import { RpcClientDefect, RpcClientError } from "effect/rpc/RpcClientError";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NoteitReads } from "../src/noteit-reads.ts";
 import { THEME_STORAGE_KEY } from "../src/components/theme-provider.tsx";
 import { WIDE_SCREEN_QUERY } from "../src/hooks/use-wide-screen.ts";
@@ -1814,7 +1814,7 @@ describe("tasks not started", () => {
     await toggle(user, "Launch plan");
     await waitFor(() => expect(rows()).toEqual(["Launch plan", "Write copy"]));
     await show(user, "Created: oldest first");
-    await screen.findByRole("list", { name: "Website tasks" });
+    await (await page()).findByRole("link", { name: "Call the venue" });
     await show(user, "What can move now");
     await screen.findByRole("tree");
     expect(rows()).toEqual(["Launch plan", "Write copy"]);
@@ -1871,9 +1871,15 @@ describe("tasks not started", () => {
 describe("tasks by creation date", () => {
   const now = Date.parse("2026-06-10T12:00:00.000Z");
   const createdOn = (day: string) => DateTime.makeUnsafe(`${day}T12:00:00.000Z`);
-  const shortDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-  const createdText = (day: string) =>
-    `Created ${shortDate.format(new Date(`${day}T12:00:00.000Z`))}`;
+  const browserZone = process.env["TZ"];
+  beforeEach(() => {
+    process.env["TZ"] = "Europe/Berlin";
+    vi.useFakeTimers({ toFake: ["Date"], now });
+  });
+  afterEach(() => {
+    if (browserZone === undefined) delete process.env["TZ"];
+    else process.env["TZ"] = browserZone;
+  });
   const [plan, logo] = [numbered(1), numbered(3)];
   const outline: typeof Outline.Type = {
     project: { id: website, name: "Website" },
@@ -1918,13 +1924,32 @@ describe("tasks by creation date", () => {
     render(<App reads={reads} history={history} />);
     return history;
   };
-  const taskList = async () => within(await screen.findByRole("list", { name: "Website tasks" }));
-  const titlesIn = (list: Awaited<ReturnType<typeof taskList>>) =>
-    list.getAllByRole("link").map((link) => link.textContent);
+  const daysShown = async () => {
+    const main = await page();
+    const headings = await main.findAllByRole("heading", { level: 2 });
+    return headings.map((heading) => {
+      const [date, age] = (heading.textContent ?? "").split(" · ");
+      const list = main
+        .queryAllByRole("list")
+        .find((candidate) => candidate.getAttribute("aria-labelledby") === heading.id);
+      return {
+        date,
+        age,
+        tasks:
+          list === undefined
+            ? []
+            : within(list)
+                .getAllByRole("link")
+                .map((link) => link.textContent),
+      };
+    });
+  };
+  const datesAndTasks = async () => (await daysShown()).map(({ date, tasks }) => [date, tasks]);
+  const titlesShown = async () => (await daysShown()).flatMap(({ tasks }) => tasks);
   const rowOf = async (title: string) =>
     within(
       found(
-        (await taskList()).getByRole("link", { name: title }).closest("li"),
+        (await (await page()).findByRole("link", { name: title })).closest("li"),
         `list item for ${title}`,
       ),
     );
@@ -1934,7 +1959,7 @@ describe("tasks by creation date", () => {
     await user.keyboard("{Escape}");
   };
 
-  it("offers the sorts in the view menu, saying that the created ones show one flat list", async () => {
+  it("offers the sorts in the view menu, saying that the created ones group tasks by day", async () => {
     const user = userEvent.setup();
     at("");
     await screen.findByRole("tree");
@@ -1947,9 +1972,250 @@ describe("tasks by creation date", () => {
     expect(
       screen.getByRole("group", {
         name: "Sort",
-        description: "The created sorts show one flat list.",
+        description: "The created sorts group tasks by day.",
       }),
     ).toBeTruthy();
+  });
+
+  it("groups tasks by the day they were created, in both created sorts", async () => {
+    const user = userEvent.setup();
+    const tasks = [
+      numberedTask(1, "Plan", { sectionId: launch, createdAt: createdOn("2026-03-12") }),
+      numberedTask(2, "Sketch", { sectionId: design, createdAt: createdOn("2026-03-12") }),
+      numberedTask(3, "Invite", { parentId: plan, createdAt: createdOn("2026-05-01") }),
+    ];
+    at("?sort=oldest", readsOf({ tasks }));
+    expect(await datesAndTasks()).toEqual([
+      ["Thursday, March 12, 2026", ["Plan", "Sketch"]],
+      ["Friday, May 1, 2026", ["Invite"]],
+    ]);
+    await pick(user, "Created: newest first");
+    await waitFor(async () =>
+      expect(await datesAndTasks()).toEqual([
+        ["Friday, May 1, 2026", ["Invite"]],
+        ["Thursday, March 12, 2026", ["Sketch", "Plan"]],
+      ]),
+    );
+  });
+
+  it("puts tasks with an unknown date under their own heading, in their place", async () => {
+    const user = userEvent.setup();
+    const tasks = [
+      numberedTask(1, "First", { createdAt: createdOn("2026-03-12") }),
+      numberedTask(2, "Unknown one", { createdAt: null }),
+      numberedTask(3, "Unknown two", { createdAt: null }),
+      numberedTask(4, "Last", { createdAt: createdOn("2026-05-01") }),
+    ];
+    at("?sort=oldest", readsOf({ tasks }));
+    const oldestFirst = [
+      ["Thursday, March 12, 2026", ["First"]],
+      ["Date not known yet", ["Unknown one", "Unknown two"]],
+      ["Friday, May 1, 2026", ["Last"]],
+    ];
+    expect(await datesAndTasks()).toEqual(oldestFirst);
+    await pick(user, "Created: newest first");
+    await waitFor(async () =>
+      expect(await datesAndTasks()).toEqual([
+        ["Friday, May 1, 2026", ["Last"]],
+        ["Date not known yet", ["Unknown two", "Unknown one"]],
+        ["Thursday, March 12, 2026", ["First"]],
+      ]),
+    );
+  });
+
+  it("keeps a day whole when an unknown date falls among its tasks", async () => {
+    const tasks = [
+      numberedTask(1, "Morning", { createdAt: createdOn("2026-03-12") }),
+      numberedTask(2, "Unknown one", { createdAt: null }),
+      numberedTask(3, "Evening", { createdAt: createdOn("2026-03-12") }),
+      numberedTask(4, "Unknown two", { createdAt: null }),
+      numberedTask(5, "Next day", { createdAt: createdOn("2026-03-13") }),
+    ];
+    at("?sort=oldest", readsOf({ tasks }));
+    expect(await datesAndTasks()).toEqual([
+      ["Thursday, March 12, 2026", ["Morning", "Evening"]],
+      ["Date not known yet", ["Unknown one", "Unknown two"]],
+      ["Friday, March 13, 2026", ["Next day"]],
+    ]);
+  });
+
+  it.each([
+    ["Pacific/Kiritimati", [["Thursday, March 12, 2026", ["Before", "After"]]]],
+    [
+      "Europe/Berlin",
+      [
+        ["Wednesday, March 11, 2026", ["Before"]],
+        ["Thursday, March 12, 2026", ["After"]],
+      ],
+    ],
+    ["America/New_York", [["Wednesday, March 11, 2026", ["Before", "After"]]]],
+  ])("starts a new day at midnight in the browser's time zone, in %s", async (zone, expected) => {
+    process.env["TZ"] = zone;
+    const tasks = [
+      numberedTask(1, "Before", { createdAt: DateTime.makeUnsafe("2026-03-11T22:59:00.000Z") }),
+      numberedTask(2, "After", { createdAt: DateTime.makeUnsafe("2026-03-11T23:01:00.000Z") }),
+    ];
+    at("?sort=oldest", readsOf({ tasks }));
+    expect(await datesAndTasks()).toEqual(expected);
+  });
+
+  it("says how many calendar days ago each day was, in larger units for older days", async () => {
+    vi.setSystemTime(Date.parse("2026-06-09T22:30:00.000Z"));
+    const days = [
+      "2025-04-01",
+      "2026-04-10",
+      "2026-05-11",
+      "2026-05-12",
+      "2026-05-30",
+      "2026-06-08",
+      "2026-06-09",
+      "2026-06-10",
+    ];
+    const tasks = days.map((day, index) =>
+      numberedTask(index + 1, day, {
+        createdAt: DateTime.makeUnsafe(
+          new Date(`${day}T${day === "2026-06-10" ? "00:10" : "23:50"}:00`),
+        ),
+      }),
+    );
+    at("?sort=oldest", readsOf({ tasks: [...tasks, numberedTask(9, "Unknown")] }));
+    expect((await daysShown()).map(({ age }) => age)).toEqual([
+      "1 year ago",
+      "2 months ago",
+      "1 month ago",
+      "29 days ago",
+      "11 days ago",
+      "2 days ago",
+      "yesterday",
+      "today",
+      undefined,
+    ]);
+  });
+
+  it("has no heading for a day whose tasks the Show choice hides", async () => {
+    const user = userEvent.setup();
+    at("?sort=oldest");
+    const dates = async () => (await daysShown()).map(({ date }) => date);
+    const shownWhenOpen = [
+      "Thursday, March 12, 2026",
+      "Friday, April 10, 2026",
+      "Friday, May 1, 2026",
+      "Date not known yet",
+    ];
+    expect(await dates()).toEqual(shownWhenOpen);
+    await pick(user, "All tasks");
+    await waitFor(async () =>
+      expect(await dates()).toEqual(shownWhenOpen.toSpliced(1, 0, "Friday, March 13, 2026")),
+    );
+    await pick(user, "Not started");
+    await waitFor(async () => expect(await dates()).toEqual(shownWhenOpen.slice(1)));
+  });
+
+  const expandedDays = async () => {
+    const headings = await (await page()).findAllByRole("heading", { level: 2 });
+    return headings.map((heading) => [
+      (heading.textContent ?? "").split(" · ")[0],
+      within(heading).getByRole("button").getAttribute("aria-expanded") === "true",
+    ]);
+  };
+
+  const dayToggle = async (name: RegExp) =>
+    within(await (await page()).findByRole("heading", { level: 2, name })).getByRole("button");
+
+  it("starts with every day expanded, and collapses and expands one from its heading", async () => {
+    const user = userEvent.setup();
+    at("?sort=oldest");
+    const toggle = await dayToggle(/April 10, 2026/);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    const everyTitle = ["Plan the launch", "Sketch a logo", "Invite guests", "Loose end"];
+    expect(await titlesShown()).toEqual(everyTitle);
+
+    await user.click(toggle);
+    await waitFor(async () => expect(await titlesShown()).toEqual(everyTitle.toSpliced(1, 1)));
+    expect((await dayToggle(/April 10, 2026/)).getAttribute("aria-expanded")).toBe("false");
+
+    (await dayToggle(/April 10, 2026/)).focus();
+    await user.keyboard("{Enter}");
+    await waitFor(async () => expect(await titlesShown()).toEqual(everyTitle));
+  });
+
+  it("remembers a collapsed day when going back from a task, and across Show and the sorts", async () => {
+    const user = userEvent.setup();
+    const history = at("?sort=oldest");
+    const flags = async () => (await expandedDays()).map(([, expanded]) => expanded);
+    await user.click(await dayToggle(/April 10, 2026/));
+    await waitFor(async () => expect(await flags()).toEqual([true, false, true, true]));
+    expect(history.length).toBe(1);
+
+    await user.click((await rowOf("Invite guests")).getByRole("link"));
+    await waitFor(() => expect(history.location.pathname).toContain("/tasks/"));
+    act(() => history.back());
+    await waitFor(async () => expect(await flags()).toEqual([true, false, true, true]));
+
+    await pick(user, "All tasks");
+    await waitFor(async () => expect(await flags()).toEqual([true, true, false, true, true]));
+    await pick(user, "What can move now");
+    await screen.findByRole("tree");
+    await pick(user, "Created: newest first");
+    await waitFor(async () => expect(await flags()).toEqual([true, true, false, true, true]));
+  });
+
+  it("keeps unknown dates collapsed when Show reveals or hides the day before them", async () => {
+    const user = userEvent.setup();
+    const tasks = [
+      numberedTask(1, "Finished", { status: "completed", createdAt: createdOn("2026-03-12") }),
+      numberedTask(2, "Unknown", { createdAt: null }),
+      numberedTask(3, "Last", { createdAt: createdOn("2026-05-01") }),
+    ];
+    at("?sort=oldest", readsOf({ tasks }));
+    await user.click(await dayToggle(/Date not known yet/));
+    const whenHidden = [
+      ["Date not known yet", false],
+      ["Friday, May 1, 2026", true],
+    ];
+    await waitFor(async () => expect(await expandedDays()).toEqual(whenHidden));
+    await pick(user, "All tasks");
+    await waitFor(async () =>
+      expect(await expandedDays()).toEqual([["Thursday, March 12, 2026", true], ...whenHidden]),
+    );
+    await pick(user, "Open tasks");
+    await waitFor(async () => expect(await expandedDays()).toEqual(whenHidden));
+  });
+
+  it("shows unknown dates under one heading when Show hides the day between them", async () => {
+    const user = userEvent.setup();
+    const tasks = [
+      numberedTask(1, "Unknown one", { createdAt: null }),
+      numberedTask(2, "Finished", { status: "completed", createdAt: createdOn("2026-03-12") }),
+      numberedTask(3, "Unknown two", { createdAt: null }),
+    ];
+    at("?sort=oldest", readsOf({ tasks }));
+    expect(await datesAndTasks()).toEqual([["Date not known yet", ["Unknown one", "Unknown two"]]]);
+    await user.click(await dayToggle(/Date not known yet/));
+    await waitFor(async () =>
+      expect(await expandedDays()).toEqual([["Date not known yet", false]]),
+    );
+    await pick(user, "All tasks");
+    await waitFor(async () =>
+      expect(await expandedDays()).toEqual([
+        ["Date not known yet", false],
+        ["Thursday, March 12, 2026", true],
+        ["Date not known yet", false],
+      ]),
+    );
+  });
+
+  it("turns today into yesterday on a page left open past midnight", async () => {
+    vi.useFakeTimers({
+      toFake: ["Date", "setInterval", "clearInterval"],
+      now: new Date(2026, 5, 10, 23, 59, 50),
+    });
+    const createdAt = DateTime.makeUnsafe(new Date(2026, 5, 10, 12));
+    at("?sort=oldest", readsOf({ tasks: [numberedTask(1, "Fresh", { createdAt })] }));
+    const ages = async () => (await daysShown()).map(({ age }) => age);
+    expect(await ages()).toEqual(["today"]);
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(await ages()).toEqual(["yesterday"]);
   });
 
   it("lists tasks and subtasks across sections, oldest or newest first, remembering it in the URL", async () => {
@@ -1958,13 +2224,13 @@ describe("tasks by creation date", () => {
     await screen.findByRole("tree");
     await pick(user, "Created: oldest first");
     const oldestFirst = ["Plan the launch", "Sketch a logo", "Invite guests", "Loose end"];
-    expect(titlesIn(await taskList())).toEqual(oldestFirst);
+    expect(await titlesShown()).toEqual(oldestFirst);
     expect(screen.queryByRole("tree")).toBeNull();
     expect(history.location.search).toBe("?sort=oldest");
 
     await pick(user, "Created: newest first");
     await waitFor(() => expect(history.location.search).toBe("?sort=newest"));
-    expect(titlesIn(await taskList())).toEqual(oldestFirst.toReversed());
+    expect(await titlesShown()).toEqual(oldestFirst.toReversed());
 
     await pick(user, "What can move now");
     expect(await screen.findByRole("tree")).toBeTruthy();
@@ -1974,19 +2240,19 @@ describe("tasks by creation date", () => {
   it("keeps the sort when Show changes, and Show when the sort changes", async () => {
     const user = userEvent.setup();
     const history = at("?sort=newest");
-    await taskList();
+    await daysShown();
     await pick(user, "All tasks");
     await waitFor(() => expect(history.location.search).toBe("?sort=newest&show=all"));
-    expect(titlesIn(await taskList())).toContain("Old venue");
+    expect(await titlesShown()).toContain("Old venue");
     await pick(user, "Not started");
     await waitFor(() => expect(history.location.search).toBe("?sort=newest&show=not-started"));
-    expect(titlesIn(await taskList())).toEqual(["Loose end", "Invite guests", "Sketch a logo"]);
+    expect(await titlesShown()).toEqual(["Loose end", "Invite guests", "Sketch a logo"]);
     await pick(user, "What can move now");
     await screen.findByRole("tree");
     expect(history.location.search).toBe("?show=not-started");
   });
 
-  it("shows each task's status, section, parent, marker and creation date", async () => {
+  it("shows each task's status, section, parent, and marker, with no date", async () => {
     at("?sort=oldest");
     const guests = await rowOf("Invite guests");
     expect(guests.getAllByRole("img").map((icon) => icon.getAttribute("aria-label"))).toEqual([
@@ -1995,7 +2261,8 @@ describe("tasks by creation date", () => {
     ]);
     expect(guests.getByText("Launch")).toBeTruthy();
     expect(guests.getByText("Subtask of Plan the launch")).toBeTruthy();
-    expect(guests.getByRole("button", { name: createdText("2026-05-01") })).toBeTruthy();
+    expect(guests.queryByRole("button")).toBeNull();
+    expect(guests.queryByRole("time")).toBeNull();
     expect(guests.getByRole("link").getAttribute("href")).toBe(
       `/tasks/${numbered(4)}/invite-guests`,
     );
@@ -2005,35 +2272,17 @@ describe("tasks by creation date", () => {
     expect(sketch.queryByText(/Subtask of/)).toBeNull();
   });
 
-  it("leaves out what a task doesn't have, and a date that isn't known yet", async () => {
+  it("leaves out what a task doesn't have", async () => {
     at("?sort=oldest");
     const loose = await rowOf("Loose end");
     expect(loose.getByRole("img", { name: "Waiting on" })).toBeTruthy();
-    expect(loose.queryByText(/Design|Launch|Subtask of|Created/)).toBeNull();
+    expect(loose.queryByText(/Design|Launch|Subtask of/)).toBeNull();
   });
 
-  it("shows a task's age in a tooltip, on a tap and from the keyboard", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now });
-    const user = userEvent.setup();
-    at("?sort=oldest");
-    const date = (await rowOf("Sketch a logo")).getByRole("button", {
-      name: createdText("2026-04-10"),
-    });
-    await user.pointer({ keys: "[TouchA]", target: date });
-    expect((await screen.findByRole("tooltip")).textContent).toBe("2 months ago");
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
-
-    (await rowOf("Sketch a logo")).getByRole("link").focus();
-    await user.tab();
-    expect(document.activeElement).toBe(date);
-    expect((await screen.findByRole("tooltip")).textContent).toBe("2 months ago");
-  });
-
-  it("shows no dates in the default sort", async () => {
+  it("has no day headings in the default sort", async () => {
     at("?show=all");
     await screen.findByRole("tree");
-    expect((await page()).queryByText(/Created/)).toBeNull();
+    expect((await page()).queryAllByRole("heading", { level: 2 })).toEqual([]);
   });
 
   it("names the choices that aren't the default, and resets them", async () => {
@@ -2065,7 +2314,7 @@ describe("tasks by creation date", () => {
     await user.click(treeItem("Plan the launch")!.querySelector("[data-slot=tree-indicator]")!);
     await waitFor(() => expect(treeItem("Invite guests")).toBeDefined());
     await pick(user, "Created: oldest first");
-    await taskList();
+    await daysShown();
     await user.click(screen.getByRole("button", { name: "Reset" }));
     await screen.findByRole("tree");
     expect(treeItem("Invite guests")).toBeDefined();
@@ -2077,12 +2326,12 @@ describe("tasks by creation date", () => {
     await user.click((await rowOf("Sketch a logo")).getByRole("link"));
     await waitFor(() => expect(history.location.pathname).toContain("/tasks/"));
     act(() => history.back());
-    expect(titlesIn(await taskList())).toEqual(["Loose end", "Invite guests", "Sketch a logo"]);
+    expect(await titlesShown()).toEqual(["Loose end", "Invite guests", "Sketch a logo"]);
   });
 
   it("keeps the sidebar's order", async () => {
     at("?sort=newest&show=not-started");
-    await taskList();
+    await daysShown();
     const list = within(await (await sidebar()).findByRole("list", { name: "Tasks" }));
     expect(list.getAllByRole("link").map((link) => link.textContent)).toEqual([
       "Plan the launch",
@@ -2099,7 +2348,7 @@ describe("tasks by creation date", () => {
     );
     expect(await screen.findByText("All tasks completed")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Show all tasks" }));
-    expect(titlesIn(await taskList())).toEqual(["Old venue"]);
+    expect(await titlesShown()).toEqual(["Old venue"]);
     expect(history.location.search).toBe("?sort=oldest&show=all");
   });
 

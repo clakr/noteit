@@ -27,10 +27,6 @@ const fullDates = new Intl.DateTimeFormat(undefined, fullDateFormat);
 
 export const fullDateOf = (at: DateTime.Utc): string => fullDates.format(DateTime.toDate(at));
 
-const createdDates = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-
-export const createdDateOf = (at: DateTime.Utc): string => createdDates.format(DateTime.toDate(at));
-
 const refreshEveryMs = 30_000;
 
 export function useNow(): number {
