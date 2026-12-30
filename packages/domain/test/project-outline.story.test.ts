@@ -1,10 +1,14 @@
-import { describe, it } from "@effect/vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { Story } from "@alchemy.run/domain/Story";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import { DayActivity, NoDayWrites } from "../src/day/day-activity.view.ts";
 import { Noteit } from "../src/noteit.model.ts";
 import { CurrentActor } from "../src/current-actor.context.ts";
 import { SectionCreated } from "../src/project/create-section.command.ts";
 import { NoSuchProject } from "../src/project/no-such-project.rejection.ts";
-import { ProjectOutline } from "../src/project/project-outline.query.ts";
+import { ProjectOutline, ProjectOutlineLive } from "../src/project/project-outline.query.ts";
 import { SectionsReordered } from "../src/project/reorder-sections.command.ts";
 import { SectionId } from "../src/project/section.id.ts";
 import { TaskCompleted } from "../src/task/complete-task.command.ts";
@@ -29,6 +33,7 @@ import {
   homepage,
   shop,
   storyOptions,
+  storyStart,
   unsectioned,
   website,
   websiteCreated,
@@ -58,6 +63,7 @@ const row = (
     sectionId: SectionId | null;
     parentId: TaskId | null;
     blockedBy: ReadonlyArray<TaskId>;
+    createdAt: DateTime.Utc | null;
   }> = {},
 ) => ({
   id,
@@ -74,6 +80,7 @@ const row = (
   relatesTo: [],
   revisitOn: null,
   resolution: null,
+  createdAt: storyStart,
   ...fields,
 });
 
@@ -87,6 +94,22 @@ const outline = (
     completedLeftOut = 0,
   } = {},
 ) => ({ project: { id: website, name: "Website" }, sections, tasks, completedLeftOut });
+
+const dayActivityWithOnlyHomepage = Layer.effect(
+  DayActivity,
+  Effect.map(DayActivity, (view) => ({
+    ...view,
+    get: () =>
+      Effect.succeedSome({
+        ...NoDayWrites,
+        tasksCreated: [{ taskId: homepage, at: storyStart }],
+      }),
+  })),
+);
+const withOnlyHomepageInDayActivity = Layer.merge(
+  storyOptions.layer,
+  Layer.fresh(ProjectOutlineLive).pipe(Layer.provide(dayActivityWithOnlyHomepage)),
+);
 
 const given = Story.given(
   anasWebsite,
@@ -224,6 +247,53 @@ describe("ProjectOutline", () => {
       Story.query(ProjectOutline, { projectId: website }, everyTask),
     );
   });
+
+  it.effect("says when each task was created, whatever happened to it since", () =>
+    story(
+      Story.provide(CurrentActor, actor),
+      citing,
+      Story.clock("2026-03-12T08:30:00.000Z"),
+      Story.given(anasWebsite, websiteCreated, created(homepage)),
+      Story.clock("2026-04-02T17:00:00.000Z"),
+      Story.given(anasWebsite, created(hero, { parentId: homepage })),
+      Story.clock("2026-05-20T10:00:00.000Z"),
+      Story.given(
+        anasWebsite,
+        new TaskCompleted({ resolution: "done", ...cites, taskId: hero, actor }),
+      ),
+      Story.query(ProjectOutline, { projectId: website }, (answer) => {
+        expect(
+          answer.tasks.map(({ id, createdAt }) => ({
+            id,
+            createdAt: createdAt === null ? null : DateTime.formatIso(createdAt),
+          })),
+        ).toEqual([
+          { id: homepage, createdAt: "2026-03-12T08:30:00.000Z" },
+          { id: hero, createdAt: "2026-04-02T17:00:00.000Z" },
+        ]);
+      }),
+    ),
+  );
+
+  it.effect("answers a null createdAt for a task DayActivity doesn't have yet", () =>
+    Story.make(Noteit, { ...storyOptions, layer: withOnlyHomepageInDayActivity })(
+      Story.given(
+        anasWebsite,
+        websiteCreated,
+        created(homepage),
+        created(hero, { parentId: homepage }),
+      ),
+      Story.provide(CurrentActor, actor),
+      citing,
+      Story.query(
+        ProjectOutline,
+        { projectId: website },
+        outline([row(homepage), row(hero, { parentId: homepage, createdAt: null })], {
+          sections: [],
+        }),
+      ),
+    ),
+  );
 
   it.effect("rejects another user's project and a project that doesn't exist", () =>
     story(

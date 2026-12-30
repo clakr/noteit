@@ -2,14 +2,19 @@ import { ProjectId } from "@noteit/domain/project/project.id";
 import { IconAdjustmentsHorizontal } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useLocation } from "@tanstack/react-router";
-import * as Arr from "effect/Array";
-import { ProjectTree } from "@/components/project-tree.tsx";
+import * as Record from "effect/Record";
+import { useId } from "react";
+import { ProjectTree, withMatchesVisible } from "@/components/project-tree.tsx";
+import { TaskList } from "@/components/task-list.tsx";
 import { ReadError } from "@/components/read-error.tsx";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -17,6 +22,21 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useReplaceStaleAddress } from "@/hooks/use-replace-stale-address.ts";
 import { projectLink, taskLink } from "@/links.ts";
+import {
+  activeChoices,
+  defaultView,
+  emptyReason,
+  type EmptyReason,
+  isFlat,
+  type ProjectSearch,
+  type ProjectView,
+  type RawProjectSearch,
+  searchOf,
+  type Show,
+  showLabels,
+  sortLabels,
+  viewOf,
+} from "@/project-view.ts";
 import { projectOutline } from "@/queries.ts";
 
 declare module "@tanstack/react-router" {
@@ -26,15 +46,124 @@ declare module "@tanstack/react-router" {
 }
 
 export const Route = createFileRoute("/_signed-in/projects/$projectId/{-$slug}")({
-  validateSearch: (search: Record<string, unknown>): { completed?: "show" } =>
-    search["completed"] === "show" ? { completed: "show" } : {},
+  validateSearch: (search: RawProjectSearch): ProjectSearch => searchOf(viewOf(search)),
   component: Project,
 });
+
+function ViewOptions({
+  view,
+  onChange,
+}: {
+  view: ProjectView;
+  onChange: (view: ProjectView) => void;
+}) {
+  const sortHint = useId();
+  return (
+    <DropdownMenu>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <DropdownMenuTrigger
+              render={<Button variant="ghost" size="icon" aria-label="View options" />}
+            />
+          }
+        >
+          <IconAdjustmentsHorizontal aria-hidden />
+        </TooltipTrigger>
+        <TooltipContent>View options</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent align="end" className="w-auto">
+        <DropdownMenuRadioGroup
+          aria-describedby={sortHint}
+          value={view.sort}
+          onValueChange={(sort) => onChange(viewOf({ ...view, sort }))}
+        >
+          <DropdownMenuLabel>Sort</DropdownMenuLabel>
+          {Record.toEntries(sortLabels).map(([sort, label]) => (
+            <DropdownMenuRadioItem key={sort} value={sort}>
+              {label}
+            </DropdownMenuRadioItem>
+          ))}
+          <p id={sortHint} className="px-2 py-1.5 text-xs text-muted-foreground">
+            The created sorts show one flat list.
+          </p>
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuRadioGroup
+          value={view.show}
+          onValueChange={(show) => onChange(viewOf({ ...view, show }))}
+        >
+          <DropdownMenuLabel>Show</DropdownMenuLabel>
+          {Record.toEntries(showLabels).map(([show, label]) => (
+            <DropdownMenuRadioItem key={show} value={show}>
+              {label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function ActiveChoices({
+  choices,
+  onReset,
+}: {
+  choices: ReadonlyArray<string>;
+  onReset: () => void;
+}) {
+  if (choices.length === 0) return null;
+  return (
+    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+      <ul aria-label="Active view options" className="flex min-w-0 flex-wrap gap-x-3">
+        {choices.map((choice) => (
+          <li key={choice}>{choice}</li>
+        ))}
+      </ul>
+      <Button variant="outline" size="sm" onClick={onReset}>
+        Reset
+      </Button>
+    </div>
+  );
+}
+
+const emptyMessages: Readonly<
+  Record<EmptyReason, { readonly title: string; readonly action?: { label: string; show: Show } }>
+> = {
+  "nothing yet": { title: "No sections or tasks yet" },
+  "no tasks": { title: "No tasks" },
+  "none left to start": {
+    title: "No tasks left to start",
+    action: { label: "Show open tasks", show: "open" },
+  },
+  "all completed": {
+    title: "All tasks completed",
+    action: { label: "Show all tasks", show: "all" },
+  },
+};
+
+function NothingShown({ reason, onShow }: { reason: EmptyReason; onShow: (show: Show) => void }) {
+  const { title, action } = emptyMessages[reason];
+  return (
+    <Empty>
+      <EmptyHeader>
+        <EmptyTitle>{title}</EmptyTitle>
+      </EmptyHeader>
+      {action !== undefined && (
+        <EmptyContent>
+          <Button variant="outline" onClick={() => onShow(action.show)}>
+            {action.label}
+          </Button>
+        </EmptyContent>
+      )}
+    </Empty>
+  );
+}
 
 function Project() {
   const { reads } = Route.useRouteContext();
   const { projectId } = Route.useParams();
-  const { completed } = Route.useSearch();
+  const view = viewOf(Route.useSearch());
   const navigate = Route.useNavigate();
   const treeExpanded = useLocation({ select: (location) => location.state.projectTreeExpanded });
   const outline = useQuery(projectOutline(reads, ProjectId.make(projectId)));
@@ -46,69 +175,38 @@ function Project() {
   if (outline.isPending) return <Skeleton aria-label="Loading project" className="h-48" />;
   if (outline.isError)
     return <ReadError error={outline.error} onRetry={() => void outline.refetch()} />;
-  const { project, sections, tasks } = outline.data;
-  const showCompleted = completed === "show";
-  const empty = sections.length === 0 && tasks.length === 0;
-  const allHidden =
-    !showCompleted &&
-    !empty &&
-    sections.length === 0 &&
-    Arr.every(tasks, (task) => task.status === "completed");
+  const { project } = outline.data;
+  const changeView = (next: ProjectView) =>
+    void navigate({
+      search: searchOf(next),
+      state:
+        treeExpanded === undefined || next.show === view.show
+          ? true
+          : (state) => ({
+              ...state,
+              projectTreeExpanded: withMatchesVisible(treeExpanded, outline.data, next.show),
+            }),
+    });
+  const reason = emptyReason(outline.data, view);
   return (
     <>
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="font-heading text-lg font-medium">{project.name}</h1>
-        {!empty && (
-          <DropdownMenu>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <DropdownMenuTrigger
-                    render={<Button variant="ghost" size="icon" aria-label="View options" />}
-                  />
-                }
-              >
-                <IconAdjustmentsHorizontal aria-hidden />
-              </TooltipTrigger>
-              <TooltipContent>View options</TooltipContent>
-            </Tooltip>
-            <DropdownMenuContent align="end" className="w-auto">
-              <DropdownMenuCheckboxItem
-                checked={showCompleted}
-                onCheckedChange={(checked) =>
-                  void navigate({ search: checked ? { completed: "show" } : {}, state: true })
-                }
-              >
-                Show completed tasks
-              </DropdownMenuCheckboxItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="min-w-0 font-heading text-lg font-medium wrap-anywhere">{project.name}</h1>
+          {reason !== "nothing yet" && <ViewOptions view={view} onChange={changeView} />}
+        </div>
+        {reason !== "nothing yet" && (
+          <ActiveChoices choices={activeChoices(view)} onReset={() => changeView(defaultView)} />
         )}
       </div>
-      {empty ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>No sections or tasks yet</EmptyTitle>
-          </EmptyHeader>
-        </Empty>
-      ) : allHidden ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>All tasks completed</EmptyTitle>
-          </EmptyHeader>
-          <EmptyContent>
-            <Button
-              variant="outline"
-              onClick={() => void navigate({ search: { completed: "show" }, state: true })}
-            >
-              Show completed tasks
-            </Button>
-          </EmptyContent>
-        </Empty>
+      {reason !== undefined ? (
+        <NothingShown reason={reason} onShow={(show) => changeView({ ...view, show })} />
+      ) : isFlat(view) ? (
+        <TaskList outline={outline.data} view={view} />
       ) : (
         <ProjectTree
           outline={outline.data}
-          showCompleted={showCompleted}
+          show={view.show}
           expanded={treeExpanded}
           onExpandedChange={(expanded) =>
             void navigate({

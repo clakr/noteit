@@ -76,6 +76,14 @@ _Avoid_: Pending subtask, unfinished child
 An open task, not in progress, with no open blocker and nothing it is still waiting on.
 _Avoid_: Actionable, unblocked
 
+**Open tasks**:
+The Show choice on a project page for every task that isn't completed, in-progress ones included. It is wider than the open status.
+_Avoid_: Active tasks, incomplete tasks
+
+**Not started**:
+The Show choice on a project page for tasks whose status is open, blocked and waiting ones included. It is wider than ready tasks.
+_Avoid_: To do, unstarted, backlog
+
 ## Users
 
 **User**:

@@ -110,10 +110,10 @@ const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unkno
 // the `initialize` reply.
 const comparable = (result: unknown): unknown =>
   JSON.parse(JSON.stringify(result), (key, value) =>
-    key === "at"
-      ? "<at>"
+    key === "at" || key === "createdAt"
+      ? `<${key}>`
       : key === "text"
-        ? Option.getOrElse(decodeJson(value), () => value)
+        ? Option.match(decodeJson(value), { onNone: () => value, onSome: comparable })
         : key === SERVER_INFO_META_KEY || (key === "_meta" && isEmpty(value))
           ? undefined
           : value,
@@ -683,7 +683,9 @@ describe("the MCP endpoint", () => {
         expect(legacy).toEqual(modern);
         const reply = (text: unknown) => ({ content: [{ type: "text", text }] });
         expect(legacy[0]).toMatchObject({ isError: false, ...reply(anaInAgent) });
-        expect(legacy[4]).toMatchObject(reply({ tasks: [{ id: task1, title: "Homepage" }] }));
+        expect(legacy[4]).toMatchObject(
+          reply({ tasks: [{ id: task1, title: "Homepage", createdAt: "<createdAt>" }] }),
+        );
         expect(legacy[5]).toMatchObject({
           isError: true,
           ...reply({ _tag: "LevelNotInScale", level: "high" }),

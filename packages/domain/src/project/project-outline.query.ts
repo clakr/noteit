@@ -1,7 +1,9 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { DayActivity, NoDayWrites } from "../day/day-activity.view.ts";
 import { PersonId } from "../people/person.id.ts";
 import { Session } from "../session.middleware.ts";
 import { PriorityLevel } from "../task/priority-level.ts";
@@ -14,7 +16,7 @@ import { TaskRef } from "../task/task-ref.ts";
 import { Wait } from "../task/wait.ts";
 import { toolDescription } from "../tool-description.ts";
 import { NoSuchProject } from "./no-such-project.rejection.ts";
-import { ProjectId } from "./project.id.ts";
+import { ProjectId, projectKey } from "./project.id.ts";
 import { SectionId } from "./section.id.ts";
 import { completionOf } from "./project.aggregate.ts";
 import { projectReader } from "./project-reader.ts";
@@ -38,6 +40,7 @@ export const Outline = Schema.Struct({
       relatesTo: Schema.Array(TaskRef),
       revisitOn: Schema.NullOr(FollowUpDate),
       resolution: Schema.NullOr(Resolution),
+      createdAt: Schema.NullOr(Schema.DateTimeUtc),
     }),
   ),
   completedLeftOut: Schema.Int,
@@ -56,6 +59,7 @@ export class ProjectOutline extends Domain.Query(
       ),
     },
     success: Outline,
+    waitsFor: [DayActivity],
     middleware: [Session],
     rejects: [NoSuchProject],
   },
@@ -66,9 +70,10 @@ export class ProjectOutline extends Domain.Query(
         "When some were, a task id from the same project that isn't in tasks, such as in blockedBy or parentId, is a completed task. " +
         "Tasks are flat: a subtask names its parent in parentId. Each task lists its requestedBy people, the people it has a question still toAsk, what it is waitingOn, the tasks it is blockedBy (completed ones too), " +
         "the tasks it is a followUpOf, the tasks it relatesTo (with their projectId), revisitOn, the day to check a completed task again, and resolution, how a completed task ended (both null unless completed). " +
+        "createdAt is when the task was created, an ISO-8601 UTC date-time, or null for a moment after a write. " +
         "Use it to find the ids of sections and tasks. " +
         "It answers { project, sections, tasks, completedLeftOut }: project is { id, name }; sections are { id, name }; each task is " +
-        "{ id, title, status, priority, sectionId, parentId, requestedBy, toAsk, waitingOn, blockedBy, followUpOf, relatesTo, revisitOn, resolution }. " +
+        "{ id, title, status, priority, sectionId, parentId, requestedBy, toAsk, waitingOn, blockedBy, followUpOf, relatesTo, revisitOn, resolution, createdAt }. " +
         "requestedBy and toAsk list person ids; waitingOn lists { on, followUpOn }; followUpOf lists { taskId, kind }; relatesTo lists { projectId, taskId }. " +
         "Descriptions aren't included.",
       "projects",
@@ -80,8 +85,12 @@ export class ProjectOutline extends Domain.Query(
 export const ProjectOutlineLive = ProjectOutline.toLayer(
   Effect.gen(function* () {
     const readProject = yield* projectReader;
+    const histories = yield* DayActivity;
     return Effect.fn(function* ({ projectId, leaveOutCompleted = false }) {
-      const { project } = yield* readProject(projectId);
+      const { spaceId, project } = yield* readProject(projectId);
+      const history = yield* histories.get(projectKey(spaceId, projectId)).pipe(Effect.orDie);
+      const { tasksCreated } = Option.getOrElse(history, () => NoDayWrites);
+      const createdAt = new Map(tasksCreated.map(({ taskId, at }) => [taskId, at]));
       const tasks = leaveOutCompleted
         ? Arr.filter(project.tasks, (task) => task.status !== "completed")
         : project.tasks;
@@ -108,6 +117,7 @@ export const ProjectOutlineLive = ProjectOutline.toLayer(
             relatesTo: task.relatesTo,
             revisitOn: completion?.revisitOn ?? null,
             resolution: completion?.resolution ?? null,
+            createdAt: createdAt.get(task.taskId) ?? null,
           };
         }),
         completedLeftOut: project.tasks.length - tasks.length,

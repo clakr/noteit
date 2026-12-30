@@ -6,6 +6,10 @@ What to do differently since you last read the guide, newest first. Each entry i
 - Do what each entry says, and read the topics it names, before your next write. An entry for a wording fix says there is nothing to do.
 - A new call may not show in your tool list until you reconnect to the MCP server.
 
+## `6b8ad4d2` (2026-12-30)
+
+- **Read a task's age from `ProjectOutline`.** Each task now has `createdAt`, when it was created. When the user asks how old a task is, or which one is oldest, use it instead of reading each task's activity log. Read topic `projects`.
+
 ## `0b111d23` (2026-12-29)
 
 - **Handle `CompletionCycle`.** `AddBlocker` and `MoveTask` now reject a completion cycle: a loop of blockers and subtasks, such as a subtask blocked by its own parent. Read its `cycle`, then leave the write out, remove one of the blocks, or move a subtask out of the loop. Read topics `relations`, `tasks` and `rejections`.
