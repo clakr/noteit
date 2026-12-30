@@ -211,7 +211,7 @@ A note marked out of date by a newer note on the same task. It keeps its body an
 _Avoid_: Superseded note, outdated note, deleted note
 
 **Late note**:
-A note, a change to one (such as an edit or a replacement), an FYI resolution, an incoming relation, a revisit date, a reference added or removed, or a wait or to ask cleared, that reached its task after the task was completed. It is allowed, and flagged.
+A note, a change to one (such as an edit or a replacement), an FYI resolution, an incoming relation, a revisit date, a reference added or removed, a label removed, or a wait or to ask cleared, that reached its task after the task was completed. It is allowed, and flagged.
 _Avoid_: Post-completion comment
 
 **Attachment**:

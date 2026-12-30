@@ -118,6 +118,7 @@ noteit started as the owner's replacement for Todoist, and agents do most of the
 - A task has at most one label from a group, and adding a second replaces the first.
 - Agents name labels by their name. An unknown name is rejected, never created.
 - Labels are retired, not deleted: tasks that have a retired label keep it.
+- A label can be removed from a completed task, as a late note, but not added to one.
 - The web app shows labels and filters by them. Agents make every change.
 
 ### Sources and reads
