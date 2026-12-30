@@ -9,6 +9,7 @@ import {
   type TreeItemData,
 } from "@ui-sdk/react/tree";
 import { cn } from "cn";
+import * as Arr from "effect/Array";
 import { useMemo } from "react";
 import { StatusIcon } from "@/components/task-state.tsx";
 import { TaskMarker, TaskTitle } from "@/components/task-title.tsx";
@@ -25,6 +26,7 @@ type Node =
       readonly kind: "section";
       readonly value: string;
       readonly name: string;
+      readonly hasTasks: boolean;
       readonly children: ReadonlyArray<Node>;
     }
   | {
@@ -57,14 +59,30 @@ const buildNodes = (outline: typeof Outline.Type, show: Show): ReadonlyArray<Nod
       .filter((node) => node.kind !== "task" || node.matches || node.children.length > 0);
   return [
     ...taskNodes(tree.topLevelIn(null)),
-    ...outline.sections.map((section): Node => ({
-      kind: "section",
-      value: sectionValue(section.id),
-      name: section.name,
-      children: taskNodes(tree.topLevelIn(section.id)),
-    })),
+    ...outline.sections.map((section): Node => {
+      const tasks = tree.topLevelIn(section.id);
+      return {
+        kind: "section",
+        value: sectionValue(section.id),
+        name: section.name,
+        hasTasks: tasks.length > 0,
+        children: taskNodes(tasks),
+      };
+    }),
   ];
 };
+
+const parentsShownForSubtasks = (nodes: ReadonlyArray<Node>): ReadonlyArray<string> =>
+  Arr.flatMap(nodes, (node) => [
+    ...(node.kind === "task" && !node.matches ? [node.value] : []),
+    ...parentsShownForSubtasks(node.children),
+  ]);
+
+export const withMatchesVisible = (
+  expanded: ReadonlyArray<string>,
+  outline: typeof Outline.Type,
+  show: Show,
+): string[] => Arr.union(expanded, parentsShownForSubtasks(buildNodes(outline, show)));
 
 const toData = (nodes: ReadonlyArray<Node>): TreeItemData[] =>
   nodes.map((node) => ({
@@ -102,7 +120,9 @@ function Items({ nodes }: { nodes: ReadonlyArray<Node> }) {
           <>
             <span className="min-w-0 font-medium wrap-anywhere">{node.name}</span>
             {node.children.length === 0 && (
-              <span className="shrink-0 text-muted-foreground">No tasks</span>
+              <span className="shrink-0 text-muted-foreground">
+                {node.hasTasks ? "No tasks shown" : "No tasks"}
+              </span>
             )}
           </>
         ) : (
@@ -138,13 +158,20 @@ export function ProjectTree({
   onOpenTask: (task: (typeof Outline.Type)["tasks"][number]) => void;
 }) {
   const nodes = useMemo(() => buildNodes(outline, show), [outline, show]);
+  const expandedAtFirst = useMemo(
+    () => [
+      ...outline.sections.map((section) => sectionValue(section.id)),
+      ...parentsShownForSubtasks(nodes),
+    ],
+    [outline, nodes],
+  );
   return (
     <Tree
       aria-label={`${outline.project.name} sections and tasks`}
       items={toData(nodes)}
       mode="none"
       expandOnPress={false}
-      expanded={expanded ?? outline.sections.map((section) => sectionValue(section.id))}
+      expanded={expanded ?? expandedAtFirst}
       onExpandedChange={onExpandedChange}
       onAction={(value) => {
         if (!value.startsWith(TaskPrefix)) return;

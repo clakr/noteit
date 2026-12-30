@@ -1,11 +1,14 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Story } from "@alchemy.run/domain/Story";
 import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import { DayActivity, NoDayWrites } from "../src/day/day-activity.view.ts";
 import { Noteit } from "../src/noteit.model.ts";
 import { CurrentActor } from "../src/current-actor.context.ts";
 import { SectionCreated } from "../src/project/create-section.command.ts";
 import { NoSuchProject } from "../src/project/no-such-project.rejection.ts";
-import { ProjectOutline } from "../src/project/project-outline.query.ts";
+import { ProjectOutline, ProjectOutlineLive } from "../src/project/project-outline.query.ts";
 import { SectionsReordered } from "../src/project/reorder-sections.command.ts";
 import { SectionId } from "../src/project/section.id.ts";
 import { TaskCompleted } from "../src/task/complete-task.command.ts";
@@ -60,6 +63,7 @@ const row = (
     sectionId: SectionId | null;
     parentId: TaskId | null;
     blockedBy: ReadonlyArray<TaskId>;
+    createdAt: DateTime.Utc | null;
   }> = {},
 ) => ({
   id,
@@ -90,6 +94,22 @@ const outline = (
     completedLeftOut = 0,
   } = {},
 ) => ({ project: { id: website, name: "Website" }, sections, tasks, completedLeftOut });
+
+const dayActivityWithOnlyHomepage = Layer.effect(
+  DayActivity,
+  Effect.map(DayActivity, (view) => ({
+    ...view,
+    get: () =>
+      Effect.succeedSome({
+        ...NoDayWrites,
+        tasksCreated: [{ taskId: homepage, at: storyStart }],
+      }),
+  })),
+);
+const withOnlyHomepageInDayActivity = Layer.merge(
+  storyOptions.layer,
+  Layer.fresh(ProjectOutlineLive).pipe(Layer.provide(dayActivityWithOnlyHomepage)),
+);
 
 const given = Story.given(
   anasWebsite,
@@ -252,6 +272,26 @@ describe("ProjectOutline", () => {
           { id: hero, createdAt: "2026-04-02T17:00:00.000Z" },
         ]);
       }),
+    ),
+  );
+
+  it.effect("answers a null createdAt for a task DayActivity doesn't have yet", () =>
+    Story.make(Noteit, { ...storyOptions, layer: withOnlyHomepageInDayActivity })(
+      Story.given(
+        anasWebsite,
+        websiteCreated,
+        created(homepage),
+        created(hero, { parentId: homepage }),
+      ),
+      Story.provide(CurrentActor, actor),
+      citing,
+      Story.query(
+        ProjectOutline,
+        { projectId: website },
+        outline([row(homepage), row(hero, { parentId: homepage, createdAt: null })], {
+          sections: [],
+        }),
+      ),
     ),
   );
 

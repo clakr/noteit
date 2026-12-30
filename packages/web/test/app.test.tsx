@@ -1374,8 +1374,9 @@ describe("project tree", () => {
     const shipRow = treeItem("Ship v1")!;
     expect(within(shipRow).getByRole("img", { name: "Completed" })).toBeTruthy();
     expect(within(shipRow).getByText("Ship v1").classList.contains("line-through")).toBe(true);
+    expect(treeItem("Write release notes")).toBeDefined();
     await user.click(shipRow.querySelector("[data-slot=tree-indicator]")!);
-    await waitFor(() => expect(treeItem("Write release notes")).toBeDefined());
+    await waitFor(() => expect(treeItem("Write release notes")).toBeUndefined());
   });
 
   it("shows completed tasks from the view menu, remembering it in the URL", async () => {
@@ -1752,11 +1753,94 @@ describe("tasks not started", () => {
     await user.click(await screen.findByRole("menuitemradio", { name: "Not started" }));
     await user.keyboard("{Escape}");
     await waitFor(() => expect(treeItem("Started alone")).toBeUndefined());
-    expect(rows()).toEqual(["Started parent", "Ready", "Waiting", "Blocked", "Finished parent"]);
-    await user.click(treeItem("Started parent")!.querySelector("[data-slot=tree-indicator]")!);
-    await waitFor(() => expect(treeItem("Open part")).toBeDefined());
-    expect(treeItem("Started part")).toBeUndefined();
+    expect(rows()).toEqual([
+      "Started parent",
+      "Open part",
+      "Ready",
+      "Waiting",
+      "Blocked",
+      "Finished parent",
+      "Left over",
+    ]);
   });
+
+  const nested = [
+    numberedTask(1, "Launch plan", { status: "in progress" }),
+    numberedTask(2, "Venue", { status: "in progress", parentId: numbered(1) }),
+    numberedTask(3, "Call the venue", { parentId: numbered(2) }),
+    numberedTask(4, "Write copy"),
+    numberedTask(5, "Write the headline", { parentId: numbered(4) }),
+  ];
+  const toggle = (user: ReturnType<typeof userEvent.setup>, name: string) =>
+    user.click(treeItem(name)!.querySelector("[data-slot=tree-indicator]")!);
+  const show = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+    await user.click(screen.getByRole("button", { name: "View options" }));
+    await user.click(await screen.findByRole("menuitemradio", { name }));
+    await user.keyboard("{Escape}");
+  };
+
+  it("opens with every parent that is only there for a subtask expanded, and no other", async () => {
+    const user = userEvent.setup();
+    open(`/projects/${website}?show=not-started`, readsOf(nested));
+    await screen.findByRole("tree");
+    expect(rows()).toEqual(["Launch plan", "Venue", "Call the venue", "Write copy"]);
+    await toggle(user, "Venue");
+    await waitFor(() => expect(rows()).toEqual(["Launch plan", "Venue", "Write copy"]));
+  });
+
+  it("expands those parents when Show changes, keeping what the user expanded", async () => {
+    const user = userEvent.setup();
+    open(`/projects/${website}`, readsOf(nested));
+    await screen.findByRole("tree");
+    await toggle(user, "Write copy");
+    await waitFor(() =>
+      expect(rows()).toEqual(["Launch plan", "Write copy", "Write the headline"]),
+    );
+    await show(user, "Not started");
+    const everyMatch = [
+      "Launch plan",
+      "Venue",
+      "Call the venue",
+      "Write copy",
+      "Write the headline",
+    ];
+    await waitFor(() => expect(rows()).toEqual(everyMatch));
+  });
+
+  it("keeps a parent the user collapsed when only the sort changes", async () => {
+    const user = userEvent.setup();
+    open(`/projects/${website}?show=not-started`, readsOf(nested));
+    await screen.findByRole("tree");
+    await toggle(user, "Launch plan");
+    await waitFor(() => expect(rows()).toEqual(["Launch plan", "Write copy"]));
+    await show(user, "Created: oldest first");
+    await screen.findByRole("list", { name: "Website tasks" });
+    await show(user, "What can move now");
+    await screen.findByRole("tree");
+    expect(rows()).toEqual(["Launch plan", "Write copy"]);
+  });
+
+  it.each([
+    ["Open tasks", "", { status: "completed" }],
+    ["Not started", "?show=not-started", { status: "in progress" }],
+  ] as const)(
+    "tells a section whose tasks %s hides from one without tasks",
+    async (_, search, hidden) => {
+      open(
+        `/projects/${website}${search}`,
+        readsOf(
+          [numberedTask(1, "Ready"), numberedTask(2, "Hidden", { ...hidden, sectionId: design })],
+          [
+            { id: design, name: "Design" },
+            { id: later, name: "Later" },
+          ],
+        ),
+      );
+      await screen.findByRole("tree");
+      expect(within(treeItem("Design")!).getByText("No tasks shown")).toBeTruthy();
+      expect(within(treeItem("Later")!).getByText("No tasks")).toBeTruthy();
+    },
+  );
 
   it("says when no task is left to start, with a button that shows open tasks", async () => {
     const user = userEvent.setup();

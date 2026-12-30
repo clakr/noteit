@@ -15,12 +15,16 @@ export interface ProjectView {
   readonly show: Show;
 }
 
-export interface ProjectSearch {
-  readonly sort?: Exclude<Sort, "can-move-now">;
-  readonly show?: Exclude<Show, "open">;
-}
+export const defaultView = {
+  sort: "can-move-now",
+  show: "open",
+} as const satisfies ProjectView;
 
-export const defaultView: ProjectView = { sort: "can-move-now", show: "open" };
+export type ProjectSearch = {
+  readonly [K in keyof ProjectView]?: Exclude<ProjectView[K], (typeof defaultView)[K]>;
+};
+
+export type RawProjectSearch = { readonly [K in keyof ProjectView]?: unknown };
 
 export const sortLabels: Readonly<Record<Sort, string>> = {
   "can-move-now": "What can move now",
@@ -37,25 +41,25 @@ export const showLabels: Readonly<Record<Show, string>> = {
 const decodeSort = Schema.decodeUnknownOption(Sort);
 const decodeShow = Schema.decodeUnknownOption(Show);
 
-export const viewOf = (search: {
-  readonly sort?: unknown;
-  readonly show?: unknown;
-}): ProjectView => ({
+export const viewOf = (search: RawProjectSearch): ProjectView => ({
   sort: Option.getOrElse(decodeSort(search.sort), () => defaultView.sort),
   show: Option.getOrElse(decodeShow(search.show), () => defaultView.show),
 });
 
 export const searchOf = ({ sort, show }: ProjectView): ProjectSearch => ({
-  ...(sort === "can-move-now" ? {} : { sort }),
-  ...(show === "open" ? {} : { show }),
+  ...(sort === defaultView.sort ? {} : { sort }),
+  ...(show === defaultView.show ? {} : { show }),
 });
 
-export const activeChoices = ({ sort, show }: ProjectView): ReadonlyArray<string> => [
-  ...(sort === defaultView.sort ? [] : [sortLabels[sort]]),
-  ...(show === defaultView.show ? [] : [showLabels[show]]),
-];
+export const activeChoices = (view: ProjectView): ReadonlyArray<string> => {
+  const { sort, show } = searchOf(view);
+  return [
+    ...(sort === undefined ? [] : [sortLabels[sort]]),
+    ...(show === undefined ? [] : [showLabels[show]]),
+  ];
+};
 
-export const isFlat = ({ sort }: ProjectView): boolean => sort !== "can-move-now";
+export const isFlat = ({ sort }: ProjectView): boolean => sort !== defaultView.sort;
 
 const shownStatuses: Readonly<Record<Show, ReadonlyArray<OutlineTask["status"]>>> = {
   open: ["open", "in progress"],
@@ -76,12 +80,12 @@ export const byCreation = (
   return sort === "newest" ? Arr.reverse(shown) : shown;
 };
 
-export type NothingShown = "nothing yet" | "none left to start" | "all completed" | "no tasks";
+export type EmptyReason = "nothing yet" | "none left to start" | "all completed" | "no tasks";
 
-export const nothingShown = (
+export const emptyReason = (
   { sections, tasks }: typeof Outline.Type,
   view: ProjectView,
-): NothingShown | undefined => {
+): EmptyReason | undefined => {
   if (sections.length === 0 && tasks.length === 0) return "nothing yet";
   if (Arr.some(tasks, isShown(view.show))) return undefined;
   if (view.show === "not-started") return "none left to start";

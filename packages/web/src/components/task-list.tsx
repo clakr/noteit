@@ -43,9 +43,8 @@ function TaskRow({
           )}
         </div>
         {(section !== undefined || parent !== undefined) && (
-          <p className="flex flex-wrap gap-x-1.5 text-xs text-muted-foreground">
+          <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
             {section !== undefined && <span className="min-w-0 wrap-anywhere">{section}</span>}
-            {section !== undefined && parent !== undefined && <span aria-hidden>·</span>}
             {parent !== undefined && (
               <span className="min-w-0 wrap-anywhere">{`Subtask of ${parent}`}</span>
             )}

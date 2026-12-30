@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useLocation } from "@tanstack/react-router";
 import * as Record from "effect/Record";
 import { useId } from "react";
-import { ProjectTree } from "@/components/project-tree.tsx";
+import { ProjectTree, withMatchesVisible } from "@/components/project-tree.tsx";
 import { TaskList } from "@/components/task-list.tsx";
 import { ReadError } from "@/components/read-error.tsx";
 import { Button } from "@/components/ui/button";
@@ -25,11 +25,12 @@ import { projectLink, taskLink } from "@/links.ts";
 import {
   activeChoices,
   defaultView,
+  emptyReason,
+  type EmptyReason,
   isFlat,
-  nothingShown,
-  type NothingShown as Nothing,
   type ProjectSearch,
   type ProjectView,
+  type RawProjectSearch,
   searchOf,
   type Show,
   showLabels,
@@ -45,8 +46,7 @@ declare module "@tanstack/react-router" {
 }
 
 export const Route = createFileRoute("/_signed-in/projects/$projectId/{-$slug}")({
-  validateSearch: (search: { readonly sort?: unknown; readonly show?: unknown }): ProjectSearch =>
-    searchOf(viewOf(search)),
+  validateSearch: (search: RawProjectSearch): ProjectSearch => searchOf(viewOf(search)),
   component: Project,
 });
 
@@ -127,8 +127,8 @@ function ActiveChoices({
   );
 }
 
-const nothingMessages: Readonly<
-  Record<Nothing, { readonly title: string; readonly action?: { label: string; show: Show } }>
+const emptyMessages: Readonly<
+  Record<EmptyReason, { readonly title: string; readonly action?: { label: string; show: Show } }>
 > = {
   "nothing yet": { title: "No sections or tasks yet" },
   "no tasks": { title: "No tasks" },
@@ -142,8 +142,8 @@ const nothingMessages: Readonly<
   },
 };
 
-function NothingShown({ nothing, onShow }: { nothing: Nothing; onShow: (show: Show) => void }) {
-  const { title, action } = nothingMessages[nothing];
+function NothingShown({ reason, onShow }: { reason: EmptyReason; onShow: (show: Show) => void }) {
+  const { title, action } = emptyMessages[reason];
   return (
     <Empty>
       <EmptyHeader>
@@ -176,21 +176,31 @@ function Project() {
   if (outline.isError)
     return <ReadError error={outline.error} onRetry={() => void outline.refetch()} />;
   const { project } = outline.data;
-  const changeView = (next: ProjectView) => void navigate({ search: searchOf(next), state: true });
-  const nothing = nothingShown(outline.data, view);
+  const changeView = (next: ProjectView) =>
+    void navigate({
+      search: searchOf(next),
+      state:
+        treeExpanded === undefined || next.show === view.show
+          ? true
+          : (state) => ({
+              ...state,
+              projectTreeExpanded: withMatchesVisible(treeExpanded, outline.data, next.show),
+            }),
+    });
+  const reason = emptyReason(outline.data, view);
   return (
     <>
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
           <h1 className="min-w-0 font-heading text-lg font-medium wrap-anywhere">{project.name}</h1>
-          {nothing !== "nothing yet" && <ViewOptions view={view} onChange={changeView} />}
+          {reason !== "nothing yet" && <ViewOptions view={view} onChange={changeView} />}
         </div>
-        {nothing !== "nothing yet" && (
+        {reason !== "nothing yet" && (
           <ActiveChoices choices={activeChoices(view)} onReset={() => changeView(defaultView)} />
         )}
       </div>
-      {nothing !== undefined ? (
-        <NothingShown nothing={nothing} onShow={(show) => changeView({ ...view, show })} />
+      {reason !== undefined ? (
+        <NothingShown reason={reason} onShow={(show) => changeView({ ...view, show })} />
       ) : isFlat(view) ? (
         <TaskList outline={outline.data} view={view} />
       ) : (
