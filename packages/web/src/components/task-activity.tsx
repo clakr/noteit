@@ -15,6 +15,7 @@ import {
   IconPaperclip,
   IconPencil,
   IconPlus,
+  IconTag,
   IconUser,
   type TablerIcon,
 } from "@tabler/icons-react";
@@ -82,6 +83,8 @@ const markerIcons = {
   RelatesToRemoved: removed(connectionIcons.relatesTo),
   WaitingOnAdded: shown(connectionIcons.waitingOn),
   WaitingOnCleared: removed(connectionIcons.waitingOn),
+  LabelAdded: shown(IconTag),
+  LabelRemoved: removed(IconTag),
   NoteAdded: shown(IconMessage),
   NoteEdited: shown(IconMessage),
   NoteReplaced: shown(IconMessage),

@@ -23,6 +23,7 @@ import { ReadError } from "@/components/read-error.tsx";
 import { TaskActivity } from "@/components/task-activity.tsx";
 import { hasConnections, TaskConnections } from "@/components/task-connections.tsx";
 import { RequestedBy } from "@/components/person-name.tsx";
+import { TaskLabels } from "@/components/task-labels.tsx";
 import { StatusIcon } from "@/components/task-state.tsx";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -320,12 +321,13 @@ function Task() {
   return (
     <>
       <header className="flex items-center justify-between gap-2">
-        <div className="flex flex-col gap-0.5">
+        <div className="flex min-w-0 flex-col gap-1">
           <div className="flex items-center gap-2">
             <StatusIcon status={task.status} />
             <h1 className="font-heading text-lg font-medium">{task.title}</h1>
             {task.blocked && <Badge variant="destructive">Blocked</Badge>}
           </div>
+          <TaskLabels labels={task.labels} />
         </div>
         <div className="flex items-center gap-1">
           <CopyTask forAgent={taskForAgent(project, task)} inMarkdown={taskAsMarkdown(task)} />

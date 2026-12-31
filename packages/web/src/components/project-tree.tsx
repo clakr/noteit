@@ -10,10 +10,12 @@ import {
 } from "@ui-sdk/react/tree";
 import { cn } from "cn";
 import * as Arr from "effect/Array";
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
+import { idList, RowLabels, rowLabelIds } from "@/components/task-labels.tsx";
 import { StatusIcon } from "@/components/task-state.tsx";
 import { TaskMarker, TaskTitle } from "@/components/task-title.tsx";
-import { isShown, type Show } from "@/project-view.ts";
+import { labelsOfTask, type OutlineLabel } from "@/outline-labels.ts";
+import { isShown, type TaskFilter } from "@/project-view.ts";
 import {
   type BlockedOrWaiting,
   blockedOrWaiting,
@@ -34,6 +36,7 @@ type Node =
       readonly value: string;
       readonly task: OutlineTask;
       readonly marker: BlockedOrWaiting | undefined;
+      readonly labels: ReadonlyArray<OutlineLabel>;
       readonly matches: boolean;
       readonly children: ReadonlyArray<Node>;
     };
@@ -42,10 +45,11 @@ const sectionValue = (id: string) => `section:${id}`;
 const taskValue = (id: string) => `task:${id}`;
 const TaskPrefix = "task:";
 
-const buildNodes = (outline: typeof Outline.Type, show: Show): ReadonlyArray<Node> => {
+const buildNodes = (outline: typeof Outline.Type, filter: TaskFilter): ReadonlyArray<Node> => {
   const tree = outlineTree(outline.tasks);
   const markerOf = blockedOrWaiting(outline.tasks);
-  const matches = isShown(show);
+  const labelsOf = labelsOfTask(outline.labels);
+  const matches = isShown(outline.labels, filter);
   const taskNodes = (tasks: ReadonlyArray<OutlineTask>): ReadonlyArray<Node> =>
     tasks
       .map((task): Node => ({
@@ -53,6 +57,7 @@ const buildNodes = (outline: typeof Outline.Type, show: Show): ReadonlyArray<Nod
         value: taskValue(task.id),
         task,
         marker: markerOf(task),
+        labels: labelsOf(task),
         matches: matches(task),
         children: taskNodes(tree.subtasksOf(task.id)),
       }))
@@ -81,8 +86,8 @@ const parentsShownForSubtasks = (nodes: ReadonlyArray<Node>): ReadonlyArray<stri
 export const withMatchesVisible = (
   expanded: ReadonlyArray<string>,
   outline: typeof Outline.Type,
-  show: Show,
-): string[] => Arr.union(expanded, parentsShownForSubtasks(buildNodes(outline, show)));
+  filter: TaskFilter,
+): string[] => Arr.union(expanded, parentsShownForSubtasks(buildNodes(outline, filter)));
 
 const toData = (nodes: ReadonlyArray<Node>): TreeItemData[] =>
   nodes.map((node) => ({
@@ -102,62 +107,113 @@ function Indicator({ show }: { show: boolean }) {
 }
 
 const rowClassName =
-  "flex items-center gap-2 rounded-md px-2 py-1 text-sm outline-none hover:bg-muted [[data-slot=tree-item]:focus-visible>&]:ring-2 [[data-slot=tree-item]:focus-visible>&]:ring-ring/50";
+  "flex items-start gap-2 rounded-md px-2 py-1 text-sm outline-none hover:bg-muted [[data-slot=tree-item]:focus-visible>&]:ring-2 [[data-slot=tree-item]:focus-visible>&]:ring-ring/50";
 
-function Items({ nodes }: { nodes: ReadonlyArray<Node> }) {
-  return nodes.map((node) => (
-    <TreeItem
-      key={node.value}
-      value={node.value}
-      label={node.kind === "section" ? node.name : node.task.title}
-      className="outline-none"
-    >
-      <TreeItemLabel
-        className={cn(rowClassName, node.kind === "section" ? "cursor-default" : "cursor-pointer")}
-      >
-        <Indicator show={node.children.length > 0} />
-        {node.kind === "section" ? (
-          <>
-            <span className="min-w-0 font-medium wrap-anywhere">{node.name}</span>
-            {node.children.length === 0 && (
-              <span className="shrink-0 text-muted-foreground">
-                {node.hasTasks ? "No tasks shown" : "No tasks"}
-              </span>
-            )}
-          </>
-        ) : (
-          <>
-            <StatusIcon status={node.task.status} />
+type SectionNode = Extract<Node, { kind: "section" }>;
+type TaskNode = Extract<Node, { kind: "task" }>;
+
+const statusId = (rowId: string) => `${rowId}-status`;
+const titleId = (rowId: string) => `${rowId}-title`;
+const markerId = (rowId: string) => `${rowId}-marker`;
+
+const namesOfTaskRow = (rowId: string, { marker, labels }: TaskNode) => ({
+  "aria-labelledby": idList([
+    statusId(rowId),
+    titleId(rowId),
+    ...(marker === undefined ? [] : [markerId(rowId)]),
+  ]),
+  "aria-describedby": idList(rowLabelIds(rowId, labels)),
+});
+
+function SectionRow({ node }: { node: SectionNode }) {
+  return (
+    <>
+      <span className="min-w-0 font-medium wrap-anywhere">{node.name}</span>
+      {node.children.length === 0 && (
+        <span className="shrink-0 text-muted-foreground">
+          {node.hasTasks ? "No tasks shown" : "No tasks"}
+        </span>
+      )}
+    </>
+  );
+}
+
+function TaskRow({ node, rowId }: { node: TaskNode; rowId: string }) {
+  return (
+    <>
+      <span id={statusId(rowId)} className="flex h-5 shrink-0 items-center">
+        <StatusIcon status={node.task.status} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-3">
+        <span className="flex min-w-0 items-start gap-2">
+          <span id={titleId(rowId)} className="min-w-0">
             <TaskTitle status={node.task.status} muted={!node.matches}>
               {node.task.title}
             </TaskTitle>
-            {node.marker !== undefined && <TaskMarker marker={node.marker} />}
-          </>
+          </span>
+          {node.marker !== undefined && (
+            <span id={markerId(rowId)} className="flex h-5 shrink-0 items-center">
+              <TaskMarker marker={node.marker} />
+            </span>
+          )}
+        </span>
+        <RowLabels rowId={rowId} labels={node.labels} />
+      </span>
+    </>
+  );
+}
+
+function Items({ nodes }: { nodes: ReadonlyArray<Node> }) {
+  const id = useId();
+  return nodes.map((node) => {
+    const rowId = `${id}-${node.value}`;
+    return (
+      <TreeItem
+        key={node.value}
+        value={node.value}
+        label={node.kind === "section" ? node.name : node.task.title}
+        className="outline-none"
+        {...(node.kind === "section" ? {} : namesOfTaskRow(rowId, node))}
+      >
+        <TreeItemLabel
+          className={cn(
+            rowClassName,
+            node.kind === "section" ? "cursor-default" : "cursor-pointer",
+          )}
+        >
+          <span className="flex h-5 shrink-0 items-center">
+            <Indicator show={node.children.length > 0} />
+          </span>
+          {node.kind === "section" ? (
+            <SectionRow node={node} />
+          ) : (
+            <TaskRow node={node} rowId={rowId} />
+          )}
+        </TreeItemLabel>
+        {node.children.length > 0 && (
+          <TreeGroup className="ps-4">
+            <Items nodes={node.children} />
+          </TreeGroup>
         )}
-      </TreeItemLabel>
-      {node.children.length > 0 && (
-        <TreeGroup className="ps-4">
-          <Items nodes={node.children} />
-        </TreeGroup>
-      )}
-    </TreeItem>
-  ));
+      </TreeItem>
+    );
+  });
 }
 
 export function ProjectTree({
   outline,
   show,
+  label,
   expanded,
   onExpandedChange,
   onOpenTask,
 }: {
   outline: typeof Outline.Type;
-  show: Show;
   expanded: string[] | undefined;
   onExpandedChange: (expanded: string[]) => void;
   onOpenTask: (task: (typeof Outline.Type)["tasks"][number]) => void;
-}) {
-  const nodes = useMemo(() => buildNodes(outline, show), [outline, show]);
+} & TaskFilter) {
+  const nodes = useMemo(() => buildNodes(outline, { show, label }), [outline, show, label]);
   const expandedAtFirst = useMemo(
     () => [
       ...outline.sections.map((section) => sectionValue(section.id)),
