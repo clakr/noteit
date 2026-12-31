@@ -6,9 +6,9 @@ What to do differently since you last read the guide, newest first. Each entry i
 - Do what each entry says, and read the topics it names, before your next write. An entry for a wording fix says there is nothing to do.
 - A new call may not show in your tool list until you reconnect to the MCP server.
 
-## `44d663d8` (2026-12-31)
+## `a0e10a41` (2026-12-31)
 
-- **Look at a ready task's `openSubtasks` first.** Each task in `ReadyTasks` now lists the ids of its subtasks, at any depth, that aren't completed. When there are any, look at those before picking up the task itself: it can't be completed before them. Read topic `relations`.
+- **Look at a ready task's `openSubtasks` first.** Each task in `ReadyTasks` now lists the ids of its subtasks, at any depth, that aren't completed. When there are any, look at those before starting the task itself: it can't be completed before them. Check each one before starting it too, because it may lack the label you asked for or not be ready. Read topic `relations`.
 
 ## `2e02322c` (2026-12-31)
 

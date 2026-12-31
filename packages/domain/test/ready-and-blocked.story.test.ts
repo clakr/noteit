@@ -28,6 +28,7 @@ import {
   cites,
   citing,
   copyTask,
+  delivery,
   designTask,
   footer,
   hero,
@@ -144,10 +145,11 @@ describe("ReadyTasks", () => {
         anasWebsite,
         created(homepage),
         created(hero, homepage),
-        created(heroCopy, hero),
         created(footer, homepage),
+        created(heroCopy, hero),
         created(cart, homepage),
         created(prices, homepage),
+        created(delivery, prices),
         new WaitingOnAdded({ ...cites, taskId: hero, on: onCarla, followUpOn: null, actor }),
         new BlockerAdded({ ...cites, taskId: footer, blockerId: designTask, actor }),
         new TaskStarted({ ...cites, taskId: cart, actor }),
@@ -162,8 +164,9 @@ describe("ReadyTasks", () => {
       Story.query(ReadyTasks, { projectId: website }, (result) => {
         expect(result.tasks.map((task) => [task.taskId, task.openSubtasks])).toEqual([
           [designTask, []],
-          [homepage, [hero, heroCopy, footer, cart]],
+          [homepage, [hero, footer, heroCopy, cart, delivery]],
           [heroCopy, []],
+          [delivery, []],
         ]);
       }),
     ),
