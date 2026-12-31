@@ -1,4 +1,5 @@
 import type { ShownActivityEntry } from "@noteit/domain/activity/task-activity-log.query";
+import { LabelId } from "@noteit/domain/label/label.id";
 import { NoteId } from "@noteit/domain/note/note.id";
 import type { ShownNote } from "@noteit/domain/note/shown-note";
 import { Project } from "@noteit/domain/project/project.aggregate";
@@ -14,7 +15,7 @@ import {
   shownToReach,
 } from "../src/activity.ts";
 
-const notShownYet = ["LabelAdded", "LabelRemoved", "ToAskAdded", "ToAskCleared"];
+const notShownYet = ["ToAskAdded", "ToAskCleared"];
 
 describe("activity", () => {
   it("decodes every Project event that lands in a task's log", () => {
@@ -92,6 +93,36 @@ describe("activityLines", () => {
       [["FYI added"], blue],
       [["Note added"], red],
       [["Created"], undefined],
+    ]);
+  });
+});
+
+describe("activityLines labels", () => {
+  const bug = LabelId.make("6f0d8f0e-3a55-4a0e-8f0b-0c5a1f6f7a01");
+  const needsInfo = LabelId.make("6f0d8f0e-3a55-4a0e-8f0b-0c5a1f6f7a02");
+  const ready = LabelId.make("6f0d8f0e-3a55-4a0e-8f0b-0c5a1f6f7a03");
+
+  it("says which label was added, removed or replaced, by its name at the time", () => {
+    const lines = linesOf(
+      [
+        created,
+        { _tag: "LabelAdded", taskId, labelId: bug, name: "Bug" },
+        { _tag: "LabelRemoved", taskId, labelId: bug, name: "Bug" },
+        {
+          _tag: "LabelAdded",
+          taskId,
+          labelId: ready,
+          name: "ready-for-agent",
+          replaced: { labelId: needsInfo, name: "needs-info" },
+        },
+      ],
+      [],
+    );
+    expect(lines.map((line) => line.text)).toEqual([
+      ["Label replaced: needs-info → ready-for-agent"],
+      ["Label removed: Bug"],
+      ["Label added: Bug"],
+      ["Created"],
     ]);
   });
 });

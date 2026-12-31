@@ -1,4 +1,6 @@
 import type { ShownActivityEntry } from "@noteit/domain/activity/task-activity-log.query";
+import { LabelAdded } from "@noteit/domain/label/add-label.command";
+import { LabelRemoved } from "@noteit/domain/label/remove-label.command";
 import { FyiAdded } from "@noteit/domain/note/add-fyi.command";
 import { NoteAdded } from "@noteit/domain/note/add-note.command";
 import { FilesAttached } from "@noteit/domain/note/attach-files.command";
@@ -67,6 +69,8 @@ export const LoggedEvent = Schema.Union([
   logged(RelatesToRemoved),
   logged(WaitingOnAdded),
   logged(WaitingOnCleared),
+  logged(LabelAdded),
+  logged(LabelRemoved),
   logged(NoteAdded),
   logged(NoteEdited),
   logged(NoteReplaced),
@@ -270,6 +274,14 @@ const textOf = (
       return [`Waiting on ${waitTarget(event.on)}`];
     case "WaitingOnCleared":
       return [`No longer waiting on ${waitTarget(event.on)}`];
+    case "LabelAdded":
+      return [
+        event.replaced === undefined
+          ? `Label added: ${event.name}`
+          : fieldChange("Label replaced", event.replaced.name, event.name),
+      ];
+    case "LabelRemoved":
+      return [`Label removed: ${event.name}`];
     case "NoteAdded":
       return ["Note added"];
     case "NoteEdited":

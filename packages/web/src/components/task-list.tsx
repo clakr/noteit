@@ -5,10 +5,11 @@ import * as Arr from "effect/Array";
 import { type ReactNode, useId, useMemo } from "react";
 import { ageOfCalendarDay, calendarDayToday, formatCalendarDay } from "@/calendar-day.ts";
 import { useNow } from "@/components/entry-time.tsx";
+import { idList, rowPartIds, TaskRowContent } from "@/components/task-row-content.tsx";
 import { StatusIcon } from "@/components/task-state.tsx";
-import { TaskMarker, TaskTitle } from "@/components/task-title.tsx";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { taskLink } from "@/links.ts";
+import { labelsOfTask, type OutlineLabel } from "@/outline-labels.ts";
 import { collapseKeyOf, createdGroups, type ProjectView } from "@/project-view.ts";
 import { type BlockedOrWaiting, blockedOrWaiting, type OutlineTask } from "@/task-order.ts";
 
@@ -17,31 +18,36 @@ function TaskRow({
   section,
   parent,
   marker,
+  labels,
 }: {
   task: OutlineTask;
   section: string | undefined;
   parent: string | undefined;
   marker: BlockedOrWaiting | undefined;
+  labels: ReadonlyArray<OutlineLabel>;
 }) {
+  const rowId = useId();
+  const ids = rowPartIds(rowId, { marker, labels });
   return (
     <li className="relative flex items-start gap-2 rounded-md px-2 py-1.5 text-sm focus-within:bg-muted hover:bg-muted">
       <span className="flex h-5 shrink-0 items-center">
         <StatusIcon status={task.status} />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <div className="flex items-start gap-2">
-          <Link
-            {...taskLink({ taskId: task.id, title: task.title })}
-            className="min-w-0 rounded-sm outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring/50"
-          >
-            <TaskTitle status={task.status}>{task.title}</TaskTitle>
-          </Link>
-          {marker !== undefined && (
-            <span className="flex h-5 shrink-0 items-center">
-              <TaskMarker marker={marker} />
-            </span>
-          )}
-        </div>
+        <Link
+          {...taskLink({ taskId: task.id, title: task.title })}
+          aria-labelledby={ids.title}
+          aria-describedby={idList([...ids.marker, ...ids.labels])}
+          className="flex min-w-0 rounded-sm outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring/50"
+        >
+          <TaskRowContent
+            rowId={rowId}
+            title={task.title}
+            status={task.status}
+            marker={marker}
+            labels={labels}
+          />
+        </Link>
         {(section !== undefined || parent !== undefined) && (
           <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
             {section !== undefined && <span className="min-w-0 wrap-anywhere">{section}</span>}
@@ -113,8 +119,9 @@ export function TaskList({
   onCollapsedDaysChange: (collapsedDays: string[]) => void;
 }) {
   const today = calendarDayToday(useNow());
-  const { sections, tasks } = outline;
+  const { sections, tasks, labels } = outline;
   const markerOf = useMemo(() => blockedOrWaiting(tasks), [tasks]);
+  const labelsOf = useMemo(() => labelsOfTask(labels), [labels]);
   const sectionNames = useMemo(
     () => new Map(sections.map(({ id, name }) => [id, name])),
     [sections],
@@ -122,7 +129,7 @@ export function TaskList({
   const titles = useMemo(() => new Map(tasks.map(({ id, title }) => [id, title])), [tasks]);
   return (
     <div className="flex flex-col gap-8">
-      {createdGroups(tasks, view).map((group) => {
+      {createdGroups(outline, view).map((group) => {
         const collapseKey = collapseKeyOf(group);
         return (
           <DayGroup
@@ -145,6 +152,7 @@ export function TaskList({
                 section={task.sectionId === null ? undefined : sectionNames.get(task.sectionId)}
                 parent={task.parentId === null ? undefined : titles.get(task.parentId)}
                 marker={markerOf(task)}
+                labels={labelsOf(task)}
               />
             ))}
           </DayGroup>

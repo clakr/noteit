@@ -1,3 +1,5 @@
+import type { Label } from "@noteit/domain/label/label";
+import { LabelId } from "@noteit/domain/label/label.id";
 import { NoSuchProject } from "@noteit/domain/project/no-such-project.rejection";
 import { SectionId } from "@noteit/domain/project/section.id";
 import { AttachmentId } from "@noteit/domain/note/attachment.id";
@@ -2369,6 +2371,469 @@ describe("tasks by creation date", () => {
   });
 });
 
+describe("task page labels", () => {
+  const bug: Label = {
+    labelId: LabelId.make("6f0d8f0e-3a55-4a0e-8f0b-0c5a1f6f7a01"),
+    name: "Bug",
+    description: "Something works wrongly",
+    colour: "red",
+    group: null,
+    retired: false,
+  };
+  const old: Label = {
+    labelId: LabelId.make("6f0d8f0e-3a55-4a0e-8f0b-0c5a1f6f7a02"),
+    name: "Old",
+    description: "Used before the redesign",
+    colour: "grey",
+    group: null,
+    retired: true,
+  };
+  const withLabels = (labels: ReadonlyArray<Label>) => {
+    const context = mockupsContext("", []);
+    return fakeReads({
+      TaskContext: () => Effect.succeed({ ...context, task: { ...context.task, labels } }),
+    });
+  };
+
+  it("lists the task's labels in its header, in the task's order", async () => {
+    open(`/tasks/${mockups}`, withLabels([old, bug]));
+    const title = await screen.findByRole("heading", { name: "Draw mockups" });
+    const header = within(found(title.closest("header"), "header"));
+    expect(
+      within(header.getByRole("list", { name: "Labels" }))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Old", "Bug"]);
+  });
+
+  it("shows no labels for the tasks listed in Details", async () => {
+    const context = mockupsContext("", []);
+    open(
+      `/tasks/${mockups}`,
+      fakeReads({
+        TaskContext: () =>
+          Effect.succeed({
+            ...context,
+            siblings: [
+              {
+                taskId: colours,
+                title: "Pick colours",
+                status: "open",
+                priority: "p2",
+                sectionId: design,
+                parentId: null,
+                labels: ["Bug"],
+              },
+            ],
+          }),
+      }),
+    );
+    const details = within(await screen.findByRole("complementary", { name: "Details" }));
+    expect(details.getByText("Pick colours")).toBeTruthy();
+    expect(details.queryByText("Bug")).toBeNull();
+  });
+
+  it("has no Labels list when the task has none", async () => {
+    open(`/tasks/${mockups}`, withLabels([]));
+    await screen.findByRole("heading", { name: "Draw mockups" });
+    expect(screen.queryByRole("list", { name: "Labels" })).toBeNull();
+  });
+
+  it.each<
+    [string, (user: ReturnType<typeof userEvent.setup>, label: HTMLElement) => Promise<void>]
+  >([
+    ["hovering over", (user, label) => user.hover(label)],
+    [
+      "focusing",
+      async (user, label) => {
+        while (document.activeElement !== label) await user.tab();
+      },
+    ],
+    ["tapping", (user, label) => user.pointer({ keys: "[TouchA]", target: label })],
+  ])("shows a label's description by %s it", async (_, reach) => {
+    const user = userEvent.setup();
+    open(`/tasks/${mockups}`, withLabels([bug]));
+    await reach(user, await screen.findByRole("button", { name: "Bug" }));
+    expect((await screen.findByRole("tooltip")).textContent).toBe("Something works wrongly");
+  });
+
+  it("says in the description when a label is retired", async () => {
+    const user = userEvent.setup();
+    open(`/tasks/${mockups}`, withLabels([old]));
+    await user.hover(await screen.findByRole("button", { name: "Old" }));
+    expect((await screen.findByRole("tooltip")).textContent).toBe(
+      "Used before the redesign (retired)",
+    );
+  });
+});
+
+describe("project labels", () => {
+  type OutlineLabel = (typeof Outline.Type)["labels"][number];
+  const labelId = (n: number) =>
+    LabelId.make(`00000000-0000-4000-9000-${String(n).padStart(12, "0")}`);
+  const label = (n: number, name: string, details: Partial<OutlineLabel> = {}): OutlineLabel => ({
+    id: labelId(n),
+    name,
+    description: `About ${name}`,
+    colour: "blue",
+    group: null,
+    retired: false,
+    ...details,
+  });
+  const bug = label(1, "Bug", { description: "Something works wrongly", colour: "red" });
+  const ready = label(2, "Ready");
+  const old = label(3, "Old", { description: "Used before the redesign", retired: true });
+  const at = (
+    search: string,
+    tasks: ReadonlyArray<(typeof Outline.Type)["tasks"][number]>,
+    {
+      labels = [bug, ready, old],
+      sections = [],
+    }: Partial<Pick<typeof Outline.Type, "labels" | "sections">> = {},
+  ) => {
+    const history = createMemoryHistory({ initialEntries: [`/projects/${website}${search}`] });
+    render(
+      <App
+        history={history}
+        reads={fakeReads({
+          ProjectOutline: () =>
+            Effect.succeed({
+              project: { id: website, name: "Website" },
+              sections,
+              tasks,
+              labels,
+              completedLeftOut: 0,
+            }),
+          TaskContext: () => Effect.succeed(mockupsContext("", [])),
+        })}
+      />,
+    );
+    return history;
+  };
+  const rowOf = async (title: string) => {
+    const text = await (await page()).findByText(title);
+    return found(text.closest<HTMLElement>("li, [role=treeitem]"), `row for ${title}`);
+  };
+  const everySort = ["", "?sort=oldest", "?sort=newest"];
+
+  it.each(everySort)("shows each task's labels in its row, with %j", async (search) => {
+    at(search, [
+      numberedTask(1, "Fix login", { labels: ["Ready", "Bug"] }),
+      numberedTask(2, "Plain task"),
+    ]);
+    const list = within(await rowOf("Fix login")).getByRole("list", { name: "Labels" });
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Ready", "Bug"]);
+    expect(within(await rowOf("Plain task")).queryByRole("list", { name: "Labels" })).toBeNull();
+  });
+
+  it.each(everySort)(
+    "shows a label's description on hover only, and opens the task from it, with %j",
+    async (search) => {
+      const user = userEvent.setup();
+      const history = at(search, [
+        { ...outlineTask(mockups, "Fix login", "open", null, null), labels: ["Old"] },
+      ]);
+      const name = within(await rowOf("Fix login")).getByText("Old");
+      for (let step = 0; step < 40; step += 1) {
+        await user.tab();
+        expect(document.activeElement?.textContent).not.toBe("Old");
+      }
+      await user.hover(name);
+      expect((await screen.findByRole("tooltip")).textContent).toBe(
+        "Used before the redesign (retired)",
+      );
+      await user.click(name);
+      await waitFor(() => expect(history.location.pathname).toContain(`/tasks/${mockups}`));
+    },
+  );
+
+  it("names a row by its task, and describes it by its labels", async () => {
+    const task = numberedTask(1, "Fix login", { labels: ["Ready", "Bug"] });
+    at("", [{ ...task, waitingOn: waitingOnReply }]);
+    expect(
+      await screen.findByRole("treeitem", {
+        name: "Open Fix login Waiting on",
+        description: "Ready Bug",
+      }),
+    ).toBeTruthy();
+    cleanup();
+    at("?sort=oldest", [task]);
+    expect(
+      await (
+        await page()
+      ).findByRole("link", {
+        name: "Fix login",
+        description: "Ready Bug",
+      }),
+    ).toBeTruthy();
+  });
+
+  it("leaves labels out of the sidebar", async () => {
+    at("", [numberedTask(1, "Fix login", { labels: ["Ready"] })]);
+    await rowOf("Fix login");
+    const nav = await sidebar();
+    expect(await nav.findByText("Fix login")).toBeTruthy();
+    expect(nav.queryByText("Ready")).toBeNull();
+  });
+
+  const openOptions = async (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(await screen.findByRole("button", { name: "View options" }));
+  const pick = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+    await openOptions(user);
+    await user.click(await screen.findByRole("menuitemradio", { name }));
+    await user.keyboard("{Escape}");
+  };
+  const active = () =>
+    within(screen.getByRole("list", { name: "Active view options" }))
+      .getAllByRole("listitem")
+      .map((item) => item.textContent);
+  const titlesShown = () => {
+    const main = within(screen.getByRole("main"));
+    return ["Bug one", "Bug two", "Bug done", "Ready one", "Plain"].filter(
+      (title) => main.queryByText(title) !== null,
+    );
+  };
+  const mixed = [
+    numberedTask(1, "Bug one", { labels: ["Bug"] }),
+    numberedTask(2, "Bug two", { labels: ["Ready", "Bug"], status: "in progress" }),
+    numberedTask(3, "Bug done", { labels: ["Bug"], status: "completed" }),
+    numberedTask(4, "Ready one", { labels: ["Ready"] }),
+    numberedTask(5, "Plain"),
+  ];
+
+  it("offers any label, the project's labels in their order, and no labels", async () => {
+    const user = userEvent.setup();
+    at("", mixed);
+    await openOptions(user);
+    expect(await choicesIn("Label")).toEqual([
+      ["Any label", true],
+      ["Bug", false],
+      ["Ready", false],
+      ["No labels", false],
+    ]);
+  });
+
+  it.each(everySort)("shows only the tasks with the picked label, with %j", async (search) => {
+    const user = userEvent.setup();
+    at(search, mixed);
+    await pick(user, "Bug");
+    await waitFor(() => expect(titlesShown()).toEqual(["Bug one", "Bug two"]));
+    await pick(user, "No labels");
+    await waitFor(() => expect(titlesShown()).toEqual(["Plain"]));
+    await pick(user, "Any label");
+    await waitFor(() =>
+      expect(titlesShown()).toEqual(["Bug one", "Bug two", "Ready one", "Plain"]),
+    );
+  });
+
+  it("keeps the label in the URL by its id, names it in the active choices, and resets it", async () => {
+    const user = userEvent.setup();
+    const history = at("", mixed);
+    await pick(user, "Bug");
+    await waitFor(() =>
+      expect(history.location.search).toBe("?label=00000000-0000-4000-9000-000000000001"),
+    );
+    expect(active()).toEqual(["Bug"]);
+    await pick(user, "No labels");
+    await waitFor(() => expect(history.location.search).toBe("?label=none"));
+    expect(active()).toEqual(["No labels"]);
+    await pick(user, "All tasks");
+    await waitFor(() => expect(history.location.search).toBe("?show=all&label=none"));
+    expect(active()).toEqual(["All tasks", "No labels"]);
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+    await waitFor(() => expect(history.location.search).toBe(""));
+    expect(titlesShown()).toEqual(["Bug one", "Bug two", "Ready one", "Plain"]);
+    expect(screen.queryByRole("button", { name: "Reset" })).toBeNull();
+  });
+
+  it("leaves Any label out of the URL", async () => {
+    const user = userEvent.setup();
+    const history = at("?label=none", mixed);
+    await pick(user, "Any label");
+    await waitFor(() => expect(history.location.search).toBe(""));
+  });
+
+  it("offers a retired label, marked retired, while a task still has it, even a completed one", async () => {
+    const user = userEvent.setup();
+    const history = at("", [
+      ...mixed,
+      numberedTask(6, "Past", { labels: ["Old"], status: "completed" }),
+    ]);
+    await openOptions(user);
+    expect(await choicesIn("Label")).toEqual([
+      ["Any label", true],
+      ["Bug", false],
+      ["Ready", false],
+      ["Old (retired)", false],
+      ["No labels", false],
+    ]);
+    await user.click(screen.getByRole("menuitemradio", { name: "Old (retired)" }));
+    await waitFor(() =>
+      expect(history.location.search).toBe("?label=00000000-0000-4000-9000-000000000003"),
+    );
+    expect(active()).toEqual(["Old"]);
+  });
+
+  it.each([
+    ["the project's only label is retired and unused", [old]],
+    ["the project has no labels", []],
+  ])("leaves the Label choices out when %s", async (_, labels) => {
+    const user = userEvent.setup();
+    at("?label=none", [numberedTask(5, "Plain")], { labels });
+    await openOptions(user);
+    await screen.findByRole("group", { name: "Show" });
+    expect(screen.queryByRole("group", { name: "Label" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Active view options" })).toBeNull();
+    expect(titlesShown()).toEqual(["Plain"]);
+  });
+
+  it.each([
+    ["isn't a label's id", "bug"],
+    ["is no label of the project", "00000000-0000-4000-9000-000000000009"],
+    ["is a retired label no task has", "00000000-0000-4000-9000-000000000003"],
+  ])("counts a label in the URL that %s as any label", async (_, id) => {
+    const user = userEvent.setup();
+    at(`?label=${id}`, mixed);
+    await openOptions(user);
+    expect(await choicesIn("Label")).toContainEqual(["Any label", true]);
+    expect(screen.queryByRole("list", { name: "Active view options" })).toBeNull();
+    expect(titlesShown()).toEqual(["Bug one", "Bug two", "Ready one", "Plain"]);
+  });
+
+  it.each([
+    ["shows every task", "a retired label", old, ["Bug one", "Plain"], null],
+    ["says no task matches", "a label", ready, [], "No matching tasks"],
+  ])("%s when %s picked in the URL loses its last task", async (_, __, picked, titles, message) => {
+    const labelled = { taskLabels: [picked.name] };
+    render(
+      <App
+        history={createMemoryHistory({
+          initialEntries: [`/projects/${website}?label=${picked.id}`],
+        })}
+        reads={fakeReads({
+          ProjectOutline: () =>
+            Effect.sync(() => ({
+              project: { id: website, name: "Website" },
+              sections: [],
+              tasks: [
+                numberedTask(1, "Bug one", { labels: labelled.taskLabels }),
+                numberedTask(5, "Plain"),
+              ],
+              labels: [bug, ready, old],
+              completedLeftOut: 0,
+            })),
+        })}
+      />,
+    );
+    await screen.findByRole("tree");
+    expect(titlesShown()).toEqual(["Bug one"]);
+    labelled.taskLabels = [];
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await waitFor(() => expect(titlesShown()).toEqual(titles));
+    expect(screen.queryByText("No matching tasks")?.textContent ?? null).toBe(message);
+  });
+
+  it("gives today's empty page for a label that isn't offered", async () => {
+    at("?label=00000000-0000-4000-9000-000000000009", [
+      numberedTask(1, "Bug done", { labels: ["Bug"], status: "completed" }),
+    ]);
+    expect(await screen.findByText("All tasks completed")).toBeTruthy();
+  });
+
+  it("shows only tasks that match both Label and Show", async () => {
+    at(`?show=not-started&label=${labelId(1)}`, mixed);
+    await screen.findByRole("tree");
+    expect(titlesShown()).toEqual(["Bug one"]);
+    cleanup();
+    at(`?sort=newest&show=all&label=${labelId(1)}`, mixed);
+    await (await page()).findAllByRole("link");
+    expect(titlesShown()).toEqual(["Bug one", "Bug two", "Bug done"]);
+  });
+
+  const nested = [
+    numberedTask(1, "Launch plan"),
+    numberedTask(2, "Venue", { parentId: numbered(1), labels: ["Ready"] }),
+    numberedTask(3, "Call the venue", { parentId: numbered(2), labels: ["Bug"] }),
+    numberedTask(4, "Write copy", { labels: ["Bug"] }),
+    numberedTask(5, "Write the headline", { parentId: numbered(4), labels: ["Bug"] }),
+  ];
+  const treeRows = () =>
+    nested
+      .map(({ title }) => title)
+      .filter((title) => screen.queryByRole("treeitem", { name: `Open ${title}` }) !== null);
+  const toggle = (user: ReturnType<typeof userEvent.setup>, name: string) =>
+    user.click(found(treeItem(name)?.querySelector("[data-slot=tree-indicator]"), "indicator"));
+
+  it("opens with the parents of matching subtasks expanded, and no other", async () => {
+    at(`?label=${labelId(1)}`, nested);
+    await screen.findByRole("tree");
+    expect(treeRows()).toEqual(["Launch plan", "Venue", "Call the venue", "Write copy"]);
+  });
+
+  it("expands those parents when the label changes, keeping what the user expanded", async () => {
+    const user = userEvent.setup();
+    at("", nested);
+    await screen.findByRole("tree");
+    await toggle(user, "Write copy");
+    await waitFor(() =>
+      expect(treeRows()).toEqual(["Launch plan", "Write copy", "Write the headline"]),
+    );
+    await pick(user, "Bug");
+    await waitFor(() =>
+      expect(treeRows()).toEqual([
+        "Launch plan",
+        "Venue",
+        "Call the venue",
+        "Write copy",
+        "Write the headline",
+      ]),
+    );
+  });
+
+  it.each([
+    ["", ""],
+    ["sort=oldest&", "?sort=oldest"],
+    ["sort=newest&show=not-started&", "?sort=newest&show=not-started"],
+  ])(
+    "says when no task matches the label, with a button that shows any label, with %j",
+    async (choices, search) => {
+      const user = userEvent.setup();
+      const history = at(
+        `?${choices}label=${labelId(1)}`,
+        [
+          numberedTask(3, "Bug done", { labels: ["Bug"], status: "completed", sectionId: design }),
+          numberedTask(5, "Plain", { sectionId: design }),
+        ],
+        { sections: [{ id: design, name: "Design" }] },
+      );
+      expect(await screen.findByText("No matching tasks")).toBeTruthy();
+      expect(screen.queryByRole("tree")).toBeNull();
+      await user.click(screen.getByRole("button", { name: "Any label" }));
+      await waitFor(() => expect(titlesShown()).toEqual(["Plain"]));
+      expect(history.location.search).toBe(search);
+      expect(screen.queryByText("No matching tasks")).toBeNull();
+    },
+  );
+
+  it.each([
+    ["All tasks completed", "", "Show all tasks"],
+    ["No tasks left to start", "show=not-started&", "Show open tasks"],
+  ])("says %j when any label would show nothing either", async (message, choices, action) => {
+    at(`?${choices}label=${labelId(1)}`, [
+      numberedTask(3, "Bug done", { labels: ["Bug"], status: "completed" }),
+    ]);
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(screen.getByRole("button", { name: action })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Any label" })).toBeNull();
+  });
+});
+
 describe("breadcrumb", () => {
   const ancestor = (id: string, title: string, parentId: TaskId | null) => ({
     taskId: TaskId.make(id),
@@ -4176,6 +4641,8 @@ describe("activity", () => {
     ]);
   });
 
+  const bugLabel = LabelId.make("6f0d8f0e-3a55-4a0e-8f0b-0c5a1f6f7a01");
+
   it("marks a removal or clear with its add's icon, muted", async () => {
     open(
       `/tasks/${mockups}`,
@@ -4192,15 +4659,20 @@ describe("activity", () => {
             to: [customer],
           }),
           applied({ _tag: "FyiResolved", taskId: mockups, noteId: blue }),
+          applied({ _tag: "LabelAdded", taskId: mockups, labelId: bugLabel, name: "Bug" }),
+          applied({ _tag: "LabelRemoved", taskId: mockups, labelId: bugLabel, name: "Bug" }),
         ],
       ]),
     );
+    await showAll();
     expect((await markers()).toReversed()).toEqual([
       { icon: "plus", muted: false },
       { icon: "lock", muted: false },
       { icon: "lock", muted: true },
       { icon: "info-circle", muted: false },
       { icon: "info-circle", muted: true },
+      { icon: "tag", muted: false },
+      { icon: "tag", muted: true },
     ]);
   });
 });
