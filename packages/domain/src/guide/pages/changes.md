@@ -6,6 +6,12 @@ What to do differently since you last read the guide, newest first. Each entry i
 - Do what each entry says, and read the topics it names, before your next write. An entry for a wording fix says there is nothing to do.
 - A new call may not show in your tool list until you reconnect to the MCP server.
 
+## `2e02322c` (2026-12-31)
+
+- **Use labels.** A project can define labels, and `ProjectOutline`, `TaskContext` and `ReadyTasks` now show each task's. Where a project has a label for something, such as its triage role, add it with `AddLabel`, or with `labels` on `CreateTask`, instead of writing a line in the description. Read topic `labels`.
+- **Add a label that gives permission only when the user says so.** This covers labels such as `ready-for-agent`. Check with the user again when the task's scope changes.
+- **Ask `ReadyTasks` for one label.** To find the tasks you may pick up, send it `label` instead of opening each ready task. Read topic `relations`.
+
 ## `6b8ad4d2` (2026-12-30)
 
 - **Read a task's age from `ProjectOutline`.** Each task now has `createdAt`, when it was created. When the user asks how old a task is, or which one is oldest, use it instead of reading each task's activity log. Read topic `projects`.

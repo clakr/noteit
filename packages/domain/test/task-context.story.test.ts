@@ -158,6 +158,7 @@ const summary = (taskId: TaskId, status: string, parentId: TaskId | null = null)
   priority: "untriaged",
   sectionId: null,
   parentId,
+  labels: [],
 });
 
 describe("TaskContext", () => {
@@ -175,6 +176,7 @@ describe("TaskContext", () => {
           priority: "untriaged",
           sectionId: null,
           parentId: launchTask,
+          labels: [],
           requestedBy: [carla],
           toAsk: [],
           blocked: true,

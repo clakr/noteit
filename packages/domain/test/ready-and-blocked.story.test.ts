@@ -97,6 +97,7 @@ describe("ReadyTasks", () => {
               priority: "p1",
               sectionId: null,
               parentId: null,
+              labels: [],
             },
           ],
         });

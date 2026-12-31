@@ -10,13 +10,14 @@
 - `AddRelatesTo` links two tasks for context only, even across projects. Name the other task as `related: { "projectId": ..., "taskId": ... }`. Both tasks list the link, and either side can remove it.
 - `blocks` and `followUpOf` can't cross projects (`TaskNotInProject`): use `relatesTo` for a task in another project.
 - Add and remove a relation from the task it belongs to (the blocked task, the follow-up, either side of `relatesTo`); that task must not be completed, but the task at the other end may be. Adding one that reaches a completed task is a late note (`late: true`).
-- `ReadyTasks` lists what can move now: open tasks (not in progress) with no open blocker and nothing they wait on. Use it to pick work. `BlockedTasks` lists what is stuck, with each task's open blockers.
+- `ReadyTasks` lists what can move now: open tasks (not in progress) with no open blocker and nothing they wait on. Use it to pick work. Send `label`, a label's name in upper or lower case, to list only the ready tasks that have it, such as those an agent may start; a retired label works too, and an unknown name is rejected with the project's labels (`UnknownLabel`). `BlockedTasks` lists what is stuck, with each task's open blockers.
 
 ```sh
 noteit api add-blocker --space-id <your userId> --project-id <project id> --task-id <blocked task id> --blocker-id <blocking task id> --source '{"sourceId":"<source id>"}'
 noteit api complete-task --space-id <your userId> --project-id <project id> --task-id <task id> --force --reason "<why it can't wait>" --source '{"sourceId":"<source id>"}'
 noteit api add-relates-to --json '{"input":{"spaceId":"<your userId>","projectId":"<project id>","taskId":"<task id>","related":{"projectId":"<other project id>","taskId":"<other task id>"},"source":{"sourceId":"<source id>"}}}'
 noteit api ready-tasks --project-id <project id>
+noteit api ready-tasks --project-id <project id> --label ready-for-agent
 ```
 
 ## Calls
@@ -32,5 +33,5 @@ noteit api ready-tasks --project-id <project id>
 
 ### Queries
 
-- `ReadyTasks`: tasks that can move now. It answers `{ tasks }`, each `{ taskId, title, priority, sectionId, parentId }`, in creation order.
+- `ReadyTasks`: tasks that can move now. It answers `{ tasks }`, each `{ taskId, title, priority, sectionId, parentId, labels }`, with `labels` as names, in creation order.
 - `BlockedTasks`: blocked tasks and blockers. It answers `{ tasks }`, each `{ taskId, title, status, sectionId, parentId, openBlockers }`; each blocker is `{ taskId, title, status }`.

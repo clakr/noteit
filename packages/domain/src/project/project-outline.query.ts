@@ -3,7 +3,10 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 import { DayActivity, NoDayWrites } from "../day/day-activity.view.ts";
+import { LabelId } from "../label/label.id.ts";
+import { Label, LabelName } from "../label/label.ts";
 import { PersonId } from "../people/person.id.ts";
 import { Session } from "../session.middleware.ts";
 import { PriorityLevel } from "../task/priority-level.ts";
@@ -18,12 +21,13 @@ import { toolDescription } from "../tool-description.ts";
 import { NoSuchProject } from "./no-such-project.rejection.ts";
 import { ProjectId, projectKey } from "./project.id.ts";
 import { SectionId } from "./section.id.ts";
-import { completionOf } from "./project.aggregate.ts";
+import { completionOf, labelNamesOf } from "./project.aggregate.ts";
 import { projectReader } from "./project-reader.ts";
 
 export const Outline = Schema.Struct({
   project: Schema.Struct({ id: ProjectId, name: Schema.NonEmptyString }),
   sections: Schema.Array(Schema.Struct({ id: SectionId, name: Schema.NonEmptyString })),
+  labels: Schema.Array(Schema.Struct({ id: LabelId, ...Struct.omit(Label.fields, ["labelId"]) })),
   tasks: Schema.Array(
     Schema.Struct({
       id: TaskId,
@@ -32,6 +36,7 @@ export const Outline = Schema.Struct({
       priority: PriorityLevel,
       sectionId: Schema.NullOr(SectionId),
       parentId: Schema.NullOr(TaskId),
+      labels: Schema.Array(LabelName),
       requestedBy: Schema.Array(PersonId),
       toAsk: Schema.Array(PersonId),
       waitingOn: Schema.Array(Wait),
@@ -65,15 +70,15 @@ export class ProjectOutline extends Domain.Query(
   },
   {
     description: toolDescription(
-      "A project's structure: its name, its sections in order, and its tasks in the order they were created, completed ones too unless you send leaveOutCompleted: true. " +
+      "A project's structure: its name, its sections in order, its labels, retired ones too, and its tasks in the order they were created, completed ones too unless you send leaveOutCompleted: true. " +
         "Send it unless you need completed tasks. completedLeftOut says how many were left out, 0 when none were. " +
         "When some were, a task id from the same project that isn't in tasks, such as in blockedBy or parentId, is a completed task. " +
-        "Tasks are flat: a subtask names its parent in parentId. Each task lists its requestedBy people, the people it has a question still toAsk, what it is waitingOn, the tasks it is blockedBy (completed ones too), " +
+        "Tasks are flat: a subtask names its parent in parentId. Each task lists the names of its labels, its requestedBy people, the people it has a question still toAsk, what it is waitingOn, the tasks it is blockedBy (completed ones too), " +
         "the tasks it is a followUpOf, the tasks it relatesTo (with their projectId), revisitOn, the day to check a completed task again, and resolution, how a completed task ended (both null unless completed). " +
         "createdAt is when the task was created, an ISO-8601 UTC date-time, or null for a moment after a write. " +
-        "Use it to find the ids of sections and tasks. " +
-        "It answers { project, sections, tasks, completedLeftOut }: project is { id, name }; sections are { id, name }; each task is " +
-        "{ id, title, status, priority, sectionId, parentId, requestedBy, toAsk, waitingOn, blockedBy, followUpOf, relatesTo, revisitOn, resolution, createdAt }. " +
+        "Use it to find the ids of sections, labels and tasks. " +
+        "It answers { project, sections, labels, tasks, completedLeftOut }: project is { id, name }; sections are { id, name }; labels are { id, name, description, colour, group, retired }; each task is " +
+        "{ id, title, status, priority, sectionId, parentId, labels, requestedBy, toAsk, waitingOn, blockedBy, followUpOf, relatesTo, revisitOn, resolution, createdAt }. " +
         "requestedBy and toAsk list person ids; waitingOn lists { on, followUpOn }; followUpOf lists { taskId, kind }; relatesTo lists { projectId, taskId }. " +
         "Descriptions aren't included.",
       "projects",
@@ -100,6 +105,7 @@ export const ProjectOutlineLive = ProjectOutline.toLayer(
           id: section.sectionId,
           name: section.name,
         })),
+        labels: project.labels.map(({ labelId, ...label }) => ({ id: labelId, ...label })),
         tasks: tasks.map((task) => {
           const completion = completionOf(task);
           return {
@@ -109,6 +115,7 @@ export const ProjectOutlineLive = ProjectOutline.toLayer(
             priority: task.level,
             sectionId: task.sectionId,
             parentId: task.parentId,
+            labels: labelNamesOf(project, task),
             requestedBy: task.requestedBy,
             toAsk: task.toAsk,
             waitingOn: task.waitingOn,

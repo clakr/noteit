@@ -133,6 +133,7 @@ const outlineTask = (
   priority: "p2",
   sectionId,
   parentId,
+  labels: [],
   requestedBy: [],
   toAsk: [],
   waitingOn: [],
@@ -173,6 +174,7 @@ const mockupsContext = (
     priority: "p2",
     sectionId: design,
     parentId: null,
+    labels: [],
     requestedBy: [],
     toAsk: [],
     blocked: false,
@@ -252,6 +254,7 @@ const fakeReads = (overrides: Partial<NoteitReads> = {}): NoteitReads => {
           outlineTask(releaseNotes, "Write release notes", "open", null, ship),
           outlineTask(venue, "Book the venue", "completed", launch, null),
         ],
+        labels: [],
         completedLeftOut: 0,
       }),
     TaskContext: () =>
@@ -605,6 +608,7 @@ describe("sidebar tasks", () => {
           project: { id: website, name: "Website" },
           sections: [],
           tasks,
+          labels: [],
           completedLeftOut: 0,
         }),
       TaskContext: ({ taskId }) => {
@@ -1536,6 +1540,7 @@ describe("project tree", () => {
             project: { id: website, name: "Website" },
             sections: [],
             tasks: [],
+            labels: [],
             completedLeftOut: 0,
           }),
       }),
@@ -1556,6 +1561,7 @@ describe("project tree", () => {
               project: { id: website, name: "Website" },
               sections: [],
               tasks: [outlineTask(mockups, "Ship mockups", "completed", null, null)],
+              labels: [],
               completedLeftOut: 0,
             }),
         })}
@@ -1605,6 +1611,7 @@ describe("project tree order", () => {
       numberedTask(12, "Font C", { parentId: fonts, status: "in progress" }),
       numberedTask(13, "Font D", { parentId: fonts, status: "completed" }),
     ],
+    labels: [],
     completedLeftOut: 0,
   };
   const reads = fakeReads({ ProjectOutline: () => Effect.succeed(outline) });
@@ -1678,6 +1685,7 @@ describe("project tree markers", () => {
             waitingOn: waitingOnReply,
           }),
         ],
+        labels: [],
         completedLeftOut: 0,
       }),
   });
@@ -1722,6 +1730,7 @@ describe("tasks not started", () => {
           project: { id: website, name: "Website" },
           sections,
           tasks,
+          labels: [],
           completedLeftOut: 0,
         }),
     });
@@ -1915,6 +1924,7 @@ describe("tasks by creation date", () => {
         createdAt: null,
       }),
     ],
+    labels: [],
     completedLeftOut: 0,
   };
   const readsOf = (changes: Partial<typeof Outline.Type> = {}) =>
@@ -2367,6 +2377,7 @@ describe("breadcrumb", () => {
     priority: "p2" as const,
     sectionId: design,
     parentId,
+    labels: [],
   });
   const withAncestors = (ancestors: TaskContextResult["ancestors"]) =>
     fakeReads({
@@ -2471,6 +2482,7 @@ describe("task page", () => {
     priority: "p2",
     sectionId: design,
     parentId,
+    labels: [],
   });
   const withFamily = (
     family: Pick<TaskContextResult, "ancestors" | "subtree" | "siblings">,
@@ -2557,6 +2569,7 @@ describe("task page", () => {
           project: { id: website, name: "Website" },
           sections: [],
           tasks: outlineTasks,
+          labels: [],
           completedLeftOut: 0,
         }),
     });
@@ -3763,6 +3776,7 @@ describe("activity", () => {
               priority: "p2",
               sectionId: design,
               parentId: null,
+              labels: [],
             },
           ],
           relations: {
@@ -4108,6 +4122,7 @@ describe("activity", () => {
               priority: "p2",
               sectionId: design,
               parentId: null,
+              labels: [],
             },
           ],
         },
@@ -4452,6 +4467,7 @@ describe("relations", () => {
       priority: "p2",
       sectionId: design,
       parentId,
+      labels: [],
     });
     open(
       `/tasks/${mockups}`,

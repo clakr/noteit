@@ -14,7 +14,7 @@ import {
   shownToReach,
 } from "../src/activity.ts";
 
-const notShownYet = ["ToAskAdded", "ToAskCleared"];
+const notShownYet = ["LabelAdded", "LabelRemoved", "ToAskAdded", "ToAskCleared"];
 
 describe("activity", () => {
   it("decodes every Project event that lands in a task's log", () => {

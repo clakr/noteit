@@ -4,8 +4,23 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 import { attribution, checkCitation } from "../activity/provenance.ts";
 import type { Citation } from "../source/citation.ts";
+import { AddLabel, LabelAdded } from "../label/add-label.command.ts";
+import { CreateLabel, LabelAlreadyExists, LabelCreated } from "../label/create-label.command.ts";
+import { EditLabel, LabelEdited } from "../label/edit-label.command.ts";
+import { LabelGroupConflict } from "../label/label-group-conflict.rejection.ts";
+import { LabelNameTaken } from "../label/label-name-taken.rejection.ts";
+import { LabelIsRetired } from "../label/label-is-retired.rejection.ts";
+import { LabelId } from "../label/label.id.ts";
+import { DefaultLabelColour, Label, labelNamed, sameGroup } from "../label/label.ts";
+import { LabelsShareGroup } from "../label/labels-share-group.rejection.ts";
+import { NoSuchLabel } from "../label/no-such-label.rejection.ts";
+import { LabelRemoved, RemoveLabel } from "../label/remove-label.command.ts";
+import { LabelRestored, RestoreLabel } from "../label/restore-label.command.ts";
+import { LabelRetired, RetireLabel } from "../label/retire-label.command.ts";
+import { UnknownLabel } from "../label/unknown-label.rejection.ts";
 import { AddFyi, FyiAdded } from "../note/add-fyi.command.ts";
 import { AddNote, NoteAdded } from "../note/add-note.command.ts";
 import { AttachFiles, FilesAttached } from "../note/attach-files.command.ts";
@@ -130,6 +145,7 @@ export const Task = Schema.Struct({
   level: PriorityLevel,
   sectionId: Schema.NullOr(SectionId),
   parentId: Schema.NullOr(TaskId),
+  labels: Schema.Array(LabelId).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   requestedBy: Schema.Array(PersonId),
   toAsk: Schema.Array(PersonId).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   waitingOn: Schema.Array(Wait),
@@ -166,6 +182,7 @@ export const ProjectState = Schema.Union([
   Schema.TaggedStruct("Active", {
     name: Schema.NonEmptyString,
     sections: Schema.Array(Section),
+    labels: Schema.Array(Label).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
     tasks: Schema.Array(Task),
   }),
 ]);
@@ -201,6 +218,86 @@ const sectionIn = Effect.fnUntraced(function* (project: Active, sectionId: Secti
   if (sectionId !== null && !project.sections.some((s) => s.sectionId === sectionId))
     return yield* new NoSuchSection({ sectionId });
   return sectionId;
+});
+
+const labelIn = Effect.fnUntraced(function* (project: Active, labelId: LabelId) {
+  const label = project.labels.find((l) => l.labelId === labelId);
+  if (label === undefined) return yield* new NoSuchLabel({ labelId });
+  return label;
+});
+
+export const labelCalled = Effect.fnUntraced(function* (project: Active, name: string) {
+  const label = labelNamed(project.labels, name);
+  if (Option.isNone(label))
+    return yield* new UnknownLabel({
+      label: name,
+      labels: project.labels.map(Struct.pick(["name", "description", "retired"])),
+    });
+  return label.value;
+});
+
+const notRetired = Effect.fnUntraced(function* (label: Label) {
+  if (label.retired) return yield* new LabelIsRetired({ label: label.name });
+  return label;
+});
+
+export const labelsOf = (project: Active, task: Task): ReadonlyArray<Label> =>
+  task.labels.flatMap((labelId) => project.labels.filter((label) => label.labelId === labelId));
+
+export const labelNamesOf = (project: Active, task: Task): ReadonlyArray<string> =>
+  labelsOf(project, task).map((label) => label.name);
+
+const freeLabelName = Effect.fnUntraced(function* (
+  project: Active,
+  labelId: LabelId,
+  name: string,
+) {
+  const holder = labelNamed(project.labels, name);
+  if (Option.isSome(holder) && holder.value.labelId !== labelId)
+    return yield* new LabelNameTaken({
+      name,
+      takenBy: Struct.pick(holder.value, ["labelId", "name", "retired"]),
+    });
+  return name;
+});
+
+const freeGroup = Effect.fnUntraced(function* (
+  project: Active,
+  label: Label,
+  group: string | null,
+) {
+  const regrouped = { ...label, group };
+  const taskIds = project.tasks
+    .filter(
+      (task) =>
+        task.labels.includes(label.labelId) &&
+        labelsOf(project, task).some(
+          (other) => other.labelId !== label.labelId && sameGroup(other, regrouped),
+        ),
+    )
+    .map((task) => task.taskId);
+  if (group !== null && taskIds.length > 0)
+    return yield* new LabelGroupConflict({ labelId: label.labelId, group, taskIds });
+  return group;
+});
+
+const labelsForNewTask = Effect.fnUntraced(function* (
+  project: Active,
+  names: ReadonlyArray<string>,
+) {
+  const named = yield* Effect.forEach(names, (name) =>
+    Effect.flatMap(labelCalled(project, name), notRetired),
+  );
+  const labels = Arr.dedupeWith(named, (a, b) => a.labelId === b.labelId);
+  for (const label of labels) {
+    const sharing = labels.filter((other) => sameGroup(other, label));
+    if (label.group !== null && sharing.length > 1)
+      return yield* new LabelsShareGroup({
+        group: label.group,
+        labels: sharing.map(({ name }) => name),
+      });
+  }
+  return labels;
 });
 
 const parentIn = Effect.fnUntraced(function* (project: Active, parentId: TaskId | null) {
@@ -265,6 +362,7 @@ export const createTask = Effect.fnUntraced(function* (state: ProjectState, cmd:
     return yield* new TaskAlreadyExists({ taskId: cmd.taskId });
   const sectionId = yield* sectionIn(project, cmd.sectionId ?? null);
   const parentId = yield* parentIn(project, cmd.parentId ?? null);
+  const labels = yield* labelsForNewTask(project, cmd.labels ?? []);
   const attributed = yield* attribution(cmd);
   return [
     new TaskCreated({
@@ -275,6 +373,9 @@ export const createTask = Effect.fnUntraced(function* (state: ProjectState, cmd:
       parentId,
       ...attributed,
     }),
+    ...labels.map(
+      ({ labelId, name }) => new LabelAdded({ taskId: cmd.taskId, labelId, name, ...attributed }),
+    ),
     ...reopenedAncestors(project, parentId, cmd.taskId, attributed),
   ];
 });
@@ -501,6 +602,16 @@ const withNote = (taskId: TaskId, noteId: NoteId, change: (note: Note) => Note) 
 const sameMembers = <A>(a: ReadonlyArray<A>, b: ReadonlyArray<A>): boolean =>
   a.length === b.length && new Set(a).size === a.length && a.every((id) => b.includes(id));
 
+const withLabel =
+  (labelId: LabelId, change: (label: Label) => Label) =>
+  (project: ProjectState): ProjectState => {
+    if (project._tag !== "Active") return project;
+    return {
+      ...project,
+      labels: project.labels.map((label) => (label.labelId === labelId ? change(label) : label)),
+    };
+  };
+
 const withTask =
   (taskId: TaskId, change: (task: Task) => Task) =>
   (project: ProjectState): ProjectState => {
@@ -534,6 +645,12 @@ export class Project extends Domain.Aggregate("Project", {
     CreateSection,
     RenameSection,
     ReorderSections,
+    CreateLabel,
+    EditLabel,
+    RetireLabel,
+    RestoreLabel,
+    AddLabel,
+    RemoveLabel,
     EditTask,
     ReplaceInDescription,
     MoveTask,
@@ -608,6 +725,85 @@ export class Project extends Domain.Aggregate("Project", {
       if (!sameMembers(cmd.sectionIds, current))
         return yield* new SectionOrderMismatch({ sectionIds: current });
       return [new SectionsReordered({ sectionIds: cmd.sectionIds, ...(yield* attribution(cmd)) })];
+    }),
+    CreateLabel: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      if (project.labels.some((label) => label.labelId === cmd.labelId))
+        return yield* new LabelAlreadyExists({ labelId: cmd.labelId });
+      return [
+        new LabelCreated({
+          labelId: cmd.labelId,
+          name: yield* freeLabelName(project, cmd.labelId, cmd.name),
+          description: cmd.description,
+          colour: cmd.colour ?? DefaultLabelColour,
+          group: cmd.group ?? null,
+          ...(yield* attribution(cmd)),
+        }),
+      ];
+    }),
+    EditLabel: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const label = yield* labelIn(project, cmd.labelId);
+      const changes = {
+        ...(cmd.name === undefined || cmd.name === label.name
+          ? {}
+          : { name: yield* freeLabelName(project, cmd.labelId, cmd.name) }),
+        ...(cmd.description === undefined || cmd.description === label.description
+          ? {}
+          : { description: cmd.description }),
+        ...(cmd.colour === undefined || cmd.colour === label.colour ? {} : { colour: cmd.colour }),
+        ...(cmd.group === undefined || cmd.group === label.group
+          ? {}
+          : { group: yield* freeGroup(project, label, cmd.group) }),
+      };
+      if (Arr.isReadonlyArrayEmpty(Struct.keys(changes))) return [];
+      return [new LabelEdited({ labelId: cmd.labelId, ...changes, ...(yield* attribution(cmd)) })];
+    }),
+    RetireLabel: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const label = yield* labelIn(project, cmd.labelId);
+      if (label.retired) return [];
+      return [new LabelRetired({ labelId: cmd.labelId, ...(yield* attribution(cmd)) })];
+    }),
+    RestoreLabel: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const label = yield* labelIn(project, cmd.labelId);
+      if (!label.retired) return [];
+      return [new LabelRestored({ labelId: cmd.labelId, ...(yield* attribution(cmd)) })];
+    }),
+    AddLabel: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* changeableTask(project, cmd.taskId);
+      const label = yield* labelCalled(project, cmd.label);
+      if (task.labels.includes(label.labelId)) return [];
+      const { labelId, name } = yield* notRetired(label);
+      const replaced = labelsOf(project, task).find((other) => sameGroup(other, label));
+      return [
+        new LabelAdded({
+          taskId: cmd.taskId,
+          labelId,
+          name,
+          ...(replaced === undefined
+            ? {}
+            : { replaced: Struct.pick(replaced, ["labelId", "name"]) }),
+          ...(yield* attribution(cmd)),
+        }),
+      ];
+    }),
+    RemoveLabel: Effect.fn(function* (state, cmd) {
+      const project = yield* activeProject(state, cmd);
+      const task = yield* taskIn(project, cmd.taskId);
+      const { labelId, name } = yield* labelCalled(project, cmd.label);
+      if (!task.labels.includes(labelId)) return [];
+      return [
+        new LabelRemoved({
+          taskId: cmd.taskId,
+          labelId,
+          name,
+          ...lateOn(task),
+          ...(yield* attribution(cmd)),
+        }),
+      ];
     }),
     EditTask: Effect.fn(function* (state, cmd) {
       const project = yield* activeProject(state, cmd);
@@ -1091,6 +1287,7 @@ export class Project extends Domain.Aggregate("Project", {
       _tag: "Active" as const,
       name: e.name,
       sections: [],
+      labels: [],
       tasks: [],
     }),
     ProjectRenamed: (s, e) => (s._tag === "Active" ? { ...s, name: e.name } : s),
@@ -1116,6 +1313,33 @@ export class Project extends Domain.Aggregate("Project", {
             ),
           }
         : s,
+    LabelCreated: (s, e) =>
+      s._tag === "Active"
+        ? {
+            ...s,
+            labels: [
+              ...s.labels,
+              {
+                labelId: e.labelId,
+                name: e.name,
+                description: e.description,
+                colour: e.colour,
+                group: e.group,
+                retired: false,
+              },
+            ],
+          }
+        : s,
+    LabelEdited: (s, e) =>
+      withLabel(e.labelId, (label) => ({
+        ...label,
+        name: e.name ?? label.name,
+        description: e.description ?? label.description,
+        colour: e.colour ?? label.colour,
+        group: e.group === undefined ? label.group : e.group,
+      }))(s),
+    LabelRetired: (s, e) => withLabel(e.labelId, (label) => ({ ...label, retired: true }))(s),
+    LabelRestored: (s, e) => withLabel(e.labelId, (label) => ({ ...label, retired: false }))(s),
     TaskCreated: (s, e) =>
       s._tag === "Active"
         ? {
@@ -1130,6 +1354,7 @@ export class Project extends Domain.Aggregate("Project", {
                 level: Untriaged,
                 sectionId: e.sectionId,
                 parentId: e.parentId,
+                labels: [],
                 requestedBy: [],
                 toAsk: [],
                 waitingOn: [],
@@ -1143,6 +1368,13 @@ export class Project extends Domain.Aggregate("Project", {
             ],
           }
         : s,
+    LabelAdded: (s, e) =>
+      withTask(e.taskId, (t) => ({
+        ...t,
+        labels: [...t.labels.filter((id) => id !== e.replaced?.labelId), e.labelId],
+      }))(s),
+    LabelRemoved: (s, e) =>
+      withTask(e.taskId, (t) => ({ ...t, labels: t.labels.filter((id) => id !== e.labelId) }))(s),
     TaskRetitled: (s, e) => withTask(e.taskId, (t) => ({ ...t, title: e.title }))(s),
     TaskDescriptionEdited: (s, e) =>
       withTask(e.taskId, (t) => ({ ...t, description: e.description }))(s),
@@ -1304,6 +1536,12 @@ export class Project extends Domain.Aggregate("Project", {
       }))(s),
   },
   reply: {
+    AddLabel: (_, events) => ({
+      replaced: Arr.findFirst(events, (event) => event._tag === "LabelAdded").pipe(
+        Option.flatMapNullishOr((event) => event.replaced?.name),
+        Option.getOrNull,
+      ),
+    }),
     CompleteTask: (state, events) => ({
       parentReady: Arr.findFirst(events, (event) => event._tag === "TaskCompleted").pipe(
         Option.flatMap((event) => parentReady(state, event.taskId)),
