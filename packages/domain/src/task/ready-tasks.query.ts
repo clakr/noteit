@@ -4,7 +4,12 @@ import * as Schema from "effect/Schema";
 import { LabelName } from "../label/label.ts";
 import { UnknownLabel } from "../label/unknown-label.rejection.ts";
 import { NoSuchProject } from "../project/no-such-project.rejection.ts";
-import { labelCalled, labelNamesOf, openBlockers } from "../project/project.aggregate.ts";
+import {
+  labelCalled,
+  labelNamesOf,
+  openBlockers,
+  openSubtasks,
+} from "../project/project.aggregate.ts";
 import { ProjectId } from "../project/project.id.ts";
 import { SectionId } from "../project/section.id.ts";
 import { Session } from "../session.middleware.ts";
@@ -20,6 +25,7 @@ export const ReadyTask = Schema.Struct({
   sectionId: Schema.NullOr(SectionId),
   parentId: Schema.NullOr(TaskId),
   labels: Schema.Array(LabelName),
+  openSubtasks: Schema.Array(TaskId),
 });
 
 export const ReadyTasksResult = Schema.Struct({ tasks: Schema.Array(ReadyTask) });
@@ -43,7 +49,8 @@ export class ReadyTasks extends Domain.Query(
       "A project's ready tasks: the work that can move now. A task is ready when its status is open (not in progress or completed), " +
         "no task blocking it is still open, and it isn't waiting on anything. In the order they were created. " +
         "Send label, a label's name ignoring case, to list only the ready tasks that have it; a retired label works too. " +
-        "Each task is { taskId, title, priority, sectionId, parentId, labels }, with labels as names.",
+        "Each task is { taskId, title, priority, sectionId, parentId, labels, openSubtasks }, with labels as names. " +
+        "openSubtasks lists the ids of its subtasks, at any depth, that aren't completed: look at those first.",
       "relations",
       { projectId: "<project id>", label: "<label name, optional>" },
     ),
@@ -69,6 +76,7 @@ export const ReadyTasksLive = ReadyTasks.toLayer(
                 sectionId: task.sectionId,
                 parentId: task.parentId,
                 labels: labelNamesOf(project, task),
+                openSubtasks: openSubtasks(project, task.taskId),
               },
             ]
           : [],

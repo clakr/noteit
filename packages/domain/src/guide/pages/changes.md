@@ -6,6 +6,10 @@ What to do differently since you last read the guide, newest first. Each entry i
 - Do what each entry says, and read the topics it names, before your next write. An entry for a wording fix says there is nothing to do.
 - A new call may not show in your tool list until you reconnect to the MCP server.
 
+## `a0e10a41` (2026-12-31)
+
+- **Look at a ready task's `openSubtasks` first.** Each task in `ReadyTasks` now lists the ids of its subtasks, at any depth, that aren't completed. When there are any, look at those before starting the task itself: it can't be completed before them. Check each one before starting it too, because it may lack the label you asked for or not be ready. Read topic `relations`.
+
 ## `2e02322c` (2026-12-31)
 
 - **Use labels.** A project can define labels, and `ProjectOutline`, `TaskContext` and `ReadyTasks` now show each task's. Where a project has a label for something, such as its triage role, add it with `AddLabel`, or with `labels` on `CreateTask`, instead of writing a line in the description. Read topic `labels`.

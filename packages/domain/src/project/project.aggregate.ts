@@ -433,7 +433,7 @@ export const openBlockers = (project: Active, task: Task): ReadonlyArray<Task> =
     return blocker !== undefined && blocker.status !== "completed" ? [blocker] : [];
   });
 
-const openSubtasks = (project: Active, taskId: TaskId): ReadonlyArray<TaskId> =>
+export const openSubtasks = (project: Active, taskId: TaskId): ReadonlyArray<TaskId> =>
   project.tasks
     .filter(
       (task) =>

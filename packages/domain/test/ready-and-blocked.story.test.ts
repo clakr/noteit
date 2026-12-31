@@ -24,11 +24,18 @@ import {
   benInClaudeCode,
   buildTask,
   carla,
+  cart,
   cites,
   citing,
   copyTask,
+  delivery,
   designTask,
+  footer,
+  hero,
+  heroCopy,
+  homepage,
   launchTask,
+  prices,
   shop,
   storyOptions,
   storyStart,
@@ -43,14 +50,14 @@ const onCarla = { _tag: "Person", personId: carla } as const;
 const at = { spaceId: ana, projectId: website };
 const actor = anaInClaudeCode;
 
-const created = (taskId: TaskId) =>
+const created = (taskId: TaskId, parentId: TaskId | null = null) =>
   new TaskCreated({
     ...cites,
     taskId,
     title: taskId,
     description: "",
     sectionId: null,
-    parentId: null,
+    parentId,
     actor,
   });
 
@@ -98,6 +105,7 @@ describe("ReadyTasks", () => {
               sectionId: null,
               parentId: null,
               labels: [],
+              openSubtasks: [],
             },
           ],
         });
@@ -126,6 +134,40 @@ describe("ReadyTasks", () => {
       ),
       Story.query(ReadyTasks, { projectId: website }, (result) => {
         expect(readyIds(result)).toEqual([buildTask]);
+      }),
+    ),
+  );
+
+  it.effect("lists a ready task's open subtasks, at any depth and whatever holds them up", () =>
+    story(
+      ...launchPlan,
+      Story.given(
+        anasWebsite,
+        created(homepage),
+        created(hero, homepage),
+        created(footer, homepage),
+        created(heroCopy, hero),
+        created(cart, homepage),
+        created(prices, homepage),
+        created(delivery, prices),
+        new WaitingOnAdded({ ...cites, taskId: hero, on: onCarla, followUpOn: null, actor }),
+        new BlockerAdded({ ...cites, taskId: footer, blockerId: designTask, actor }),
+        new TaskStarted({ ...cites, taskId: cart, actor }),
+        new TaskCompleted({
+          resolution: "done",
+          ...cites,
+          taskId: prices,
+          completedAt: storyStart,
+          actor,
+        }),
+      ),
+      Story.query(ReadyTasks, { projectId: website }, (result) => {
+        expect(result.tasks.map((task) => [task.taskId, task.openSubtasks])).toEqual([
+          [designTask, []],
+          [homepage, [hero, footer, heroCopy, cart, delivery]],
+          [heroCopy, []],
+          [delivery, []],
+        ]);
       }),
     ),
   );
