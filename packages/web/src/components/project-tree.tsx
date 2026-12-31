@@ -11,9 +11,8 @@ import {
 import { cn } from "cn";
 import * as Arr from "effect/Array";
 import { useId, useMemo } from "react";
-import { idList, RowLabels, rowLabelIds } from "@/components/task-labels.tsx";
+import { idList, rowPartIds, TaskRowContent } from "@/components/task-row-content.tsx";
 import { StatusIcon } from "@/components/task-state.tsx";
-import { TaskMarker, TaskTitle } from "@/components/task-title.tsx";
 import { labelsOfTask, type OutlineLabel } from "@/outline-labels.ts";
 import { isShown, type TaskFilter } from "@/project-view.ts";
 import {
@@ -113,17 +112,14 @@ type SectionNode = Extract<Node, { kind: "section" }>;
 type TaskNode = Extract<Node, { kind: "task" }>;
 
 const statusId = (rowId: string) => `${rowId}-status`;
-const titleId = (rowId: string) => `${rowId}-title`;
-const markerId = (rowId: string) => `${rowId}-marker`;
 
-const namesOfTaskRow = (rowId: string, { marker, labels }: TaskNode) => ({
-  "aria-labelledby": idList([
-    statusId(rowId),
-    titleId(rowId),
-    ...(marker === undefined ? [] : [markerId(rowId)]),
-  ]),
-  "aria-describedby": idList(rowLabelIds(rowId, labels)),
-});
+const namesOfTaskRow = (rowId: string, node: TaskNode) => {
+  const ids = rowPartIds(rowId, node);
+  return {
+    "aria-labelledby": idList([statusId(rowId), ids.title, ...ids.marker]),
+    "aria-describedby": idList(ids.labels),
+  };
+};
 
 function SectionRow({ node }: { node: SectionNode }) {
   return (
@@ -144,21 +140,14 @@ function TaskRow({ node, rowId }: { node: TaskNode; rowId: string }) {
       <span id={statusId(rowId)} className="flex h-5 shrink-0 items-center">
         <StatusIcon status={node.task.status} />
       </span>
-      <span className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-3">
-        <span className="flex min-w-0 items-start gap-2">
-          <span id={titleId(rowId)} className="min-w-0">
-            <TaskTitle status={node.task.status} muted={!node.matches}>
-              {node.task.title}
-            </TaskTitle>
-          </span>
-          {node.marker !== undefined && (
-            <span id={markerId(rowId)} className="flex h-5 shrink-0 items-center">
-              <TaskMarker marker={node.marker} />
-            </span>
-          )}
-        </span>
-        <RowLabels rowId={rowId} labels={node.labels} />
-      </span>
+      <TaskRowContent
+        rowId={rowId}
+        title={node.task.title}
+        status={node.task.status}
+        muted={!node.matches}
+        marker={node.marker}
+        labels={node.labels}
+      />
     </>
   );
 }

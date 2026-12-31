@@ -77,9 +77,6 @@ export function TaskLabels({ labels }: { labels: ReadonlyArray<ShownLabel> }) {
   );
 }
 
-export const idList = (ids: ReadonlyArray<string>): string | undefined =>
-  ids.length === 0 ? undefined : ids.join(" ");
-
 const rowLabelId = (rowId: string, label: OutlineLabel) => `${rowId}-label-${label.id}`;
 
 export const rowLabelIds = (rowId: string, labels: ReadonlyArray<OutlineLabel>) =>

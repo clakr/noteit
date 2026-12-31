@@ -2406,6 +2406,33 @@ describe("task page labels", () => {
     ).toEqual(["Old", "Bug"]);
   });
 
+  it("shows no labels for the tasks listed in Details", async () => {
+    const context = mockupsContext("", []);
+    open(
+      `/tasks/${mockups}`,
+      fakeReads({
+        TaskContext: () =>
+          Effect.succeed({
+            ...context,
+            siblings: [
+              {
+                taskId: colours,
+                title: "Pick colours",
+                status: "open",
+                priority: "p2",
+                sectionId: design,
+                parentId: null,
+                labels: ["Bug"],
+              },
+            ],
+          }),
+      }),
+    );
+    const details = within(await screen.findByRole("complementary", { name: "Details" }));
+    expect(details.getByText("Pick colours")).toBeTruthy();
+    expect(details.queryByText("Bug")).toBeNull();
+  });
+
   it("has no Labels list when the task has none", async () => {
     open(`/tasks/${mockups}`, withLabels([]));
     await screen.findByRole("heading", { name: "Draw mockups" });
@@ -2545,6 +2572,14 @@ describe("project labels", () => {
     ).toBeTruthy();
   });
 
+  it("leaves labels out of the sidebar", async () => {
+    at("", [numberedTask(1, "Fix login", { labels: ["Ready"] })]);
+    await rowOf("Fix login");
+    const nav = await sidebar();
+    expect(await nav.findByText("Fix login")).toBeTruthy();
+    expect(nav.queryByText("Ready")).toBeNull();
+  });
+
   const openOptions = async (user: ReturnType<typeof userEvent.setup>) =>
     user.click(await screen.findByRole("button", { name: "View options" }));
   const pick = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
@@ -2669,6 +2704,41 @@ describe("project labels", () => {
     expect(titlesShown()).toEqual(["Bug one", "Bug two", "Ready one", "Plain"]);
   });
 
+  it.each([
+    ["shows every task", "a retired label", old, ["Bug one", "Plain"], null],
+    ["says no task matches", "a label", ready, [], "No matching tasks"],
+  ])("%s when %s picked in the URL loses its last task", async (_, __, picked, titles, message) => {
+    const labelled = { taskLabels: [picked.name] };
+    render(
+      <App
+        history={createMemoryHistory({
+          initialEntries: [`/projects/${website}?label=${picked.id}`],
+        })}
+        reads={fakeReads({
+          ProjectOutline: () =>
+            Effect.sync(() => ({
+              project: { id: website, name: "Website" },
+              sections: [],
+              tasks: [
+                numberedTask(1, "Bug one", { labels: labelled.taskLabels }),
+                numberedTask(5, "Plain"),
+              ],
+              labels: [bug, ready, old],
+              completedLeftOut: 0,
+            })),
+        })}
+      />,
+    );
+    await screen.findByRole("tree");
+    expect(titlesShown()).toEqual(["Bug one"]);
+    labelled.taskLabels = [];
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await waitFor(() => expect(titlesShown()).toEqual(titles));
+    expect(screen.queryByText("No matching tasks")?.textContent ?? null).toBe(message);
+  });
+
   it("gives today's empty page for a label that isn't offered", async () => {
     at("?label=00000000-0000-4000-9000-000000000009", [
       numberedTask(1, "Bug done", { labels: ["Bug"], status: "completed" }),
@@ -2694,9 +2764,9 @@ describe("project labels", () => {
     numberedTask(5, "Write the headline", { parentId: numbered(4), labels: ["Bug"] }),
   ];
   const treeRows = () =>
-    screen
-      .getAllByRole("treeitem")
-      .map((item) => item.querySelector("[data-slot=tree-label] [id$=-title]")?.textContent);
+    nested
+      .map(({ title }) => title)
+      .filter((title) => screen.queryByRole("treeitem", { name: `Open ${title}` }) !== null);
   const toggle = (user: ReturnType<typeof userEvent.setup>, name: string) =>
     user.click(found(treeItem(name)?.querySelector("[data-slot=tree-indicator]"), "indicator"));
 
