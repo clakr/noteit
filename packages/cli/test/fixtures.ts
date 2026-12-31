@@ -1,4 +1,5 @@
 import { AttachmentId } from "@noteit/domain/note/attachment.id";
+import { LabelId } from "@noteit/domain/label/label.id";
 import { NoteId } from "@noteit/domain/note/note.id";
 import { PersonId } from "@noteit/domain/people/person.id";
 import { ProjectId } from "@noteit/domain/project/project.id";
@@ -8,6 +9,7 @@ import { SourceId } from "@noteit/domain/source/source.id";
 import { TaskId } from "@noteit/domain/task/task.id";
 
 export const attachment1 = AttachmentId.make("1f1d377c-f4fd-4110-9e49-850bf06ffc9a");
+export const label1 = LabelId.make("6a3e0f1c-8d2b-4b47-9e65-1c5f7a9d3b20");
 export const note1 = NoteId.make("8b1a822b-d9f4-42a9-9c2f-6bdf3f12c25e");
 export const note2 = NoteId.make("3405b301-2f16-47e9-b7d4-5d108cd8f0c9");
 export const person1 = PersonId.make("07e3eeac-2b85-4dfe-8a38-d9f139967a6a");

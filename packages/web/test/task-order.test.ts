@@ -38,6 +38,7 @@ const newOutline = () => {
     priority: details.priority ?? "p2",
     sectionId: details.section ?? null,
     parentId: details.parent === undefined ? null : idOf(details.parent),
+    labels: [],
     requestedBy: [],
     toAsk: [],
     waitingOn:

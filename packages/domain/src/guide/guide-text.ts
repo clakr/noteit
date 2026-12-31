@@ -6,6 +6,7 @@ export const GuideIndex: string = guidePages.index;
 export const GuidePages: { readonly [T in GuideTopic]: string } = {
   projects: guidePages.projects,
   tasks: guidePages.tasks,
+  labels: guidePages.labels,
   people: guidePages.people,
   sources: guidePages.sources,
   relations: guidePages.relations,

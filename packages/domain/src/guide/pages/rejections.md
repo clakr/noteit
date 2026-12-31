@@ -10,8 +10,14 @@ A rejected call changes nothing (it is only recorded in the activity log) and an
 | `NoSuchTask` | Check `taskId`. On a write, check `projectId` too: the task must be in that project. |
 | `ManyTasksMatch` | Several of your tasks match the `taskId` you sent. `tasks` lists each one's full `taskId` and `title`: send the full id of the task you mean. |
 | `NoSuchParentTask` | The parent must be a task in the same project. Pick another, or leave `parentId` out. |
-| `ProjectAlreadyExists`, `SectionAlreadyExists`, `TaskAlreadyExists` | Pick another id, or resend the original `commandId` if this was a retry. |
+| `ProjectAlreadyExists`, `SectionAlreadyExists`, `LabelAlreadyExists`, `TaskAlreadyExists` | Pick another id, or resend the original `commandId` if this was a retry. |
 | `SectionOrderMismatch` | List every section exactly once. Its `sectionIds` holds the current order. |
+| `NoSuchLabel` | Check `labelId` with `ProjectOutline`, or create the label. |
+| `LabelNameTaken` | The label in `takenBy` already has that name, ignoring case. Use that one, bringing it back with `RestoreLabel` if it is `retired`, or pick another name. |
+| `UnknownLabel` | No label has that name. `labels` lists the project's labels, each `{ name, description, retired }`: send one of those names. Using a name never creates a label. |
+| `LabelIsRetired` | A retired label can't be added to more tasks. Pick another, or bring it back with `RestoreLabel`. |
+| `LabelsShareGroup` | A task can have only one label from a group. `labels` lists the ones you sent from `group`: send one of them. |
+| `LabelGroupConflict` | The tasks in `taskIds` would have two labels from `group`. Remove one of the two from each with `RemoveLabel`, which works on completed tasks too, or pick another group. |
 | `TaskUnderItself` | A task can't be moved under itself or one of its subtasks. |
 | `TaskIsCompleted` | Reopen the task with `ReopenTask` first. |
 | `TaskNotOpen` | Only an open task can be started; this one is already in progress. |

@@ -22,6 +22,7 @@ import { actor, world } from "./world.ts";
 import {
   attachment1,
   design,
+  label1,
   note1,
   note2,
   person1,
@@ -966,6 +967,53 @@ it.effect(
       expect(context).toMatchObject({ task: { toAsk: [person1] } });
       expect(cli.out).toEqual(mcp.out);
     }),
+);
+
+it.effect("defines a label, adds it to a task and finds the task by it alike over both", () =>
+  Effect.gen(function* () {
+    const calls: Calls = [
+      ...setup,
+      [
+        "CreateLabel",
+        {
+          input: {
+            source,
+            ...at,
+            labelId: label1,
+            name: "ready-for-agent",
+            description: "An agent may start it",
+            group: "Triage",
+          },
+        },
+      ],
+      ["CreateTask", { input: { source, ...at, taskId: task2, title: "Launch" } }],
+      ["AddLabel", { input: { source, ...at, taskId: task2, label: "Ready-For-Agent" } }],
+      ["ReadyTasks", { input: { ...ofWebsite, label: "ready-for-agent" } }],
+      ["ReadyTasks", { input: { ...ofWebsite, label: "ready" } }],
+    ];
+    const mcp = yield* viaMcp(calls);
+    const cli = yield* viaCli(calls);
+    const [added, found, unknown] = mcp.out.slice(-3);
+    expect(added).toMatchObject({ reply: { replaced: null } });
+    expect(found).toEqual({
+      tasks: [
+        {
+          taskId: task2,
+          title: "Launch",
+          priority: "untriaged",
+          sectionId: null,
+          parentId: null,
+          labels: ["ready-for-agent"],
+        },
+      ],
+    });
+    expect(unknown).toEqual({
+      _tag: "UnknownLabel",
+      label: "ready",
+      labels: [{ name: "ready-for-agent", description: "An agent may start it", retired: false }],
+    });
+    expect(cli.out).toEqual(mcp.out);
+  }),
 );
 
 const IsoUtcDateTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;

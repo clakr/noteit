@@ -72,6 +72,7 @@ const row = (
   priority: "untriaged" as const,
   sectionId: null,
   parentId: null,
+  labels: [],
   requestedBy: [],
   toAsk: [],
   waitingOn: [],
@@ -93,7 +94,7 @@ const outline = (
     ],
     completedLeftOut = 0,
   } = {},
-) => ({ project: { id: website, name: "Website" }, sections, tasks, completedLeftOut });
+) => ({ project: { id: website, name: "Website" }, sections, labels: [], tasks, completedLeftOut });
 
 const dayActivityWithOnlyHomepage = Layer.effect(
   DayActivity,

@@ -9,6 +9,7 @@ import {
   ShownActivityEntry,
 } from "../activity/task-activity-log.query.ts";
 import { TaskActivity, taskActivityKey } from "../activity/task-activity.view.ts";
+import { Label, LabelName } from "../label/label.ts";
 import { ShownNote, showNotes } from "../note/shown-note.ts";
 import { PersonId } from "../people/person.id.ts";
 import { Reference } from "../reference/reference.ts";
@@ -16,6 +17,8 @@ import {
   type Active,
   completionOf,
   findTask,
+  labelNamesOf,
+  labelsOf,
   openBlockers,
   Project,
   type Task,
@@ -44,6 +47,7 @@ export const TaskSummary = Schema.Struct({
   priority: PriorityLevel,
   sectionId: Schema.NullOr(SectionId),
   parentId: Schema.NullOr(TaskId),
+  labels: Schema.Array(LabelName),
 });
 
 export const RelatedTask = Schema.Struct({
@@ -66,6 +70,7 @@ export const TaskContextResult = Schema.Struct({
     priority: PriorityLevel,
     sectionId: Schema.NullOr(SectionId),
     parentId: Schema.NullOr(TaskId),
+    labels: Schema.Array(Label),
     requestedBy: Schema.Array(PersonId),
     toAsk: Schema.Array(PersonId),
     blocked: Schema.Boolean,
@@ -113,9 +118,9 @@ export class TaskContext extends Domain.Query(
     description: toolDescription(
       "Everything about one task in a single read, to catch up before working on it: " +
         "{ project, task, ancestors, subtree, siblings, relations, notes, references, openFyis, reads, activity }. " +
-        "task includes its description, requestedBy, toAsk (the people it has a question still to ask), whether it is blocked, and completion: { at, outcome, revisitOn, resolution } while it is completed, else null. ancestors run from the top-level task down to its parent; " +
+        "task includes its description, its labels in full, each { labelId, name, description, colour, group, retired }, requestedBy, toAsk (the people it has a question still to ask), whether it is blocked, and completion: { at, outcome, revisitOn, resolution } while it is completed, else null. ancestors run from the top-level task down to its parent; " +
         "subtree lists every subtask at any depth, flat with parentId. " +
-        "siblings are the other subtasks of its parent, empty for a top-level task. " +
+        "siblings are the other subtasks of its parent, empty for a top-level task. These three list each task's labels as names. " +
         "relations has blockedBy, blocks, followUpOf and followedUpBy (each task with its status, and kind for follow-ups), " +
         "relatesTo (with projectId, in any of your projects) and waitingOn. " +
         "notes are all its notes, as TaskNotes gives them; openFyis are those that are FYIs still open. " +
@@ -129,13 +134,14 @@ export class TaskContext extends Domain.Query(
   },
 ) {}
 
-const summaryOf = (task: Task) => ({
+const summaryOf = (project: Active) => (task: Task) => ({
   taskId: task.taskId,
   title: task.title,
   status: task.status,
   priority: task.level,
   sectionId: task.sectionId,
   parentId: task.parentId,
+  labels: labelNamesOf(project, task),
 });
 
 const relatedOf = (task: Task) => ({ taskId: task.taskId, title: task.title, status: task.status });
@@ -216,14 +222,15 @@ export const TaskContextLive = TaskContext.toLayer(
           priority: task.level,
           sectionId: task.sectionId,
           parentId: task.parentId,
+          labels: labelsOf(project, task),
           requestedBy: task.requestedBy,
           toAsk: task.toAsk,
           blocked: openBlockers(project, task).length > 0,
           completion: completionOf(task),
         },
-        ancestors: ancestorsOf(project, task).map(summaryOf),
-        subtree: subtreeOf(project, task).map(summaryOf),
-        siblings: siblingsOf(project, task).map(summaryOf),
+        ancestors: ancestorsOf(project, task).map(summaryOf(project)),
+        subtree: subtreeOf(project, task).map(summaryOf(project)),
+        siblings: siblingsOf(project, task).map(summaryOf(project)),
         relations: {
           blockedBy: task.blockedBy.flatMap((id) => {
             const blocker = findTask(project, id);
