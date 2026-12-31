@@ -9,14 +9,20 @@ import { WriteMiddleware } from "../rejection-recorder.middleware.ts";
 import { toolDescription } from "../tool-description.ts";
 import { LabelNameTaken } from "./label-name-taken.rejection.ts";
 import { LabelId } from "./label.id.ts";
-import { LabelColour, LabelDescription, LabelName } from "./label.ts";
+import {
+  LabelColour,
+  LabelDescription,
+  LabelGroup,
+  LabelName,
+  optionalColourPlaceholder,
+} from "./label.ts";
 
 export class LabelCreated extends Domain.Event("LabelCreated", {
   labelId: LabelId,
   name: LabelName,
   description: LabelDescription,
   colour: LabelColour,
-  group: Schema.NullOr(LabelName),
+  group: Schema.NullOr(LabelGroup),
   actor: Actor,
   ...RecordedProvenance,
 }) {}
@@ -41,7 +47,7 @@ export class CreateLabel extends Domain.Command(
       colour: Schema.optionalKey(LabelColour).annotateKey({
         description: "Grey when left out.",
       }),
-      group: Schema.optionalKey(LabelName).annotateKey({
+      group: Schema.optionalKey(LabelGroup).annotateKey({
         description: "The label's group: a task can have only one label from it.",
       }),
       ...Provenance,
@@ -62,7 +68,7 @@ export class CreateLabel extends Domain.Command(
         labelId: "<new id>",
         name: "<name>",
         description: "<when to use it>",
-        colour: "<grey, red, orange, yellow, green, blue, purple or pink, optional>",
+        colour: optionalColourPlaceholder,
         group: "<group name, optional>",
         source: { sourceId: "<source id>" },
       },

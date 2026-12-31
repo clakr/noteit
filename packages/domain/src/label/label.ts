@@ -5,7 +5,11 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import { LabelId } from "./label.id.ts";
 
-export const LabelName = Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(50));
+const ShortText = Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(50));
+
+export const LabelName = ShortText;
+
+export const LabelGroup = ShortText;
 
 export const LabelDescription = Schema.NonEmptyString.check(
   Schema.isTrimmed(),
@@ -24,6 +28,8 @@ export const LabelColour = Schema.Literals([
 ]);
 export type LabelColour = typeof LabelColour.Type;
 
+export const optionalColourPlaceholder = `<one of ${LabelColour.literals.join(", ")}, optional>`;
+
 export const DefaultLabelColour: LabelColour = "grey";
 
 export const Label = Schema.Struct({
@@ -31,7 +37,7 @@ export const Label = Schema.Struct({
   name: LabelName,
   description: LabelDescription,
   colour: LabelColour,
-  group: Schema.NullOr(LabelName),
+  group: Schema.NullOr(LabelGroup),
   retired: Schema.Boolean,
 });
 export type Label = typeof Label.Type;

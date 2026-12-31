@@ -208,7 +208,7 @@ describe("CreateLabel", () => {
     ),
   );
 
-  it("refuses text that is empty, too long or has spaces around it, and an unknown colour", () => {
+  it("takes the eight colours, and refuses text that is empty, too long or has spaces around it", () => {
     const decode = Schema.decodeUnknownExit(Schema.toCodecJson(CreateLabel));
     const refused = (change: object) =>
       decode({
@@ -222,6 +222,11 @@ describe("CreateLabel", () => {
         ...change,
       })._tag === "Failure";
     expect(refused({})).toBe(false);
+    expect(
+      ["grey", "red", "orange", "yellow", "green", "blue", "purple", "pink"].filter((colour) =>
+        refused({ colour }),
+      ),
+    ).toEqual([]);
     expect(
       [
         { name: "" },
@@ -652,36 +657,38 @@ describe("CreateTask with labels", () => {
   const createFooter = (labels: ReadonlyArray<string>) =>
     new CreateTask({ ...cites, ...at, taskId: footer, title: footer, parentId: homepage, labels });
 
-  it.effect("adds each label once, after creating the task, and none from its parent", () =>
-    story(
-      ...homepageToLabel,
-      Story.given(anasWebsite, labelled(homepage, needsInfo)),
-      Story.when(createFooter(["BUG", "ready-for-agent", "bug"])),
-      Story.then(
-        anasWebsite,
-        created(footer, homepage),
-        labelled(footer, bug),
-        labelled(footer, ready),
+  it.effect(
+    "adds each label once, in the order sent, after creating the task, and none from its parent",
+    () =>
+      story(
+        ...homepageToLabel,
+        Story.given(anasWebsite, labelled(homepage, needsInfo)),
+        Story.when(createFooter(["ready-for-agent", "BUG", "Ready-For-Agent"])),
+        Story.then(
+          anasWebsite,
+          created(footer, homepage),
+          labelled(footer, ready),
+          labelled(footer, bug),
+        ),
+        Story.then(anasTaskIndex, indexed(footer)),
+        Story.query(ProjectOutline, { projectId: website }, (outline) => {
+          expect(outline.tasks.map((task) => task.labels)).toEqual([
+            ["needs-info"],
+            ["ready-for-agent", "Bug"],
+          ]);
+        }),
+        Story.query(TaskActivityLog, { taskId: footer }, (page) => {
+          expect(
+            page.entries.map(({ outcome }) =>
+              outcome._tag === "Applied" ? [outcome.event._tag, outcome.event.name] : [],
+            ),
+          ).toEqual([
+            ["TaskCreated", undefined],
+            ["LabelAdded", "ready-for-agent"],
+            ["LabelAdded", "Bug"],
+          ]);
+        }),
       ),
-      Story.then(anasTaskIndex, indexed(footer)),
-      Story.query(ProjectOutline, { projectId: website }, (outline) => {
-        expect(outline.tasks.map((task) => task.labels)).toEqual([
-          ["needs-info"],
-          ["Bug", "ready-for-agent"],
-        ]);
-      }),
-      Story.query(TaskActivityLog, { taskId: footer }, (page) => {
-        expect(
-          page.entries.map(({ outcome }) =>
-            outcome._tag === "Applied" ? [outcome.event._tag, outcome.event.name] : [],
-          ),
-        ).toEqual([
-          ["TaskCreated", undefined],
-          ["LabelAdded", "Bug"],
-          ["LabelAdded", "ready-for-agent"],
-        ]);
-      }),
-    ),
   );
 
   it.effect("rejects an unknown label, a retired one and two from one group", () =>
