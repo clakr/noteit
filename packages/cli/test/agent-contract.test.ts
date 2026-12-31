@@ -1004,6 +1004,7 @@ it.effect("defines a label, adds it to a task and finds the task by it alike ove
           sectionId: null,
           parentId: null,
           labels: ["ready-for-agent"],
+          openSubtasks: [],
         },
       ],
     });

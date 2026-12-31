@@ -766,6 +766,18 @@ describe("ReadyTasks by label", () => {
     ),
   );
 
+  it.effect("still lists open subtasks that don't have the label", () =>
+    story(
+      ...homepageToLabel,
+      Story.given(anasWebsite, created(hero, homepage), labelled(homepage, ready)),
+      Story.query(ReadyTasks, { projectId: website, label: "ready-for-agent" }, (result) => {
+        expect(result.tasks.map((task) => [task.taskId, task.openSubtasks])).toEqual([
+          [homepage, [hero]],
+        ]);
+      }),
+    ),
+  );
+
   it.effect("rejects an unknown label, listing the project's labels", () =>
     story(
       ...homepageToLabel,
